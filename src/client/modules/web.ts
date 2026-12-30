@@ -1,10 +1,10 @@
 /**
  * dsh-testpilot Web 自动化模块（聚合入口：用例管理与执行抽屉 + 子模块聚合）。
  */
-import type React from "react"
-import type { ClientKit } from "../kit.js"
-import { buildScriptSyncAiTask } from "../prompts.js"
-import { toErrorMessage } from "../../shared/utils.js"
+import type React from 'react'
+import type { ClientKit } from '../kit.js'
+import { buildScriptSyncAiTask } from '../prompts.js'
+import { toErrorMessage } from '../../shared/utils.js'
 import {
   WEB_BROWSER_LABELS,
   WEB_DEFAULT_BASE_URL,
@@ -18,9 +18,9 @@ import {
   type WebRun,
   type WebRunStep,
   type WebScript,
-} from "./web/types.js"
-import { createWebReportsSection } from "./web/reports.js"
-import { createWebFlowsSuitesSection } from "./web/flows-suites.js"
+} from './web/types.js'
+import { createWebReportsSection } from './web/reports.js'
+import { createWebFlowsSuitesSection } from './web/flows-suites.js'
 
 export function createWebModule(kit: ClientKit) {
   const {
@@ -59,20 +59,20 @@ export function createWebModule(kit: ClientKit) {
     buildWebScriptAiTask,
   } = kit
 
-  const webStatusText = (status: string | null | undefined): string => (status ? runStatusLabel(status) : "未执行")
+  const webStatusText = (status: string | null | undefined): string => (status ? runStatusLabel(status) : '未执行')
 
   const webRunDuration = (run: RunRecord): string => {
     const ms = webRunMs(run)
-    return ms === null ? "—" : formatMs(ms)
+    return ms === null ? '—' : formatMs(ms)
   }
 
   /** 证据 URL：<img>/下载链接无法带 x-tp-token，必须把本机令牌拼到 query。 */
   const webArtifactUrl = (runId: string, path: string, token: string): string => {
     const encoded = path
-      .split("/")
+      .split('/')
       .filter((part) => part.length > 0)
       .map((part) => encodeURIComponent(part))
-      .join("/")
+      .join('/')
     return `/tp/api/artifacts/${encodeURIComponent(runId)}/${encoded}?token=${encodeURIComponent(token)}&workspaceId=${encodeURIComponent(kit.activeWorkspaceId())}`
   }
 
@@ -94,7 +94,11 @@ export function createWebModule(kit: ClientKit) {
   }
 
   const isImageArtifact = (path: string): boolean => /\.(png|jpe?g|webp|gif)$/i.test(path)
-  const artifactFileName = (path: string): string => path.split('/').filter((part) => part.length > 0).pop() ?? path
+  const artifactFileName = (path: string): string =>
+    path
+      .split('/')
+      .filter((part) => part.length > 0)
+      .pop() ?? path
   const artifactCaption = (path: string): string => {
     const name = artifactFileName(path)
     if (name === 'final.png') return '最终截图 final.png'
@@ -107,7 +111,17 @@ export function createWebModule(kit: ClientKit) {
     const [visualBusy, setVisualBusy] = useState<string | null>(null)
     const [visualMsg, setVisualMsg] = useState<Record<string, string>>({})
     const [diffResults, setDiffResults] = useState<
-      Record<string, { matched: boolean; diffPercent: number; diffPixels: number; totalPixels: number; diffArtifactPath: string; sizeMismatch?: boolean }>
+      Record<
+        string,
+        {
+          matched: boolean
+          diffPercent: number
+          diffPixels: number
+          totalPixels: number
+          diffArtifactPath: string
+          sizeMismatch?: boolean
+        }
+      >
     >({})
     const artifacts = props.artifacts ?? []
     if (artifacts.length === 0) return h(Empty, { text: '本次运行没有生成截图或 trace 证据。' })
@@ -136,7 +150,14 @@ export function createWebModule(kit: ClientKit) {
         const res = (await call(`/tp/api/webscripts/${encodeURIComponent(props.scriptId)}/visual-diff`, {
           method: 'POST',
           body: JSON.stringify({ runId: props.runId, artifactPath: path }),
-        })) as { matched: boolean; diffPercent: number; diffPixels: number; totalPixels: number; diffArtifactPath: string; sizeMismatch?: boolean }
+        })) as {
+          matched: boolean
+          diffPercent: number
+          diffPixels: number
+          totalPixels: number
+          diffArtifactPath: string
+          sizeMismatch?: boolean
+        }
         setDiffResults((prev) => ({ ...prev, [path]: res }))
         setVisualMsg((prev) => ({ ...prev, [path]: '' }))
       } catch (err) {
@@ -177,7 +198,9 @@ export function createWebModule(kit: ClientKit) {
                             type: 'button',
                             className: 'tp-btn tp-btn-sm',
                             disabled: visualBusy !== null,
-                            onClick: () => { void setBaseline(path) },
+                            onClick: () => {
+                              void setBaseline(path)
+                            },
                           },
                           visualBusy === `base:${path}` ? '保存中…' : '设为视觉基线',
                         )
@@ -189,7 +212,9 @@ export function createWebModule(kit: ClientKit) {
                             type: 'button',
                             className: 'tp-btn tp-btn-sm',
                             disabled: visualBusy !== null,
-                            onClick: () => { void compareBaseline(path) },
+                            onClick: () => {
+                              void compareBaseline(path)
+                            },
                           },
                           visualBusy === `diff:${path}` ? '比对中…' : '与基线对比',
                         )
@@ -206,7 +231,9 @@ export function createWebModule(kit: ClientKit) {
                     ),
                   ),
                 ),
-                visualMsg[path] ? h('div', { className: 'tp-hint', style: { padding: '0 8px 6px' } }, visualMsg[path]) : null,
+                visualMsg[path]
+                  ? h('div', { className: 'tp-hint', style: { padding: '0 8px 6px' } }, visualMsg[path])
+                  : null,
                 diff
                   ? h(
                       'div',
@@ -214,8 +241,16 @@ export function createWebModule(kit: ClientKit) {
                       h(
                         'div',
                         { className: 'tp-flex-row tp-gap-2 tp-flex-wrap tp-mb-1' },
-                        h('span', { className: `tp-pill ${diff.matched ? 'tp-pill-green' : 'tp-pill-red'}` }, diff.matched ? '视觉匹配' : '存在视觉差异'),
-                        h('span', { className: 'tp-mono tp-text-sm' }, `差异率 ${diff.diffPercent}%（${diff.diffPixels}/${diff.totalPixels} px）`),
+                        h(
+                          'span',
+                          { className: `tp-pill ${diff.matched ? 'tp-pill-green' : 'tp-pill-red'}` },
+                          diff.matched ? '视觉匹配' : '存在视觉差异',
+                        ),
+                        h(
+                          'span',
+                          { className: 'tp-mono tp-text-sm' },
+                          `差异率 ${diff.diffPercent}%（${diff.diffPixels}/${diff.totalPixels} px）`,
+                        ),
                         diff.sizeMismatch ? h('span', { className: 'tp-pill tp-pill-amber' }, '尺寸不一致') : null,
                       ),
                       h('img', {
@@ -312,7 +347,8 @@ export function createWebModule(kit: ClientKit) {
   }): JSX.Element {
     const isCreate = props.scriptId === null
     const detail = useLoad<{ item: WebScript } | null>(
-      () => (props.scriptId ? call<{ item: WebScript }>(`/tp/api/webscripts/${props.scriptId}`) : Promise.resolve(null)),
+      () =>
+        props.scriptId ? call<{ item: WebScript }>(`/tp/api/webscripts/${props.scriptId}`) : Promise.resolve(null),
       [props.scriptId],
     )
     const script = detail.data?.item ?? null
@@ -325,8 +361,13 @@ export function createWebModule(kit: ClientKit) {
     const [showCodegen, setShowCodegen] = useState(false)
     const [codegenUrl, setCodegenUrl] = useState('')
     const [codegenBusy, setCodegenBusy] = useState(false)
-    const cases = useLoad<{ items: Array<{ id: string; title: string; kind: string; status: string; webScriptId?: string | null }> }>(() => call('/tp/api/cases'), [])
-    const webEnvs = useLoad<{ items: Array<{ id: string; name: string; baseUrl: string }> }>(() => call('/tp/api/environments?scope=web'), [])
+    const cases = useLoad<{
+      items: Array<{ id: string; title: string; kind: string; status: string; webScriptId?: string | null }>
+    }>(() => call('/tp/api/cases'), [])
+    const webEnvs = useLoad<{ items: Array<{ id: string; name: string; baseUrl: string }> }>(
+      () => call('/tp/api/environments?scope=web'),
+      [],
+    )
     const [initialized, setInitialized] = useState(isCreate)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
@@ -390,7 +431,14 @@ export function createWebModule(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        const basePayload = { name: name.trim(), description: description.trim(), source, headless, browser, sourceCaseId: sourceCaseId || null }
+        const basePayload = {
+          name: name.trim(),
+          description: description.trim(),
+          source,
+          headless,
+          browser,
+          sourceCaseId: sourceCaseId || null,
+        }
         if (isCreate) {
           await call('/tp/api/webscripts', { method: 'POST', body: JSON.stringify(basePayload) })
         } else {
@@ -425,7 +473,10 @@ export function createWebModule(kit: ClientKit) {
           className: `tp-input${fieldErrors.name ? ' tp-input-err' : ''}`,
           value: name,
           placeholder: '例如：首页冒烟巡检',
-          onChange: (event) => { setName(event.target.value); setFieldErrors((p) => ({ ...p, name: '' })) },
+          onChange: (event) => {
+            setName(event.target.value)
+            setFieldErrors((p) => ({ ...p, name: '' }))
+          },
         }),
         fieldErrors.name ? h('div', { className: 'tp-field-err' }, fieldErrors.name) : null,
       ),
@@ -443,7 +494,10 @@ export function createWebModule(kit: ClientKit) {
         { label: '关联来源功能用例（可选）' },
         h(
           Select,
-          { value: sourceCaseId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setSourceCaseId(event.target.value) },
+          {
+            value: sourceCaseId,
+            onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setSourceCaseId(event.target.value),
+          },
           h('option', { value: '' }, '不关联'),
           (cases.data?.items ?? [])
             .filter((item) => !item.webScriptId || item.id === sourceCaseId)
@@ -493,7 +547,11 @@ export function createWebModule(kit: ClientKit) {
               },
               codegenBusy ? '录制中…' : '录制脚本',
             ),
-            h('button', { type: 'button', className: 'tp-btn', onClick: () => setSource(WEB_DEFAULT_SOURCE) }, '插入示例'),
+            h(
+              'button',
+              { type: 'button', className: 'tp-btn', onClick: () => setSource(WEB_DEFAULT_SOURCE) },
+              '插入示例',
+            ),
           ),
         ),
         showCodegen
@@ -518,7 +576,9 @@ export function createWebModule(kit: ClientKit) {
                     type: 'button',
                     className: 'tp-btn',
                     disabled: codegenBusy || !codegenUrl.trim(),
-                    onClick: () => { void startCodegen() },
+                    onClick: () => {
+                      void startCodegen()
+                    },
                   },
                   codegenBusy ? '等待关闭录制窗口…' : '开始录制',
                 ),
@@ -585,11 +645,15 @@ export function createWebModule(kit: ClientKit) {
               'div',
               { className: 'tp-drawer-foot-group' },
               h('button', { type: 'button', className: 'tp-btn', onClick: props.onClose }, '关闭'),
-              h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => props.onExecute(script) }, '执行脚本'),
+              h(
+                'button',
+                { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => props.onExecute(script) },
+                '执行脚本',
+              ),
             ),
           )
         : undefined
-      : (isCreate || initialized)
+      : isCreate || initialized
         ? h(
             'div',
             { className: 'tp-drawer-foot-split' },
@@ -598,7 +662,11 @@ export function createWebModule(kit: ClientKit) {
               'div',
               { className: 'tp-drawer-foot-group' },
               h('button', { type: 'button', className: 'tp-btn', onClick: props.onClose, disabled: busy }, '取消'),
-              h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => void save(), disabled: busy }, busy ? '保存中…' : '保存'),
+              h(
+                'button',
+                { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => void save(), disabled: busy },
+                busy ? '保存中…' : '保存',
+              ),
             ),
           )
         : undefined
@@ -610,9 +678,17 @@ export function createWebModule(kit: ClientKit) {
         subtitle: script ? script.name : '用 Playwright 脚本维护 Web 自动化步骤',
         wide: true,
         backdropDismiss: readOnlyView,
-        dirty: !readOnlyView && (isCreate
-          ? Boolean(name.trim() || description.trim() || source.trim())
-          : Boolean(script && (name !== script.name || description !== (script.description ?? '') || source !== script.source || headless !== script.headless))),
+        dirty:
+          !readOnlyView &&
+          (isCreate
+            ? Boolean(name.trim() || description.trim() || source.trim())
+            : Boolean(
+                script &&
+                (name !== script.name ||
+                  description !== (script.description ?? '') ||
+                  source !== script.source ||
+                  headless !== script.headless),
+              )),
         headerExtra: readOnlyView
           ? h('button', { type: 'button', className: 'tp-btn', onClick: props.onEdit }, '编辑')
           : null,
@@ -754,36 +830,51 @@ export function createWebModule(kit: ClientKit) {
         '后台执行（可离开此页）',
       ),
       background
-        ? h('div', { className: 'tp-hint' }, '勾选后立即返回「自动化用例」，运行在后台排队/执行；可在「测试报告」查看进度或取消。')
+        ? h(
+            'div',
+            { className: 'tp-hint' },
+            '勾选后立即返回「自动化用例」，运行在后台排队/执行；可在「测试报告」查看进度或取消。',
+          )
         : h('div', { className: 'tp-hint' }, '不勾选为同步执行：需要停留在此抽屉等待 Playwright 结果。'),
     )
 
-    const outcome = run && result
-      ? h(
-          React.Fragment,
-          null,
-          h(
-            DrawerSection,
-            { title: '执行结果' },
+    const outcome =
+      run && result
+        ? h(
+            React.Fragment,
+            null,
             h(
-              'div',
-              { className: 'tp-run-summary' },
-              h(Badge, { status: result.status }),
-              h('span', { className: 'tp-hint' }, '耗时 ', h('span', { className: 'tp-mono' }, formatMs(result.durationMs))),
-              h('span', { className: 'tp-hint' }, '浏览器 ', h('span', { className: 'tp-mono' }, result.browser || '—')),
-              h('span', { className: 'tp-hint' }, '运行记录 ', h('span', { className: 'tp-mono' }, run.id)),
+              DrawerSection,
+              { title: '执行结果' },
+              h(
+                'div',
+                { className: 'tp-run-summary' },
+                h(Badge, { status: result.status }),
+                h(
+                  'span',
+                  { className: 'tp-hint' },
+                  '耗时 ',
+                  h('span', { className: 'tp-mono' }, formatMs(result.durationMs)),
+                ),
+                h(
+                  'span',
+                  { className: 'tp-hint' },
+                  '浏览器 ',
+                  h('span', { className: 'tp-mono' }, result.browser || '—'),
+                ),
+                h('span', { className: 'tp-hint' }, '运行记录 ', h('span', { className: 'tp-mono' }, run.id)),
+              ),
+              result.error ? h('div', { className: 'tp-error' }, result.error) : null,
+              h('div', { className: 'tp-hint' }, `本次执行已写入运行记录 ${run.id}，可在「测试报告」查看。`),
             ),
-            result.error ? h('div', { className: 'tp-error' }, result.error) : null,
-            h('div', { className: 'tp-hint' }, `本次执行已写入运行记录 ${run.id}，可在「测试报告」查看。`),
-          ),
-          h(DrawerSection, { title: '执行步骤' }, h(WebStepsTable, { steps: run.steps ?? [] })),
-          h(
-            DrawerSection,
-            { title: '执行证据' },
-            h(WebEvidence, { runId: run.id, artifacts: run.artifacts ?? result.artifacts ?? [], token }),
-          ),
-        )
-      : null
+            h(DrawerSection, { title: '执行步骤' }, h(WebStepsTable, { steps: run.steps ?? [] })),
+            h(
+              DrawerSection,
+              { title: '执行证据' },
+              h(WebEvidence, { runId: run.id, artifacts: run.artifacts ?? result.artifacts ?? [], token }),
+            ),
+          )
+        : null
 
     return h(
       Drawer,
@@ -804,7 +895,9 @@ export function createWebModule(kit: ClientKit) {
               'button',
               { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => void execute(), disabled: busy },
               busy
-                ? (background ? '启动中…' : '执行中…')
+                ? background
+                  ? '启动中…'
+                  : '执行中…'
                 : props.script.status === 'draft'
                   ? '试跑（L2 确认）'
                   : background
@@ -818,9 +911,7 @@ export function createWebModule(kit: ClientKit) {
       h(
         DrawerSection,
         { title: busy ? '执行中…' : '执行参数' },
-        busy
-          ? h('div', { className: 'tp-hint' }, '正在启动 Playwright 执行脚本，默认超时 60s，请稍候…')
-          : params,
+        busy ? h('div', { className: 'tp-hint' }, '正在启动 Playwright 执行脚本，默认超时 60s，请稍候…') : params,
       ),
       outcome,
     )
@@ -831,7 +922,10 @@ export function createWebModule(kit: ClientKit) {
     const scriptsQuery = useLoad<{ items: WebScript[] }>(() => call('/tp/api/webscripts?limit=100'), [])
     const runsQuery = useLoad<{ items: RunRecord[] }>(() => call('/tp/api/runs?kind=web&limit=100'), [])
     const envsQuery = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
-    const casesQuery = useLoad<{ items: Array<{ id: string; title: string }> }>(() => call('/tp/api/cases?limit=200'), [])
+    const casesQuery = useLoad<{ items: Array<{ id: string; title: string }> }>(
+      () => call('/tp/api/cases?limit=200'),
+      [],
+    )
     const [editor, setEditor] = useState<{ scriptId: string | null; readOnly: boolean } | null>(null)
     usePageAction('web:new-script', () => setEditor({ scriptId: null, readOnly: false }))
     const [execScript, setExecScript] = useState<WebScript | null>(null)
@@ -844,7 +938,12 @@ export function createWebModule(kit: ClientKit) {
     const [exploreUrl, setExploreUrl] = useState('')
     const [exploreMaxSteps, setExploreMaxSteps] = useState(10)
     const [exploreBusy, setExploreBusy] = useState(false)
-    const [exploreResult, setExploreResult] = useState<{ runId: string; status: string; error: string | null; stepCount: number } | null>(null)
+    const [exploreResult, setExploreResult] = useState<{
+      runId: string
+      status: string
+      error: string | null
+      stepCount: number
+    } | null>(null)
     const runControlledExplore = async (): Promise<void> => {
       const target = exploreUrl.trim() || environments[0]?.baseUrl || ''
       if (!target || !/^https?:\/\//i.test(target)) {
@@ -883,7 +982,8 @@ export function createWebModule(kit: ClientKit) {
     const filteredScripts = scripts.filter((s) => {
       if (modeFilter === 'headless' && !s.headless) return false
       if (modeFilter === 'headed' && s.headless) return false
-      if (kw && !`${s.id} ${s.name} ${s.description ?? ''} ${s.sourceCaseId ?? ''}`.toLowerCase().includes(kw)) return false
+      if (kw && !`${s.id} ${s.name} ${s.description ?? ''} ${s.sourceCaseId ?? ''}`.toLowerCase().includes(kw))
+        return false
       return true
     })
     const pagedScripts = usePaged(filteredScripts)
@@ -893,7 +993,11 @@ export function createWebModule(kit: ClientKit) {
       envsQuery.reload()
     }
     const removeScript = async (script: WebScript): Promise<void> => {
-      const ok = await confirmDialog(`删除 Web 脚本「${script.name}」？历史运行记录会保留。`, { title: '删除 Web 脚本', confirmLabel: '删除脚本', danger: true })
+      const ok = await confirmDialog(`删除 Web 脚本「${script.name}」？历史运行记录会保留。`, {
+        title: '删除 Web 脚本',
+        confirmLabel: '删除脚本',
+        danger: true,
+      })
       if (!ok) return
       setActionError(null)
       try {
@@ -909,7 +1013,11 @@ export function createWebModule(kit: ClientKit) {
       webRuns.find((item) => webRunScriptId(item) === script.id) ??
       null
     /** 列表里有排队/执行中的 Web 运行就每 2s 刷新，结束后自动停止。 */
-    useAutoRefresh(webRuns.some((item) => isRunActive(item.status)), runsQuery.reload, 2000)
+    useAutoRefresh(
+      webRuns.some((item) => isRunActive(item.status)),
+      runsQuery.reload,
+      2000,
+    )
 
     const list = scriptsQuery.loading
       ? h('div', { className: 'tp-empty' }, '加载中…')
@@ -951,8 +1059,14 @@ export function createWebModule(kit: ClientKit) {
                             : null,
                           lastRun
                             ? h(Badge, { status: lastRun.status })
-                            : h('span', { className: 'tp-badge tp-badge-deprecated' }, script.createdBy === 'ai' ? 'AI 生成 · 未验证' : '未执行'),
-                          lastRun && (lastRun.status === 'failed' || lastRun.status === 'error') && script.createdBy === 'ai'
+                            : h(
+                                'span',
+                                { className: 'tp-badge tp-badge-deprecated' },
+                                script.createdBy === 'ai' ? 'AI 生成 · 未验证' : '未执行',
+                              ),
+                          lastRun &&
+                            (lastRun.status === 'failed' || lastRun.status === 'error') &&
+                            script.createdBy === 'ai'
                             ? h('span', { className: 'tp-hint tp-text-danger' }, '平台回放失败，需排查后使用')
                             : null,
                           h('span', { className: 'tp-mono' }, script.id),
@@ -961,7 +1075,11 @@ export function createWebModule(kit: ClientKit) {
                         h(
                           'div',
                           { className: 'tp-web-meta' },
-                          h('span', null, `最近执行：${lastRun ? `${lastRun.id} · ${nowText(lastRun.startedAt)}` : '未执行'}`),
+                          h(
+                            'span',
+                            null,
+                            `最近执行：${lastRun ? `${lastRun.id} · ${nowText(lastRun.startedAt)}` : '未执行'}`,
+                          ),
                           script.sourceCaseId
                             ? h(EntityRef, {
                                 id: script.sourceCaseId,
@@ -996,7 +1114,13 @@ export function createWebModule(kit: ClientKit) {
                                   },
                                 }
                               : null,
-                            { label: '删除', danger: true, onClick: () => { void removeScript(script) } },
+                            {
+                              label: '删除',
+                              danger: true,
+                              onClick: () => {
+                                void removeScript(script)
+                              },
+                            },
                           ],
                         }),
                       ),
@@ -1014,7 +1138,11 @@ export function createWebModule(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-row' },
-          h('button', { type: 'button', className: 'tp-btn', onClick: refresh, disabled: scriptsQuery.loading }, '刷新'),
+          h(
+            'button',
+            { type: 'button', className: 'tp-btn', onClick: refresh, disabled: scriptsQuery.loading },
+            '刷新',
+          ),
           h(
             'button',
             {
@@ -1079,7 +1207,8 @@ export function createWebModule(kit: ClientKit) {
                 value: String(exploreMaxSteps),
                 'aria-label': '最大探索步数',
                 disabled: exploreBusy,
-                onChange: (event: React.ChangeEvent<HTMLInputElement>) => setExploreMaxSteps(Math.min(20, Math.max(1, Number(event.target.value) || 10))),
+                onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                  setExploreMaxSteps(Math.min(20, Math.max(1, Number(event.target.value) || 10))),
               }),
               h(
                 'button',
@@ -1087,12 +1216,18 @@ export function createWebModule(kit: ClientKit) {
                   type: 'button',
                   className: 'tp-btn',
                   disabled: exploreBusy,
-                  onClick: () => { void runControlledExplore() },
+                  onClick: () => {
+                    void runControlledExplore()
+                  },
                 },
                 exploreBusy ? '巡检中…' : '开始巡检',
               ),
             ),
-            h('div', { className: 'tp-hint tp-mt-1' }, '仅遍历同源链接，自动捕获 Console 报错、未捕获异常、HTTP 4xx/5xx、白屏与横向溢出，并落盘为 Web 运行记录。'),
+            h(
+              'div',
+              { className: 'tp-hint tp-mt-1' },
+              '仅遍历同源链接，自动捕获 Console 报错、未捕获异常、HTTP 4xx/5xx、白屏与横向溢出，并落盘为 Web 运行记录。',
+            ),
             exploreResult
               ? h(
                   'div',
@@ -1107,9 +1242,19 @@ export function createWebModule(kit: ClientKit) {
                       h('span', { className: 'tp-mono' }, exploreResult.runId),
                       h('span', { className: 'tp-hint tp-m-0' }, `共 ${exploreResult.stepCount} 步`),
                     ),
-                    h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => navigateWorkbench('web', 'report') }, '去测试报告查看 →'),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'tp-btn tp-btn-sm',
+                        onClick: () => navigateWorkbench('web', 'report'),
+                      },
+                      '去测试报告查看 →',
+                    ),
                   ),
-                  exploreResult.error ? h('div', { className: 'tp-hint tp-text-danger tp-mt-1' }, exploreResult.error) : null,
+                  exploreResult.error
+                    ? h('div', { className: 'tp-hint tp-text-danger tp-mt-1' }, exploreResult.error)
+                    : null,
                 )
               : null,
           )
@@ -1128,11 +1273,21 @@ export function createWebModule(kit: ClientKit) {
             h('h3', null, '脚本列表'),
             h(InfoTip, { text: '脚本以 TypeScript 保存并支持一键回放，截图与日志自动归档至「测试报告」。' }),
           ),
-          h('span', { className: 'tp-hint' }, `共 ${filteredScripts.length}${filteredScripts.length !== scripts.length ? `/${scripts.length}` : ''} 个脚本 · ${webRuns.length} 条 Web 执行记录`),
+          h(
+            'span',
+            { className: 'tp-hint' },
+            `共 ${filteredScripts.length}${filteredScripts.length !== scripts.length ? `/${scripts.length}` : ''} 个脚本 · ${webRuns.length} 条 Web 执行记录`,
+          ),
         ),
         h(
           FilterBar,
-          { activeCount: [query, modeFilter].filter(Boolean).length, onReset: () => { setQuery(''); setModeFilter('') } },
+          {
+            activeCount: [query, modeFilter].filter(Boolean).length,
+            onReset: () => {
+              setQuery('')
+              setModeFilter('')
+            },
+          },
           h('input', {
             className: 'tp-input tp-filter-search',
 
@@ -1143,7 +1298,13 @@ export function createWebModule(kit: ClientKit) {
           }),
           h(
             Select,
-            { className: 'tp-select', value: modeFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModeFilter(event.target.value as '' | 'headless' | 'headed'), 'aria-label': '按执行模式筛选' },
+            {
+              className: 'tp-select',
+              value: modeFilter,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                setModeFilter(event.target.value as '' | 'headless' | 'headed'),
+              'aria-label': '按执行模式筛选',
+            },
             h('option', { value: '' }, '全部模式'),
             h('option', { value: 'headless' }, 'Headless'),
             h('option', { value: 'headed' }, '有头模式'),
@@ -1179,7 +1340,6 @@ export function createWebModule(kit: ClientKit) {
         : null,
     )
   }
-
 
   const { WebReportPage, WebOverviewPage } = createWebReportsSection(kit, {
     useArtifactToken,

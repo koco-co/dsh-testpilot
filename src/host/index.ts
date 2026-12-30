@@ -123,7 +123,9 @@ export function apply(ctx: {
   setActiveUiNonce(uiNonce)
   const hostLock = acquireHostLock(`host-${process.pid}`)
   if (hostLock.conflict) {
-    console.warn(`[dsh-testpilot] 检测到另一宿主进程正在运行（PID=${hostLock.conflict.pid}，启动于 ${hostLock.conflict.startedAt || '未知'}），建议仅保留单个宿主实例。`)
+    console.warn(
+      `[dsh-testpilot] 检测到另一宿主进程正在运行（PID=${hostLock.conflict.pid}，启动于 ${hostLock.conflict.startedAt || '未知'}），建议仅保留单个宿主实例。`,
+    )
   }
 
   let domain: Domain | null = null
@@ -155,7 +157,9 @@ export function apply(ctx: {
     try {
       publishCliRuntime({ version: PLUGIN_VERSION, baseUrl, token, cliPath: cliEntryPath })
       publishedCliOrigin = baseUrl
-    } catch { /* 缓存目录不可写时不阻塞宿主启动 */ }
+    } catch {
+      /* 缓存目录不可写时不阻塞宿主启动 */
+    }
   }
   syncCliRuntime()
 
@@ -166,7 +170,10 @@ export function apply(ctx: {
   const androidServices = createAndroidServices(getDomain)
   const writeAudit = createAuditWriter(getDomain)
   const createDbAssertRunner = createDbAssertRunnerFactory({ getDomain, credentials: ctx.credentials })
-  const { runConsistencyAudit, getLastReport: getLastConsistencyReport } = createConsistencyAuditor({ tableOf, activeRuns })
+  const { runConsistencyAudit, getLastReport: getLastConsistencyReport } = createConsistencyAuditor({
+    tableOf,
+    activeRuns,
+  })
   const perfService = createPerfService({
     getDomain,
     tableOf,
@@ -228,12 +235,15 @@ export function apply(ctx: {
           }
         })()
       }
-      consistencyTimer = setInterval(() => {
-        void runConsistencyAudit('scheduled').catch((err) => {
-          const msg = toErrorMessage(err)
-          console.warn('[dsh-testpilot] 定时一致性审计失败:', redactText(msg) ?? msg)
-        })
-      }, 6 * 60 * 60 * 1000)
+      consistencyTimer = setInterval(
+        () => {
+          void runConsistencyAudit('scheduled').catch((err) => {
+            const msg = toErrorMessage(err)
+            console.warn('[dsh-testpilot] 定时一致性审计失败:', redactText(msg) ?? msg)
+          })
+        },
+        6 * 60 * 60 * 1000,
+      )
       consistencyTimer.unref?.()
     } catch (error) {
       openError = error instanceof Error ? error : new Error(String(error))
@@ -272,7 +282,8 @@ export function apply(ctx: {
         resolveActiveProjectId: (r, u) => resolveActiveProjectId(r, u, legacyDefaultWorkspaceId),
         resolveArtifactPaths: artifactService.resolveArtifactPaths,
       })
-    ) return
+    )
+      return
 
     if (!isLoopback(req)) throw new HttpError(403, '仅允许本机访问')
     const isRunSse = method === 'GET' && /^\/tp\/api\/runs\/RUN-\d{3,}\/events$/.test(path)
@@ -304,7 +315,12 @@ export function apply(ctx: {
     }
 
     const rc = buildRouteContext({
-      req, res, url, path, method, token,
+      req,
+      res,
+      url,
+      path,
+      method,
+      token,
       activeProjectId: resolvedWorkspace.projectId,
       requestBatchId: String(req.headers['x-tp-batch-id'] ?? '').trim(),
       requestSkill: String(req.headers['x-tp-skill'] ?? '').trim(),
@@ -312,9 +328,17 @@ export function apply(ctx: {
       ctx: ctx as RouteContext['ctx'],
       activeRuns,
       maxActiveRuns: MAX_ACTIVE_RUNS,
-      envSecrets, aiService, scenarioRunner, createDbAssertRunner, writeAudit,
+      envSecrets,
+      aiService,
+      scenarioRunner,
+      createDbAssertRunner,
+      writeAudit,
       perfHelpers: { applyEnvironmentVariables, collectUnresolvedPlaceholders, validatePerfHeaders, validatePerfBody },
-      perfService, schedulers, sourceService, artifactService, androidServices,
+      perfService,
+      schedulers,
+      sourceService,
+      artifactService,
+      androidServices,
     })
 
     for (const handler of ROUTE_HANDLERS) {
@@ -324,18 +348,28 @@ export function apply(ctx: {
   }
 
   const matchesHostToken = (candidate: string | undefined): boolean =>
-    typeof candidate === 'string' && candidate.length === token.length && timingSafeEqual(Buffer.from(candidate), Buffer.from(token))
+    typeof candidate === 'string' &&
+    candidate.length === token.length &&
+    timingSafeEqual(Buffer.from(candidate), Buffer.from(token))
 
   const dispose = ctx.webServer.register({
     kind: 'prefix',
     path: '/tp/api',
-    auth: (request: { headers: Headers | Readonly<Record<string, string | readonly string[] | undefined>>; url: URL }): 'anonymous' | 'required' => {
+    auth: (request: {
+      headers: Headers | Readonly<Record<string, string | readonly string[] | undefined>>
+      url: URL
+    }): 'anonymous' | 'required' => {
       const pathname = request.url.pathname.replace(/\/+$/, '') || '/'
       if (pathname === '/tp/api/bootstrap') return 'required'
       if (pathname === '/tp/api/mock' || pathname.startsWith('/tp/api/mock/')) return 'anonymous'
-      const rawHeader = request.headers instanceof Headers ? request.headers.get('x-tp-token') : request.headers['x-tp-token']
+      const rawHeader =
+        request.headers instanceof Headers ? request.headers.get('x-tp-token') : request.headers['x-tp-token']
       if (matchesHostToken(Array.isArray(rawHeader) ? rawHeader[0] : rawHeader)) return 'anonymous'
-      if (pathname.startsWith('/tp/api/artifacts/') && matchesHostToken(request.url.searchParams.get('token') ?? undefined)) return 'anonymous'
+      if (
+        pathname.startsWith('/tp/api/artifacts/') &&
+        matchesHostToken(request.url.searchParams.get('token') ?? undefined)
+      )
+        return 'anonymous'
       return 'required'
     },
     handler: async (req: IncomingMessage, res: ServerResponse) => {
@@ -345,9 +379,10 @@ export function apply(ctx: {
         await handle(req, res)
       } catch (error) {
         const status = error instanceof HttpError ? error.status : 500
-        const described = error instanceof HttpError
-          ? { message: error.message, detail: error.detail ?? null }
-          : describeHostError(error, { fallback: '服务内部异常，请稍后重试' })
+        const described =
+          error instanceof HttpError
+            ? { message: error.message, detail: error.detail ?? null }
+            : describeHostError(error, { fallback: '服务内部异常，请稍后重试' })
         send(res, status, {
           ok: false,
           error: described.message,
@@ -369,7 +404,12 @@ export function apply(ctx: {
 
 export { isResolvedIpAllowed } from '../shared/target-url.js'
 export { parseAndroidUiHierarchyXml } from './android/ui-tree.js'
-export { checkTargetUrlStrict, migrateLegacyScopedSettingKeys, readWorkspaceDirectory, setActiveUiNonce } from './core/http.js'
+export {
+  checkTargetUrlStrict,
+  migrateLegacyScopedSettingKeys,
+  readWorkspaceDirectory,
+  setActiveUiNonce,
+} from './core/http.js'
 export { createRouter, defineRoute } from './core/router.js'
 export { ensureCliShims } from './core/cli-runtime.js'
 export { migrateLegacyDefaultWorkspaceMap, wrapValidatedDomain } from './core/storage.js'

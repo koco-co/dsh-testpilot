@@ -135,13 +135,19 @@ export function createInterfacesWorkbenchParts(kit: ClientKit) {
             'div',
             { className: 'tp-kv-editor-rows' },
             rows.length === 0
-              ? h('div', { className: 'tp-hint', style: { padding: '4px 2px' } }, '暂无条目，点击右上角「添加项」或切换到 JSON 模式直接输入。')
+              ? h(
+                  'div',
+                  { className: 'tp-hint', style: { padding: '4px 2px' } },
+                  '暂无条目，点击右上角「添加项」或切换到 JSON 模式直接输入。',
+                )
               : rows.map((row, idx) =>
                   h(
                     'div',
                     { key: idx, className: 'tp-kv-editor-row' },
                     h('input', {
-                      ref: (node: HTMLInputElement | null) => { keyInputRefs.current[idx] = node },
+                      ref: (node: HTMLInputElement | null) => {
+                        keyInputRefs.current[idx] = node
+                      },
                       className: 'tp-input tp-mono',
                       value: row.key,
                       placeholder: props.keyPlaceholder ?? 'Key',
@@ -282,12 +288,22 @@ export function createInterfacesWorkbenchParts(kit: ClientKit) {
         }),
         h(
           'button',
-          { type: 'button', className: 'tp-btn tp-btn-sm', disabled: props.mockSaving, onClick: () => props.onSave(false) },
+          {
+            type: 'button',
+            className: 'tp-btn tp-btn-sm',
+            disabled: props.mockSaving,
+            onClick: () => props.onSave(false),
+          },
           props.mockSaving ? '保存中…' : '保存 Mock 规则',
         ),
         h(
           'button',
-          { type: 'button', className: 'tp-btn tp-btn-sm', disabled: props.mockSaving, onClick: () => props.onSave(true) },
+          {
+            type: 'button',
+            className: 'tp-btn tp-btn-sm',
+            disabled: props.mockSaving,
+            onClick: () => props.onSave(true),
+          },
           '恢复自动生成',
         ),
       ),
@@ -346,7 +362,11 @@ export function createInterfacesWorkbenchParts(kit: ClientKit) {
     onTextChange: (next: string) => void
     onErrorChange: (next: string | null) => void
     onClose: () => void
-    onApply: (parsed: { headers: Record<string, string>; body?: string; queryParams: Array<{ name: string; value: string }> }) => void
+    onApply: (parsed: {
+      headers: Record<string, string>
+      body?: string
+      queryParams: Array<{ name: string; value: string }>
+    }) => void
   }): JSX.Element {
     return h(
       Modal,
@@ -387,7 +407,8 @@ export function createInterfacesWorkbenchParts(kit: ClientKit) {
           className: 'tp-input tp-textarea tp-mono',
           rows: 6,
           value: props.curlText,
-          placeholder: "curl -X POST 'https://api.example.com/v1/login' -H 'Content-Type: application/json' -d '{\"username\":\"demo\"}'",
+          placeholder:
+            "curl -X POST 'https://api.example.com/v1/login' -H 'Content-Type: application/json' -d '{\"username\":\"demo\"}'",
           onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => {
             props.onTextChange(e.target.value)
             if (props.curlError) props.onErrorChange(null)

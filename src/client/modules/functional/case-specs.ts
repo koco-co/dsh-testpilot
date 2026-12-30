@@ -8,7 +8,18 @@ import { BUILTIN_CASE_SPEC_MARKDOWN } from '../../../shared/case-spec-fields.js'
 import { formatBytes, toErrorMessage } from '../../../shared/utils.js'
 import { createCaseSpecsOverlays } from './case-specs-drawers.js'
 
-const CASE_SPEC_FIELD_KEYS = ['title', 'precondition', 'steps', 'expected', 'priority', 'tags', 'module', 'dataSetup', 'cleanup', 'forbidden'] as const
+const CASE_SPEC_FIELD_KEYS = [
+  'title',
+  'precondition',
+  'steps',
+  'expected',
+  'priority',
+  'tags',
+  'module',
+  'dataSetup',
+  'cleanup',
+  'forbidden',
+] as const
 export type FieldKey = (typeof CASE_SPEC_FIELD_KEYS)[number]
 
 const FIELD_LABELS: Record<FieldKey, string> = {
@@ -152,10 +163,22 @@ export function createCaseSpecsSection(kit: ClientKit) {
 
   function CaseSpecsPage(): JSX.Element {
     const specs = useLoad<{ items: CaseSpecItem[] }>(() => call('/tp/api/case-specs'), [])
-    const suggestionsLoad = useLoad<{ items: CaseSpecSuggestionItem[] }>(() => call('/tp/api/case-spec-suggestions'), [])
-    const modulesLoad = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/function-modules'), [])
-    const testPointsLoad = useLoad<{ items: Array<{ id: string; title: string }> }>(() => call('/tp/api/testpoints?limit=500'), [])
-    const casesLoad = useLoad<{ items: Array<{ id: string; title: string }> }>(() => call('/tp/api/cases?limit=1000'), [])
+    const suggestionsLoad = useLoad<{ items: CaseSpecSuggestionItem[] }>(
+      () => call('/tp/api/case-spec-suggestions'),
+      [],
+    )
+    const modulesLoad = useLoad<{ items: Array<{ id: string; name: string }> }>(
+      () => call('/tp/api/function-modules'),
+      [],
+    )
+    const testPointsLoad = useLoad<{ items: Array<{ id: string; title: string }> }>(
+      () => call('/tp/api/testpoints?limit=500'),
+      [],
+    )
+    const casesLoad = useLoad<{ items: Array<{ id: string; title: string }> }>(
+      () => call('/tp/api/cases?limit=1000'),
+      [],
+    )
 
     const [activeTab, setActiveTab] = useState<'current' | 'history' | 'suggestions'>('current')
     const [files, setFiles] = useState<DraftFile[]>([])
@@ -212,7 +235,9 @@ export function createCaseSpecsSection(kit: ClientKit) {
             setError(null)
           } else {
             setFormatHint(null)
-            setError(`不支持的样例格式：${file.name}（支持 Markdown / CSV / TXT / YAML；XMind/Excel 请先导出为 Markdown 或 CSV）`)
+            setError(
+              `不支持的样例格式：${file.name}（支持 Markdown / CSV / TXT / YAML；XMind/Excel 请先导出为 Markdown 或 CSV）`,
+            )
           }
           continue
         }
@@ -227,9 +252,22 @@ export function createCaseSpecsSection(kit: ClientKit) {
             method: 'POST',
             body: JSON.stringify({ fileName: file.name, content }),
           })
-          next.push({ name: file.name, size: file.size, content, path: String(uploaded.filePath ?? ''), status: 'ready' })
+          next.push({
+            name: file.name,
+            size: file.size,
+            content,
+            path: String(uploaded.filePath ?? ''),
+            status: 'ready',
+          })
         } catch (err) {
-          next.push({ name: file.name, size: file.size, content: '', path: '', status: 'error', error: toErrorMessage(err) })
+          next.push({
+            name: file.name,
+            size: file.size,
+            content: '',
+            path: '',
+            status: 'error',
+            error: toErrorMessage(err),
+          })
         }
       }
       setFiles(next)
@@ -410,7 +448,11 @@ export function createCaseSpecsSection(kit: ClientKit) {
         }
         setDraft(null)
         setFiles([])
-        setNotice(andConfirm ? `已保存并确认团队用例规范：${targetId}${versionText ? `（v${versionText}）` : ''}` : `已保存用例规范草稿：${targetId}`)
+        setNotice(
+          andConfirm
+            ? `已保存并确认团队用例规范：${targetId}${versionText ? `（v${versionText}）` : ''}`
+            : `已保存用例规范草稿：${targetId}`,
+        )
         specs.reload()
       } catch (err) {
         setError(toErrorMessage(err))
@@ -436,9 +478,12 @@ export function createCaseSpecsSection(kit: ClientKit) {
     }
 
     const openAiSession = (): void => {
-      const fileList = files.length > 0 ? files.map((file) => file.path || file.name).join('\n') : '（可在页面先上传样例文件）'
+      const fileList =
+        files.length > 0 ? files.map((file) => file.path || file.name).join('\n') : '（可在页面先上传样例文件）'
       const assets = [
-        current ? `- 当前团队规范：${current.id}（v${current.version}，置信度 ${current.confidence ?? '未提供'}）` : '- 当前团队规范：未配置，使用插件内置规范',
+        current
+          ? `- 当前团队规范：${current.id}（v${current.version}，置信度 ${current.confidence ?? '未提供'}）`
+          : '- 当前团队规范：未配置，使用插件内置规范',
         pendingDraft ? `- 待确认草稿：${pendingDraft.id}（v${pendingDraft.version}）` : '',
       ]
         .filter(Boolean)
@@ -446,7 +491,8 @@ export function createCaseSpecsSection(kit: ClientKit) {
       void startTestModeAiTask({
         title: '请依据团队样例用例提炼/校对用例规范草案：',
         skill: 'case-spec',
-        instruction: '请依据 `case-spec` 技能的字段契约，读取上面列出的样例文件，输出团队用例规范的 JSON 草案（title、notes、confidence、fields、evidence），用一个 JSON 代码块返回，便于复制回页面「导入 AI 回复」；不要直接写入正式资产。',
+        instruction:
+          '请依据 `case-spec` 技能的字段契约，读取上面列出的样例文件，输出团队用例规范的 JSON 草案（title、notes、confidence、fields、evidence），用一个 JSON 代码块返回，便于复制回页面「导入 AI 回复」；不要直接写入正式资产。',
         context: `- 样例文件（工作区临时目录）：\n${fileList}\n${assets}`,
       }).catch((err: unknown) => setError(toErrorMessage(err)))
     }
@@ -463,7 +509,9 @@ export function createCaseSpecsSection(kit: ClientKit) {
         const failed = Array.isArray(result.failed) ? result.failed.length : 0
         setPickedSugs([])
         if (inspectSuggestion && ids.includes(inspectSuggestion.id)) setInspectSuggestion(null)
-        setNotice(`${action === 'accept' ? '已接受' : '已忽略'} ${applied} 条建议${skipped ? `，跳过 ${skipped} 条` : ''}${failed ? `，失败 ${failed} 条` : ''}`)
+        setNotice(
+          `${action === 'accept' ? '已接受' : '已忽略'} ${applied} 条建议${skipped ? `，跳过 ${skipped} 条` : ''}${failed ? `，失败 ${failed} 条` : ''}`,
+        )
         suggestionsLoad.reload()
       } catch (err) {
         setError(toErrorMessage(err))
@@ -548,7 +596,10 @@ export function createCaseSpecsSection(kit: ClientKit) {
         ? CASE_SPEC_FIELD_KEYS.map((key) => {
             const left = baseItem.fields[key] ?? {}
             const right = targetItem.fields[key] ?? {}
-            const same = Boolean(left.required) === Boolean(right.required) && (left.rule ?? '') === (right.rule ?? '') && (left.sample ?? '') === (right.sample ?? '')
+            const same =
+              Boolean(left.required) === Boolean(right.required) &&
+              (left.rule ?? '') === (right.rule ?? '') &&
+              (left.sample ?? '') === (right.sample ?? '')
             return {
               key,
               label: fieldLabel(key),
@@ -626,7 +677,10 @@ export function createCaseSpecsSection(kit: ClientKit) {
           items: [
             { value: 'current', label: '当前规范' },
             { value: 'history', label: `版本历史与对比（${items.length}）` },
-            { value: 'suggestions', label: `差异建议${pendingSuggestions.length > 0 ? `（${pendingSuggestions.length} 待处理）` : `（${suggestions.length}）`}` },
+            {
+              value: 'suggestions',
+              label: `差异建议${pendingSuggestions.length > 0 ? `（${pendingSuggestions.length} 待处理）` : `（${suggestions.length}）`}`,
+            },
           ],
           onChange: (v: string) => setActiveTab(v as 'current' | 'history' | 'suggestions'),
         }),
@@ -638,10 +692,21 @@ export function createCaseSpecsSection(kit: ClientKit) {
             items: [
               { key: 'upload', label: '上传样例用例（MD/CSV/TXT/YAML）', onClick: () => inputRef.current?.click() },
               { key: 'ai', label: '在测试模式中提炼规范', onClick: openAiSession },
-              { key: 'import', label: '导入 AI 回复 JSON', onClick: () => { setImportOpen(true); setImportError(null) } },
+              {
+                key: 'import',
+                label: '导入 AI 回复 JSON',
+                onClick: () => {
+                  setImportOpen(true)
+                  setImportError(null)
+                },
+              },
             ],
           }),
-          h(Button, { variant: 'primary', onClick: () => openManualDraft(current, false) }, current ? '基于当前新建版本' : '新建规范'),
+          h(
+            Button,
+            { variant: 'primary', onClick: () => openManualDraft(current, false) },
+            current ? '基于当前新建版本' : '新建规范',
+          ),
         ),
       ),
 
@@ -660,7 +725,11 @@ export function createCaseSpecsSection(kit: ClientKit) {
                     h(
                       'div',
                       { className: 'tp-toolbar' },
-                      h(Button, { size: 'sm', variant: 'primary', disabled: parsing, onClick: () => void parseSamplesDirect() }, parsing ? '解析中…' : '一键 AI 解析'),
+                      h(
+                        Button,
+                        { size: 'sm', variant: 'primary', disabled: parsing, onClick: () => void parseSamplesDirect() },
+                        parsing ? '解析中…' : '一键 AI 解析',
+                      ),
                       h(Button, { size: 'sm', onClick: openAiSession }, '在测试模式中继续完善'),
                       h(Button, { size: 'sm', onClick: () => setFiles([]) }, '清空'),
                     ),
@@ -672,7 +741,13 @@ export function createCaseSpecsSection(kit: ClientKit) {
                       h(
                         'div',
                         { key: file.name, className: 'tp-row tp-flex-between' },
-                        h('span', null, file.name, ' ', h('span', { className: 'tp-hint' }, `(${fileSizeText(file.size)})`)),
+                        h(
+                          'span',
+                          null,
+                          file.name,
+                          ' ',
+                          h('span', { className: 'tp-hint' }, `(${fileSizeText(file.size)})`),
+                        ),
                         h(Button, { size: 'sm', onClick: () => removeFile(file.name) }, '移除'),
                       ),
                     ),
@@ -686,14 +761,22 @@ export function createCaseSpecsSection(kit: ClientKit) {
                   h(
                     'div',
                     null,
-                    h('strong', null, `待确认草稿：${pendingDraft.title}（${pendingDraft.id} · v${pendingDraft.version}）`),
+                    h(
+                      'strong',
+                      null,
+                      `待确认草稿：${pendingDraft.title}（${pendingDraft.id} · v${pendingDraft.version}）`,
+                    ),
                     h('div', { className: 'tp-hint' }, `更新于 ${formatDate(pendingDraft.updatedAt)}`),
                   ),
                   h(
                     'div',
                     { className: 'tp-row tp-gap-1' },
                     h(Button, { size: 'sm', onClick: () => openManualDraft(pendingDraft, true) }, '编辑草稿'),
-                    h(Button, { size: 'sm', variant: 'primary', onClick: () => void confirmSpecItem(pendingDraft) }, '确认生效'),
+                    h(
+                      Button,
+                      { size: 'sm', variant: 'primary', onClick: () => void confirmSpecItem(pendingDraft) },
+                      '确认生效',
+                    ),
                   ),
                 )
               : null,
@@ -713,7 +796,11 @@ export function createCaseSpecsSection(kit: ClientKit) {
                         { className: 'tp-row tp-gap-1 tp-mt-1 tp-flex-wrap tp-items-center' },
                         h('span', { className: 'tp-code' }, current.id),
                         h(Badge, { status: 'confirmed' }),
-                        h('span', { className: 'tp-hint' }, `置信度 ${confidenceText(current.confidence)} · 更新于 ${formatDate(current.updatedAt)}`),
+                        h(
+                          'span',
+                          { className: 'tp-hint' },
+                          `置信度 ${confidenceText(current.confidence)} · 更新于 ${formatDate(current.updatedAt)}`,
+                        ),
                       ),
                     ),
                     h(
@@ -725,8 +812,17 @@ export function createCaseSpecsSection(kit: ClientKit) {
                   ),
                   h(
                     'div',
-                    { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 10, padding: '14px 18px 16px' } },
-                    CASE_SPEC_FIELD_KEYS.filter((key) => (current.fields[key]?.rule ?? '') !== '' || current.fields[key]?.required).map((key) =>
+                    {
+                      style: {
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+                        gap: 10,
+                        padding: '14px 18px 16px',
+                      },
+                    },
+                    CASE_SPEC_FIELD_KEYS.filter(
+                      (key) => (current.fields[key]?.rule ?? '') !== '' || current.fields[key]?.required,
+                    ).map((key) =>
                       h(
                         'div',
                         { key, className: 'tp-drawer-section tp-p-3' },
@@ -734,10 +830,18 @@ export function createCaseSpecsSection(kit: ClientKit) {
                           'div',
                           { className: 'tp-row tp-flex-between' },
                           h('strong', { className: 'tp-text-base' }, fieldLabel(key)),
-                          current.fields[key]?.required ? h('span', { className: 'tp-pill tp-pill-amber' }, '必填') : null,
+                          current.fields[key]?.required
+                            ? h('span', { className: 'tp-pill tp-pill-amber' }, '必填')
+                            : null,
                         ),
-                        h('div', { className: 'tp-text-base', style: { lineHeight: 1.5 } }, current.fields[key]?.rule || '—'),
-                        current.fields[key]?.sample ? h('div', { className: 'tp-hint tp-text-sm' }, `样例：${current.fields[key]?.sample}`) : null,
+                        h(
+                          'div',
+                          { className: 'tp-text-base', style: { lineHeight: 1.5 } },
+                          current.fields[key]?.rule || '—',
+                        ),
+                        current.fields[key]?.sample
+                          ? h('div', { className: 'tp-hint tp-text-sm' }, `样例：${current.fields[key]?.sample}`)
+                          : null,
                       ),
                     ),
                   ),
@@ -755,9 +859,13 @@ export function createCaseSpecsSection(kit: ClientKit) {
                     ),
                   })
                 : null,
-          !pendingDraft && files.length === 0 && !current
-            ? h('div', { className: 'tp-panel', style: { padding: '16px 20px' } }, renderMarkdown(h, BUILTIN_CASE_SPEC_MARKDOWN))
-            : null,
+            !pendingDraft && files.length === 0 && !current
+              ? h(
+                  'div',
+                  { className: 'tp-panel', style: { padding: '16px 20px' } },
+                  renderMarkdown(h, BUILTIN_CASE_SPEC_MARKDOWN),
+                )
+              : null,
           )
         : null,
 
@@ -772,7 +880,9 @@ export function createCaseSpecsSection(kit: ClientKit) {
                 'div',
                 { className: 'tp-panel-head' },
                 h('h3', null, `规范版本历史（${items.length}）`),
-                confirmedItems.length > 0 ? h(Button, { size: 'sm', onClick: () => setRegenOpen(true) }, '批量重新生成差异建议…') : null,
+                confirmedItems.length > 0
+                  ? h(Button, { size: 'sm', onClick: () => setRegenOpen(true) }, '批量重新生成差异建议…')
+                  : null,
               ),
               items.length === 0
                 ? h(Empty, { text: '暂无规范版本记录' })
@@ -788,7 +898,14 @@ export function createCaseSpecsSection(kit: ClientKit) {
                         { label: '标题', width: '26%', align: 'left', narrow: 'primary' },
                         { label: '来源', width: '8%', align: 'center', compact: true, narrow: 'hidden' },
                         { label: '置信度', width: '10%', align: 'right', compact: true, narrow: 'secondary' },
-                        { label: '更新时间', width: '13%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                        {
+                          label: '更新时间',
+                          width: '13%',
+                          align: 'right',
+                          optional: true,
+                          compact: true,
+                          narrow: 'hidden',
+                        },
                         { label: '操作', width: '15%', align: 'center' },
                       ],
                     },
@@ -802,8 +919,22 @@ export function createCaseSpecsSection(kit: ClientKit) {
                           h('td', { className: 'tp-mono' }, item.id),
                           h('td', { className: 'tp-mono' }, `v${item.version}`),
                           h('td', null, h(Badge, { status: item.status })),
-                          h('td', null, h('button', { type: 'button', className: 'tp-row-title-btn', onClick: () => setHistory(item) }, h('span', { className: 'tp-row-title-text' }, item.title))),
-                          h('td', null, item.source === 'ai' ? h('span', { className: 'tp-pill tp-pill-amber' }, 'AI') : h('span', { className: 'tp-pill tp-pill-gray' }, '人工')),
+                          h(
+                            'td',
+                            null,
+                            h(
+                              'button',
+                              { type: 'button', className: 'tp-row-title-btn', onClick: () => setHistory(item) },
+                              h('span', { className: 'tp-row-title-text' }, item.title),
+                            ),
+                          ),
+                          h(
+                            'td',
+                            null,
+                            item.source === 'ai'
+                              ? h('span', { className: 'tp-pill tp-pill-amber' }, 'AI')
+                              : h('span', { className: 'tp-pill tp-pill-gray' }, '人工'),
+                          ),
                           h('td', null, confidenceText(item.confidence)),
                           h('td', { className: 'tp-hint' }, formatDate(item.updatedAt)),
                           h(
@@ -812,8 +943,12 @@ export function createCaseSpecsSection(kit: ClientKit) {
                             h(RowActions, {
                               direct: [{ label: '查看', onClick: () => setHistory(item) }],
                               overflow: [
-                                item.status === 'draft' ? { label: '编辑草稿', onClick: () => openManualDraft(item, true) } : null,
-                                item.status === 'draft' ? { label: '确认生效', onClick: () => void confirmSpecItem(item) } : null,
+                                item.status === 'draft'
+                                  ? { label: '编辑草稿', onClick: () => openManualDraft(item, true) }
+                                  : null,
+                                item.status === 'draft'
+                                  ? { label: '确认生效', onClick: () => void confirmSpecItem(item) }
+                                  : null,
                                 { label: '基于此版新建草稿', onClick: () => openManualDraft(item, false) },
                               ],
                             }),
@@ -840,9 +975,19 @@ export function createCaseSpecsSection(kit: ClientKit) {
                         { label: '基准版本' },
                         h(
                           Select,
-                          { className: 'tp-select', value: diffBase, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setDiffBase(e.target.value) },
+                          {
+                            className: 'tp-select',
+                            value: diffBase,
+                            onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setDiffBase(e.target.value),
+                          },
                           h('option', { value: '' }, '请选择基准版本'),
-                          ...items.map((item) => h('option', { key: item.id, value: item.id }, `${item.id}（v${item.version} · ${item.status === 'confirmed' ? '已确认' : '草稿'}）`)),
+                          ...items.map((item) =>
+                            h(
+                              'option',
+                              { key: item.id, value: item.id },
+                              `${item.id}（v${item.version} · ${item.status === 'confirmed' ? '已确认' : '草稿'}）`,
+                            ),
+                          ),
                         ),
                       ),
                       h(
@@ -850,9 +995,19 @@ export function createCaseSpecsSection(kit: ClientKit) {
                         { label: '目标版本' },
                         h(
                           Select,
-                          { className: 'tp-select', value: diffTarget, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setDiffTarget(e.target.value) },
+                          {
+                            className: 'tp-select',
+                            value: diffTarget,
+                            onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setDiffTarget(e.target.value),
+                          },
                           h('option', { value: '' }, '请选择目标版本'),
-                          ...items.map((item) => h('option', { key: item.id, value: item.id }, `${item.id}（v${item.version} · ${item.status === 'confirmed' ? '已确认' : '草稿'}）`)),
+                          ...items.map((item) =>
+                            h(
+                              'option',
+                              { key: item.id, value: item.id },
+                              `${item.id}（v${item.version} · ${item.status === 'confirmed' ? '已确认' : '草稿'}）`,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -860,7 +1015,11 @@ export function createCaseSpecsSection(kit: ClientKit) {
                       ? h(
                           'div',
                           { className: 'tp-stack tp-gap-2' },
-                          h('div', { className: 'tp-hint' }, `共 ${diffRows.length} 项字段差异（${diffBase} → ${diffTarget}）`),
+                          h(
+                            'div',
+                            { className: 'tp-hint' },
+                            `共 ${diffRows.length} 项字段差异（${diffBase} → ${diffTarget}）`,
+                          ),
                           diffRows.map((row) =>
                             h(
                               'div',
@@ -868,7 +1027,13 @@ export function createCaseSpecsSection(kit: ClientKit) {
                               h('strong', null, `${row.label}（${row.key}）`),
                               h('div', { className: 'tp-hint' }, `基准：${row.before}`),
                               h('div', null, `目标：${row.after}`),
-                              row.sample[0] !== row.sample[1] ? h('div', { className: 'tp-hint' }, `样例：${row.sample[0] || '（空）'} → ${row.sample[1] || '（空）'}`) : null,
+                              row.sample[0] !== row.sample[1]
+                                ? h(
+                                    'div',
+                                    { className: 'tp-hint' },
+                                    `样例：${row.sample[0] || '（空）'} → ${row.sample[1] || '（空）'}`,
+                                  )
+                                : null,
                             ),
                           ),
                         )
@@ -889,16 +1054,25 @@ export function createCaseSpecsSection(kit: ClientKit) {
               'div',
               { className: 'tp-panel-head' },
               h('h3', null, `规范差异建议（${suggestions.length}）`),
-              confirmedItems.length > 0 ? h(Button, { size: 'sm', variant: 'primary', onClick: () => setRegenOpen(true) }, '生成差异建议…') : null,
+              confirmedItems.length > 0
+                ? h(Button, { size: 'sm', variant: 'primary', onClick: () => setRegenOpen(true) }, '生成差异建议…')
+                : null,
             ),
             h(
               BatchBar,
               { selectedCount: pickedSugs.length, onClear: () => setPickedSugs([]) },
-              h(Button, { size: 'sm', variant: 'primary', onClick: () => void applySuggestions(pickedSugs, 'accept') }, '批量接受'),
+              h(
+                Button,
+                { size: 'sm', variant: 'primary', onClick: () => void applySuggestions(pickedSugs, 'accept') },
+                '批量接受',
+              ),
               h(Button, { size: 'sm', onClick: () => void applySuggestions(pickedSugs, 'ignore') }, '批量忽略'),
             ),
             suggestions.length === 0
-              ? h(Empty, { text: '暂无规范差异建议', hint: '规范升级后，可点击「生成差异建议…」检查草稿用例的字段缺口。' })
+              ? h(Empty, {
+                  text: '暂无规范差异建议',
+                  hint: '规范升级后，可点击「生成差异建议…」检查草稿用例的字段缺口。',
+                })
               : h(
                   TableFrame,
                   {
@@ -915,7 +1089,8 @@ export function createCaseSpecsSection(kit: ClientKit) {
                           checked: allPendingSugSelected,
                           disabled: pendingSugIds.length === 0,
                           'aria-label': '全选待处理建议',
-                          onChange: (e: React.ChangeEvent<HTMLInputElement>) => setPickedSugs(e.target.checked ? pendingSugIds : []),
+                          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                            setPickedSugs(e.target.checked ? pendingSugIds : []),
                         }),
                       },
                       { label: '建议编号', width: '13%', align: 'left', compact: true, narrow: 'secondary' },
@@ -942,7 +1117,11 @@ export function createCaseSpecsSection(kit: ClientKit) {
                                 checked: pickedSugs.includes(item.id),
                                 'aria-label': `选择建议 ${item.id}`,
                                 onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                                  setPickedSugs((prev) => (e.target.checked ? Array.from(new Set([...prev, item.id])) : prev.filter((x) => x !== item.id))),
+                                  setPickedSugs((prev) =>
+                                    e.target.checked
+                                      ? Array.from(new Set([...prev, item.id]))
+                                      : prev.filter((x) => x !== item.id),
+                                  ),
                               })
                             : null,
                         ),
@@ -952,15 +1131,38 @@ export function createCaseSpecsSection(kit: ClientKit) {
                         h(
                           'td',
                           null,
-                          h('button', { type: 'button', className: 'tp-entity-ref tp-entity-ref-link tp-mono', onClick: () => setInspectSuggestion(item) }, `${item.changes.length} 项`),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tp-entity-ref tp-entity-ref-link tp-mono',
+                              onClick: () => setInspectSuggestion(item),
+                            },
+                            `${item.changes.length} 项`,
+                          ),
                         ),
                         h(
                           'td',
                           null,
                           h(
                             'span',
-                            { className: item.status === 'pending' ? 'tp-pill tp-pill-amber' : item.status === 'accepted' ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-gray' },
-                            item.status === 'pending' ? '待处理' : item.status === 'accepted' ? '已接受' : item.status === 'ignored' ? '已忽略' : item.status === 'failed' ? '失败' : '已跳过',
+                            {
+                              className:
+                                item.status === 'pending'
+                                  ? 'tp-pill tp-pill-amber'
+                                  : item.status === 'accepted'
+                                    ? 'tp-pill tp-pill-green'
+                                    : 'tp-pill tp-pill-gray',
+                            },
+                            item.status === 'pending'
+                              ? '待处理'
+                              : item.status === 'accepted'
+                                ? '已接受'
+                                : item.status === 'ignored'
+                                  ? '已忽略'
+                                  : item.status === 'failed'
+                                    ? '失败'
+                                    : '已跳过',
                           ),
                         ),
                         h(
@@ -969,9 +1171,15 @@ export function createCaseSpecsSection(kit: ClientKit) {
                           h(RowActions, {
                             direct: [{ label: '查看差异', onClick: () => setInspectSuggestion(item) }],
                             overflow: [
-                              item.status === 'pending' ? { label: '接受建议', onClick: () => void applySuggestions([item.id], 'accept') } : null,
-                              item.status === 'pending' ? { label: '忽略建议', onClick: () => void applySuggestions([item.id], 'ignore') } : null,
-                              item.status === 'failed' ? { label: '重试', onClick: () => void retrySuggestion(item.id) } : null,
+                              item.status === 'pending'
+                                ? { label: '接受建议', onClick: () => void applySuggestions([item.id], 'accept') }
+                                : null,
+                              item.status === 'pending'
+                                ? { label: '忽略建议', onClick: () => void applySuggestions([item.id], 'ignore') }
+                                : null,
+                              item.status === 'failed'
+                                ? { label: '重试', onClick: () => void retrySuggestion(item.id) }
+                                : null,
                             ],
                           }),
                         ),
@@ -979,20 +1187,56 @@ export function createCaseSpecsSection(kit: ClientKit) {
                     ),
                   ),
                 ),
-              h(Pager, { page: pagedSuggestions.page, total: suggestions.length, onPage: pagedSuggestions.setPage }),
+            h(Pager, { page: pagedSuggestions.page, total: suggestions.length, onPage: pagedSuggestions.setPage }),
           )
         : null,
 
       renderCaseSpecsOverlays({
-        CASE_SPEC_FIELD_KEYS, applySuggestions, confidenceText, confirmSpecItem,
-        confirmedItems, draft, error, fieldLabel, history, importAiReply,
-        importError, importOpen, importText, inspectSuggestion, lowConfidence,
-        modulesLoad, openManualDraft, previewRegen, regenBusy, regenCaseText,
-        regenError, regenIds, regenImpact, regenKind, regenOpen, regenTarget,
-        renderEvidence, runRegen, saveDraft, saving, setDraft, setHistory,
-        setImportError, setImportOpen, setImportText, setInspectSuggestion,
-        setRegenCaseText, setRegenError, setRegenIds, setRegenImpact, setRegenKind,
-        setRegenOpen, setRegenTarget, testPointsLoad, updateField,
+        CASE_SPEC_FIELD_KEYS,
+        applySuggestions,
+        confidenceText,
+        confirmSpecItem,
+        confirmedItems,
+        draft,
+        error,
+        fieldLabel,
+        history,
+        importAiReply,
+        importError,
+        importOpen,
+        importText,
+        inspectSuggestion,
+        lowConfidence,
+        modulesLoad,
+        openManualDraft,
+        previewRegen,
+        regenBusy,
+        regenCaseText,
+        regenError,
+        regenIds,
+        regenImpact,
+        regenKind,
+        regenOpen,
+        regenTarget,
+        renderEvidence,
+        runRegen,
+        saveDraft,
+        saving,
+        setDraft,
+        setHistory,
+        setImportError,
+        setImportOpen,
+        setImportText,
+        setInspectSuggestion,
+        setRegenCaseText,
+        setRegenError,
+        setRegenIds,
+        setRegenImpact,
+        setRegenKind,
+        setRegenOpen,
+        setRegenTarget,
+        testPointsLoad,
+        updateField,
       }),
     )
   }

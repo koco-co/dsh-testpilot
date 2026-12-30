@@ -49,7 +49,8 @@ export function createModulesSection(kit: ClientKit) {
   const REVIEW_LABEL: Record<string, string> = { pending: '待评审', passed: '评审通过', rejected: '评审不通过' }
 
   function ReviewBadge({ review }: { review: string }): JSX.Element {
-    const className = review === 'passed' ? 'tp-badge-confirmed' : review === 'rejected' ? 'tp-badge-failed' : 'tp-badge-draft'
+    const className =
+      review === 'passed' ? 'tp-badge-confirmed' : review === 'rejected' ? 'tp-badge-failed' : 'tp-badge-draft'
     return h('span', { className: `tp-badge ${className}` }, REVIEW_LABEL[review] ?? review)
   }
 
@@ -107,7 +108,7 @@ export function createModulesSection(kit: ClientKit) {
         })
       : filtered
     const pagedModules = usePaged(sorted)
-    const activeModule = activeId ? items.find((item) => item.id === activeId) ?? null : null
+    const activeModule = activeId ? (items.find((item) => item.id === activeId) ?? null) : null
 
     useEffect(() => {
       if (!activeId) return
@@ -189,7 +190,10 @@ export function createModulesSection(kit: ClientKit) {
       }
     }
 
-    const patchStatus = async (item: FunctionModuleItem, nextStatus: 'confirmed' | 'deprecated' | 'draft'): Promise<void> => {
+    const patchStatus = async (
+      item: FunctionModuleItem,
+      nextStatus: 'confirmed' | 'deprecated' | 'draft',
+    ): Promise<void> => {
       setBusy(true)
       setError(null)
       try {
@@ -200,7 +204,13 @@ export function createModulesSection(kit: ClientKit) {
             ...(typeof item.version === 'number' ? { expectedVersion: item.version } : {}),
           }),
         })
-        setMessage(nextStatus === 'confirmed' ? `已确认功能模块 ${item.id}` : nextStatus === 'deprecated' ? `已废弃功能模块 ${item.id}` : `已恢复 ${item.id} 为草稿`)
+        setMessage(
+          nextStatus === 'confirmed'
+            ? `已确认功能模块 ${item.id}`
+            : nextStatus === 'deprecated'
+              ? `已废弃功能模块 ${item.id}`
+              : `已恢复 ${item.id} 为草稿`,
+        )
         list.reload()
       } catch (err) {
         const msg = toErrorMessage(err)
@@ -212,11 +222,14 @@ export function createModulesSection(kit: ClientKit) {
     }
 
     const removeModule = async (item: FunctionModuleItem): Promise<void> => {
-      const ok = await confirmDialog(`确认删除功能模块「${item.id} · ${item.name}」？若仍存在关联规则、测试点、用例或待澄清事项将阻止删除，可先解绑或标记废弃。`, {
-        title: '删除功能模块',
-        confirmLabel: '确认删除',
-        danger: true,
-      })
+      const ok = await confirmDialog(
+        `确认删除功能模块「${item.id} · ${item.name}」？若仍存在关联规则、测试点、用例或待澄清事项将阻止删除，可先解绑或标记废弃。`,
+        {
+          title: '删除功能模块',
+          confirmLabel: '确认删除',
+          danger: true,
+        },
+      )
       if (!ok) return
       setBusy(true)
       setError(null)
@@ -287,16 +300,37 @@ export function createModulesSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, `功能模块（${filtered.length}${filtered.length !== items.length ? ` / ${items.length}` : ''}）`),
+          h(
+            'h3',
+            null,
+            `功能模块（${filtered.length}${filtered.length !== items.length ? ` / ${items.length}` : ''}）`,
+          ),
           h(
             'div',
             { className: 'tp-toolbar' },
-            h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => { setError(null); setCreateOpen(true) } }, '新建功能模块'),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tp-btn tp-btn-primary',
+                onClick: () => {
+                  setError(null)
+                  setCreateOpen(true)
+                },
+              },
+              '新建功能模块',
+            ),
           ),
         ),
         h(
           FilterBar,
-          { activeCount: activeFilterCount, onReset: () => { setQuery(''); setStatusFilter('') } },
+          {
+            activeCount: activeFilterCount,
+            onReset: () => {
+              setQuery('')
+              setStatusFilter('')
+            },
+          },
           h('input', {
             className: 'tp-input tp-filter-search',
             value: query,
@@ -306,7 +340,12 @@ export function createModulesSection(kit: ClientKit) {
           }),
           h(
             Select,
-            { className: 'tp-select', value: statusFilter, 'aria-label': '按状态筛选', onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value) },
+            {
+              className: 'tp-select',
+              value: statusFilter,
+              'aria-label': '按状态筛选',
+              onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value),
+            },
             h('option', { value: '' }, '全部状态'),
             h('option', { value: 'draft' }, '草稿'),
             h('option', { value: 'confirmed' }, '已确认'),
@@ -314,7 +353,22 @@ export function createModulesSection(kit: ClientKit) {
           ),
         ),
         items.length === 0
-          ? h(Empty, { text: '暂无功能模块', hint: '先新建功能模块，再拆分业务规则与测试用例。', action: h('button', { type: 'button', className: 'tp-btn', onClick: () => { setError(null); setCreateOpen(true) } }, '新建功能模块') })
+          ? h(Empty, {
+              text: '暂无功能模块',
+              hint: '先新建功能模块，再拆分业务规则与测试用例。',
+              action: h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn',
+                  onClick: () => {
+                    setError(null)
+                    setCreateOpen(true)
+                  },
+                },
+                '新建功能模块',
+              ),
+            })
           : filtered.length === 0
             ? h(Empty, { text: '暂无匹配的功能模块', hint: '请调整搜索词或状态筛选。' })
             : h(
@@ -328,14 +382,39 @@ export function createModulesSection(kit: ClientKit) {
                     pagedModules.setPage(1)
                   },
                   columns: [
-                    { label: '编号', width: '10%', align: 'left', compact: true, narrow: 'secondary', sortable: true, sortKey: 'id' },
+                    {
+                      label: '编号',
+                      width: '10%',
+                      align: 'left',
+                      compact: true,
+                      narrow: 'secondary',
+                      sortable: true,
+                      sortKey: 'id',
+                    },
                     { label: '功能模块', width: '24%', align: 'left', narrow: 'primary' },
-                    { label: '状态', width: '9%', align: 'center', compact: true, narrow: 'badge', sortable: true, sortKey: 'status' },
+                    {
+                      label: '状态',
+                      width: '9%',
+                      align: 'center',
+                      compact: true,
+                      narrow: 'badge',
+                      sortable: true,
+                      sortKey: 'status',
+                    },
                     { label: '规则', width: '7%', align: 'right', compact: true, narrow: 'secondary' },
                     { label: '测试点', width: '8%', align: 'right', compact: true, narrow: 'hidden' },
                     { label: '用例', width: '7%', align: 'right', compact: true, narrow: 'hidden' },
                     { label: '待澄清', width: '8%', align: 'right', compact: true, narrow: 'hidden' },
-                    { label: '更新时间', width: '12%', align: 'right', optional: true, compact: true, narrow: 'hidden', sortable: true, sortKey: 'updatedAt' },
+                    {
+                      label: '更新时间',
+                      width: '12%',
+                      align: 'right',
+                      optional: true,
+                      compact: true,
+                      narrow: 'hidden',
+                      sortable: true,
+                      sortKey: 'updatedAt',
+                    },
                     { label: '操作', width: '15%', align: 'center' },
                   ],
                 },
@@ -355,11 +434,20 @@ export function createModulesSection(kit: ClientKit) {
                           { className: 'tp-row-title-wrap' },
                           h(
                             'button',
-                            { type: 'button', className: 'tp-row-title-btn', title: item.name, onClick: () => openDetail(item) },
+                            {
+                              type: 'button',
+                              className: 'tp-row-title-btn',
+                              title: item.name,
+                              onClick: () => openDetail(item),
+                            },
                             h('span', { className: 'tp-row-title-text' }, item.name),
                           ),
                           item.description
-                            ? h('div', { className: 'tp-row-sub-line' }, h('span', { className: 'tp-row-sub-clamp', title: item.description }, item.description))
+                            ? h(
+                                'div',
+                                { className: 'tp-row-sub-line' },
+                                h('span', { className: 'tp-row-sub-clamp', title: item.description }, item.description),
+                              )
                             : null,
                         ),
                       ),
@@ -371,7 +459,11 @@ export function createModulesSection(kit: ClientKit) {
                         'td',
                         null,
                         (item.openClarificationCount ?? 0) > 0
-                          ? h('span', { className: 'tp-pill tp-pill-amber tp-mono' }, String(item.openClarificationCount))
+                          ? h(
+                              'span',
+                              { className: 'tp-pill tp-pill-amber tp-mono' },
+                              String(item.openClarificationCount),
+                            )
                           : h('span', { className: 'tp-entity-ref-empty tp-mono' }, '0'),
                       ),
                       h('td', { className: 'tp-hint' }, nowText(item.updatedAt)),
@@ -384,15 +476,68 @@ export function createModulesSection(kit: ClientKit) {
                             { label: '编辑', onClick: () => openDetail(item, true) },
                           ],
                           overflow: [
-                            item.status === 'draft' ? { label: '确认草稿', onClick: () => { void patchStatus(item, 'confirmed') }, disabled: busy } : null,
-                            { label: 'AI 补全设计', onClick: () => { void aiDesignModule(item) } },
-                            { label: '查看业务规则', onClick: () => requestPageAction('testsuite', 'business-rules', FUNCTIONAL_ACTIONS.filterRules, { moduleId: item.id, label: `模块：${item.name}` }) },
-                            { label: '查看测试点', onClick: () => requestPageAction('testsuite', 'testpoints', FUNCTIONAL_ACTIONS.filterTestpoints, { moduleId: item.id, label: `模块：${item.name}` }) },
-                            { label: '查看测试用例', onClick: () => requestPageAction('testsuite', 'cases', FUNCTIONAL_ACTIONS.filterCases, { moduleId: item.id, label: `模块：${item.name}` }) },
+                            item.status === 'draft'
+                              ? {
+                                  label: '确认草稿',
+                                  onClick: () => {
+                                    void patchStatus(item, 'confirmed')
+                                  },
+                                  disabled: busy,
+                                }
+                              : null,
+                            {
+                              label: 'AI 补全设计',
+                              onClick: () => {
+                                void aiDesignModule(item)
+                              },
+                            },
+                            {
+                              label: '查看业务规则',
+                              onClick: () =>
+                                requestPageAction('testsuite', 'business-rules', FUNCTIONAL_ACTIONS.filterRules, {
+                                  moduleId: item.id,
+                                  label: `模块：${item.name}`,
+                                }),
+                            },
+                            {
+                              label: '查看测试点',
+                              onClick: () =>
+                                requestPageAction('testsuite', 'testpoints', FUNCTIONAL_ACTIONS.filterTestpoints, {
+                                  moduleId: item.id,
+                                  label: `模块：${item.name}`,
+                                }),
+                            },
+                            {
+                              label: '查看测试用例',
+                              onClick: () =>
+                                requestPageAction('testsuite', 'cases', FUNCTIONAL_ACTIONS.filterCases, {
+                                  moduleId: item.id,
+                                  label: `模块：${item.name}`,
+                                }),
+                            },
                             item.status !== 'deprecated'
-                              ? { label: '标记废弃', onClick: () => { void patchStatus(item, 'deprecated') }, disabled: busy }
-                              : { label: '恢复草稿', onClick: () => { void patchStatus(item, 'draft') }, disabled: busy },
-                            { label: '删除', danger: true, onClick: () => { void removeModule(item) }, disabled: busy },
+                              ? {
+                                  label: '标记废弃',
+                                  onClick: () => {
+                                    void patchStatus(item, 'deprecated')
+                                  },
+                                  disabled: busy,
+                                }
+                              : {
+                                  label: '恢复草稿',
+                                  onClick: () => {
+                                    void patchStatus(item, 'draft')
+                                  },
+                                  disabled: busy,
+                                },
+                            {
+                              label: '删除',
+                              danger: true,
+                              onClick: () => {
+                                void removeModule(item)
+                              },
+                              disabled: busy,
+                            },
                           ],
                         }),
                       ),
@@ -400,7 +545,9 @@ export function createModulesSection(kit: ClientKit) {
                   ),
                 ),
               ),
-        filtered.length > 0 ? h(Pager, { page: pagedModules.page, total: filtered.length, onPage: pagedModules.setPage }) : null,
+        filtered.length > 0
+          ? h(Pager, { page: pagedModules.page, total: filtered.length, onPage: pagedModules.setPage })
+          : null,
       ),
       activeModule
         ? h(
@@ -420,7 +567,11 @@ export function createModulesSection(kit: ClientKit) {
                     'div',
                     { className: 'tp-drawer-foot-split' },
                     h('button', { type: 'button', className: 'tp-btn', onClick: () => setEditMode(false) }, '取消'),
-                    h('button', { type: 'submit', form: 'tp-mod-edit-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存修改'),
+                    h(
+                      'button',
+                      { type: 'submit', form: 'tp-mod-edit-form', className: 'tp-btn tp-btn-primary', disabled: busy },
+                      busy ? '保存中…' : '保存修改',
+                    ),
                   )
                 : h(
                     'div',
@@ -428,18 +579,76 @@ export function createModulesSection(kit: ClientKit) {
                     h(
                       'div',
                       { className: 'tp-drawer-foot-group' },
-                      h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setEditMode(true) }, '编辑模块'),
-                      h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { void aiDesignModule(activeModule) } }, 'AI 补全设计'),
+                      h(
+                        'button',
+                        { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setEditMode(true) },
+                        '编辑模块',
+                      ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tp-btn tp-btn-sm',
+                          onClick: () => {
+                            void aiDesignModule(activeModule)
+                          },
+                        },
+                        'AI 补全设计',
+                      ),
                       activeModule.status !== 'deprecated'
-                        ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { void patchStatus(activeModule, 'deprecated') } }, '标记废弃')
-                        : h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { void patchStatus(activeModule, 'draft') } }, '恢复草稿'),
-                      h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => { void removeModule(activeModule) } }, '删除'),
+                        ? h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tp-btn tp-btn-sm',
+                              disabled: busy,
+                              onClick: () => {
+                                void patchStatus(activeModule, 'deprecated')
+                              },
+                            },
+                            '标记废弃',
+                          )
+                        : h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tp-btn tp-btn-sm',
+                              disabled: busy,
+                              onClick: () => {
+                                void patchStatus(activeModule, 'draft')
+                              },
+                            },
+                            '恢复草稿',
+                          ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tp-btn tp-btn-sm tp-btn-danger',
+                          disabled: busy,
+                          onClick: () => {
+                            void removeModule(activeModule)
+                          },
+                        },
+                        '删除',
+                      ),
                     ),
                     h(
                       'div',
                       { className: 'tp-drawer-foot-group' },
                       activeModule.status === 'draft'
-                        ? h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy, onClick: () => { void patchStatus(activeModule, 'confirmed') } }, '确认生效')
+                        ? h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tp-btn tp-btn-primary',
+                              disabled: busy,
+                              onClick: () => {
+                                void patchStatus(activeModule, 'confirmed')
+                              },
+                            },
+                            '确认生效',
+                          )
                         : null,
                     ),
                   ),
@@ -449,8 +658,27 @@ export function createModulesSection(kit: ClientKit) {
               ? h(
                   'form',
                   { id: 'tp-mod-edit-form', className: 'tp-stack', onSubmit: submitEdit },
-                  h(Field, { label: '功能模块名称' }, h('input', { className: 'tp-input', value: editName, required: true, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setEditName(e.target.value) })),
-                  h(Field, { label: '业务范围说明' }, h('textarea', { className: 'tp-input', rows: 6, value: editDesc, placeholder: '说明该模块覆盖的业务边界与核心职责', onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setEditDesc(e.target.value) })),
+                  h(
+                    Field,
+                    { label: '功能模块名称' },
+                    h('input', {
+                      className: 'tp-input',
+                      value: editName,
+                      required: true,
+                      onChange: (e: React.ChangeEvent<HTMLInputElement>) => setEditName(e.target.value),
+                    }),
+                  ),
+                  h(
+                    Field,
+                    { label: '业务范围说明' },
+                    h('textarea', {
+                      className: 'tp-input',
+                      rows: 6,
+                      value: editDesc,
+                      placeholder: '说明该模块覆盖的业务边界与核心职责',
+                      onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setEditDesc(e.target.value),
+                    }),
+                  ),
                 )
               : h(
                   'div',
@@ -478,14 +706,16 @@ export function createModulesSection(kit: ClientKit) {
                         : h(
                             'div',
                             { className: 'tp-stack tp-gap-1' },
-                            aggData.rules.slice(0, 5).map((r) =>
-                              h(
-                                'div',
-                                { key: r.id, className: 'tp-row tp-flex-between' },
-                                h('span', { className: 'tp-row-sub-clamp' }, `${r.id} · ${r.title}`),
-                                h(Badge, { status: r.status }),
+                            aggData.rules
+                              .slice(0, 5)
+                              .map((r) =>
+                                h(
+                                  'div',
+                                  { key: r.id, className: 'tp-row tp-flex-between' },
+                                  h('span', { className: 'tp-row-sub-clamp' }, `${r.id} · ${r.title}`),
+                                  h(Badge, { status: r.status }),
+                                ),
                               ),
-                            ),
                           ),
                     h(
                       'div',
@@ -495,7 +725,11 @@ export function createModulesSection(kit: ClientKit) {
                         {
                           type: 'button',
                           className: 'tp-btn tp-btn-sm',
-                          onClick: () => requestPageAction('testsuite', 'business-rules', FUNCTIONAL_ACTIONS.filterRules, { moduleId: activeModule.id, label: `模块：${activeModule.name}` }),
+                          onClick: () =>
+                            requestPageAction('testsuite', 'business-rules', FUNCTIONAL_ACTIONS.filterRules, {
+                              moduleId: activeModule.id,
+                              label: `模块：${activeModule.name}`,
+                            }),
                         },
                         '去业务规则页管理 →',
                       ),
@@ -511,14 +745,16 @@ export function createModulesSection(kit: ClientKit) {
                         : h(
                             'div',
                             { className: 'tp-stack tp-gap-1' },
-                            aggData.points.slice(0, 5).map((p) =>
-                              h(
-                                'div',
-                                { key: p.id, className: 'tp-row tp-flex-between' },
-                                h('span', { className: 'tp-row-sub-clamp' }, `${p.id} · ${p.title}`),
-                                h(Badge, { status: p.status }),
+                            aggData.points
+                              .slice(0, 5)
+                              .map((p) =>
+                                h(
+                                  'div',
+                                  { key: p.id, className: 'tp-row tp-flex-between' },
+                                  h('span', { className: 'tp-row-sub-clamp' }, `${p.id} · ${p.title}`),
+                                  h(Badge, { status: p.status }),
+                                ),
                               ),
-                            ),
                           ),
                     h(
                       'div',
@@ -528,7 +764,11 @@ export function createModulesSection(kit: ClientKit) {
                         {
                           type: 'button',
                           className: 'tp-btn tp-btn-sm',
-                          onClick: () => requestPageAction('testsuite', 'testpoints', FUNCTIONAL_ACTIONS.filterTestpoints, { moduleId: activeModule.id, label: `模块：${activeModule.name}` }),
+                          onClick: () =>
+                            requestPageAction('testsuite', 'testpoints', FUNCTIONAL_ACTIONS.filterTestpoints, {
+                              moduleId: activeModule.id,
+                              label: `模块：${activeModule.name}`,
+                            }),
                         },
                         '去测试点页管理 →',
                       ),
@@ -544,14 +784,16 @@ export function createModulesSection(kit: ClientKit) {
                         : h(
                             'div',
                             { className: 'tp-stack tp-gap-1' },
-                            aggData.cases.slice(0, 5).map((c) =>
-                              h(
-                                'div',
-                                { key: c.id, className: 'tp-row tp-flex-between' },
-                                h('span', { className: 'tp-row-sub-clamp' }, `${c.id} · ${c.title}`),
-                                h(ReviewBadge, { review: c.review }),
+                            aggData.cases
+                              .slice(0, 5)
+                              .map((c) =>
+                                h(
+                                  'div',
+                                  { key: c.id, className: 'tp-row tp-flex-between' },
+                                  h('span', { className: 'tp-row-sub-clamp' }, `${c.id} · ${c.title}`),
+                                  h(ReviewBadge, { review: c.review }),
+                                ),
                               ),
-                            ),
                           ),
                     h(
                       'div',
@@ -561,7 +803,11 @@ export function createModulesSection(kit: ClientKit) {
                         {
                           type: 'button',
                           className: 'tp-btn tp-btn-sm',
-                          onClick: () => requestPageAction('testsuite', 'cases', FUNCTIONAL_ACTIONS.filterCases, { moduleId: activeModule.id, label: `模块：${activeModule.name}` }),
+                          onClick: () =>
+                            requestPageAction('testsuite', 'cases', FUNCTIONAL_ACTIONS.filterCases, {
+                              moduleId: activeModule.id,
+                              label: `模块：${activeModule.name}`,
+                            }),
                         },
                         '去测试用例页管理 →',
                       ),
@@ -569,7 +815,9 @@ export function createModulesSection(kit: ClientKit) {
                   ),
                   h(
                     DrawerSection,
-                    { title: `待澄清事项（${aggData.clarifications.filter((c) => c.status === 'open').length} 条待处理）` },
+                    {
+                      title: `待澄清事项（${aggData.clarifications.filter((c) => c.status === 'open').length} 条待处理）`,
+                    },
                     aggData.loading
                       ? h('div', { className: 'tp-hint' }, '加载中…')
                       : aggData.clarifications.length === 0
@@ -577,14 +825,16 @@ export function createModulesSection(kit: ClientKit) {
                         : h(
                             'div',
                             { className: 'tp-stack tp-gap-1' },
-                            aggData.clarifications.slice(0, 5).map((c) =>
-                              h(
-                                'div',
-                                { key: c.id, className: 'tp-row tp-flex-between' },
-                                h('span', { className: 'tp-row-sub-clamp' }, `${c.id} · ${c.title}`),
-                                h(Badge, { status: c.status }),
+                            aggData.clarifications
+                              .slice(0, 5)
+                              .map((c) =>
+                                h(
+                                  'div',
+                                  { key: c.id, className: 'tp-row tp-flex-between' },
+                                  h('span', { className: 'tp-row-sub-clamp' }, `${c.id} · ${c.title}`),
+                                  h(Badge, { status: c.status }),
+                                ),
                               ),
-                            ),
                           ),
                     h(
                       'div',
@@ -594,7 +844,11 @@ export function createModulesSection(kit: ClientKit) {
                         {
                           type: 'button',
                           className: 'tp-btn tp-btn-sm',
-                          onClick: () => requestPageAction('testsuite', 'clarifications', FUNCTIONAL_ACTIONS.filterClarifications, { moduleId: activeModule.id, label: `模块：${activeModule.name}` }),
+                          onClick: () =>
+                            requestPageAction('testsuite', 'clarifications', FUNCTIONAL_ACTIONS.filterClarifications, {
+                              moduleId: activeModule.id,
+                              label: `模块：${activeModule.name}`,
+                            }),
                         },
                         '去待澄清页处理 →',
                       ),
@@ -615,15 +869,39 @@ export function createModulesSection(kit: ClientKit) {
                 'div',
                 { className: 'tp-drawer-foot-split' },
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => setCreateOpen(false) }, '取消'),
-                h('button', { type: 'submit', form: 'tp-mod-create-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '创建功能模块'),
+                h(
+                  'button',
+                  { type: 'submit', form: 'tp-mod-create-form', className: 'tp-btn tp-btn-primary', disabled: busy },
+                  busy ? '保存中…' : '创建功能模块',
+                ),
               ),
             },
             h(ErrorBanner, { error }),
             h(
               'form',
               { id: 'tp-mod-create-form', className: 'tp-stack', onSubmit: submitCreate },
-              h(Field, { label: '功能模块名称' }, h('input', { className: 'tp-input', value: newName, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setNewName(e.target.value), placeholder: '例如：登录鉴权', required: true })),
-              h(Field, { label: '说明（可选）' }, h('textarea', { className: 'tp-input', rows: 5, value: newDesc, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setNewDesc(e.target.value), placeholder: '一句话说明这个功能模块覆盖的业务范围' })),
+              h(
+                Field,
+                { label: '功能模块名称' },
+                h('input', {
+                  className: 'tp-input',
+                  value: newName,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => setNewName(e.target.value),
+                  placeholder: '例如：登录鉴权',
+                  required: true,
+                }),
+              ),
+              h(
+                Field,
+                { label: '说明（可选）' },
+                h('textarea', {
+                  className: 'tp-input',
+                  rows: 5,
+                  value: newDesc,
+                  onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setNewDesc(e.target.value),
+                  placeholder: '一句话说明这个功能模块覆盖的业务范围',
+                }),
+              ),
             ),
           )
         : null,

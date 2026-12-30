@@ -13,10 +13,23 @@ export const ANALYSIS_CAUSE_LABEL: Record<string, string> = {
 
 /** 汇总一次运行里失败的断言（接口调试看 assertions，节点流看各节点）。 */
 export function failingAssertionEvidence(run: Run): Array<Record<string, unknown>> {
-  const pick = (item: { type: string; ok: boolean; expected: unknown; actual: unknown; message: string }, where?: string) =>
-    item.ok ? null : { ...(where ? { node: where } : {}), type: item.type, expected: item.expected, actual: item.actual, message: item.message }
+  const pick = (
+    item: { type: string; ok: boolean; expected: unknown; actual: unknown; message: string },
+    where?: string,
+  ) =>
+    item.ok
+      ? null
+      : {
+          ...(where ? { node: where } : {}),
+          type: item.type,
+          expected: item.expected,
+          actual: item.actual,
+          message: item.message,
+        }
   if (run.kind === 'scenario') {
-    return run.steps.flatMap((step) => step.assertions.map((item) => pick(item, step.name)).filter((item) => item !== null))
+    return run.steps.flatMap((step) =>
+      step.assertions.map((item) => pick(item, step.name)).filter((item) => item !== null),
+    )
   }
   return run.assertions.map((item) => pick(item)).filter((item) => item !== null)
 }
@@ -29,10 +42,10 @@ export function deriveDefectFromRun(
   const failed = failingAssertionEvidence(run)
   const first = failed[0] ?? null
   const target = iface ? `${iface.method} ${iface.path}` : run.request.method + ' ' + run.request.url
-  const failedStep = run.kind === 'scenario' ? run.steps.find((step) => step.status !== 'passed') ?? null : null
+  const failedStep = run.kind === 'scenario' ? (run.steps.find((step) => step.status !== 'passed') ?? null) : null
   const isWeb = run.kind === 'web'
   const webScriptId = isWeb ? run.request.url.replace(/^web:\/\//, '') : ''
-  const webFailedStep = isWeb ? run.steps.find((step) => step.status !== 'passed') ?? null : null
+  const webFailedStep = isWeb ? (run.steps.find((step) => step.status !== 'passed') ?? null) : null
   const title = isWeb
     ? `${run.id} Web 用例 ${webScriptId}${webFailedStep ? ` 步骤「${webFailedStep.name}」` : ''}执行失败`
     : run.kind === 'scenario'
@@ -71,20 +84,30 @@ export function deriveDefectFromRun(
     ? [
         `Web 脚本 ${webScriptId}（${run.request.url}）`,
         ...(run.steps.length > 0
-          ? run.steps.map((step) => `步骤${step.index + 1}「${step.name}」→ ${step.status}${step.error ? `：${step.error}` : ''}`)
+          ? run.steps.map(
+              (step) => `步骤${step.index + 1}「${step.name}」→ ${step.status}${step.error ? `：${step.error}` : ''}`,
+            )
           : ['未采集到步骤结果']),
         ...(run.error?.trim() ? [`错误：${run.error.trim()}`] : []),
       ]
     : run.kind === 'scenario'
-      ? run.steps.map((step) => `N${step.index + 1} ${step.name} → ${step.status}${step.error ? `：${step.error}` : ''}`)
-      : [`${run.request.method} ${run.request.url}`, `响应状态 ${status ?? '无'}，耗时 ${run.response?.ms ?? 0}ms`, run.error ? `错误：${run.error}` : failureStep]
+      ? run.steps.map(
+          (step) => `N${step.index + 1} ${step.name} → ${step.status}${step.error ? `：${step.error}` : ''}`,
+        )
+      : [
+          `${run.request.method} ${run.request.url}`,
+          `响应状态 ${status ?? '无'}，耗时 ${run.response?.ms ?? 0}ms`,
+          run.error ? `错误：${run.error}` : failureStep,
+        ]
   const analysisLines: string[] = []
   if (run.analysis) {
     analysisLines.push(`【AI 失败归因（${ANALYSIS_CAUSE_LABEL[run.analysis.cause] ?? run.analysis.cause}）】`)
     if (run.analysis.summary) analysisLines.push(`结论：${run.analysis.summary}`)
     if (run.analysis.rootCause) analysisLines.push(`根因：${run.analysis.rootCause}`)
-    if (run.analysis.evidence.length > 0) analysisLines.push(`证据：\n${run.analysis.evidence.map((e) => `- ${e}`).join('\n')}`)
-    if (run.analysis.suggestions.length > 0) analysisLines.push(`建议：\n${run.analysis.suggestions.map((s) => `- ${s}`).join('\n')}`)
+    if (run.analysis.evidence.length > 0)
+      analysisLines.push(`证据：\n${run.analysis.evidence.map((e) => `- ${e}`).join('\n')}`)
+    if (run.analysis.suggestions.length > 0)
+      analysisLines.push(`建议：\n${run.analysis.suggestions.map((s) => `- ${s}`).join('\n')}`)
   }
   const description = analysisLines.join('\n').slice(0, 4000)
   return { title, description, expected, actual, steps }
@@ -134,7 +157,9 @@ function reportValue(value: unknown): string {
   }
 }
 
-function reportAssertions(run: Run): Array<{ where: string; type: string; ok: boolean; expected: unknown; actual: unknown; message: string }> {
+function reportAssertions(
+  run: Run,
+): Array<{ where: string; type: string; ok: boolean; expected: unknown; actual: unknown; message: string }> {
   if (run.kind === 'scenario') {
     return run.steps.flatMap((step) =>
       step.assertions.map((item) => ({ where: `N${step.index + 1} ${step.name}`, ...item })),
@@ -207,7 +232,11 @@ export async function renderReportPdf(html: string): Promise<Buffer> {
   try {
     const page = await browser.newPage()
     await page.setContent(html, { waitUntil: 'load', timeout: 20_000 })
-    const pdf: Buffer = await page.pdf({ format: 'A4', printBackground: true, margin: { top: '12mm', bottom: '12mm', left: '10mm', right: '10mm' } })
+    const pdf: Buffer = await page.pdf({
+      format: 'A4',
+      printBackground: true,
+      margin: { top: '12mm', bottom: '12mm', left: '10mm', right: '10mm' },
+    })
     return pdf
   } finally {
     await browser.close().catch(() => undefined)
@@ -264,7 +293,10 @@ export function buildRunReport(
     ['生成时间', reportTime(generatedAt)],
   ]
   if (webScriptId) {
-    meta.push(['执行脚本', `${webScript?.name ?? '（脚本已删除）'}（${webScript?.id ?? webScriptId}）`], ['执行环境', run.environmentId ?? '未指定环境'])
+    meta.push(
+      ['执行脚本', `${webScript?.name ?? '（脚本已删除）'}（${webScript?.id ?? webScriptId}）`],
+      ['执行环境', run.environmentId ?? '未指定环境'],
+    )
   }
   if (run.kind === 'app' && run.app) {
     meta.push(
@@ -281,7 +313,15 @@ export function buildRunReport(
         run,
         defect,
         ...(scriptLogSummary.length > 0 ? { scriptLogSummary } : {}),
-        ...(webScriptId ? { web: { scriptId: webScript?.id ?? webScriptId, scriptName: webScript?.name ?? null, environmentId: run.environmentId } } : {}),
+        ...(webScriptId
+          ? {
+              web: {
+                scriptId: webScript?.id ?? webScriptId,
+                scriptName: webScript?.name ?? null,
+                environmentId: run.environmentId,
+              },
+            }
+          : {}),
       },
       null,
       2,
@@ -340,24 +380,67 @@ ${run.error ? `<h2>错误</h2><p>${escapeHtmlText(run.error)}</p>` : ''}
     return { format, filename: `${run.id}.html`, contentType: 'text/html; charset=utf-8', content }
   }
   const lines: string[] = [`# 运行报告 ${run.id}`, '']
-  lines.push(`- 运行状态：${reportStatusLabel(run.status)}`, `- 运行类型：${reportKindLabel(run.kind)}`, `- 开始时间：${reportTime(run.startedAt)}`, `- 结束时间：${reportTime(run.finishedAt)}`, `- 生成时间：${reportTime(generatedAt)}`)
+  lines.push(
+    `- 运行状态：${reportStatusLabel(run.status)}`,
+    `- 运行类型：${reportKindLabel(run.kind)}`,
+    `- 开始时间：${reportTime(run.startedAt)}`,
+    `- 结束时间：${reportTime(run.finishedAt)}`,
+    `- 生成时间：${reportTime(generatedAt)}`,
+  )
   if (webScriptId) {
-    lines.push(`- 执行脚本：${webScript?.name ?? '（脚本已删除）'}（${webScript?.id ?? webScriptId}）`, `- 执行环境：${run.environmentId ?? '未指定环境'}`)
+    lines.push(
+      `- 执行脚本：${webScript?.name ?? '（脚本已删除）'}（${webScript?.id ?? webScriptId}）`,
+      `- 执行环境：${run.environmentId ?? '未指定环境'}`,
+    )
   }
   if (run.kind !== 'web') {
-    lines.push('', '## 请求', '', `- 方法：${run.request.method}`, `- 地址：${run.request.url}`, `- 请求头：\`${JSON.stringify(run.request.headers ?? {})}\``, `- 请求体：${run.request.body ?? '无'}`)
-    lines.push('', '## 响应', '', `- 状态码：${run.response?.status ?? '—'}`, `- 耗时：${run.response?.ms ?? 0}ms`, '', '```json', run.response?.bodyPreview ?? '（无响应）', '```')
+    lines.push(
+      '',
+      '## 请求',
+      '',
+      `- 方法：${run.request.method}`,
+      `- 地址：${run.request.url}`,
+      `- 请求头：\`${JSON.stringify(run.request.headers ?? {})}\``,
+      `- 请求体：${run.request.body ?? '无'}`,
+    )
+    lines.push(
+      '',
+      '## 响应',
+      '',
+      `- 状态码：${run.response?.status ?? '—'}`,
+      `- 耗时：${run.response?.ms ?? 0}ms`,
+      '',
+      '```json',
+      run.response?.bodyPreview ?? '（无响应）',
+      '```',
+    )
   }
   if (assertions.length > 0) {
-    lines.push('', `## 断言（${assertions.filter((item) => item.ok).length}/${assertions.length} 通过）`, '', '| # | 结果 | 位置 | 类型 | 期望 | 实际 | 说明 |', '| --- | --- | --- | --- | --- | --- | --- |')
+    lines.push(
+      '',
+      `## 断言（${assertions.filter((item) => item.ok).length}/${assertions.length} 通过）`,
+      '',
+      '| # | 结果 | 位置 | 类型 | 期望 | 实际 | 说明 |',
+      '| --- | --- | --- | --- | --- | --- | --- |',
+    )
     assertions.forEach((item, index) => {
-      lines.push(`| ${index + 1} | ${item.ok ? '✅' : '❌'} | ${item.where} | ${item.type} | ${reportValue(item.expected)} | ${reportValue(item.actual)} | ${item.message} |`)
+      lines.push(
+        `| ${index + 1} | ${item.ok ? '✅' : '❌'} | ${item.where} | ${item.type} | ${reportValue(item.expected)} | ${reportValue(item.actual)} | ${item.message} |`,
+      )
     })
   }
   if (run.steps.length > 0) {
-    lines.push('', '## 执行步骤', '', '| # | 步骤 | 类型 | 状态 | 状态码 | 耗时 | 错误 |', '| --- | --- | --- | --- | --- | --- | --- |')
+    lines.push(
+      '',
+      '## 执行步骤',
+      '',
+      '| # | 步骤 | 类型 | 状态 | 状态码 | 耗时 | 错误 |',
+      '| --- | --- | --- | --- | --- | --- | --- |',
+    )
     run.steps.forEach((step) => {
-      lines.push(`| N${step.index + 1} | ${step.name} | ${step.kind} | ${reportStatusLabel(step.status)} | ${step.statusCode ?? '—'} | ${step.ms ?? '—'}ms | ${step.error ?? ''} |`)
+      lines.push(
+        `| N${step.index + 1} | ${step.name} | ${step.kind} | ${reportStatusLabel(step.status)} | ${step.statusCode ?? '—'} | ${step.ms ?? '—'}ms | ${step.error ?? ''} |`,
+      )
     })
   }
   if (scriptLogSummary.length > 0) {
@@ -365,14 +448,37 @@ ${run.error ? `<h2>错误</h2><p>${escapeHtmlText(run.error)}</p>` : ''}
     for (const item of scriptLogSummary) {
       const preview = [...item.lines, ...(item.omitted > 0 ? [`… 省略 ${item.omitted} 条`] : [])]
       const fence = markdownCodeFence(preview)
-      lines.push(`### N${item.step} ${item.name}`, '', `- ${scriptLogCountText(item)}`, '', `${fence}text`, ...preview, fence, '')
+      lines.push(
+        `### N${item.step} ${item.name}`,
+        '',
+        `- ${scriptLogCountText(item)}`,
+        '',
+        `${fence}text`,
+        ...preview,
+        fence,
+        '',
+      )
     }
   }
   if (run.analysis) {
-    lines.push('', '## AI 失败归因', '', `- 归类：${ANALYSIS_CAUSE_LABEL[run.analysis.cause ?? 'product'] ?? '产品缺陷'}`, `- 摘要：${run.analysis.summary}`, `- 根因：${run.analysis.rootCause}`, '- 证据：', ...run.analysis.evidence.map((item) => `  - ${item}`), '- 建议：', ...run.analysis.suggestions.map((item) => `  - ${item}`), `- 模型：${run.analysis.model}`)
+    lines.push(
+      '',
+      '## AI 失败归因',
+      '',
+      `- 归类：${ANALYSIS_CAUSE_LABEL[run.analysis.cause ?? 'product'] ?? '产品缺陷'}`,
+      `- 摘要：${run.analysis.summary}`,
+      `- 根因：${run.analysis.rootCause}`,
+      '- 证据：',
+      ...run.analysis.evidence.map((item) => `  - ${item}`),
+      '- 建议：',
+      ...run.analysis.suggestions.map((item) => `  - ${item}`),
+      `- 模型：${run.analysis.model}`,
+    )
   }
-  if (defect) lines.push('', '## 关联缺陷', '', `- ${defect.id}（${defect.status} / ${defect.severity}）：${defect.title}`)
-  if (run.kind !== 'web') lines.push('', '## 提取变量', '', '```json', JSON.stringify(run.extracted ?? {}, null, 2), '```')
+  if (defect)
+    lines.push('', '## 关联缺陷', '', `- ${defect.id}（${defect.status} / ${defect.severity}）：${defect.title}`)
+  if (run.kind !== 'web')
+    lines.push('', '## 提取变量', '', '```json', JSON.stringify(run.extracted ?? {}, null, 2), '```')
   if (run.artifacts.length > 0) lines.push('', '## 证据', '', ...run.artifacts.map((item) => `- ${item}`))
   if (run.error) lines.push('', '## 错误', '', run.error)
   return { format, filename: `${run.id}.md`, contentType: 'text/markdown; charset=utf-8', content: lines.join('\n') }
@@ -402,25 +508,59 @@ export function buildRunsReport(
   const daily = dayKeys.map((date) => {
     const bucket = inWindow.filter((run) => run.startedAt.slice(0, 10) === date)
     const count = (status: string) => bucket.filter((run) => run.status === status).length
-    return { date, total: bucket.length, passed: count('passed'), failed: count('failed'), error: count('error'), canceled: count('canceled') }
+    return {
+      date,
+      total: bucket.length,
+      passed: count('passed'),
+      failed: count('failed'),
+      error: count('error'),
+      canceled: count('canceled'),
+    }
   })
   const failures = inWindow
     .filter((run) => run.status === 'failed' || run.status === 'error' || run.status === 'canceled')
     .slice(0, 10)
-    .map((run) => ({ id: run.id, kind: run.kind, status: run.status, url: run.request.url, startedAt: run.startedAt, defectId: run.defectId ?? null, error: run.error ?? null }))
-  const report = { reportVersion: 1, generatedAt, days, generatedFor: 'testpilot runs summary', stats: { total: inWindow.length, finished, passRate, byStatus, byKind }, daily, failures }
+    .map((run) => ({
+      id: run.id,
+      kind: run.kind,
+      status: run.status,
+      url: run.request.url,
+      startedAt: run.startedAt,
+      defectId: run.defectId ?? null,
+      error: run.error ?? null,
+    }))
+  const report = {
+    reportVersion: 1,
+    generatedAt,
+    days,
+    generatedFor: 'testpilot runs summary',
+    stats: { total: inWindow.length, finished, passRate, byStatus, byKind },
+    daily,
+    failures,
+  }
   if (opts.format === 'json') {
-    return { format: 'json', filename: `runs-summary-${generatedAt.slice(0, 10)}.json`, contentType: 'application/json; charset=utf-8', content: JSON.stringify(report, null, 2) }
+    return {
+      format: 'json',
+      filename: `runs-summary-${generatedAt.slice(0, 10)}.json`,
+      contentType: 'application/json; charset=utf-8',
+      content: JSON.stringify(report, null, 2),
+    }
   }
   if (opts.format === 'html') {
     const statusRows = Object.entries(byStatus)
       .map(([status, count]) => `<tr><td>${escapeHtmlText(reportStatusLabel(status))}</td><td>${count}</td></tr>`)
       .join('')
     const dailyRows = daily
-      .map((day) => `<tr><td>${escapeHtmlText(day.date)}</td><td>${day.total}</td><td>${day.passed}</td><td>${day.failed}</td><td>${day.error}</td><td>${day.canceled}</td></tr>`)
+      .map(
+        (day) =>
+          `<tr><td>${escapeHtmlText(day.date)}</td><td>${day.total}</td><td>${day.passed}</td><td>${day.failed}</td><td>${day.error}</td><td>${day.canceled}</td></tr>`,
+      )
       .join('')
     const failureRows = failures
-      .map((item) => `<tr><td>${escapeHtmlText(item.id)}</td><td>${escapeHtmlText(reportKindLabel(item.kind))}</td><td>${escapeHtmlText(reportStatusLabel(item.status))}</td><td>${escapeHtmlText(item.url)}</td><td>${escapeHtmlText(reportTime(item.startedAt))}</td><td>${escapeHtmlText(item.defectId ?? '—')}</td></tr>`)
+      .map(
+        (item) =>
+          `<tr><td>${escapeHtmlText(item.id)}</td><td>${escapeHtmlText(reportKindLabel(item.kind))}</td><td>${escapeHtmlText(reportStatusLabel(item.status))}</td><td>${escapeHtmlText(item.url)}</td><td>${escapeHtmlText(reportTime(item.startedAt))}</td><td>${escapeHtmlText(item.defectId ?? '—')}</td></tr>`,
+      )
       .join('')
     const content = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>运行汇总报告</title>
@@ -431,20 +571,48 @@ export function buildRunsReport(
 <h2>每日趋势</h2><table><tr><th>日期</th><th>总数</th><th>通过</th><th>失败</th><th>错误</th><th>已取消</th></tr>${dailyRows}</table>
 <h2>失败与取消明细（前 10 条）</h2><table><tr><th>运行</th><th>类型</th><th>状态</th><th>地址</th><th>开始时间</th><th>缺陷</th></tr>${failureRows || '<tr><td colspan="6">没有失败运行</td></tr>'}</table>
 </body></html>`
-    return { format: 'html', filename: `runs-summary-${generatedAt.slice(0, 10)}.html`, contentType: 'text/html; charset=utf-8', content }
+    return {
+      format: 'html',
+      filename: `runs-summary-${generatedAt.slice(0, 10)}.html`,
+      contentType: 'text/html; charset=utf-8',
+      content,
+    }
   }
-  const lines: string[] = [`# 运行汇总报告（近 ${days} 天）`, '', `- 生成时间：${reportTime(generatedAt)}`, `- 运行总数：${inWindow.length}`, `- 已结束：${finished}`, `- 通过率：${passRate === null ? '—' : formatPercent(passRate / 100)}`, '']
+  const lines: string[] = [
+    `# 运行汇总报告（近 ${days} 天）`,
+    '',
+    `- 生成时间：${reportTime(generatedAt)}`,
+    `- 运行总数：${inWindow.length}`,
+    `- 已结束：${finished}`,
+    `- 通过率：${passRate === null ? '—' : formatPercent(passRate / 100)}`,
+    '',
+  ]
   lines.push('## 状态分布', '', '| 状态 | 数量 |', '| --- | --- |')
   for (const [status, count] of Object.entries(byStatus)) lines.push(`| ${reportStatusLabel(status)} | ${count} |`)
   lines.push('', '## 类型分布', '', '| 类型 | 数量 |', '| --- | --- |')
   for (const [kind, count] of Object.entries(byKind)) lines.push(`| ${reportKindLabel(kind)} | ${count} |`)
-  lines.push('', '## 每日趋势', '', '| 日期 | 总数 | 通过 | 失败 | 错误 | 已取消 |', '| --- | --- | --- | --- | --- | --- |')
-  for (const day of daily) lines.push(`| ${day.date} | ${day.total} | ${day.passed} | ${day.failed} | ${day.error} | ${day.canceled} |`)
+  lines.push(
+    '',
+    '## 每日趋势',
+    '',
+    '| 日期 | 总数 | 通过 | 失败 | 错误 | 已取消 |',
+    '| --- | --- | --- | --- | --- | --- |',
+  )
+  for (const day of daily)
+    lines.push(`| ${day.date} | ${day.total} | ${day.passed} | ${day.failed} | ${day.error} | ${day.canceled} |`)
   lines.push('', '## 失败与取消明细（前 10 条）', '')
   if (failures.length === 0) lines.push('没有失败运行。')
   else {
     lines.push('| 运行 | 类型 | 状态 | 地址 | 开始时间 | 缺陷 |', '| --- | --- | --- | --- | --- | --- |')
-    for (const item of failures) lines.push(`| ${item.id} | ${reportKindLabel(item.kind)} | ${reportStatusLabel(item.status)} | ${item.url} | ${reportTime(item.startedAt)} | ${item.defectId ?? '—'} |`)
+    for (const item of failures)
+      lines.push(
+        `| ${item.id} | ${reportKindLabel(item.kind)} | ${reportStatusLabel(item.status)} | ${item.url} | ${reportTime(item.startedAt)} | ${item.defectId ?? '—'} |`,
+      )
   }
-  return { format: 'md', filename: `runs-summary-${generatedAt.slice(0, 10)}.md`, contentType: 'text/markdown; charset=utf-8', content: lines.join('\n') }
+  return {
+    format: 'md',
+    filename: `runs-summary-${generatedAt.slice(0, 10)}.md`,
+    contentType: 'text/markdown; charset=utf-8',
+    content: lines.join('\n'),
+  }
 }

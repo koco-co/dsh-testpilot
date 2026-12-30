@@ -15,7 +15,13 @@ import {
   type GlobalSecurityLimits,
   type WorkspaceSecurityConfig,
 } from '../../shared/entities.js'
-import { checkTargetUrl, isLoopbackIp, isResolvedIpAllowed, type AllowlistRuleInput, type TargetUrlCheck } from '../../shared/target-url.js'
+import {
+  checkTargetUrl,
+  isLoopbackIp,
+  isResolvedIpAllowed,
+  type AllowlistRuleInput,
+  type TargetUrlCheck,
+} from '../../shared/target-url.js'
 
 export const DEFAULT_PROJECT_ID = 'PROJ-001'
 
@@ -25,7 +31,9 @@ export const nowIso = (): string => new Date().toISOString()
 export function isAiOrCliRequest(req: Pick<IncomingMessage, 'headers'>): boolean {
   const session = String(req.headers['x-tp-session'] ?? '').trim()
   const cli = String(req.headers['x-tp-cli'] ?? '').trim()
-  const actor = String(req.headers['x-tp-actor'] ?? '').trim().toLowerCase()
+  const actor = String(req.headers['x-tp-actor'] ?? '')
+    .trim()
+    .toLowerCase()
   return session.length > 0 || cli.length > 0 || actor === 'ai' || actor === 'cli'
 }
 
@@ -68,7 +76,11 @@ export function assertHumanUiOrigin(req: Pick<IncomingMessage, 'headers'>, actio
     throw new HttpError(403, `L3 安全红线：${actionLabel}仅限界面人工维护，禁止 AI 或命令行写入`, 'L3_FORBIDDEN')
   }
   if (!hasValidUiNonce(req)) {
-    throw new HttpError(403, `L3 安全红线：${actionLabel}仅限已授权界面会话操作，缺少或无效的界面校验凭证`, 'L3_FORBIDDEN')
+    throw new HttpError(
+      403,
+      `L3 安全红线：${actionLabel}仅限已授权界面会话操作，缺少或无效的界面校验凭证`,
+      'L3_FORBIDDEN',
+    )
   }
 }
 
@@ -109,14 +121,18 @@ export function unwrapSettingValue<T>(raw: unknown): T | undefined {
   return raw as T | undefined
 }
 
-export async function getGlobalSecurityLimits(rawDomain: { table: <T>(name: string) => { get: (k: string) => Promise<T | undefined>; put: (k: string, v: T) => Promise<void> } }): Promise<GlobalSecurityLimits> {
+export async function getGlobalSecurityLimits(rawDomain: {
+  table: <T>(name: string) => { get: (k: string) => Promise<T | undefined>; put: (k: string, v: T) => Promise<void> }
+}): Promise<GlobalSecurityLimits> {
   const saved = unwrapSettingValue<unknown>(await rawDomain.table<unknown>('settings').get(GLOBAL_SECURITY_LIMITS_KEY))
   const parsed = globalSecurityLimitsSchema.safeParse(saved ?? {})
   return parsed.success ? parsed.data : globalSecurityLimitsSchema.parse({})
 }
 
 export async function saveGlobalSecurityLimits(
-  rawDomain: { table: <T>(name: string) => { get: (k: string) => Promise<T | undefined>; put: (k: string, v: T) => Promise<void> } },
+  rawDomain: {
+    table: <T>(name: string) => { get: (k: string) => Promise<T | undefined>; put: (k: string, v: T) => Promise<void> }
+  },
   limits: GlobalSecurityLimits,
 ): Promise<GlobalSecurityLimits> {
   const valid = globalSecurityLimitsSchema.parse(limits)
@@ -125,7 +141,9 @@ export async function saveGlobalSecurityLimits(
 }
 
 export async function getWorkspaceSecurityConfig(
-  rawDomain: { table: <T>(name: string) => { get: (k: string) => Promise<T | undefined>; put: (k: string, v: T) => Promise<void> } },
+  rawDomain: {
+    table: <T>(name: string) => { get: (k: string) => Promise<T | undefined>; put: (k: string, v: T) => Promise<void> }
+  },
   projectId: string,
 ): Promise<WorkspaceSecurityConfig> {
   for (const key of workspaceSecurityKeyCandidates(projectId)) {
@@ -142,7 +160,12 @@ export async function getWorkspaceSecurityConfig(
  * 新键已存在时以新键为准并清理旧键；迁移只改 settings 表，不触碰业务记录。
  */
 export async function migrateLegacyScopedSettingKeys(rawDomain: {
-  table: <T>(name: string) => { get: (k: string) => Promise<T | undefined>; put: (k: string, v: T) => Promise<void>; delete?: (k: string) => Promise<void>; entries: () => AsyncIterable<[string, T]> | Iterable<[string, T]> }
+  table: <T>(name: string) => {
+    get: (k: string) => Promise<T | undefined>
+    put: (k: string, v: T) => Promise<void>
+    delete?: (k: string) => Promise<void>
+    entries: () => AsyncIterable<[string, T]> | Iterable<[string, T]>
+  }
 }): Promise<number> {
   const settings = rawDomain.table<unknown>('settings')
   const keys: string[] = []
@@ -176,7 +199,9 @@ export async function migrateLegacyScopedSettingKeys(rawDomain: {
 }
 
 export async function saveWorkspaceSecurityConfig(
-  rawDomain: { table: <T>(name: string) => { get: (k: string) => Promise<T | undefined>; put: (k: string, v: T) => Promise<void> } },
+  rawDomain: {
+    table: <T>(name: string) => { get: (k: string) => Promise<T | undefined>; put: (k: string, v: T) => Promise<void> }
+  },
   projectId: string,
   config: WorkspaceSecurityConfig,
 ): Promise<WorkspaceSecurityConfig> {
@@ -187,7 +212,10 @@ export async function saveWorkspaceSecurityConfig(
 }
 
 /** 严格目标地址校验：在同步规则校验基础上，补充 DNS 解析实际 IP 校验防重绑定绕过（解析失败默认 fail-closed 阻断）。 */
-export async function checkTargetUrlStrict(rawUrl: string, allowlist: AllowlistRuleInput[] = []): Promise<TargetUrlCheck> {
+export async function checkTargetUrlStrict(
+  rawUrl: string,
+  allowlist: AllowlistRuleInput[] = [],
+): Promise<TargetUrlCheck> {
   const basic = checkTargetUrl(rawUrl, allowlist)
   if (!basic.ok) return basic
   let host: string
@@ -239,12 +267,16 @@ export function repoDir(): string {
 /** 插件版本唯一来源：插件根目录 package.json，发布时无需再改多处硬编码。 */
 export const PLUGIN_VERSION: string = (() => {
   try {
-    const parsed = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as { version?: unknown }
+    const parsed = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as {
+      version?: unknown
+    }
     if (typeof parsed.version === 'string' && parsed.version.length > 0) return parsed.version
   } catch {
     // 打包为 dist/host/index.js 时上溯两级
     try {
-      const parsed = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version?: unknown }
+      const parsed = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as {
+        version?: unknown
+      }
       if (typeof parsed.version === 'string' && parsed.version.length > 0) return parsed.version
     } catch {
       return '0.0.0'

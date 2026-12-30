@@ -84,7 +84,10 @@ export function createInterfacesFormSection(kit: ClientKit) {
       setRunning(true)
       setError(null)
       try {
-        const data = await call('/tp/api/execute', { method: 'POST', body: JSON.stringify({ interfaceId: props.apiId, environmentId: environmentId || null }) })
+        const data = await call('/tp/api/execute', {
+          method: 'POST',
+          body: JSON.stringify({ interfaceId: props.apiId, environmentId: environmentId || null }),
+        })
         setResult(data.run as RunRecord)
       } catch (err) {
         setError(toErrorMessage(err))
@@ -104,12 +107,28 @@ export function createInterfacesFormSection(kit: ClientKit) {
           { label: '调试环境' },
           h(
             Select,
-            { className: 'tp-select', value: environmentId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvironmentId(event.target.value), 'aria-label': '调试环境' },
+            {
+              className: 'tp-select',
+              value: environmentId,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvironmentId(event.target.value),
+              'aria-label': '调试环境',
+            },
             h('option', { value: '' }, '不使用环境'),
             (envs.data?.items ?? []).map((env) => h('option', { key: env.id, value: env.id }, `${env.id} ${env.name}`)),
           ),
         ),
-        h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: running, onClick: () => { void execute() } }, running ? '执行中…' : '执行'),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tp-btn tp-btn-primary',
+            disabled: running,
+            onClick: () => {
+              void execute()
+            },
+          },
+          running ? '执行中…' : '执行',
+        ),
       ),
       h('div', { className: 'tp-hint' }, '接口 path 拼到环境 baseUrl 后，变量以 {{name}} 替换；执行结果写入运行记录。'),
       result
@@ -125,7 +144,11 @@ export function createInterfacesFormSection(kit: ClientKit) {
             ),
             result.error ? h('div', { className: 'tp-error' }, result.error) : null,
             h(AssertionsTable, { items: result.assertions ?? [] }),
-            h('pre', { className: 'tp-code' }, result.response?.bodyPreview ? result.response.bodyPreview.slice(0, 4000) : '（空响应体）'),
+            h(
+              'pre',
+              { className: 'tp-code' },
+              result.response?.bodyPreview ? result.response.bodyPreview.slice(0, 4000) : '（空响应体）',
+            ),
           )
         : null,
     )
@@ -143,7 +166,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
     onSaved: (message: string) => void
   }): JSX.Element {
     /** edit 模式下带出接口定义；create 模式全部为空。 */
-    const source = props.mode === 'edit' ? props.item ?? null : null
+    const source = props.mode === 'edit' ? (props.item ?? null) : null
     const [name, setName] = useState(source?.name ?? '')
     const [method, setMethod] = useState(source?.method ?? 'GET')
     const [path, setPath] = useState(source?.path ?? '')
@@ -157,7 +180,9 @@ export function createInterfacesFormSection(kit: ClientKit) {
     const [body, setBody] = useState(source?.body ?? '')
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState<string | null>(null)
-    const [fieldErrors, setFieldErrors] = useState<{ name?: string; method?: string; path?: string; headers?: string }>({})
+    const [fieldErrors, setFieldErrors] = useState<{ name?: string; method?: string; path?: string; headers?: string }>(
+      {},
+    )
     const moduleOptionsId = 'tp-interface-module-options'
 
     /** 解析请求头文本：空文本表示不设置请求头，返回字符串即校验错误。 */
@@ -170,7 +195,8 @@ export function createInterfacesFormSection(kit: ClientKit) {
       } catch (err) {
         return `请求头不是合法 JSON：${toErrorMessage(err)}`
       }
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return '请求头必须是 JSON 对象，例如 {"Authorization":"Bearer token"}'
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+        return '请求头必须是 JSON 对象，例如 {"Authorization":"Bearer token"}'
       const headers: Record<string, string> = {}
       for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
         if (typeof value !== 'string') return `请求头的 ${key} 必须是字符串`
@@ -209,7 +235,10 @@ export function createInterfacesFormSection(kit: ClientKit) {
           contentType,
         }
         if (source) {
-          await call(`/tp/api/interfaces/${encodeURIComponent(source.id)}`, { method: 'PATCH', body: JSON.stringify(payload) })
+          await call(`/tp/api/interfaces/${encodeURIComponent(source.id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify(payload),
+          })
           showToast.success(`已保存接口 ${source.id}`)
           props.onSaved(`接口 ${source.id} 已保存`)
         } else {
@@ -233,7 +262,13 @@ export function createInterfacesFormSection(kit: ClientKit) {
         subtitle: source ? `${source.id} · 手工维护接口定义` : '手动登记接口定义；保存后可调试、生成用例',
         wide: true,
         dirty: source
-          ? Boolean(name !== source.name || method !== source.method || path !== source.path || module !== (source.module ?? '') || summary !== (source.summary ?? ''))
+          ? Boolean(
+              name !== source.name ||
+              method !== source.method ||
+              path !== source.path ||
+              module !== (source.module ?? '') ||
+              summary !== (source.summary ?? ''),
+            )
           : Boolean(name.trim() || path.trim() || summary.trim() || body.trim()),
         onClose: props.onClose,
         footer: h(
@@ -244,7 +279,17 @@ export function createInterfacesFormSection(kit: ClientKit) {
             'div',
             { className: 'tp-drawer-foot-group' },
             h(Button, { onClick: props.onClose }, '取消'),
-            h(Button, { variant: 'primary', disabled: saving, onClick: () => { void save() } }, saving ? '保存中…' : source ? '保存修改' : '登记接口'),
+            h(
+              Button,
+              {
+                variant: 'primary',
+                disabled: saving,
+                onClick: () => {
+                  void save()
+                },
+              },
+              saving ? '保存中…' : source ? '保存修改' : '登记接口',
+            ),
           ),
         ),
       },
@@ -321,7 +366,11 @@ export function createInterfacesFormSection(kit: ClientKit) {
             placeholder: '例如：商品 / 用户（可输入，也可从已有模块中选择）',
             'aria-label': '所属模块',
           }),
-          h('datalist', { id: moduleOptionsId }, props.modules.map((entry) => h('option', { key: entry, value: entry }))),
+          h(
+            'datalist',
+            { id: moduleOptionsId },
+            props.modules.map((entry) => h('option', { key: entry, value: entry })),
+          ),
           h('div', { className: 'tp-hint' }, '可从已有模块中选择，也可直接输入新模块名；留空时归入「默认」模块。'),
         ),
         h(
@@ -365,14 +414,23 @@ export function createInterfacesFormSection(kit: ClientKit) {
             onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setBody(event.target.value),
             placeholder: '{"product_id":"P-1001","quantity":1}',
           }),
-          h('div', { className: 'tp-hint' }, '按原文保存与发送；JSON 建议保留合法结构，保存后可在「调试」标签继续调整。'),
+          h(
+            'div',
+            { className: 'tp-hint' },
+            '按原文保存与发送；JSON 建议保留合法结构，保存后可在「调试」标签继续调整。',
+          ),
         ),
       ),
     )
   }
 
   /** 「生成用例」弹窗：AI 自动分析测试范围 + 预执行环境 + 可选项目数据库。 */
-  function GenerateCasesDrawer(props: { target: 'interface' | 'scenario'; targetId: string; targetName: string; onClose: () => void }): JSX.Element {
+  function GenerateCasesDrawer(props: {
+    target: 'interface' | 'scenario'
+    targetId: string
+    targetName: string
+    onClose: () => void
+  }): JSX.Element {
     const [envId, setEnvId] = useState('')
     const [dbId, setDbId] = useState('')
     /** 「AI 自动分析测试范围」开关：默认开启，关闭后跳过范围分析与覆盖核对。 */
@@ -399,9 +457,15 @@ export function createInterfacesFormSection(kit: ClientKit) {
         const selectedEnv = envItems.find((e) => e.id === envId) ?? null
         const selectedDb = dbItems.find((d) => d.id === dbId) ?? null
         const extraCtx = [
-          selectedEnv ? `- 预执行环境：${selectedEnv.id} ${selectedEnv.name}（${selectedEnv.baseUrl}）` : '- 预执行环境：未指定（仅生成用例草稿，不发起接口请求）',
-          selectedDb ? `- 项目数据库：${selectedDb.id} ${selectedDb.name}（可结合表结构补充数据库断言）` : '- 项目数据库：仅接口测试',
-          analyzeScope ? '- 测试范围分析：开启（先核对文档与已有覆盖，整理范围后再生成）' : '- 测试范围分析：跳过（不执行范围分析与覆盖率核对，直接生成）',
+          selectedEnv
+            ? `- 预执行环境：${selectedEnv.id} ${selectedEnv.name}（${selectedEnv.baseUrl}）`
+            : '- 预执行环境：未指定（仅生成用例草稿，不发起接口请求）',
+          selectedDb
+            ? `- 项目数据库：${selectedDb.id} ${selectedDb.name}（可结合表结构补充数据库断言）`
+            : '- 项目数据库：仅接口测试',
+          analyzeScope
+            ? '- 测试范围分析：开启（先核对文档与已有覆盖，整理范围后再生成）'
+            : '- 测试范围分析：跳过（不执行范围分析与覆盖率核对，直接生成）',
         ].join('\n')
         const scopeInstruction = analyzeScope
           ? [
@@ -436,7 +500,17 @@ export function createInterfacesFormSection(kit: ClientKit) {
           'div',
           { className: 'tp-row tp-flex-end' },
           h(Button, { onClick: props.onClose }, '暂不生成'),
-          h(Button, { variant: 'primary', disabled: aiBusy, onClick: () => { void launchAiSession() } }, aiBusy ? '正在进入对话…' : '开始 AI 生成'),
+          h(
+            Button,
+            {
+              variant: 'primary',
+              disabled: aiBusy,
+              onClick: () => {
+                void launchAiSession()
+              },
+            },
+            aiBusy ? '正在进入对话…' : '开始 AI 生成',
+          ),
         ),
       },
       h(
@@ -445,8 +519,13 @@ export function createInterfacesFormSection(kit: ClientKit) {
         h(ErrorBanner, { error: aiError }),
         h(
           'div',
-          { className: 'tp-text-sm tp-text-secondary tp-pb-2', style: { borderBottom: '.5px solid var(--tp-border-1)' } },
-          analyzeScope ? '接口分析 → 自动整理测试范围 → 用例生成 → 预执行验证' : '用例生成 → 预执行验证（已跳过接口分析与范围整理）',
+          {
+            className: 'tp-text-sm tp-text-secondary tp-pb-2',
+            style: { borderBottom: '.5px solid var(--tp-border-1)' },
+          },
+          analyzeScope
+            ? '接口分析 → 自动整理测试范围 → 用例生成 → 预执行验证'
+            : '用例生成 → 预执行验证（已跳过接口分析与范围整理）',
         ),
         h(
           'div',
@@ -461,7 +540,11 @@ export function createInterfacesFormSection(kit: ClientKit) {
           h(
             'div',
             { className: 'tp-row tp-flex-between' },
-            h('strong', { className: 'tp-text-base', style: { color: 'var(--tp-text-primary)' } }, 'AI 自动分析测试范围'),
+            h(
+              'strong',
+              { className: 'tp-text-base', style: { color: 'var(--tp-text-primary)' } },
+              'AI 自动分析测试范围',
+            ),
             h(
               'button',
               {
@@ -489,9 +572,15 @@ export function createInterfacesFormSection(kit: ClientKit) {
           h('label', null, '预执行环境'),
           h(
             Select,
-            { value: envId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvId(event.target.value), 'aria-label': '预执行环境' },
+            {
+              value: envId,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvId(event.target.value),
+              'aria-label': '预执行环境',
+            },
             h('option', { value: '' }, envItems.length > 0 ? '未选择环境（仅生成草稿）' : '未配置环境'),
-            envItems.map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${item.name} · ${item.baseUrl}`)),
+            envItems.map((item) =>
+              h('option', { key: item.id, value: item.id }, `${item.id} · ${item.name} · ${item.baseUrl}`),
+            ),
           ),
         ),
         h(
@@ -500,14 +589,23 @@ export function createInterfacesFormSection(kit: ClientKit) {
           h('label', null, '项目数据库（可选）'),
           h(
             Select,
-            { value: dbId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setDbId(event.target.value), 'aria-label': '项目数据库', searchable: true },
+            {
+              value: dbId,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setDbId(event.target.value),
+              'aria-label': '项目数据库',
+              searchable: true,
+            },
             h('option', { value: '' }, '仅接口测试'),
             dbOptionGroups.map((group) =>
               h(
                 'optgroup',
                 { key: group.kind, label: group.label },
                 group.items.map((item) =>
-                  h('option', { key: item.value, value: item.value, disabled: item.disabled, title: item.reason }, item.label),
+                  h(
+                    'option',
+                    { key: item.value, value: item.value, disabled: item.disabled, title: item.reason },
+                    item.label,
+                  ),
                 ),
               ),
             ),
@@ -516,7 +614,11 @@ export function createInterfacesFormSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-row tp-flex-between tp-flex-wrap tp-gap-2' },
-          h('span', { className: 'tp-hint tp-field-flex-lg' }, '可先完成分析和用例生成；未配置或无法读取环境时，不执行接口请求，也不切换到其他环境。'),
+          h(
+            'span',
+            { className: 'tp-hint tp-field-flex-lg' },
+            '可先完成分析和用例生成；未配置或无法读取环境时，不执行接口请求，也不切换到其他环境。',
+          ),
           h(
             Button,
             {

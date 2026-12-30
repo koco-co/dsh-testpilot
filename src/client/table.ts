@@ -107,8 +107,7 @@ export function writeColumnPref(key: string, value: boolean): void {
   }
 }
 
-const normalizeColumnName = (text: string): string =>
-  text.replace(/\s+/g, '').replace(/[＊*]$/, '')
+const normalizeColumnName = (text: string): string => text.replace(/\s+/g, '').replace(/[＊*]$/, '')
 
 /** 表格列显示偏好的隔离键：tableId 优先；未提供 tableId 时退回表头签名。 */
 export function columnPreferenceKey(tableId: string | undefined, headers: string[]): string {
@@ -155,7 +154,11 @@ export function createTableFrame(
       let timer = 0
 
       const columns = props.columns
-      const optionalLabels = (columns ? columns.filter((column) => column.optional).map((column) => column.label) : (props.optionalCols || '').split(','))
+      const optionalLabels = (
+        columns
+          ? columns.filter((column) => column.optional).map((column) => column.label)
+          : (props.optionalCols || '').split(',')
+      )
         .map(normalizeColumnName)
         .filter(Boolean)
 
@@ -262,7 +265,10 @@ export function createTableFrame(
                 // 兼容未使用 columns 的历史表格：表头可显式声明 data-tp-narrow。
                 const headRole = head?.getAttribute('data-tp-narrow')
                 const declaredRole =
-                  colDef?.narrow ?? (headRole === 'primary' || headRole === 'secondary' || headRole === 'badge' || headRole === 'hidden' ? headRole : undefined)
+                  colDef?.narrow ??
+                  (headRole === 'primary' || headRole === 'secondary' || headRole === 'badge' || headRole === 'hidden'
+                    ? headRole
+                    : undefined)
                 let role: string
                 if (declaredRole) {
                   role = declaredRole
@@ -295,7 +301,9 @@ export function createTableFrame(
           })
         }
         // 只清理运行时自动标记，保留源码中的 data-tp-optional="1" 显式声明。
-        node.querySelectorAll('[data-tp-optional="auto"]').forEach((cell: Element) => cell.removeAttribute('data-tp-optional'))
+        node
+          .querySelectorAll('[data-tp-optional="auto"]')
+          .forEach((cell: Element) => cell.removeAttribute('data-tp-optional'))
         if (props.noFold) {
           setShowAll(false)
           setFoldable(false)
@@ -326,9 +334,13 @@ export function createTableFrame(
         for (const index of indexes) {
           const head = heads[index]
           if (head && head.getAttribute('data-tp-optional') !== '1') head.setAttribute('data-tp-optional', 'auto')
-          for (const row of bodyRows) (row.children[index] as HTMLElement | undefined)?.setAttribute('data-tp-optional', 'auto')
+          for (const row of bodyRows)
+            (row.children[index] as HTMLElement | undefined)?.setAttribute('data-tp-optional', 'auto')
         }
-        prefKeyRef.current = columnPreferenceKey(props.tableId, heads.map((th) => th.textContent || ''))
+        prefKeyRef.current = columnPreferenceKey(
+          props.tableId,
+          heads.map((th) => th.textContent || ''),
+        )
         if (!prefTouchedRef.current) {
           const stored = readColumnPref(prefKeyRef.current)
           if (stored !== null) setShowAll(stored)
@@ -394,14 +406,21 @@ export function createTableFrame(
           h(
             'table',
             {
-              className: props.className && props.className.includes('tp-table') ? props.className : `tp-table ${props.className ?? ''}`.trim(),
+              className:
+                props.className && props.className.includes('tp-table')
+                  ? props.className
+                  : `tp-table ${props.className ?? ''}`.trim(),
               // 声明式列定义：列宽由 colgroup 决定，紧凑列不再强制 width:1% 抢宽。
               'data-tp-declared': '1',
               // 外框自己已包裹滚动容器，避免 h 工厂二次包框造成嵌套。
               'data-no-scroll-wrap': true,
             },
             widths.some(Boolean)
-              ? h('colgroup', null, widths.map((width, index) => h('col', { key: index, style: width ? { width } : undefined })))
+              ? h(
+                  'colgroup',
+                  null,
+                  widths.map((width, index) => h('col', { key: index, style: width ? { width } : undefined })),
+                )
               : null,
             h(
               'thead',
@@ -431,11 +450,19 @@ export function createTableFrame(
                     column.sortable && props.onSortChange
                       ? h(
                           'button',
-                          { type: 'button', className: `tp-th-sort${isSorted ? ' tp-th-sort-active' : ''}`, onClick: onToggleSort },
+                          {
+                            type: 'button',
+                            className: `tp-th-sort${isSorted ? ' tp-th-sort-active' : ''}`,
+                            onClick: onToggleSort,
+                          },
                           column.label,
-                          h('span', { className: 'tp-th-sort-ico', 'aria-hidden': 'true' }, isSorted ? (props.sort!.dir === 'asc' ? '↑' : '↓') : '↕'),
+                          h(
+                            'span',
+                            { className: 'tp-th-sort-ico', 'aria-hidden': 'true' },
+                            isSorted ? (props.sort!.dir === 'asc' ? '↑' : '↓') : '↕',
+                          ),
                         )
-                      : column.header ?? column.label,
+                      : (column.header ?? column.label),
                   )
                 }),
               ),
@@ -447,11 +474,6 @@ export function createTableFrame(
       )
     }
 
-    return h(
-      'div',
-      { className, ref: frameRef },
-      h('div', { className: 'tp-table-scroll' }, props.children),
-      toggle,
-    )
+    return h('div', { className, ref: frameRef }, h('div', { className: 'tp-table-scroll' }, props.children), toggle)
   }
 }

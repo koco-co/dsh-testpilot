@@ -50,7 +50,8 @@ const consoleErrors = []
 let workspaceId = ''
 page.on('pageerror', (error) => pageErrors.push(error.message))
 page.on('console', (message) => {
-  if (message.type() === 'error' && !/Failed to load resource: net::ERR_/.test(message.text())) consoleErrors.push(message.text())
+  if (message.type() === 'error' && !/Failed to load resource: net::ERR_/.test(message.text()))
+    consoleErrors.push(message.text())
 })
 page.on('request', (request) => {
   const header = request.headers()['x-tp-workspace']
@@ -108,7 +109,10 @@ async function api(path, { method = 'GET', body } = {}) {
   } catch {
     data = text
   }
-  if (!response.ok) throw new Error(`${method} ${path} -> ${response.status}: ${typeof data === 'string' ? data : JSON.stringify(data)}`)
+  if (!response.ok)
+    throw new Error(
+      `${method} ${path} -> ${response.status}: ${typeof data === 'string' ? data : JSON.stringify(data)}`,
+    )
   return data
 }
 
@@ -117,7 +121,8 @@ async function inspectDialog(selector) {
   return await page.evaluate((selector) => {
     const dialog = document.querySelector(selector)
     if (!dialog) return null
-    const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    const focusableSelector =
+      'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
     const focusables = Array.from(dialog.querySelectorAll(focusableSelector)).filter(
       (el) => el.getAttribute('aria-hidden') !== 'true' && (el.offsetParent !== null || el.getClientRects().length > 0),
     )
@@ -127,20 +132,32 @@ async function inspectDialog(selector) {
       role: dialog.getAttribute('role') || '',
       ariaModal: dialog.getAttribute('aria-modal') || '',
       activeTag: active?.tagName || '',
-      activeText: (active?.textContent || active?.getAttribute('aria-label') || active?.getAttribute('placeholder') || '').trim().slice(0, 60),
+      activeText: (
+        active?.textContent ||
+        active?.getAttribute('aria-label') ||
+        active?.getAttribute('placeholder') ||
+        ''
+      )
+        .trim()
+        .slice(0, 60),
       activeIsClose: Boolean(active?.classList?.contains('tp-dialog-close')),
       activeInDialog: Boolean(dialog.contains(active)),
       activeIndex: focusables.indexOf(active),
       focusableCount: focusables.length,
       inertCount: document.querySelectorAll('[inert]').length,
-      dialogCount: Array.from(document.querySelectorAll('[role="dialog"]')).filter((el) => el.getClientRects().length > 0).length,
+      dialogCount: Array.from(document.querySelectorAll('[role="dialog"]')).filter(
+        (el) => el.getClientRects().length > 0,
+      ).length,
     }
   }, selector)
 }
 
 async function assertKeyboardLoop(selector, label) {
   const start = await inspectDialog(selector)
-  assert(start && start.dialogCount >= 1 && start.ariaModal === 'true' && start.role === 'dialog', `${label} 不是已打开的 aria-modal dialog`)
+  assert(
+    start && start.dialogCount >= 1 && start.ariaModal === 'true' && start.role === 'dialog',
+    `${label} 不是已打开的 aria-modal dialog`,
+  )
   assert(start.activeInDialog && start.activeIndex >= 0, `${label} 打开后 activeElement 应位于弹层内`)
   assert(!start.activeIsClose, `${label} 初始聚焦应优先落在首个表单字段/操作按钮，而不是关闭按钮`)
   assert(start.focusableCount >= 3, `${label} 可聚焦控件不足：${start.focusableCount}`)
@@ -150,11 +167,17 @@ async function assertKeyboardLoop(selector, label) {
   for (let i = 1; i <= start.focusableCount; i += 1) {
     await page.keyboard.press('Tab')
     active = await inspectDialog(selector)
-    assert(active && active.activeInDialog && active.activeIndex >= 0, `${label} Tab 第 ${i} 次后焦点逃逸到背景：${JSON.stringify(active)}`)
+    assert(
+      active && active.activeInDialog && active.activeIndex >= 0,
+      `${label} Tab 第 ${i} 次后焦点逃逸到背景：${JSON.stringify(active)}`,
+    )
     visited.add(active.activeIndex)
   }
   assert(active.activeIndex === start.activeIndex, `${label} Tab × ${start.focusableCount} 后应回到初始焦点`)
-  assert(visited.size === start.focusableCount, `${label} Tab 循环未覆盖全部 ${start.focusableCount} 个可聚焦控件：${JSON.stringify([...visited])}`)
+  assert(
+    visited.size === start.focusableCount,
+    `${label} Tab 循环未覆盖全部 ${start.focusableCount} 个可聚焦控件：${JSON.stringify([...visited])}`,
+  )
 
   // 初始焦点通常是第二个可聚焦控件（第一个是右上角关闭按钮）。先反向走回第一个，
   // 再验证 Shift+Tab 回绕到末尾、Tab 再回绕到第一个，最后回到初始焦点。
@@ -167,7 +190,10 @@ async function assertKeyboardLoop(selector, label) {
   }
   await page.keyboard.press('Shift+Tab')
   backward = await inspectDialog(selector)
-  assert(backward.activeInDialog && backward.activeIndex === start.focusableCount - 1, `${label} Shift+Tab 在第一个控件应回绕到最后一个可聚焦控件`)
+  assert(
+    backward.activeInDialog && backward.activeIndex === start.focusableCount - 1,
+    `${label} Shift+Tab 在第一个控件应回绕到最后一个可聚焦控件`,
+  )
   await page.keyboard.press('Tab')
   const forward = await inspectDialog(selector)
   assert(forward.activeInDialog && forward.activeIndex === 0, `${label} 末尾 Tab 应回绕到第一个可聚焦控件`)
@@ -204,7 +230,9 @@ try {
   // 1) 抽屉：键盘打开「新建缺陷」，初始聚焦标题输入框 → Tab/Shift+Tab 循环 → Esc 还原。
   const newButton = page.locator('.tp-content button', { hasText: '新建缺陷' }).first()
   await newButton.focus()
-  await page.evaluate(() => { window.__keyboardAuditTrigger = document.activeElement })
+  await page.evaluate(() => {
+    window.__keyboardAuditTrigger = document.activeElement
+  })
   await page.keyboard.press('Enter')
   await page.locator('.tp-drawer').waitFor({ state: 'visible', timeout: 5000 })
   await sleep(200)
@@ -220,28 +248,41 @@ try {
     label: (document.activeElement?.textContent || '').trim(),
     inertCount: document.querySelectorAll('[inert]').length,
   }))
-  assert(drawerClosed.restored && drawerClosed.label === '新建缺陷', `Escape 关闭抽屉后焦点未回到“新建缺陷”触发按钮：${JSON.stringify(drawerClosed)}`)
+  assert(
+    drawerClosed.restored && drawerClosed.label === '新建缺陷',
+    `Escape 关闭抽屉后焦点未回到“新建缺陷”触发按钮：${JSON.stringify(drawerClosed)}`,
+  )
   assert(drawerClosed.inertCount === baseline, '抽屉关闭后背景 inert 未恢复')
   console.log('✓ 抽屉：打开→初始聚焦→Tab/Shift+Tab 循环→Esc 还原触发元素，背景 inert 恢复')
 
   // 2) 模态：打开编辑抽屉，再从抽屉内点「删除缺陷」开确认框（不确认，不落库）。
   const editButton = row.locator('button', { hasText: '编辑' }).first()
   await editButton.focus()
-  await page.evaluate(() => { window.__keyboardAuditEditTrigger = document.activeElement })
+  await page.evaluate(() => {
+    window.__keyboardAuditEditTrigger = document.activeElement
+  })
   await page.keyboard.press('Enter')
   await page.locator('.tp-drawer').waitFor({ state: 'visible', timeout: 5000 })
   await sleep(200)
   const drawerBeforeModal = await inspectDialog('.tp-drawer')
-  assert(drawerBeforeModal.activeInDialog && drawerBeforeModal.inertCount > baseline, '编辑抽屉打开后未聚焦或未隔离背景')
+  assert(
+    drawerBeforeModal.activeInDialog && drawerBeforeModal.inertCount > baseline,
+    '编辑抽屉打开后未聚焦或未隔离背景',
+  )
   const deleteButton = page.locator('.tp-drawer button', { hasText: '删除缺陷' }).first()
   await deleteButton.focus()
-  await page.evaluate(() => { window.__keyboardAuditDeleteTrigger = document.activeElement })
+  await page.evaluate(() => {
+    window.__keyboardAuditDeleteTrigger = document.activeElement
+  })
   await page.keyboard.press('Enter')
   await page.locator('.tp-modal').waitFor({ state: 'visible', timeout: 5000 })
   await sleep(200)
   const modal = await assertKeyboardLoop('.tp-modal', '删除缺陷确认模态')
   assert(modal.title === '删除缺陷', `确认框标题不符：${modal.title}`)
-  assert(modal.activeTag === 'BUTTON' && modal.activeText === '取消', `确认框初始聚焦应是“取消”按钮，实际 ${modal.activeTag}/${modal.activeText}`)
+  assert(
+    modal.activeTag === 'BUTTON' && modal.activeText === '取消',
+    `确认框初始聚焦应是“取消”按钮，实际 ${modal.activeTag}/${modal.activeText}`,
+  )
   assert(modal.inertCount > drawerBeforeModal.inertCount, '确认框打开时下层抽屉未设置 inert')
   await page.keyboard.press('Escape')
   await page.locator('.tp-modal').waitFor({ state: 'hidden', timeout: 5000 })
@@ -252,8 +293,14 @@ try {
     drawerVisible: Boolean(document.querySelector('.tp-drawer')?.getClientRects().length),
     inertCount: document.querySelectorAll('[inert]').length,
   }))
-  assert(modalClosed.restored && modalClosed.label === '删除缺陷', `Escape 关闭确认框后焦点未回到“删除缺陷”触发按钮：${JSON.stringify(modalClosed)}`)
-  assert(modalClosed.drawerVisible && modalClosed.inertCount === drawerBeforeModal.inertCount, '确认框关闭后未保留编辑抽屉或未恢复下层 inert')
+  assert(
+    modalClosed.restored && modalClosed.label === '删除缺陷',
+    `Escape 关闭确认框后焦点未回到“删除缺陷”触发按钮：${JSON.stringify(modalClosed)}`,
+  )
+  assert(
+    modalClosed.drawerVisible && modalClosed.inertCount === drawerBeforeModal.inertCount,
+    '确认框关闭后未保留编辑抽屉或未恢复下层 inert',
+  )
   await page.keyboard.press('Escape')
   await page.locator('.tp-drawer').waitFor({ state: 'hidden', timeout: 5000 })
   await sleep(150)
@@ -262,7 +309,10 @@ try {
     label: (document.activeElement?.textContent || '').trim(),
     inertCount: document.querySelectorAll('[inert]').length,
   }))
-  assert(editClosed.restored && editClosed.label === '编辑', `Escape 关闭编辑抽屉后焦点未回到“编辑”触发按钮：${JSON.stringify(editClosed)}`)
+  assert(
+    editClosed.restored && editClosed.label === '编辑',
+    `Escape 关闭编辑抽屉后焦点未回到“编辑”触发按钮：${JSON.stringify(editClosed)}`,
+  )
   assert(editClosed.inertCount === baseline, '编辑抽屉关闭后背景 inert 未恢复')
   console.log('✓ 模态：打开→初始聚焦→Tab/Shift+Tab 循环→Esc 回“删除缺陷”→Esc 回“编辑”，嵌套 inert 分层恢复')
 
@@ -285,7 +335,10 @@ try {
     }
   })
   assert(tipBefore.tabIndex === 0, 'InfoTip 应可通过 Tab 聚焦')
-  assert(tipBefore.describedBy && tipBefore.popRole === 'tooltip' && tipBefore.popText, 'InfoTip aria-describedby 未指向真实 tooltip')
+  assert(
+    tipBefore.describedBy && tipBefore.popRole === 'tooltip' && tipBefore.popText,
+    'InfoTip aria-describedby 未指向真实 tooltip',
+  )
   assert(tipBefore.opacity === '0', 'InfoTip 未聚焦时不应显示气泡')
   await tip.focus()
   await sleep(200)
@@ -308,6 +361,9 @@ try {
   assert(unexpectedConsole.length === 0, `浏览器控制台错误：${unexpectedConsole.join(' | ')}`)
   console.log('✓ 键盘焦点回归通过（#181）')
 } finally {
-  if (createdId) await api(`/tp/api/defects/${encodeURIComponent(createdId)}`, { method: 'DELETE' }).catch((error) => console.error(`清理临时缺陷失败：${error.message}`))
+  if (createdId)
+    await api(`/tp/api/defects/${encodeURIComponent(createdId)}`, { method: 'DELETE' }).catch((error) =>
+      console.error(`清理临时缺陷失败：${error.message}`),
+    )
   await browser.close().catch(() => {})
 }

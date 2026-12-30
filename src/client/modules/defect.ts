@@ -187,7 +187,10 @@ export function createDefectModule(kit: DefectModuleKit) {
     const [editId, setEditId] = useState<string | null>(null)
 
     const sortParam = sort ? `&sort=${encodeURIComponent(`${sort.key}:${sort.dir}`)}` : ''
-    const list = useLoad<{ items: DefectRecord[]; counts: { total: number; open: number; byStatus?: Record<DefectStatus, number> } }>(
+    const list = useLoad<{
+      items: DefectRecord[]
+      counts: { total: number; open: number; byStatus?: Record<DefectStatus, number> }
+    }>(
       () =>
         call(
           `/tp/api/defects?limit=100${statusFilter ? `&status=${encodeURIComponent(statusFilter)}` : ''}${
@@ -199,9 +202,9 @@ export function createDefectModule(kit: DefectModuleKit) {
     const items = list.data?.items ?? []
     const counts = list.data?.counts ?? { total: items.length, open: 0, byStatus: undefined }
     /** 指派人候选：来自现有缺陷去重（当前无工作区成员目录），仍允许手工输入新成员。 */
-    const assigneeOptions = Array.from(
-      new Set(items.map((item) => (item.assignee ?? '').trim()).filter(Boolean)),
-    ).sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'))
+    const assigneeOptions = Array.from(new Set(items.map((item) => (item.assignee ?? '').trim()).filter(Boolean))).sort(
+      (a, b) => a.localeCompare(b, 'zh-Hans-CN'),
+    )
     const milestoneOptions = Array.from(
       new Set(items.map((item) => (item.milestone ?? '').trim()).filter(Boolean)),
     ).sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'))
@@ -237,13 +240,18 @@ export function createDefectModule(kit: DefectModuleKit) {
       try {
         const results = await Promise.allSettled(
           validSelectedIds.map((id) =>
-            call(`/tp/api/defects/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status: nextStatus }) }),
+            call(`/tp/api/defects/${encodeURIComponent(id)}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ status: nextStatus }),
+            }),
           ),
         )
         const failed = results.filter((r) => r.status === 'rejected')
         if (failed.length > 0) {
           const reason = failed[0]
-          setError(`${failed.length} 条缺陷流转至「${DEFECT_STATUS_LABEL[nextStatus]}」失败（部分当前状态不允许直接流转）：${reason && reason.status === 'rejected' ? toErrorMessage(reason.reason) : ''}`)
+          setError(
+            `${failed.length} 条缺陷流转至「${DEFECT_STATUS_LABEL[nextStatus]}」失败（部分当前状态不允许直接流转）：${reason && reason.status === 'rejected' ? toErrorMessage(reason.reason) : ''}`,
+          )
         }
         setSelectedIds([])
         list.reload()
@@ -277,7 +285,7 @@ export function createDefectModule(kit: DefectModuleKit) {
     /** KPI 与列表同源：优先使用服务端按当前筛选条件返回的状态分布，避免只统计当前页/100 条。 */
     const byStatus = (status: DefectStatus): number =>
       counts.byStatus?.[status] ?? items.filter((item) => item.status === status).length
-    const selected = selectedId ? items.find((item) => item.id === selectedId) ?? null : null
+    const selected = selectedId ? (items.find((item) => item.id === selectedId) ?? null) : null
 
     const patchStatus = async (id: string, status: DefectStatus): Promise<void> => {
       setBusy(true)
@@ -300,7 +308,11 @@ export function createDefectModule(kit: DefectModuleKit) {
       setBusy(true)
       setError(null)
       try {
-        const exported = (await call('/tp/api/defects/export')) as { filename: string; content: string; contentType: string }
+        const exported = (await call('/tp/api/defects/export')) as {
+          filename: string
+          content: string
+          contentType: string
+        }
         downloadFile(exported.filename, exported.content, exported.contentType || 'text/markdown; charset=utf-8')
       } catch (err) {
         setError(toErrorMessage(err))
@@ -314,11 +326,14 @@ export function createDefectModule(kit: DefectModuleKit) {
     }
 
     const removeDefect = async (item: DefectRecord): Promise<void> => {
-      const confirmed = await confirmDialog(`确认删除缺陷「${item.title}」吗？删除后不可恢复，关联运行的缺陷关联会同步解除。`, {
-        title: '删除缺陷',
-        confirmLabel: '确认删除',
-        danger: true,
-      })
+      const confirmed = await confirmDialog(
+        `确认删除缺陷「${item.title}」吗？删除后不可恢复，关联运行的缺陷关联会同步解除。`,
+        {
+          title: '删除缺陷',
+          confirmLabel: '确认删除',
+          danger: true,
+        },
+      )
       if (!confirmed) return
       setBusy(true)
       setError(null)
@@ -335,7 +350,7 @@ export function createDefectModule(kit: DefectModuleKit) {
       }
     }
 
-    const editItem = editId ? items.find((item) => item.id === editId) ?? null : null
+    const editItem = editId ? (items.find((item) => item.id === editId) ?? null) : null
 
     return h(
       'div',
@@ -379,8 +394,16 @@ export function createDefectModule(kit: DefectModuleKit) {
           'div',
           { className: 'tp-surface-box tp-flex-row tp-flex-wrap tp-gap-2', 'data-testid': 'defect-quality-strip' },
           h('strong', { className: 'tp-text-base' }, '质量分布'),
-          h('span', { className: openBlocking.length > 0 ? 'tp-pill tp-pill-red' : 'tp-pill tp-pill-green' }, `未关闭高危/阻断 ${openBlocking.length}`),
-          h('span', { className: reopenedItems.length > 0 ? 'tp-pill tp-pill-red' : 'tp-pill tp-pill-gray' }, `反复重开 ${reopenedItems.length}`),
+          h(
+            'span',
+            { className: openBlocking.length > 0 ? 'tp-pill tp-pill-red' : 'tp-pill tp-pill-green' },
+            `未关闭高危/阻断 ${openBlocking.length}`,
+          ),
+          h(
+            'span',
+            { className: reopenedItems.length > 0 ? 'tp-pill tp-pill-red' : 'tp-pill tp-pill-gray' },
+            `反复重开 ${reopenedItems.length}`,
+          ),
           milestoneOptions.length > 0
             ? h(
                 'div',
@@ -458,7 +481,11 @@ export function createDefectModule(kit: DefectModuleKit) {
                     'div',
                     { key: row.value, className: 'tp-sev-row' },
                     h('span', { className: 'tp-sev-name' }, row.label),
-                    h('div', { className: 'tp-sev-bar' }, h('div', { style: { width: `${pct}%`, background: row.color } })),
+                    h(
+                      'div',
+                      { className: 'tp-sev-bar' },
+                      h('div', { style: { width: `${pct}%`, background: row.color } }),
+                    ),
                     h('span', { className: 'tp-sev-num' }, `${row.count} · ${pct}%`),
                   )
                 }),
@@ -478,7 +505,17 @@ export function createDefectModule(kit: DefectModuleKit) {
           { className: 'tp-defect-toolbar' },
           h(
             FilterBar,
-            { activeCount: [query, statusFilter, severityFilter, assigneeFilter, milestoneFilter, sort ? 'sort' : ''].filter(Boolean).length, onReset: clearAllFilters },
+            {
+              activeCount: [
+                query,
+                statusFilter,
+                severityFilter,
+                assigneeFilter,
+                milestoneFilter,
+                sort ? 'sort' : '',
+              ].filter(Boolean).length,
+              onReset: clearAllFilters,
+            },
             h(Seg, {
               value: view,
               items: [
@@ -517,7 +554,9 @@ export function createDefectModule(kit: DefectModuleKit) {
                 onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setSeverityFilter(event.target.value),
               },
               h('option', { value: '' }, '全部严重级'),
-              Object.keys(DEFECT_SEVERITY_LABEL).map((value) => h('option', { key: value, value }, DEFECT_SEVERITY_LABEL[value])),
+              Object.keys(DEFECT_SEVERITY_LABEL).map((value) =>
+                h('option', { key: value, value }, DEFECT_SEVERITY_LABEL[value]),
+              ),
             ),
             h('input', {
               className: 'tp-input',
@@ -533,7 +572,11 @@ export function createDefectModule(kit: DefectModuleKit) {
           h(
             'div',
             { className: 'tp-defect-toolbar-actions' },
-            h('button', { className: 'tp-btn', onClick: exportLedger, disabled: busy || counts.total === 0 }, busy ? '导出中…' : '导出 Markdown'),
+            h(
+              'button',
+              { className: 'tp-btn', onClick: exportLedger, disabled: busy || counts.total === 0 },
+              busy ? '导出中…' : '导出 Markdown',
+            ),
             h('button', { className: 'tp-btn tp-btn-primary', onClick: () => setCreating(true) }, '新建缺陷'),
           ),
         ),
@@ -541,10 +584,54 @@ export function createDefectModule(kit: DefectModuleKit) {
           ? h(
               BatchBar,
               { selectedCount: validSelectedIds.length, onClear: () => setSelectedIds([]) },
-              h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { void batchPatchStatus('in_progress') } }, '标记处理中'),
-              h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { void batchPatchStatus('resolved') } }, '标记已解决'),
-              h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { void batchPatchStatus('closed') } }, '批量关闭'),
-              h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => { void batchRemoveDefects() } }, '批量删除'),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn tp-btn-sm',
+                  disabled: busy,
+                  onClick: () => {
+                    void batchPatchStatus('in_progress')
+                  },
+                },
+                '标记处理中',
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn tp-btn-sm',
+                  disabled: busy,
+                  onClick: () => {
+                    void batchPatchStatus('resolved')
+                  },
+                },
+                '标记已解决',
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn tp-btn-sm',
+                  disabled: busy,
+                  onClick: () => {
+                    void batchPatchStatus('closed')
+                  },
+                },
+                '批量关闭',
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn tp-btn-sm tp-btn-danger',
+                  disabled: busy,
+                  onClick: () => {
+                    void batchRemoveDefects()
+                  },
+                },
+                '批量删除',
+              ),
             )
           : null,
         creating
@@ -561,20 +648,23 @@ export function createDefectModule(kit: DefectModuleKit) {
               busy,
               onSelect: (id) => setSelectedId(id),
               onEdit: openEdit,
-              onDelete: (item) => { void removeDefect(item) },
-              onPatchStatus: (id, status) => { void patchStatus(id, status) },
+              onDelete: (item) => {
+                void removeDefect(item)
+              },
+              onPatchStatus: (id, status) => {
+                void patchStatus(id, status)
+              },
               onOpenRun: (runId) => setOpenRunId(runId),
             })
-          : (
-          filtered.length === 0
+          : filtered.length === 0
             ? (() => {
-                const hasFilter = Boolean(statusFilter || severityFilter || assigneeFilter.trim() || query.trim() || sort)
+                const hasFilter = Boolean(
+                  statusFilter || severityFilter || assigneeFilter.trim() || query.trim() || sort,
+                )
                 return h(Empty, {
                   text: hasFilter ? '没有符合筛选条件的缺陷。' : '暂无缺陷：可在失败的运行详情里「一键创建缺陷」。',
                   hint: hasFilter ? '当前筛选条件下无结果，可清除筛选查看全部缺陷。' : undefined,
-                  action: hasFilter
-                    ? h(Button, { size: 'sm', onClick: clearAllFilters }, '清除筛选')
-                    : undefined,
+                  action: hasFilter ? h(Button, { size: 'sm', onClick: clearAllFilters }, '清除筛选') : undefined,
                 })
               })()
             : h(
@@ -602,11 +692,26 @@ export function createDefectModule(kit: DefectModuleKit) {
                       },
                       { label: '编号', width: '9%', compact: true, sortable: true, sortKey: 'id' },
                       { label: '标题', sortable: true, sortKey: 'title' },
-                      { label: '严重级', width: '9%', compact: true, align: 'center', sortable: true, sortKey: 'severity' },
+                      {
+                        label: '严重级',
+                        width: '9%',
+                        compact: true,
+                        align: 'center',
+                        sortable: true,
+                        sortKey: 'severity',
+                      },
                       { label: '状态', width: '9%', compact: true, align: 'center', sortable: true, sortKey: 'status' },
                       { label: '指派', width: '72px', optional: true, sortable: true, sortKey: 'assignee' },
                       { label: '关联运行', width: '11%', optional: true, compact: true, align: 'center' },
-                      { label: '更新时间', width: '140px', optional: true, compact: true, align: 'center', sortable: true, sortKey: 'updatedAt' },
+                      {
+                        label: '更新时间',
+                        width: '140px',
+                        optional: true,
+                        compact: true,
+                        align: 'center',
+                        sortable: true,
+                        sortKey: 'updatedAt',
+                      },
                       { label: '操作', width: '188px', compact: true, align: 'center' },
                     ],
                   },
@@ -624,7 +729,8 @@ export function createDefectModule(kit: DefectModuleKit) {
                             type: 'checkbox',
                             'aria-label': `选择缺陷 ${item.id}`,
                             checked: validSelectedIds.includes(item.id),
-                            onChange: (event: React.ChangeEvent<HTMLInputElement>) => toggleDefectSelect(item.id, event.target.checked),
+                            onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                              toggleDefectSelect(item.id, event.target.checked),
                           }),
                         ),
                         h('td', { className: 'tp-mono tp-defect-id' }, item.id),
@@ -646,10 +752,28 @@ export function createDefectModule(kit: DefectModuleKit) {
                         ),
                         h('td', null, h(DefectSeverityBadge, { severity: item.severity })),
                         h('td', null, h(DefectStatusBadge, { status: item.status })),
-                        h('td', null, item.assignee
-                          ? h('span', { className: 'tp-ellipsis tp-block', title: item.assignee }, item.assignee)
-                          : h('span', { className: 'tp-hint tp-nowrap' }, '未指派')),
-                        h('td', { className: 'tp-mono' }, item.runId ? h('button', { className: 'tp-link', onClick: () => setOpenRunId(item.runId as string), title: '查看运行 ' + item.runId }, item.runId) : '—'),
+                        h(
+                          'td',
+                          null,
+                          item.assignee
+                            ? h('span', { className: 'tp-ellipsis tp-block', title: item.assignee }, item.assignee)
+                            : h('span', { className: 'tp-hint tp-nowrap' }, '未指派'),
+                        ),
+                        h(
+                          'td',
+                          { className: 'tp-mono' },
+                          item.runId
+                            ? h(
+                                'button',
+                                {
+                                  className: 'tp-link',
+                                  onClick: () => setOpenRunId(item.runId as string),
+                                  title: '查看运行 ' + item.runId,
+                                },
+                                item.runId,
+                              )
+                            : '—',
+                        ),
                         h('td', { className: 'tp-hint tp-nowrap' }, nowText(item.updatedAt)),
                         h(
                           'td',
@@ -664,14 +788,18 @@ export function createDefectModule(kit: DefectModuleKit) {
                                 key: `status:${action.next}`,
                                 label: action.label,
                                 disabled: busy,
-                                onClick: () => { void patchStatus(item.id, action.next) },
+                                onClick: () => {
+                                  void patchStatus(item.id, action.next)
+                                },
                               })),
                               {
                                 key: 'delete',
                                 label: '删除',
                                 danger: true,
                                 disabled: busy,
-                                onClick: () => { void removeDefect(item) },
+                                onClick: () => {
+                                  void removeDefect(item)
+                                },
                               },
                             ],
                             mobileOverflow: [
@@ -685,8 +813,7 @@ export function createDefectModule(kit: DefectModuleKit) {
                   ),
                 ),
                 h(Pager, { page: pagedDefects.page, total: filtered.length, onPage: pagedDefects.setPage }),
-              )
-          )
+              ),
       ),
       selected
         ? (() => {
@@ -694,7 +821,15 @@ export function createDefectModule(kit: DefectModuleKit) {
             return h(DefectDrawer, {
               defect: selected,
               busy,
-              nav: idx >= 0 ? { index: idx, total: filtered.length, onPrev: () => setSelectedId(filtered[idx - 1].id), onNext: () => setSelectedId(filtered[idx + 1].id) } : undefined,
+              nav:
+                idx >= 0
+                  ? {
+                      index: idx,
+                      total: filtered.length,
+                      onPrev: () => setSelectedId(filtered[idx - 1].id),
+                      onNext: () => setSelectedId(filtered[idx + 1].id),
+                    }
+                  : undefined,
               onClose: () => setSelectedId(null),
               onStatus: (status) => void patchStatus(selected.id, status),
               onEdit: () => openEdit(selected),
@@ -709,16 +844,27 @@ export function createDefectModule(kit: DefectModuleKit) {
             defect: editItem,
             onClose: () => setEditId(null),
             onSaved: () => list.reload(),
-            onDelete: (item) => { void removeDefect(item) },
+            onDelete: (item) => {
+              void removeDefect(item)
+            },
           })
         : null,
       openRunId ? h(RunDrawer, { runId: openRunId, onClose: () => setOpenRunId(null) }) : null,
     )
   }
 
-  const { DefectDrawer } = createDefectDrawer(kit, { DEFECT_STATUS_LABEL, DEFECT_ACTIONS, DEFECT_SEVERITY_LABEL, DefectStatusBadge, DefectSeverityBadge })
+  const { DefectDrawer } = createDefectDrawer(kit, {
+    DEFECT_STATUS_LABEL,
+    DEFECT_ACTIONS,
+    DEFECT_SEVERITY_LABEL,
+    DefectStatusBadge,
+    DefectSeverityBadge,
+  })
   const { DefectBoard } = createDefectBoard(kit, { DEFECT_STATUS_LABEL, DEFECT_ACTIONS, DefectSeverityBadge })
-  const { DefectCreateDrawer, DefectEditDrawer } = createDefectFormDrawers(kit, { DEFECT_STATUS_LABEL, DEFECT_SEVERITY_LABEL })
+  const { DefectCreateDrawer, DefectEditDrawer } = createDefectFormDrawers(kit, {
+    DEFECT_STATUS_LABEL,
+    DEFECT_SEVERITY_LABEL,
+  })
 
   /** 只读归因结果：失败归因 / 根因 / 证据 / 建议 / 模型脚注。 */
 

@@ -243,17 +243,27 @@ function overflows() {
   const listCardViolations = []
   // 仅 xs 档真正应用卡片排版；md 档部分表格也会带 data-tp-cards 以放宽行内换行，
   // 但仍是普通表格，不能套用卡片的 120px / 前 20 行阈值。
-  const cardFrames = content.dataset.tpW === 'xs'
-    ? Array.from(content.querySelectorAll('.tp-table-frame[data-tp-cards="1"]'))
-    : []
+  const cardFrames =
+    content.dataset.tpW === 'xs' ? Array.from(content.querySelectorAll('.tp-table-frame[data-tp-cards="1"]')) : []
   cardFrames.forEach((frame, frameIndex) => {
     const frameStyle = getComputedStyle(frame)
     const frameRect = frame.getBoundingClientRect()
-    if (frameStyle.display === 'none' || frameStyle.visibility === 'hidden' || frameRect.width < 1 || frameRect.height < 1) return
+    if (
+      frameStyle.display === 'none' ||
+      frameStyle.visibility === 'hidden' ||
+      frameRect.width < 1 ||
+      frameRect.height < 1
+    )
+      return
     const rows = Array.from(frame.querySelectorAll('table.tp-table tbody > tr')).filter((row) => {
       const style = getComputedStyle(row)
       const rect = row.getBoundingClientRect()
-      return style.display !== 'none' && style.visibility !== 'hidden' && rect.height >= 1 && Boolean(row.querySelector('td[data-tp-narrow]'))
+      return (
+        style.display !== 'none' &&
+        style.visibility !== 'hidden' &&
+        rect.height >= 1 &&
+        Boolean(row.querySelector('td[data-tp-narrow]'))
+      )
     })
     if (!rows.length) return
     const rowRects = rows.map((row) => row.getBoundingClientRect())
@@ -275,12 +285,13 @@ function overflows() {
           flex: style.flex,
         }
       })
-    const first20Rect = rows.length >= 20
-      ? (() => {
-          const first = rowRects.slice(0, 20)
-          return Math.max(...first.map((rect) => rect.bottom)) - Math.min(...first.map((rect) => rect.top))
-        })()
-      : null
+    const first20Rect =
+      rows.length >= 20
+        ? (() => {
+            const first = rowRects.slice(0, 20)
+            return Math.max(...first.map((rect) => rect.bottom)) - Math.min(...first.map((rect) => rect.top))
+          })()
+        : null
     listCards.push({
       frameIndex,
       rowCount: rows.length,
@@ -324,7 +335,9 @@ function overflows() {
 
   // #141：常规操作按钮不得因 flex 挤压出现逐字竖排。
   const verticalButtons = []
-  const btnNodes = document.querySelectorAll('.tp-content button.tp-btn, .tp-content button.tp-qs-box-toggle, .tp-content .tp-panel-head button, .tp-content .tp-table-actions button')
+  const btnNodes = document.querySelectorAll(
+    '.tp-content button.tp-btn, .tp-content button.tp-qs-box-toggle, .tp-content .tp-panel-head button, .tp-content .tp-table-actions button',
+  )
   for (const btn of btnNodes) {
     const cs = getComputedStyle(btn)
     if (cs.display === 'none' || cs.visibility === 'hidden' || Number.parseFloat(cs.opacity) === 0) continue
@@ -356,8 +369,10 @@ function overflows() {
   if (mobileNav && modPicker && pagePicker) {
     const mr = modPicker.getBoundingClientRect()
     const pr = pagePicker.getBoundingClientRect()
-    if (mr.width < 56 || mr.height < 20) mobilePickerIssues.push(`模块选择器过窄或不可见（${Math.round(mr.width)}×${Math.round(mr.height)}px）`)
-    if (pr.width < 56 || pr.height < 20) mobilePickerIssues.push(`子页面选择器过窄或不可见（${Math.round(pr.width)}×${Math.round(pr.height)}px）`)
+    if (mr.width < 56 || mr.height < 20)
+      mobilePickerIssues.push(`模块选择器过窄或不可见（${Math.round(mr.width)}×${Math.round(mr.height)}px）`)
+    if (pr.width < 56 || pr.height < 20)
+      mobilePickerIssues.push(`子页面选择器过窄或不可见（${Math.round(pr.width)}×${Math.round(pr.height)}px）`)
     if (mr.right > pr.left + 1) mobilePickerIssues.push(`模块与子页面选择器重叠（${Math.round(mr.right - pr.left)}px）`)
     const topBar = document.querySelector('.tp-workbench-top')
     if (topBar && topBar.scrollWidth > topBar.clientWidth + 2) {
@@ -428,11 +443,12 @@ async function setSubnav(desired) {
       desired === 'expanded'
         ? page.locator('.tp-subnav-rail-btn[title="展开侧边栏"]').first()
         : page.locator('.tp-subnav-toggle').first()
-    const button = (await action.count()) > 0
-      ? action
-      : desired === 'expanded'
-        ? page.locator('.tp-subnav-rail-btn').first()
-        : page.locator('.tp-subnav-rail-btn[title="收起导航"]').first()
+    const button =
+      (await action.count()) > 0
+        ? action
+        : desired === 'expanded'
+          ? page.locator('.tp-subnav-rail-btn').first()
+          : page.locator('.tp-subnav-rail-btn[title="收起导航"]').first()
     if ((await button.count()) === 0) return false
     await button.click({ timeout: 4000 }).catch(() => {})
     await sleep(480)
@@ -443,14 +459,18 @@ async function setSubnav(desired) {
 /** 桌面预设要求 DSH 侧边栏收起。用内容区宽度判定（子菜单已展开时：1315 收起 / 1091 展开）。 */
 async function setDshCollapsed() {
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const width = await page.evaluate(() => Math.round(document.querySelector('.tp-content')?.getBoundingClientRect().width || 0))
+    const width = await page.evaluate(() =>
+      Math.round(document.querySelector('.tp-content')?.getBoundingClientRect().width || 0),
+    )
     if (width >= 1250) return true
     const toggle = page.locator('button[aria-label="收起侧边栏"]:not(.tp-subnav-toggle)').first()
     if ((await toggle.count()) === 0) return false
     await toggle.click({ timeout: 4000 }).catch(() => {})
     await sleep(600)
   }
-  return page.evaluate(() => Math.round(document.querySelector('.tp-content')?.getBoundingClientRect().width || 0)) >= 1250
+  return (
+    page.evaluate(() => Math.round(document.querySelector('.tp-content')?.getBoundingClientRect().width || 0)) >= 1250
+  )
 }
 
 function isBad(result) {
@@ -555,7 +575,8 @@ async function runPresets() {
               // 且必须提供带文字的模块 / 子页面选择器，保证页面切换始终可达。
               const navViolations = []
               if ((measured.subnavWidth || 0) > 0) navViolations.push(`子菜单/图标栏仍占 ${measured.subnavWidth}px`)
-              if ((measured.contentWidth || 0) + 1 < (measured.moduleWidth || 0)) navViolations.push(`内容区未占满模块宽度（${measured.contentWidth}/${measured.moduleWidth}）`)
+              if ((measured.contentWidth || 0) + 1 < (measured.moduleWidth || 0))
+                navViolations.push(`内容区未占满模块宽度（${measured.contentWidth}/${measured.moduleWidth}）`)
               if (!measured.mobileNav) navViolations.push('缺少模块 / 子页面选择器')
               if (navViolations.length) entry.navViolations = navViolations
             }
@@ -596,80 +617,86 @@ if (PRESETS.length) {
   await runPresets()
 } else {
   for (const width of WIDTHS) {
-  try {
-    await page.setViewportSize({ width, height: HEIGHT })
-  } catch (_error) {
-    await recoverPanel(`调整视口到 ${width}px 失败`)
-    await page.setViewportSize({ width, height: HEIGHT }).catch(() => {})
-  }
-  await sleep(500)
-  if ((await page.locator('.tp-content').count()) === 0) await recoverPanel(`@${width} 丢失面板`)
-  currentModule = -1
-  for (let m = 0; m < modules.length; m += 1) {
-    for (let p = 0; p < modules[m].pages.length; p += 1) {
-      let result = null
-      let lastError = ''
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        try {
-          // 先回到桌面宽度完成导航：窄档位（<=860）子菜单会收成图标栏 / 顶部选择器，
-          // 直接在当前宽度点击子菜单会超时，导致巡检进入恢复循环（#84）。
+    try {
+      await page.setViewportSize({ width, height: HEIGHT })
+    } catch (_error) {
+      await recoverPanel(`调整视口到 ${width}px 失败`)
+      await page.setViewportSize({ width, height: HEIGHT }).catch(() => {})
+    }
+    await sleep(500)
+    if ((await page.locator('.tp-content').count()) === 0) await recoverPanel(`@${width} 丢失面板`)
+    currentModule = -1
+    for (let m = 0; m < modules.length; m += 1) {
+      for (let p = 0; p < modules[m].pages.length; p += 1) {
+        let result = null
+        let lastError = ''
+        for (let attempt = 0; attempt < 2; attempt += 1) {
           try {
-            await page.setViewportSize({ width: 1600, height: HEIGHT })
-            await sleep(160)
-          } catch {
-            await recoverPanel(`导航前恢复桌面宽度失败`)
-          }
-          if ((await page.locator('.tp-content').count()) === 0 && !(await recoverPanel('导航前丢失面板'))) {
-            throw new Error('panel missing')
-          }
-          if (currentModule !== m) {
-            await page.locator('button.tp-topnav-item').nth(m).click({ timeout: 8000 })
-            await sleep(420)
-            currentModule = m
-          }
-          await page.locator(NAV).nth(p).click({ timeout: 6000 })
-          await sleep(240)
-          try {
-            await page.setViewportSize({ width, height: HEIGHT })
-            await sleep(280)
-          } catch {
-            await recoverPanel(`导航后调整视口到 ${width}px 失败`)
-          }
-          const measured = await page.evaluate(overflows)
-          if (measured && measured.error) throw new Error(measured.error)
-          result = measured
-          break
-        } catch (error) {
-          lastError = error instanceof Error ? error.message.split('\n')[0] : String(error)
-          if (attempt === 0) {
-            const recovered = await recoverPanel(lastError)
-            currentModule = -1
-            if (!recovered) break
+            // 先回到桌面宽度完成导航：窄档位（<=860）子菜单会收成图标栏 / 顶部选择器，
+            // 直接在当前宽度点击子菜单会超时，导致巡检进入恢复循环（#84）。
+            try {
+              await page.setViewportSize({ width: 1600, height: HEIGHT })
+              await sleep(160)
+            } catch {
+              await recoverPanel(`导航前恢复桌面宽度失败`)
+            }
+            if ((await page.locator('.tp-content').count()) === 0 && !(await recoverPanel('导航前丢失面板'))) {
+              throw new Error('panel missing')
+            }
+            if (currentModule !== m) {
+              await page.locator('button.tp-topnav-item').nth(m).click({ timeout: 8000 })
+              await sleep(420)
+              currentModule = m
+            }
+            await page.locator(NAV).nth(p).click({ timeout: 6000 })
+            await sleep(240)
+            try {
+              await page.setViewportSize({ width, height: HEIGHT })
+              await sleep(280)
+            } catch {
+              await recoverPanel(`导航后调整视口到 ${width}px 失败`)
+            }
+            const measured = await page.evaluate(overflows)
+            if (measured && measured.error) throw new Error(measured.error)
+            result = measured
+            break
+          } catch (error) {
+            lastError = error instanceof Error ? error.message.split('\n')[0] : String(error)
+            if (attempt === 0) {
+              const recovered = await recoverPanel(lastError)
+              currentModule = -1
+              if (!recovered) break
+            }
           }
         }
-      }
-      if (!result) {
-        failures.push({ width, module: modules[m].label, page: modules[m].pages[p].label, error: lastError, issues: [] })
-        continue
-      }
-      const entry = {
-        width,
-        module: modules[m].label,
-        page: modules[m].pages[p].label,
-        ...result,
-      }
-      records.push(entry)
-      const bad = isBad(result)
-      if (bad) {
-        failures.push(entry)
-        if (SHOTS) {
-          fs.mkdirSync(SHOTS, { recursive: true })
-          const file = path.join(SHOTS, `${width}-${m}-${p}.png`)
-          await page.screenshot({ path: file }).catch(() => {})
+        if (!result) {
+          failures.push({
+            width,
+            module: modules[m].label,
+            page: modules[m].pages[p].label,
+            error: lastError,
+            issues: [],
+          })
+          continue
+        }
+        const entry = {
+          width,
+          module: modules[m].label,
+          page: modules[m].pages[p].label,
+          ...result,
+        }
+        records.push(entry)
+        const bad = isBad(result)
+        if (bad) {
+          failures.push(entry)
+          if (SHOTS) {
+            fs.mkdirSync(SHOTS, { recursive: true })
+            const file = path.join(SHOTS, `${width}-${m}-${p}.png`)
+            await page.screenshot({ path: file }).catch(() => {})
+          }
         }
       }
     }
-  }
   }
 }
 
@@ -682,9 +709,18 @@ if (JSON_OUT) {
     rows: cardRecords.reduce((sum, card) => sum + card.rowCount, 0),
     measuredDenseTables: denseCardRecords.length,
     maxRowHeight: cardRecords.length ? Math.max(...cardRecords.map((card) => card.maxRowHeight)) : null,
-    maxFirst20Height: denseCardRecords.length ? Math.max(...denseCardRecords.map((card) => card.first20Height || 0)) : null,
+    maxFirst20Height: denseCardRecords.length
+      ? Math.max(...denseCardRecords.map((card) => card.first20Height || 0))
+      : null,
   }
-  fs.writeFileSync(JSON_OUT, JSON.stringify({ generatedAt: new Date().toISOString(), records, failures, consoleErrors, listCardSummary }, null, 2))
+  fs.writeFileSync(
+    JSON_OUT,
+    JSON.stringify(
+      { generatedAt: new Date().toISOString(), records, failures, consoleErrors, listCardSummary },
+      null,
+      2,
+    ),
+  )
 }
 
 const ENV_NOISE = /favicon|ResizeObserver loop|Failed to load resource|net::ERR_|ERR_INCOMPLETE_CHUNKED_ENCODING/i
@@ -692,24 +728,36 @@ const hostFilteredConsole = filterExternalHostConsoleErrors(consoleErrors)
 const hostSlotNoise = consoleErrors.length - hostFilteredConsole.length
 const badConsole = hostFilteredConsole.filter((text) => !ENV_NOISE.test(text))
 const resourceNoise = hostFilteredConsole.length - badConsole.length
-console.log(`\n巡检页面 ${records.length} 次，失败 ${failures.length} 次${rebuilds ? `，上下文重建 ${rebuilds} 次` : ''}`)
+console.log(
+  `\n巡检页面 ${records.length} 次，失败 ${failures.length} 次${rebuilds ? `，上下文重建 ${rebuilds} 次` : ''}`,
+)
 for (const f of failures.slice(0, 20)) {
   if (f.error) {
     console.log(`  ✗ @${f.width} ${f.module}/${f.page} 导航/测量失败：${f.error}`)
     continue
   }
-  console.log(`  ✗ @${f.preset || f.width} ${f.module}/${f.page} content=${f.contentWidth} ovf=${f.contentOverflowX} unwrapped=${f.unwrappedTables}`)
-  for (const issue of f.issues || []) console.log(`      ${issue.selector} +${issue.overflow}px ${issue.text ? `(${issue.text})` : ''}`)
+  console.log(
+    `  ✗ @${f.preset || f.width} ${f.module}/${f.page} content=${f.contentWidth} ovf=${f.contentOverflowX} unwrapped=${f.unwrappedTables}`,
+  )
+  for (const issue of f.issues || [])
+    console.log(`      ${issue.selector} +${issue.overflow}px ${issue.text ? `(${issue.text})` : ''}`)
   for (const violation of f.navViolations || []) console.log(`      导航断言失败：${violation}`)
-  if ((f.topnavMissingLabels || []).length) console.log(`      1280 宽顶栏文字丢失：${f.topnavMissingLabels.join('、')}`)
-  for (const btn of f.verticalButtons || []) console.log(`      按钮逐字竖排：${btn.selector} (${btn.text}) ${btn.width}×${btn.height}px`)
+  if ((f.topnavMissingLabels || []).length)
+    console.log(`      1280 宽顶栏文字丢失：${f.topnavMissingLabels.join('、')}`)
+  for (const btn of f.verticalButtons || [])
+    console.log(`      按钮逐字竖排：${btn.selector} (${btn.text}) ${btn.width}×${btn.height}px`)
   for (const issue of f.mobilePickerIssues || []) console.log(`      窄屏选择器断言失败：${issue}`)
   for (const issue of f.listCardViolations || []) console.log(`      列表卡片密度断言失败：${issue}`)
-  if ((f.primaryButtons || []).length > 1) console.log(`      主按钮超过 1 个：${f.primaryButtons.map((button) => `${button.text}${button.disabled ? '（禁用）' : ''}`).join(' / ')}`)
+  if ((f.primaryButtons || []).length > 1)
+    console.log(
+      `      主按钮超过 1 个：${f.primaryButtons.map((button) => `${button.text}${button.disabled ? '（禁用）' : ''}`).join(' / ')}`,
+    )
 }
 const cardRecords = records.flatMap((record) => record.listCards || [])
 if (cardRecords.length) {
-  console.log(`列表卡片密度：${cardRecords.length} 张卡片表 / ${cardRecords.reduce((sum, card) => sum + card.rowCount, 0)} 行；最高行 ${Math.max(...cardRecords.map((card) => card.maxRowHeight))}px（上限 120px）；前 20 行最高 ${Math.max(...cardRecords.filter((card) => card.first20Height !== null).map((card) => card.first20Height))}px（上限 2600px）`)
+  console.log(
+    `列表卡片密度：${cardRecords.length} 张卡片表 / ${cardRecords.reduce((sum, card) => sum + card.rowCount, 0)} 行；最高行 ${Math.max(...cardRecords.map((card) => card.maxRowHeight))}px（上限 120px）；前 20 行最高 ${Math.max(...cardRecords.filter((card) => card.first20Height !== null).map((card) => card.first20Height))}px（上限 2600px）`,
+  )
 }
 if (hostSlotNoise) console.log(`\n宿主外部插槽噪声（conversation.hero.headline，不计入失败）：${hostSlotNoise} 条`)
 if (resourceNoise) console.log(`\n环境噪声（资源加载失败，不计入失败）：${resourceNoise} 条`)
@@ -720,4 +768,6 @@ if (badConsole.length) {
 
 await browser.close()
 if (failures.length || badConsole.length) process.exit(1)
-console.log('✓ 窄屏巡检通过：未发现横向溢出、未包裹表格、导航文字丢失、多主按钮、按钮竖排、窄屏选择器截断或卡片密度超限')
+console.log(
+  '✓ 窄屏巡检通过：未发现横向溢出、未包裹表格、导航文字丢失、多主按钮、按钮竖排、窄屏选择器截断或卡片密度超限',
+)

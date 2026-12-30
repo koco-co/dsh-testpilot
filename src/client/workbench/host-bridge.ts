@@ -32,7 +32,10 @@ export function bindHostBridge(
           setDraft?: (id: string, text: string) => void
         }
         workspaces?: {
-          list?: { getSnapshot?: () => { items?: Array<Record<string, unknown>> }; subscribe?: (fn: () => void) => () => void }
+          list?: {
+            getSnapshot?: () => { items?: Array<Record<string, unknown>> }
+            subscribe?: (fn: () => void) => () => void
+          }
         }
       }) => unknown,
     ) => void

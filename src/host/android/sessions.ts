@@ -258,7 +258,10 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
   }
 
   async function bootCompleted(adb: string, serial: string, env: NodeJS.ProcessEnv): Promise<boolean> {
-    const result = await runCommand(adb, ['-s', serial, 'shell', 'getprop', 'sys.boot_completed'], { timeoutMs: 3_000, env })
+    const result = await runCommand(adb, ['-s', serial, 'shell', 'getprop', 'sys.boot_completed'], {
+      timeoutMs: 3_000,
+      env,
+    })
     return result.stdout.trim() === '1'
   }
 
@@ -280,8 +283,10 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
       const adbState = serial === null ? undefined : devices.get(serial)
       let booted = false
       if (adb && serial !== null && adbState === 'device') booted = await bootCompleted(adb, serial, env)
-      const state: AndroidSessionState = adbState === undefined ? 'orphan' : adbState === 'device' && booted ? 'online' : 'booting'
-      const startedAt = entry.elapsedSeconds === null ? null : new Date(now().getTime() - entry.elapsedSeconds * 1000).toISOString()
+      const state: AndroidSessionState =
+        adbState === undefined ? 'orphan' : adbState === 'device' && booted ? 'online' : 'booting'
+      const startedAt =
+        entry.elapsedSeconds === null ? null : new Date(now().getTime() - entry.elapsedSeconds * 1000).toISOString()
       list.push({
         name: entry.name,
         serial,
@@ -338,10 +343,20 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
 
   async function readLogTail(path: string, lines = 8): Promise<string> {
     const content = await readFile(path, 'utf8').catch(() => '')
-    return content.split(/\r?\n/).filter((line) => line.trim()).slice(-lines).join(' ')
+    return content
+      .split(/\r?\n/)
+      .filter((line) => line.trim())
+      .slice(-lines)
+      .join(' ')
   }
 
-  function finalize(internal: JobInternal, status: AndroidSessionJobStatus, stage: AndroidSessionJobStage, message: string, error: string | null): void {
+  function finalize(
+    internal: JobInternal,
+    status: AndroidSessionJobStatus,
+    stage: AndroidSessionJobStage,
+    message: string,
+    error: string | null,
+  ): void {
     internal.job.status = status
     internal.job.stage = stage
     internal.job.message = message
@@ -360,7 +375,13 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
     const adb = info.sdk.adb
     const emulator = info.sdk.emulator
     if (!adb || !emulator) {
-      finalize(internal, 'failed', 'failed', '缺少 emulator 或 adb，请先完成运行环境安装。', '请先完成 Android 运行环境安装。')
+      finalize(
+        internal,
+        'failed',
+        'failed',
+        '缺少 emulator 或 adb，请先完成运行环境安装。',
+        '请先完成 Android 运行环境安装。',
+      )
       activeStarts.delete(avd.name)
       return
     }
@@ -374,7 +395,17 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
       internal.job.stage = 'preparing'
       internal.job.percent = 5
       internal.job.message = '正在启动模拟器进程（端口 ' + port + (headless ? ' · 无窗口内嵌模式' : '') + '）'
-      const args = ['-avd', avd.name, '-port', String(port), '-netdelay', 'none', '-netspeed', 'full', '-no-snapshot-save']
+      const args = [
+        '-avd',
+        avd.name,
+        '-port',
+        String(port),
+        '-netdelay',
+        'none',
+        '-netspeed',
+        'full',
+        '-no-snapshot-save',
+      ]
       if (headless) args.push('-no-window')
       appendLog(internal, '启动命令：emulator ' + args.join(' '))
       const serial = 'emulator-' + port
@@ -421,7 +452,8 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
         internal.job.stage = 'booting'
         internal.job.percent = Math.min(95, 10 + Math.round((elapsed / Math.max(1, bootTimeoutMs / 1000)) * 80))
         internal.job.message = '等待系统启动完成（已等待 ' + elapsed + ' 秒）'
-        if (attempt === 1 || attempt % 5 === 0) appendLog(internal, 'adb -s ' + serial + ' 等待开机（' + elapsed + 's）')
+        if (attempt === 1 || attempt % 5 === 0)
+          appendLog(internal, 'adb -s ' + serial + ' 等待开机（' + elapsed + 's）')
         if (await bootCompleted(adb, serial, env)) {
           booted = true
           break
@@ -475,13 +507,19 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
     }
     if (target.imageId) {
       const imagePath = join(info.sdk.root, target.imageId.replace(/;/g, '/'))
-      const imageExists = await stat(imagePath).then(() => true).catch(() => false)
+      const imageExists = await stat(imagePath)
+        .then(() => true)
+        .catch(() => false)
       if (!imageExists) {
-        throw new AndroidSessionsError(422, '该虚拟设备关联的系统镜像尚未安装（' + target.imageId + '），请重新创建或安装镜像。')
+        throw new AndroidSessionsError(
+          422,
+          '该虚拟设备关联的系统镜像尚未安装（' + target.imageId + '），请重新创建或安装镜像。',
+        )
       }
     }
     const processes = await listProcesses()
-    if (processes.some((entry) => entry.name === avdName)) throw new AndroidSessionsError(409, '该虚拟设备已在运行，请先停止。')
+    if (processes.some((entry) => entry.name === avdName))
+      throw new AndroidSessionsError(409, '该虚拟设备已在运行，请先停止。')
     const internal = createJob('avd-start', avdName)
     activeStarts.set(avdName, internal.job.id)
     const logDir = resolveLogDir()
@@ -489,7 +527,7 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
     const logPath = join(logDir, avdName + '-' + now().toISOString().replace(/[:.]/g, '-') + '.log')
     internal.job.logPath = logPath
     void runStart({ internal, info, avd: target, logPath, headless }).catch((error) => {
-      finalize(internal, 'failed', 'failed', '启动失败：' + (toErrorMessage(error)), toErrorMessage(error))
+      finalize(internal, 'failed', 'failed', '启动失败：' + toErrorMessage(error), toErrorMessage(error))
       activeStarts.delete(avdName)
     })
     return internal.job
@@ -498,7 +536,8 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
   async function stop(name: string): Promise<AndroidSessionStopResult> {
     const avdName = normalizeName(name)
     const avds = await options.listAvds()
-    if (!avds.some((item) => item.name === avdName)) throw new AndroidSessionsError(404, '虚拟设备「' + avdName + '」不存在。')
+    if (!avds.some((item) => item.name === avdName))
+      throw new AndroidSessionsError(404, '虚拟设备「' + avdName + '」不存在。')
     const info = await options.probe()
     if (!info.sdk.adb) throw new AndroidSessionsError(422, '缺少 adb，请先完成 Android 运行环境安装。')
     const adb = info.sdk.adb
@@ -521,7 +560,8 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
       await runCommand(adb, ['-s', serial, 'emu', 'kill'], { timeoutMs: 8_000, env })
     }
     const processGone = async (): Promise<boolean> => !(await listProcesses()).some((entry) => entry.name === avdName)
-    const serialGone = async (): Promise<boolean> => (serial === null ? true : !(await adbDevices(adb, env)).has(serial))
+    const serialGone = async (): Promise<boolean> =>
+      serial === null ? true : !(await adbDevices(adb, env)).has(serial)
     const deadline = orphan ? 8_000 : stopTimeoutMs
     const startedAt = Date.now()
     while (Date.now() - startedAt < deadline) {
@@ -548,7 +588,8 @@ export function createAndroidSessionsService(options: AndroidSessionsServiceOpti
         await delay(1_000)
       }
     }
-    if (!(await processGone())) throw new AndroidSessionsError(500, '停止虚拟设备失败，进程仍未退出，请查看日志或手动结束。')
+    if (!(await processGone()))
+      throw new AndroidSessionsError(500, '停止虚拟设备失败，进程仍未退出，请查看日志或手动结束。')
     return { stopped: true, forced, serial }
   }
 

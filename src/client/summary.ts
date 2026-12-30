@@ -46,12 +46,7 @@ export function createSummarySection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-summary-heading' },
-          h(
-            'div',
-            { className: 'tp-summary-title' },
-            title,
-            tooltip ? h(InfoTip, { text: tooltip }) : null,
-          ),
+          h('div', { className: 'tp-summary-title' }, title, tooltip ? h(InfoTip, { text: tooltip }) : null),
           subtitle ? h('div', { className: 'tp-summary-sub' }, subtitle) : null,
         ),
         onClose ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: onClose }, '关闭') : null,
@@ -103,7 +98,12 @@ export function createSummarySection(kit: ClientKit) {
   }
 
   /** 历史条目：抽屉里逐条回看时复用同一套指标排版（更紧凑）。 */
-  function SummaryRow(props: { title: string; meta?: string | null; metrics: SummaryMetric[]; extra?: React.ReactNode }): JSX.Element {
+  function SummaryRow(props: {
+    title: string
+    meta?: string | null
+    metrics: SummaryMetric[]
+    extra?: React.ReactNode
+  }): JSX.Element {
     const { title, meta, metrics, extra } = props
     return h(
       'div',
@@ -178,9 +178,27 @@ export const GENERATION_META: Record<
     pendingKey: 'rules' | 'points' | 'clarifications'
   }
 > = {
-  rule: { label: '业务规则', pageId: 'business-rules', action: 'functional:filter-rules', idsKey: 'ruleIds', pendingKey: 'rules' },
-  point: { label: '测试点', pageId: 'testpoints', action: 'functional:filter-testpoints', idsKey: 'pointIds', pendingKey: 'points' },
-  clarification: { label: '待澄清', pageId: 'clarifications', action: 'functional:filter-clarifications', idsKey: 'clarificationIds', pendingKey: 'clarifications' },
+  rule: {
+    label: '业务规则',
+    pageId: 'business-rules',
+    action: 'functional:filter-rules',
+    idsKey: 'ruleIds',
+    pendingKey: 'rules',
+  },
+  point: {
+    label: '测试点',
+    pageId: 'testpoints',
+    action: 'functional:filter-testpoints',
+    idsKey: 'pointIds',
+    pendingKey: 'points',
+  },
+  clarification: {
+    label: '待澄清',
+    pageId: 'clarifications',
+    action: 'functional:filter-clarifications',
+    idsKey: 'clarificationIds',
+    pendingKey: 'clarifications',
+  },
 }
 
 const formatStamp = (iso: string): string => {
@@ -304,7 +322,11 @@ export function createGenerationBanner(kit: ClientKit) {
           body: JSON.stringify({ kind }),
         })) as { updated: number; pending?: { rules: number; points: number; clarifications: number } }
         const remaining = result.pending ? result.pending[meta.pendingKey] : Math.max(pendingOfKind - result.updated, 0)
-        setFeedback(result.updated > 0 ? `已批量确认 ${result.updated} 条，剩余草稿 ${remaining} 条。` : '这些资产都已确认，无需重复操作。')
+        setFeedback(
+          result.updated > 0
+            ? `已批量确认 ${result.updated} 条，剩余草稿 ${remaining} 条。`
+            : '这些资产都已确认，无需重复操作。',
+        )
         if (remaining === 0 && activeFilter?.mode === 'pending') onFilter?.(null)
         setVersion((value) => value + 1)
         onConfirmed?.()
@@ -332,9 +354,35 @@ export function createGenerationBanner(kit: ClientKit) {
           },
           activeFilter?.mode === 'pending' ? '显示全部' : pendingOfKind === 0 ? '没有待确认' : '查看待确认',
         ),
-        h('button', { key: 'confirm', type: 'button', className: 'tp-btn tp-btn-sm', onClick: confirm, disabled: busy || pendingOfKind === 0 }, busy ? '确认中…' : `批量确认 ${pendingOfKind} 条`),
-        h('button', { key: 'delete', type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => { void remove() }, disabled: busy }, '删除记录'),
-        h('button', { key: 'hide', type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setHidden(true) }, '收起'),
+        h(
+          'button',
+          {
+            key: 'confirm',
+            type: 'button',
+            className: 'tp-btn tp-btn-sm',
+            onClick: confirm,
+            disabled: busy || pendingOfKind === 0,
+          },
+          busy ? '确认中…' : `批量确认 ${pendingOfKind} 条`,
+        ),
+        h(
+          'button',
+          {
+            key: 'delete',
+            type: 'button',
+            className: 'tp-btn tp-btn-sm tp-btn-danger',
+            onClick: () => {
+              void remove()
+            },
+            disabled: busy,
+          },
+          '删除记录',
+        ),
+        h(
+          'button',
+          { key: 'hide', type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setHidden(true) },
+          '收起',
+        ),
       ],
     })
   }

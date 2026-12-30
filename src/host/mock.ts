@@ -25,7 +25,10 @@ function normalizePath(raw: string): string {
   return clean.startsWith('/') ? clean : `/${clean}`
 }
 
-function matchPathTemplate(template: string, actual: string): { matched: boolean; exact: boolean; params: Record<string, string> } {
+function matchPathTemplate(
+  template: string,
+  actual: string,
+): { matched: boolean; exact: boolean; params: Record<string, string> } {
   const normTpl = normalizePath(template)
   const normAct = normalizePath(actual)
   if (normTpl === normAct) return { matched: true, exact: true, params: {} }
@@ -53,11 +56,7 @@ function matchPathTemplate(template: string, actual: string): { matched: boolean
 }
 
 /** 按 HTTP method 与路径模板匹配已登记接口（精确路径优先于参数化模板）。 */
-export function matchMockInterface(
-  interfaces: Interface[],
-  method: string,
-  reqPath: string,
-): MockMatchResult | null {
+export function matchMockInterface(interfaces: Interface[], method: string, reqPath: string): MockMatchResult | null {
   const upper = method.toUpperCase()
   let paramCandidate: MockMatchResult | null = null
   for (const iface of interfaces) {
@@ -128,17 +127,23 @@ function generateFieldValue(field: MockFieldSpec, pathParams: Record<string, str
   // string 语义推断
   if (lower.includes('uuid') || lower === 'traceid' || lower === 'requestid') return evaluateDynamicVar('$uuid')
   if (lower.includes('email') || lower.includes('mail')) return evaluateDynamicVar('$randomEmail')
-  if (lower.includes('phone') || lower.includes('mobile') || lower.includes('tel')) return evaluateDynamicVar('$randomPhone')
-  if (lower.includes('time') || lower.includes('date') || lower.endsWith('at')) return evaluateDynamicVar('$isoTimestamp')
+  if (lower.includes('phone') || lower.includes('mobile') || lower.includes('tel'))
+    return evaluateDynamicVar('$randomPhone')
+  if (lower.includes('time') || lower.includes('date') || lower.endsWith('at'))
+    return evaluateDynamicVar('$isoTimestamp')
   if (lower.includes('url') || lower.includes('avatar') || lower.includes('link')) return 'https://example.com/resource'
   if (lower === 'id' || lower.endsWith('id')) return `ID-${evaluateDynamicVar('$randomString')}`
   if (lower.includes('status') || lower.includes('state')) return 'active'
-  if (lower.includes('name') || lower.includes('title')) return `mock_${leafName}_${evaluateDynamicVar('$randomString')?.slice(0, 4)}`
+  if (lower.includes('name') || lower.includes('title'))
+    return `mock_${leafName}_${evaluateDynamicVar('$randomString')?.slice(0, 4)}`
   return `mock_${evaluateDynamicVar('$randomString')}`
 }
 
 function assignNested(target: Record<string, unknown>, dotPath: string, value: unknown): void {
-  const parts = dotPath.split('.').map((p) => p.replace(/\[\]$/, '').trim()).filter(Boolean)
+  const parts = dotPath
+    .split('.')
+    .map((p) => p.replace(/\[\]$/, '').trim())
+    .filter(Boolean)
   if (parts.length === 0) return
   let cur: Record<string, unknown> = target
   for (let i = 0; i < parts.length - 1; i += 1) {
@@ -153,7 +158,10 @@ function assignNested(target: Record<string, unknown>, dotPath: string, value: u
 }
 
 /** 依据接口契约生成 Mock JSON 响应体。 */
-export function generateMockPayload(iface: Interface, pathParams: Record<string, string> = {}): Record<string, unknown> {
+export function generateMockPayload(
+  iface: Interface,
+  pathParams: Record<string, string> = {},
+): Record<string, unknown> {
   const fields = iface.responseFields ?? []
   if (fields.length > 0) {
     const root: Record<string, unknown> = {}
@@ -191,8 +199,10 @@ export interface ResolvedMockResponse {
 
 /** 解析最终 Mock 响应：优先应用接口级 mockStatus / mockBody / mockDelayMs 覆写，留空时回退契约自动生成。 */
 export function resolveMockResponse(iface: Interface, pathParams: Record<string, string> = {}): ResolvedMockResponse {
-  const status = typeof iface.mockStatus === 'number' && iface.mockStatus >= 100 && iface.mockStatus <= 599 ? iface.mockStatus : 200
-  const delayMs = typeof iface.mockDelayMs === 'number' && iface.mockDelayMs > 0 ? Math.min(Math.round(iface.mockDelayMs), 30_000) : 0
+  const status =
+    typeof iface.mockStatus === 'number' && iface.mockStatus >= 100 && iface.mockStatus <= 599 ? iface.mockStatus : 200
+  const delayMs =
+    typeof iface.mockDelayMs === 'number' && iface.mockDelayMs > 0 ? Math.min(Math.round(iface.mockDelayMs), 30_000) : 0
   const rawBody = typeof iface.mockBody === 'string' ? iface.mockBody.trim() : ''
   const custom = Boolean(iface.mockStatus || rawBody || delayMs > 0)
   if (rawBody) {

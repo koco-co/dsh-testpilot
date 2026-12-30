@@ -105,7 +105,7 @@ export function createScenarioRunnerService(deps: {
     const prefixSteps: ScenarioStep[] = []
     const teardownSteps: ScenarioStep[] = []
 
-    const loginFixtureId = env?.authConfig?.type === 'login_fixture' ? env.authConfig.fixtureId ?? null : null
+    const loginFixtureId = env?.authConfig?.type === 'login_fixture' ? (env.authConfig.fixtureId ?? null) : null
     if (loginFixtureId && loginFixtureId !== scenario.fixtureId) {
       const loginFixture = (await fixtureTable.get(loginFixtureId)) ?? null
       if (loginFixture) {
@@ -148,7 +148,12 @@ export function createScenarioRunnerService(deps: {
   const executeScenarioAndRecord = async (
     scenario: Scenario,
     env: Environment,
-    input: { variables?: Record<string, string>; timeoutMs?: number; stopAfterStep?: number; dataRow?: { name: string; index: number } },
+    input: {
+      variables?: Record<string, string>
+      timeoutMs?: number
+      stopAfterStep?: number
+      dataRow?: { name: string; index: number }
+    },
     workspaceId: string = DEFAULT_PROJECT_ID,
   ): Promise<{ run: Run; result: Awaited<ReturnType<typeof executeScenario>> }> => {
     const domain = deps.getDomain()
@@ -161,8 +166,7 @@ export function createScenarioRunnerService(deps: {
     const startedAt = nowIso()
     const { scenario: effective, teardownSteps } = await scenarioWithFixture(scenario, workspaceId, env)
     const prefixCount = effective.steps.length - scenario.steps.length
-    const adjustedStopAfter =
-      typeof input.stopAfterStep === 'number' ? input.stopAfterStep + prefixCount : undefined
+    const adjustedStopAfter = typeof input.stopAfterStep === 'number' ? input.stopAfterStep + prefixCount : undefined
     const outcome = await executeScenario({
       scenario: effective,
       environment: env,
@@ -176,7 +180,8 @@ export function createScenarioRunnerService(deps: {
     })
     const finishedAt = nowIso()
     const runId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run')
-    const artifactRoot = await deps.resolveArtifactPaths(workspaceId)
+    const artifactRoot = await deps
+      .resolveArtifactPaths(workspaceId)
       .then((paths) => paths.root)
       .catch(() => artifactsRoot())
     const run: Run = {
@@ -254,7 +259,8 @@ export function createScenarioRunnerService(deps: {
     const extracts = data.extracts ?? iface?.extracts ?? []
     const contentType = data.contentType ?? iface?.contentType ?? 'application/json'
     const formData = data.formData ?? iface?.formData ?? []
-    const artifactRoot = await deps.resolveArtifactPaths(activeProjectId)
+    const artifactRoot = await deps
+      .resolveArtifactPaths(activeProjectId)
       .then((paths) => paths.root)
       .catch(() => artifactsRoot())
     try {
@@ -282,7 +288,11 @@ export function createScenarioRunnerService(deps: {
     )
     const finishedAt = nowIso()
     const runId = await nextEntityId(store, DEFAULT_PROJECT_ID, 'run')
-    const runStatus: Run['status'] = outcome.ok ? 'passed' : outcome.error && outcome.status === null ? 'error' : 'failed'
+    const runStatus: Run['status'] = outcome.ok
+      ? 'passed'
+      : outcome.error && outcome.status === null
+        ? 'error'
+        : 'failed'
     const secrets = (env?.variables ?? []).filter((item) => item.secret).map((item) => item.value)
     const artifacts: string[] = []
     if (outcome.binary) {
@@ -373,11 +383,18 @@ export function createScenarioRunnerService(deps: {
     timeoutMs: number | undefined,
     workspaceId: string,
     options?: { browser?: WebBrowser; traceMode?: WebTraceMode },
-  ): Promise<Array<{ scriptId: string; runId: string; status: string; browser?: 'chromium' | 'firefox' | 'webkit' }>> => {
+  ): Promise<
+    Array<{ scriptId: string; runId: string; status: string; browser?: 'chromium' | 'firefox' | 'webkit' }>
+  > => {
     if (!environmentId) throw new HttpError(400, '执行 Web 套件需要提供环境 environmentId')
     const base = deps.origin()
     if (!base) throw new HttpError(503, '宿主服务地址尚未就绪，稍后重试')
-    const results: Array<{ scriptId: string; runId: string; status: string; browser?: 'chromium' | 'firefox' | 'webkit' }> = []
+    const results: Array<{
+      scriptId: string
+      runId: string
+      status: string
+      browser?: 'chromium' | 'firefox' | 'webkit'
+    }> = []
     for (const scriptId of webScriptIds) {
       const response = await fetch(`${base}/tp/api/webscripts/${encodeURIComponent(scriptId)}/execute`, {
         method: 'POST',
@@ -399,7 +416,12 @@ export function createScenarioRunnerService(deps: {
       if (!response.ok || !data.run) {
         throw new HttpError(response.status >= 400 ? response.status : 502, data.error ?? 'Web 用例执行失败')
       }
-      results.push({ scriptId, runId: data.run.id, status: data.run.status, ...(data.run.browser ? { browser: data.run.browser } : {}) })
+      results.push({
+        scriptId,
+        runId: data.run.id,
+        status: data.run.status,
+        ...(data.run.browser ? { browser: data.run.browser } : {}),
+      })
     }
     return results
   }

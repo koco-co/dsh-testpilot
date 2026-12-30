@@ -29,7 +29,13 @@ import {
   send,
   unwrapSettingValue,
 } from '../core/http.js'
-import { buildPerfPlanBindingPayload, buildPlanBindingPayload, consumeOneTimeCredential, issueHardCredential, revokeCredential } from '../core/credentials.js'
+import {
+  buildPerfPlanBindingPayload,
+  buildPlanBindingPayload,
+  consumeOneTimeCredential,
+  issueHardCredential,
+  revokeCredential,
+} from '../core/credentials.js'
 import { assertCanDeleteAutomationAsset, assertCanDeleteFunctionalAsset } from '../core/references.js'
 import { createRouter, defineRoute } from '../core/router.js'
 import type { RouteContext } from '../core/route-context.js'
@@ -99,7 +105,10 @@ const securityRouter = createRouter([
       const current = await getWorkspaceSecurityConfig(rc.domain, rc.activeProjectId)
       const parsed = aiEgressSwitchSchema.safeParse({ ...current.aiEgress, ...raw })
       if (!parsed.success) throw new HttpError(422, formatZodIssue(parsed.error.issues, 'AI 外发开关参数不合法'))
-      const saved = await saveWorkspaceSecurityConfig(rc.domain, rc.activeProjectId, { ...current, aiEgress: parsed.data })
+      const saved = await saveWorkspaceSecurityConfig(rc.domain, rc.activeProjectId, {
+        ...current,
+        aiEgress: parsed.data,
+      })
       await rc.services.writeAudit('security.egress.update', rc.activeProjectId, JSON.stringify(parsed.data))
       send(rc.res, 200, { ok: true, workspaceSecurity: saved })
     },
@@ -114,7 +123,11 @@ const securityRouter = createRouter([
     handler: async ({ rc, body }) => {
       const check = validateAllowlistPattern(body.kind, body.pattern, body.allowSlash16Confirmed)
       if (!check.ok) {
-        throw new HttpError(422, check.message, check.requireStrongConfirm ? 'REQUIRE_STRONG_CONFIRM' : 'INVALID_ALLOWLIST')
+        throw new HttpError(
+          422,
+          check.message,
+          check.requireStrongConfirm ? 'REQUIRE_STRONG_CONFIRM' : 'INVALID_ALLOWLIST',
+        )
       }
       const current = await getWorkspaceSecurityConfig(rc.domain, rc.activeProjectId)
       const normalizedPattern = body.pattern.trim().toLowerCase()
@@ -132,7 +145,10 @@ const securityRouter = createRouter([
         createdAt: now,
         updatedAt: now,
       }
-      const saved = await saveWorkspaceSecurityConfig(rc.domain, rc.activeProjectId, { ...current, allowlist: [...current.allowlist, entry] })
+      const saved = await saveWorkspaceSecurityConfig(rc.domain, rc.activeProjectId, {
+        ...current,
+        allowlist: [...current.allowlist, entry],
+      })
       await rc.services.writeAudit('security.allowlist.add', entry.id, `${entry.kind}:${entry.pattern}`)
       send(rc.res, 201, { ok: true, entry, workspaceSecurity: saved })
     },
@@ -165,7 +181,8 @@ const securityRouter = createRouter([
             for (const sid of suite.scenarioIds) {
               const scn = (await rc.tableOf<Scenario>('scenarios').get(sid)) ?? null
               for (const step of scn?.steps ?? []) {
-                const rawUrl = (step as { request?: { url?: string }; url?: string }).request?.url ?? (step as { url?: string }).url
+                const rawUrl =
+                  (step as { request?: { url?: string }; url?: string }).request?.url ?? (step as { url?: string }).url
                 if (rawUrl && /^https?:/i.test(rawUrl)) urlsToCheck.push(rawUrl)
               }
             }
@@ -173,7 +190,9 @@ const securityRouter = createRouter([
         }
         if (urlsToCheck.some((u) => !checkTargetUrl(u, saved.allowlist).ok)) {
           await rc.tables.plans.put(plan.id, {
-            ...plan, enabled: false, paused: true,
+            ...plan,
+            enabled: false,
+            paused: true,
             lastError: '工作区安全白名单已收紧，目标地址不再满足白名单要求，计划已自动暂停',
             updatedAt: nowIso(),
           })
@@ -184,11 +203,15 @@ const securityRouter = createRouter([
       for (const pplan of await collect(rc.tableOf<PerfPlan>('perfplans'))) {
         if (!pplan.enabled) continue
         const scn = (await rc.tableOf<PerfScenario>('perfscenarios').get(pplan.scenarioId)) ?? null
-        const env = scn?.environmentId ? (await rc.tableOf<Environment>('environments').get(scn.environmentId)) ?? null : null
+        const env = scn?.environmentId
+          ? ((await rc.tableOf<Environment>('environments').get(scn.environmentId)) ?? null)
+          : null
         const urlsToCheck = [scn?.url, env?.baseUrl].filter((u): u is string => Boolean(u && /^https?:/i.test(u)))
         if (urlsToCheck.some((u) => !checkTargetUrl(u, saved.allowlist).ok)) {
           await rc.tableOf<PerfPlan>('perfplans').put(pplan.id, {
-            ...pplan, enabled: false, paused: true,
+            ...pplan,
+            enabled: false,
+            paused: true,
             lastError: '工作区安全白名单已收紧，压测目标不再满足白名单要求，计划已自动暂停',
             updatedAt: nowIso(),
           })
@@ -196,7 +219,11 @@ const securityRouter = createRouter([
           pausedPlanIds.push(pplan.id)
         }
       }
-      await rc.services.writeAudit('security.allowlist.delete', params.id, `${target.kind}:${target.pattern}${pausedPlanIds.length > 0 ? `,paused=${pausedPlanIds.join('|')}` : ''}`)
+      await rc.services.writeAudit(
+        'security.allowlist.delete',
+        params.id,
+        `${target.kind}:${target.pattern}${pausedPlanIds.length > 0 ? `,paused=${pausedPlanIds.join('|')}` : ''}`,
+      )
       send(rc.res, 200, { ok: true, workspaceSecurity: saved, pausedPlanIds })
     },
   }),
@@ -209,7 +236,11 @@ const securityRouter = createRouter([
     schema: redactRuleCreateSchema,
     handler: async ({ rc, body }) => {
       if (body.pattern) {
-        try { new RegExp(body.pattern) } catch { throw new HttpError(422, '脱敏正则格式不合法') }
+        try {
+          new RegExp(body.pattern)
+        } catch {
+          throw new HttpError(422, '脱敏正则格式不合法')
+        }
       }
       const current = await getWorkspaceSecurityConfig(rc.domain, rc.activeProjectId)
       const rule = { id: `RED-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, ...body }
@@ -267,7 +298,11 @@ const securityRouter = createRouter([
         targetId: body.targetId,
         bindingPayload,
       })
-      await rc.services.writeAudit('credential.issue', credential.id, `${credential.kind}:${credential.action}:${credential.targetId}`)
+      await rc.services.writeAudit(
+        'credential.issue',
+        credential.id,
+        `${credential.kind}:${credential.action}:${credential.targetId}`,
+      )
       send(rc.res, 201, { ok: true, credential })
     },
   }),
@@ -374,7 +409,11 @@ const securityRouter = createRouter([
         revertedAt: null,
       }
       await rc.tableOf<AiWriteBatch>('aiwritebatches').put(batch.id, batch)
-      await rc.services.writeAudit('ai.batch.create', batch.id, `${batch.skill}:${batch.objectType}:${batch.totalCount}`)
+      await rc.services.writeAudit(
+        'ai.batch.create',
+        batch.id,
+        `${batch.skill}:${batch.objectType}:${batch.totalCount}`,
+      )
       send(rc.res, 201, { ok: true, batch })
     },
   }),
@@ -386,13 +425,28 @@ const securityRouter = createRouter([
     guardLabel: 'AI 写入批次整批撤销',
     handler: async ({ rc, params }) => {
       const body = (await readJson(rc.req).catch(() => ({}))) as { credentialId?: string }
-      const cred = await consumeOneTimeCredential(rc.domain, body?.credentialId, 'l2_onetime', 'ai_batch_revert', params.id)
+      const cred = await consumeOneTimeCredential(
+        rc.domain,
+        body?.credentialId,
+        'l2_onetime',
+        'ai_batch_revert',
+        params.id,
+      )
       const batchTable = rc.tableOf<AiWriteBatch>('aiwritebatches')
       const batch = await batchTable.get(params.id)
       if (!batch) throw new HttpError(404, `AI 写入批次不存在：${params.id}`)
       if (batch.status === 'reverted') throw new HttpError(409, `批次 ${params.id} 已撤销`)
 
-      const candidateTables = ['cases', 'businessrules', 'testpoints', 'clarifications', 'docs', 'scenarios', 'webscripts', 'appscripts']
+      const candidateTables = [
+        'cases',
+        'businessrules',
+        'testpoints',
+        'clarifications',
+        'docs',
+        'scenarios',
+        'webscripts',
+        'appscripts',
+      ]
       const skippedItems: Array<{ id: string; reason: string }> = []
       let revertedCount = 0
 
@@ -416,9 +470,20 @@ const securityRouter = createRouter([
               } catch (refErr) {
                 refBlockedReason = refErr instanceof Error ? refErr.message : '存在强引用禁止撤销删除'
               }
-            } else if (tblName === 'docs' || tblName === 'businessrules' || tblName === 'testpoints' || tblName === 'cases') {
+            } else if (
+              tblName === 'docs' ||
+              tblName === 'businessrules' ||
+              tblName === 'testpoints' ||
+              tblName === 'cases'
+            ) {
               const refKind =
-                tblName === 'docs' ? 'doc' : tblName === 'businessrules' ? 'rule' : tblName === 'testpoints' ? 'testpoint' : 'case'
+                tblName === 'docs'
+                  ? 'doc'
+                  : tblName === 'businessrules'
+                    ? 'rule'
+                    : tblName === 'testpoints'
+                      ? 'testpoint'
+                      : 'case'
               try {
                 await assertCanDeleteFunctionalAsset(rc.tableOf, refKind, targetId)
               } catch (refErr) {
@@ -440,7 +505,11 @@ const securityRouter = createRouter([
       const nextStatus: AiWriteBatch['status'] = skippedItems.length > 0 ? 'partial_reverted' : 'reverted'
       const updated: AiWriteBatch = { ...batch, status: nextStatus, skippedItems, updatedAt: at, revertedAt: at }
       await batchTable.put(params.id, updated)
-      await rc.services.writeAudit('ai.batch.revert', params.id, `status=${nextStatus},reverted=${revertedCount},skipped=${skippedItems.length},cred=${cred.id}`)
+      await rc.services.writeAudit(
+        'ai.batch.revert',
+        params.id,
+        `status=${nextStatus},reverted=${revertedCount},skipped=${skippedItems.length},cred=${cred.id}`,
+      )
       send(rc.res, 200, { ok: true, batch: updated, revertedCount, skippedItems })
     },
   }),
@@ -450,7 +519,11 @@ export async function handleSecurityRoutes(rc: RouteContext): Promise<boolean> {
   if (await securityRouter(rc)) return true
   if (rc.path === '/tp/api/audit-logs' || rc.path.startsWith('/tp/api/audit-logs/')) {
     if (rc.method !== 'GET') {
-      throw new HttpError(403, 'L3 安全红线：操作审计日志防篡改，禁止任何角色或命令行新增、修改或单条删除', 'L3_FORBIDDEN')
+      throw new HttpError(
+        403,
+        'L3 安全红线：操作审计日志防篡改，禁止任何角色或命令行新增、修改或单条删除',
+        'L3_FORBIDDEN',
+      )
     }
   }
   return false

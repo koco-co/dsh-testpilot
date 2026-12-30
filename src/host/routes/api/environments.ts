@@ -44,12 +44,16 @@ const apiEnvironmentRouter = createRouter([
         if (item.secret) {
           await credentials.set(rc.services.credentialName(env.id, item.key), item.value)
           const existing = variables.find((v) => v.key === item.key)
-          if (existing) { existing.secret = true; existing.value = '' }
-          else variables.push({ key: item.key, value: '', secret: true })
+          if (existing) {
+            existing.secret = true
+            existing.value = ''
+          } else variables.push({ key: item.key, value: '', secret: true })
         } else {
           const existing = variables.find((v) => v.key === item.key)
-          if (existing) { existing.value = item.value; existing.secret = false }
-          else variables.push({ key: item.key, value: item.value, secret: false })
+          if (existing) {
+            existing.value = item.value
+            existing.secret = false
+          } else variables.push({ key: item.key, value: item.value, secret: false })
         }
       }
       const updated: Environment = { ...env, variables, updatedAt: nowIso() }
@@ -95,7 +99,12 @@ const apiEnvironmentRouter = createRouter([
         '只依据用户提供的问题与上下文回答；需要事实时先说明不知道，不要编造接口字段、编号或执行结果。',
         '回答用中文，简洁、可执行；涉及写操作时提示用户到对应页面操作（本助手不直接改数据）。',
       ].join('\n')
-      const messages = [{ role: 'user' as const, content: [{ type: 'text' as const, text: context ? `上下文：\n${context}\n\n问题：\n${prompt}` : prompt }] }]
+      const messages = [
+        {
+          role: 'user' as const,
+          content: [{ type: 'text' as const, text: context ? `上下文：\n${context}\n\n问题：\n${prompt}` : prompt }],
+        },
+      ]
       let text = ''
       let failure: string | null = null
       const sessionId = `tp-${randomUUID()}`
@@ -128,10 +137,18 @@ const apiEnvironmentRouter = createRouter([
       const scopeFilter = rc.url.searchParams.get('scope')?.trim()
       const q = (rc.url.searchParams.get('q') ?? '').trim().toLowerCase()
       const items = (await collect(rc.tables.environments))
-        .filter((item) => (!scopeFilter || (item.scope ?? 'api') === scopeFilter) && (!q || `${item.id} ${item.name} ${item.baseUrl}`.toLowerCase().includes(q)))
+        .filter(
+          (item) =>
+            (!scopeFilter || (item.scope ?? 'api') === scopeFilter) &&
+            (!q || `${item.id} ${item.name} ${item.baseUrl}`.toLowerCase().includes(q)),
+        )
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       const paged = optionalPaginateItems(items, rc.url.searchParams)
-      send(rc.res, 200, { ok: true, ...paged, items: await Promise.all(paged.items.map((item) => rc.services.describeEnvironment(item))) })
+      send(rc.res, 200, {
+        ok: true,
+        ...paged,
+        items: await Promise.all(paged.items.map((item) => rc.services.describeEnvironment(item))),
+      })
     },
   }),
   defineRoute({
@@ -147,24 +164,38 @@ const apiEnvironmentRouter = createRouter([
       }
       const scope = body.scope ?? 'api'
       const trimmedName = body.name.trim()
-      if ((await collect(rc.tables.environments)).some((env) => (env.scope ?? 'api') === scope && env.name.trim() === trimmedName)) {
+      if (
+        (await collect(rc.tables.environments)).some(
+          (env) => (env.scope ?? 'api') === scope && env.name.trim() === trimmedName,
+        )
+      ) {
         throw new HttpError(422, `已存在同名测试环境：${trimmedName}`)
       }
       const at = nowIso()
       const id = await nextEntityId(rc.domain, DEFAULT_PROJECT_ID, 'env')
       const variables: Environment['variables'] = []
       for (const variable of body.variables ?? []) {
-        if (!variable.secret) { variables.push(variable); continue }
+        if (!variable.secret) {
+          variables.push(variable)
+          continue
+        }
         if (!rc.ctx.credentials) throw new HttpError(503, '当前宿主未提供 credentials 服务，无法保存环境密钥')
         if (!variable.value) throw new HttpError(422, `密钥变量 ${variable.key} 需要提供值`)
         await rc.ctx.credentials.set(rc.services.credentialName(id, variable.key), variable.value)
         variables.push({ ...variable, value: '' })
       }
       const item: Environment = {
-        id, projectId: rc.activeProjectId, scope, name: body.name, baseUrl: body.baseUrl, variables,
+        id,
+        projectId: rc.activeProjectId,
+        scope,
+        name: body.name,
+        baseUrl: body.baseUrl,
+        variables,
         ...(body.authConfig !== undefined ? { authConfig: body.authConfig } : {}),
         ...(body.defaultDbConnectionId !== undefined ? { defaultDbConnectionId: body.defaultDbConnectionId } : {}),
-        createdAt: at, updatedAt: at, createdBy: createdByOf(rc.req),
+        createdAt: at,
+        updatedAt: at,
+        createdBy: createdByOf(rc.req),
       }
       await rc.tables.environments.put(id, item)
       send(rc.res, 201, { ok: true, item })
@@ -185,12 +216,18 @@ const apiEnvironmentRouter = createRouter([
         const wsSec = await getWorkspaceSecurityConfig(rc.domain, rc.activeProjectId)
         const baseUrlCheck = await checkTargetUrlStrict(input.data.baseUrl, wsSec.allowlist)
         if (!baseUrlCheck.ok) {
-          throw new HttpError(422, baseUrlCheck.message, baseUrlCheck.allowlistBlocked ? 'ALLOWLIST_BLOCKED' : undefined)
+          throw new HttpError(
+            422,
+            baseUrlCheck.message,
+            baseUrlCheck.allowlistBlocked ? 'ALLOWLIST_BLOCKED' : undefined,
+          )
         }
       }
       if (input.data.name !== undefined) {
         const trimmedName = input.data.name.trim()
-        if ((await collect(rc.tables.environments)).some((env) => env.id !== params.id && env.name.trim() === trimmedName)) {
+        if (
+          (await collect(rc.tables.environments)).some((env) => env.id !== params.id && env.name.trim() === trimmedName)
+        ) {
           throw new HttpError(422, `已存在同名测试环境：${trimmedName}`)
         }
       }
@@ -205,7 +242,9 @@ const apiEnvironmentRouter = createRouter([
         if (input.data.variables.some((variable) => variable.secret) && !rc.ctx.credentials) {
           throw new HttpError(503, '当前宿主未提供 credentials 服务，无法保存环境密钥')
         }
-        const keptSecretKeys = new Set(input.data.variables.filter((variable) => variable.secret).map((variable) => variable.key))
+        const keptSecretKeys = new Set(
+          input.data.variables.filter((variable) => variable.secret).map((variable) => variable.key),
+        )
         for (const oldVariable of existing.variables) {
           if (oldVariable.secret && !keptSecretKeys.has(oldVariable.key)) {
             await rc.ctx.credentials?.unset(rc.services.credentialName(params.id, oldVariable.key))
@@ -213,8 +252,12 @@ const apiEnvironmentRouter = createRouter([
         }
         const variables: Environment['variables'] = []
         for (const variable of input.data.variables) {
-          if (!variable.secret) { variables.push(variable); continue }
-          if (variable.value) await rc.ctx.credentials!.set(rc.services.credentialName(params.id, variable.key), variable.value)
+          if (!variable.secret) {
+            variables.push(variable)
+            continue
+          }
+          if (variable.value)
+            await rc.ctx.credentials!.set(rc.services.credentialName(params.id, variable.key), variable.value)
           else if (!existing.variables.some((oldVariable) => oldVariable.secret && oldVariable.key === variable.key)) {
             throw new HttpError(422, `密钥变量 ${variable.key} 需要提供值`)
           }

@@ -23,7 +23,10 @@ export interface CaseTableParseResult {
 const MAX_IMPORT_ROWS = 200
 
 const normalizeHeaderKey = (raw: string): string => {
-  const s = raw.trim().toLowerCase().replace(/[\s_-]+/g, '')
+  const s = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, '')
   if (['title', 'name', 'casename', '标题', '用例标题', '用例名称', '名称'].includes(s)) return 'title'
   if (['priority', 'level', 'prio', '优先级', '级别'].includes(s)) return 'priority'
   if (['kind', 'type', '类型', '用例类型'].includes(s)) return 'kind'
@@ -122,14 +125,22 @@ export function parseCaseTable(text: string, format: 'auto' | 'csv' | 'markdown'
   const detected: 'csv' | 'markdown' =
     format !== 'auto'
       ? format
-      : trimmed.split(/\r?\n/).slice(0, 3).some((l) => l.includes('|') && l.trim().startsWith('|'))
+      : trimmed
+            .split(/\r?\n/)
+            .slice(0, 3)
+            .some((l) => l.includes('|') && l.trim().startsWith('|'))
         ? 'markdown'
         : 'csv'
 
   const matrix = detected === 'markdown' ? parseMarkdownTableMatrix(trimmed) : parseCsvMatrix(trimmed)
   const warnings: string[] = []
   if (matrix.length < 2) {
-    return { format: detected, headers: matrix[0] ?? [], rows: [], warnings: ['表格至少需要包含 1 行表头与 1 行数据。'] }
+    return {
+      format: detected,
+      headers: matrix[0] ?? [],
+      rows: [],
+      warnings: ['表格至少需要包含 1 行表头与 1 行数据。'],
+    }
   }
 
   const headers = matrix[0].map((h) => h.trim())
@@ -167,7 +178,8 @@ export function parseCaseTable(text: string, format: 'auto' | 'csv' | 'markdown'
     if (stepItems.length > 0) {
       for (let s = 0; s < stepItems.length; s += 1) {
         const action = stepItems[s]
-        const exp = expectedItems[s] ?? (s === stepItems.length - 1 && expectedItems.length === 1 ? expectedItems[0] : '')
+        const exp =
+          expectedItems[s] ?? (s === stepItems.length - 1 && expectedItems.length === 1 ? expectedItems[0] : '')
         structuredSteps.push({ seq: s + 1, action, expected: exp })
         steps.push(exp ? `${action} → 预期：${exp}` : action)
       }

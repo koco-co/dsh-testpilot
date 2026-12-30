@@ -13,7 +13,22 @@ import { dictionaries } from './locale.js'
 import { createIconHelpers } from './icons.js'
 import { createTableFrame } from './table.js'
 import { type AiSessionTask, aiTaskPrompt, createPromptBuilders } from './prompts.js'
-import { statusMeta, runStatusLabel, isRunActive, moduleHostKey, normalizeSettings, submenuKey, submenuVisible, setDefectModuleVisible, MODULES, STABLE_MODULES, type WorkbenchPageDef, type WorkbenchInitialView, type WorkbenchModuleDef, type WorkspaceSettingsData } from './workbench-config.js'
+import {
+  statusMeta,
+  runStatusLabel,
+  isRunActive,
+  moduleHostKey,
+  normalizeSettings,
+  submenuKey,
+  submenuVisible,
+  setDefectModuleVisible,
+  MODULES,
+  STABLE_MODULES,
+  type WorkbenchPageDef,
+  type WorkbenchInitialView,
+  type WorkbenchModuleDef,
+  type WorkspaceSettingsData,
+} from './workbench-config.js'
 import { createDefectModule } from './modules/defect.js'
 import { createRunDetailSection } from './modules/run-detail.js'
 import { createRunPollingPrimitives } from './workbench/run-polling.js'
@@ -27,7 +42,12 @@ import { parseHashRoute, buildHashRoute, createHashEntityHook } from './ui/hash-
 import { copyText } from './ui/clipboard.js'
 import { createQueryBar } from './ui/query-bar.js'
 import { createToastSystem } from './ui/toast.js'
-import { createErrorBoundaries, generateErrorCode, redactErrorMessage, type ErrorReportPayload } from './ui/error-boundary.js'
+import {
+  createErrorBoundaries,
+  generateErrorCode,
+  redactErrorMessage,
+  type ErrorReportPayload,
+} from './ui/error-boundary.js'
 import { createRunDrawerSection } from './ui/run-drawer.js'
 import { createUiPrimitives } from './ui/primitives.js'
 import { createCommonComponents, jsonText, methodClass, shortRepoPath } from './ui/components.js'
@@ -53,7 +73,8 @@ window.__ModuleLoader__.load({
     const React = req('react') as typeof import('react')
     let createPortal: ((children: React.ReactNode, container: Element) => React.ReactPortal) | undefined
     try {
-      const ReactDOM = req('react-dom') as { createPortal?: (children: React.ReactNode, container: Element) => React.ReactPortal } | undefined
+      const ReactDOM = req('react-dom') as
+        { createPortal?: (children: React.ReactNode, container: Element) => React.ReactPortal } | undefined
       if (typeof ReactDOM?.createPortal === 'function') createPortal = ReactDOM.createPortal
     } catch {
       /* Node 冒烟或宿主未注入 react-dom 时回退为原地渲染 */
@@ -88,7 +109,10 @@ window.__ModuleLoader__.load({
     }
     let activeConfirmRequest: ConfirmRequest | null = null
     const confirmListeners = new Set<() => void>()
-    function confirmDialog(message: string, options?: { title?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean }): Promise<boolean> {
+    function confirmDialog(
+      message: string,
+      options?: { title?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean },
+    ): Promise<boolean> {
       return new Promise<boolean>((resolve) => {
         activeConfirmRequest = {
           title: options?.title ?? '确认操作',
@@ -111,7 +135,13 @@ window.__ModuleLoader__.load({
     // 调用 startTestModeAiTask 即可“新开测试模式会话 + 预填上下文提示词草稿（不自动发送）”。
     let aiSessionBridge: ((task: AiSessionTask) => Promise<string>) | null = null
     const workspaceState = createWorkspaceState({ useState, useEffect, call: (path, init) => call(path, init) })
-    const { loadWorkspaceRegistry, queueRestoreNotice, consumeRestoreNotice, activateImportedWorkspace, useHostWorkspaces } = workspaceState
+    const {
+      loadWorkspaceRegistry,
+      queueRestoreNotice,
+      consumeRestoreNotice,
+      activateImportedWorkspace,
+      useHostWorkspaces,
+    } = workspaceState
     /** 跨面板共享的平台菜单开关状态：TestPilot 右上角全页设置与主面板实时同步。 */
     let sharedSettingsSnap: { data: WorkspaceSettingsData | null; flash: string | null; error: string | null } = {
       data: null,
@@ -133,7 +163,8 @@ window.__ModuleLoader__.load({
         workbenchNavigator(moduleId, pageId)
         return
       }
-      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('tp:navigate', { detail: { moduleId, pageId } }))
+      if (typeof window !== 'undefined')
+        window.dispatchEvent(new CustomEvent('tp:navigate', { detail: { moduleId, pageId } }))
     }
     /** 概览快捷按钮的跨页动作：导航到目标页后，由目标页消费 action 打开导入/新建模态。 */
     let pendingPageAction: { action: string; payload?: unknown; deadline: number } | null = null
@@ -204,7 +235,6 @@ window.__ModuleLoader__.load({
       doc.head.appendChild(style)
     }
 
-
     const apiClient = createApiClient(() => workspaceState.getSnapshot())
     const { refreshBootstrapToken, fetchRaw, call, getCachedToken } = apiClient
 
@@ -221,9 +251,9 @@ window.__ModuleLoader__.load({
       fetchRaw,
       ensureToken: async () => {
         if (!getCachedToken()) await refreshBootstrapToken()
-        return getCachedToken() ?? ""
+        return getCachedToken() ?? ''
       },
-      getActiveWorkspaceId: () => workspaceState.getSnapshot().activeId || "",
+      getActiveWorkspaceId: () => workspaceState.getSnapshot().activeId || '',
     })
 
     /** 按钮前缀图标：对齐 DSH 原生（刷新 ↻ / 新建 + / 查询 🔍 / 导入 / 导出 / AI）。 */
@@ -289,10 +319,7 @@ window.__ModuleLoader__.load({
       Modal,
     })
 
-    const {
-      WorkspaceSwitcher,
-      WorkspaceRegistrySection,
-    } = createWorkspaceSwitcher({
+    const { WorkspaceSwitcher, WorkspaceRegistrySection } = createWorkspaceSwitcher({
       React,
       h,
       useState,
@@ -335,7 +362,11 @@ window.__ModuleLoader__.load({
             ),
           ),
         },
-        h('p', { className: 'tp-text-base tp-text-secondary', style: { margin: '4px 0 0', lineHeight: 1.65 } }, req.message),
+        h(
+          'p',
+          { className: 'tp-text-base tp-text-secondary', style: { margin: '4px 0 0', lineHeight: 1.65 } },
+          req.message,
+        ),
       )
     }
 
@@ -357,7 +388,9 @@ window.__ModuleLoader__.load({
           },
         )
         if (ok && typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('tp:prompt-workspace', { detail: { mode: hasRegistered ? 'select' : 'add' } }))
+          window.dispatchEvent(
+            new CustomEvent('tp:prompt-workspace', { detail: { mode: hasRegistered ? 'select' : 'add' } }),
+          )
         }
         return ''
       }
@@ -403,13 +436,6 @@ window.__ModuleLoader__.load({
       buildDependencyToScenarioAiTask,
       buildDefectTriageAiTask,
     } = createPromptBuilders(call)
-
-
-
-
-
-
-
 
     const { StatCard, RunTrendPanel, ResultDonutPanel } = createChartComponents({ h, Skeleton, Empty })
     const { DrawerNav, LiveRunsCapsule, CommandPalette } = createGlobalControls({
@@ -532,17 +558,23 @@ window.__ModuleLoader__.load({
       buildWeekTrend,
     }
 
-    let runDrawerRef: (props: { runId: string; nav?: { index: number; total: number; onPrev: () => void; onNext: () => void }; onClose: () => void; onRunChange?: () => void }) => JSX.Element = () => h('div')
+    let runDrawerRef: (props: {
+      runId: string
+      nav?: { index: number; total: number; onPrev: () => void; onNext: () => void }
+      onClose: () => void
+      onRunChange?: () => void
+    }) => JSX.Element = () => h('div')
     let assertionsTableRef: (props: { items: any[] }) => JSX.Element = () => h('div')
     let defectSectionRef: (props: { run: any; onChange: (run: any) => void }) => JSX.Element | null = () => h('div')
     let runArtifactsLocationRef: (props: { runId: string }) => JSX.Element = () => h('div')
-    let generateCasesDrawerRef: (props: { target: 'interface' | 'scenario'; targetId: string; targetName: string; onClose: () => void }) => JSX.Element = () => h('div')
+    let generateCasesDrawerRef: (props: {
+      target: 'interface' | 'scenario'
+      targetId: string
+      targetName: string
+      onClose: () => void
+    }) => JSX.Element = () => h('div')
 
-    const {
-      DEFECT_ACTIONS,
-      DefectStatusBadge,
-      DefectPage,
-    } = createDefectModule({
+    const { DEFECT_ACTIONS, DefectStatusBadge, DefectPage } = createDefectModule({
       ...baseKit,
       AssertionsTable: (p) => h(assertionsTableRef, p),
       DefectSection: (p) => h(defectSectionRef, p),
@@ -574,7 +606,12 @@ window.__ModuleLoader__.load({
       DefectSection,
       RunArtifactsLocation,
       RunDrawer,
-      GenerateCasesDrawer: (p: { target: 'interface' | 'scenario'; targetId: string; targetName: string; onClose: () => void }) => h(generateCasesDrawerRef, p),
+      GenerateCasesDrawer: (p: {
+        target: 'interface' | 'scenario'
+        targetId: string
+        targetName: string
+        onClose: () => void
+      }) => h(generateCasesDrawerRef, p),
     }
 
     // ---------------------------------------------------------------------
@@ -583,17 +620,20 @@ window.__ModuleLoader__.load({
     // 模块/子菜单显隐由 /tp/api/settings 持久化（仅 functional 锁定开启）
     // ---------------------------------------------------------------------
 
-    const { PlaceholderPage, WorkbenchIcon, CrashProbe, PAGE_RENDERERS, WorkbenchSettingsPage } = createWorkbenchPageRegistry(kit, {
-      DefectPage,
-      onGenerateCasesDrawer: (comp) => {
-        generateCasesDrawerRef = comp
-      },
-    })
+    const { PlaceholderPage, WorkbenchIcon, CrashProbe, PAGE_RENDERERS, WorkbenchSettingsPage } =
+      createWorkbenchPageRegistry(kit, {
+        DefectPage,
+        onGenerateCasesDrawer: (comp) => {
+          generateCasesDrawerRef = comp
+        },
+      })
 
     /** 主面板：单一平台入口，顶部菜单 + 左侧子菜单 + 内容区。 */
     function WorkbenchPanel(props: { t: (key: string) => string; initialView?: WorkbenchInitialView }): JSX.Element {
       const t = props.t
-      const [settings, setSettings] = useState<WorkspaceSettingsData>(() => normalizeSettings(props.initialView?.settings))
+      const [settings, setSettings] = useState<WorkspaceSettingsData>(() =>
+        normalizeSettings(props.initialView?.settings),
+      )
       const [settingsFlash, setSettingsFlash] = useState<string | null>(null)
       const [settingsError, setSettingsError] = useState<string | null>(null)
       const lastModuleBeforeSettingsRef = React.useRef<string>('testsuite')
@@ -655,7 +695,9 @@ window.__ModuleLoader__.load({
         return settings.modules[moduleHostKey(moduleId)] === true
       }
 
-      const effectiveModuleId = MODULES.some((item) => item.id === activeModuleId && moduleEnabled(item.id)) ? activeModuleId : 'testsuite'
+      const effectiveModuleId = MODULES.some((item) => item.id === activeModuleId && moduleEnabled(item.id))
+        ? activeModuleId
+        : 'testsuite'
       const module = MODULES.find((item) => item.id === effectiveModuleId) as WorkbenchModuleDef
       // 与渲染同步，供运行详情、功能总览等跨模块入口判断是否展示缺陷相关操作。
       setDefectModuleVisible(settings.modules.defect === true)
@@ -690,7 +732,10 @@ window.__ModuleLoader__.load({
           setActiveModuleId(parsed.moduleId)
           setActivePageByModule((prev) => ({ ...prev, [parsed.moduleId]: parsed.pageId }))
           if (parsed.entityId && parsed.moduleId === 'api' && parsed.pageId === 'interfaces') {
-            window.setTimeout(() => requestPageAction('api', 'interfaces', 'api:open-interface', { interfaceId: parsed.entityId }), 80)
+            window.setTimeout(
+              () => requestPageAction('api', 'interfaces', 'api:open-interface', { interfaceId: parsed.entityId }),
+              80,
+            )
           }
           window.setTimeout(() => {
             hashSyncLockRef.current = false
@@ -739,7 +784,10 @@ window.__ModuleLoader__.load({
       }, [activeModuleId, effectiveModuleId])
 
       const groups = module.groups
-        .map((group) => ({ ...group, items: group.items.filter((page) => submenuVisible(settings, module.id, page.id)) }))
+        .map((group) => ({
+          ...group,
+          items: group.items.filter((page) => submenuVisible(settings, module.id, page.id)),
+        }))
         .filter((group) => group.items.length > 0)
       const visiblePages = groups.reduce<WorkbenchPageDef[]>((all, group) => all.concat(group.items), [])
       const storedPageId = activePageByModule[module.id]
@@ -794,9 +842,15 @@ window.__ModuleLoader__.load({
         }
       }, [module.id, currentPage, storedPageId, invalidHashError])
 
-      const saveSettings = async (patch: { modules?: Record<string, boolean>; submenus?: Record<string, boolean> }): Promise<void> => {
+      const saveSettings = async (patch: {
+        modules?: Record<string, boolean>
+        submenus?: Record<string, boolean>
+      }): Promise<void> => {
         const previous = settings
-        setSettings({ modules: { ...previous.modules, ...(patch.modules ?? {}) }, submenus: { ...previous.submenus, ...(patch.submenus ?? {}) } })
+        setSettings({
+          modules: { ...previous.modules, ...(patch.modules ?? {}) },
+          submenus: { ...previous.submenus, ...(patch.submenus ?? {}) },
+        })
         setSettingsError(null)
         try {
           const data = await call('/tp/api/settings', { method: 'PATCH', body: JSON.stringify(patch) })
@@ -815,7 +869,8 @@ window.__ModuleLoader__.load({
         const hostKey = moduleHostKey(moduleId)
         const nextOn = settings.modules[hostKey] !== true
         const submenusPatch: Record<string, boolean> = {}
-        for (const page of mod?.groups.flatMap((group) => group.items) ?? []) submenusPatch[submenuKey(moduleId, page.id)] = nextOn
+        for (const page of mod?.groups.flatMap((group) => group.items) ?? [])
+          submenusPatch[submenuKey(moduleId, page.id)] = nextOn
         void saveSettings({ modules: { [hostKey]: nextOn }, submenus: submenusPatch })
       }
 
@@ -826,7 +881,7 @@ window.__ModuleLoader__.load({
 
       const topModules = MODULES.filter((item) => !item.settings && moduleEnabled(item.id))
       const renderKey = currentPage ? submenuKey(module.id, currentPage.id) : ''
-      const PageComponent = module.settings || !currentPage ? null : PAGE_RENDERERS[renderKey] ?? PlaceholderPage
+      const PageComponent = module.settings || !currentPage ? null : (PAGE_RENDERERS[renderKey] ?? PlaceholderPage)
       const [subnavCollapsed, setSubnavCollapsed] = useState<boolean>(() => {
         try {
           return typeof window !== 'undefined' && window.localStorage?.getItem('dsh-testpilot:subnav-collapsed') === '1'
@@ -839,7 +894,8 @@ window.__ModuleLoader__.load({
         if (!next) setSubnavRailOverride(true)
         setSubnavCollapsed(next)
         try {
-          if (typeof window !== 'undefined') window.localStorage?.setItem('dsh-testpilot:subnav-collapsed', next ? '1' : '0')
+          if (typeof window !== 'undefined')
+            window.localStorage?.setItem('dsh-testpilot:subnav-collapsed', next ? '1' : '0')
         } catch {
           // 隐私模式或受限环境禁用 localStorage 时，退化为仅当前会话生效
         }
@@ -853,11 +909,12 @@ window.__ModuleLoader__.load({
       const childGroups = groups
         .map((group) => ({ ...group, items: group.items.filter((p) => !quickstartPage || p.id !== quickstartPage.id) }))
         .filter((group) => group.items.length > 0)
-      const hasSubnav = quickstartPage || childGroups.length > 0
-        ? currentPage.subtitleKey
-          ? t(currentPage.subtitleKey)
-          : currentPage.subtitle ?? ''
-        : ''
+      const hasSubnav =
+        quickstartPage || childGroups.length > 0
+          ? currentPage.subtitleKey
+            ? t(currentPage.subtitleKey)
+            : (currentPage.subtitle ?? '')
+          : ''
       const workspacePageKey = `${hostWorkspaces.activeId || 'default'}:${module.id}:${currentPage?.id ?? 'none'}`
 
       // 子菜单自动图标栏：模块宽度不足时收起文字导航，把横向空间让给内容区。
@@ -921,7 +978,8 @@ window.__ModuleLoader__.load({
         if (!/Electron/i.test(ua) || !/Macintosh|Mac OS X/i.test(ua)) return undefined
         // 最大化 / 全屏时没有红绿灯，仅需避开宿主的左侧功能图标；非最大化窗口还要再避开红绿灯。
         const measure = (): void => {
-          const fullFrame = window.outerWidth >= window.screen.availWidth - 8 && window.outerHeight >= window.screen.availHeight - 8
+          const fullFrame =
+            window.outerWidth >= window.screen.availWidth - 8 && window.outerHeight >= window.screen.availHeight - 8
           const maximized = fullFrame || Boolean(document.fullscreenElement)
           const avoidWidth = maximized ? 84 : 210
           const left = node.getBoundingClientRect().left
@@ -949,7 +1007,9 @@ window.__ModuleLoader__.load({
       const [mobileNavOpen, setMobileNavOpen] = useState<'module' | 'page' | null>(null)
       const [cmdOpen, setCmdOpen] = useState(false)
       const [globalRunId, setGlobalRunId] = useState<string | null>(null)
-      const [apkDragOverlay, setApkDragOverlay] = useState<{ title: string; desc: string; reject: boolean } | null>(null)
+      const [apkDragOverlay, setApkDragOverlay] = useState<{ title: string; desc: string; reject: boolean } | null>(
+        null,
+      )
 
       useEffect(() => {
         if (!currentPage?.id || module.settings) return
@@ -961,7 +1021,8 @@ window.__ModuleLoader__.load({
         const onGlobalKey = (event: KeyboardEvent): void => {
           const target = event.target as HTMLElement | null
           const tag = target?.tagName?.toLowerCase() ?? ''
-          const inEditable = tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(target?.isContentEditable)
+          const inEditable =
+            tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(target?.isContentEditable)
           if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') {
             event.preventDefault()
             setCmdOpen((v) => !v)
@@ -998,19 +1059,33 @@ window.__ModuleLoader__.load({
       }, [])
       const apkDragDepthRef = React.useRef(0)
 
-      const { handlePanelDragEnter, handlePanelDragOver, handlePanelDragLeave, handlePanelDrop } = createApkDragHandlers({
-        apkDragDepthRef,
-        apkDragOverlay,
-        setApkDragOverlay,
-        showToast,
-        requestPageAction,
-      })
+      const { handlePanelDragEnter, handlePanelDragOver, handlePanelDragLeave, handlePanelDrop } =
+        createApkDragHandlers({
+          apkDragDepthRef,
+          apkDragOverlay,
+          setApkDragOverlay,
+          showToast,
+          requestPageAction,
+        })
 
       const mobilePageLabel = currentPage ? t(currentPage.labelKey) : hasSubnav ? '选择子页面' : ''
       const mobileNavCaret = h(
         'svg',
-        { className: 'tp-mobile-nav-caret', width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
-        h('path', { d: 'M4.5 6.5L8 10L11.5 6.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+        {
+          className: 'tp-mobile-nav-caret',
+          width: 13,
+          height: 13,
+          viewBox: '0 0 16 16',
+          fill: 'none',
+          'aria-hidden': 'true',
+        },
+        h('path', {
+          d: 'M4.5 6.5L8 10L11.5 6.5',
+          stroke: 'currentColor',
+          strokeWidth: 1.5,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        }),
       )
       const selectPageManually = (pageId: string): void => {
         setReturnCrumb(null)
@@ -1159,7 +1234,12 @@ window.__ModuleLoader__.load({
                       ),
                     ),
                     h(WorkbenchSettingsPage, {
-                      flash: settingsFlash, t, settings, error: settingsError, onToggleModule: toggleModule, onToggleSubmenu: toggleSubmenu,
+                      flash: settingsFlash,
+                      t,
+                      settings,
+                      error: settingsError,
+                      onToggleModule: toggleModule,
+                      onToggleSubmenu: toggleSubmenu,
                     }),
                   )
                 : invalidHashError
@@ -1172,7 +1252,8 @@ window.__ModuleLoader__.load({
                           variant: 'default',
                           onClick: () => {
                             setInvalidHashError(null)
-                            if (typeof window !== 'undefined') window.history.replaceState(null, '', '#/testsuite/overview')
+                            if (typeof window !== 'undefined')
+                              window.history.replaceState(null, '', '#/testsuite/overview')
                             setActiveModuleId('testsuite')
                             setActivePageByModule((prev) => ({ ...prev, testsuite: 'overview' }))
                           },
@@ -1203,7 +1284,17 @@ window.__ModuleLoader__.load({
                                 h('span', { 'aria-hidden': 'true' }, '‹'),
                                 `返回${returnCrumb.label}`,
                               ),
-                              h('button', { type: 'button', className: 'tp-return-close', 'aria-label': '关闭返回提示', title: '关闭', onClick: () => setReturnCrumb(null) }, '×'),
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'tp-return-close',
+                                  'aria-label': '关闭返回提示',
+                                  title: '关闭',
+                                  onClick: () => setReturnCrumb(null),
+                                },
+                                '×',
+                              ),
                             )
                           : null,
                         currentPage.ownHead
@@ -1218,7 +1309,9 @@ window.__ModuleLoader__.load({
                                   'h1',
                                   { className: 'tp-content-title tp-flex-row' },
                                   t(currentPage.labelKey),
-                                  STABLE_MODULES.has(effectiveModuleId) ? null : h('span', { className: 'tp-exp-badge' }, '实验性'),
+                                  STABLE_MODULES.has(effectiveModuleId)
+                                    ? null
+                                    : h('span', { className: 'tp-exp-badge' }, '实验性'),
                                 ),
                               ),
                             ),
@@ -1330,24 +1423,30 @@ window.__ModuleLoader__.load({
             }
             // main 插槽允许宿主传入 initialView（SSR 冒烟 / 深链预置）：不影响真实运行时的默认视图。
             const MainPanel = (slotProps?: { initialView?: WorkbenchInitialView }): JSX.Element =>
-              h(
-                ErrorBoundary,
-                { scope: 'app' },
-                h(WorkbenchPanel, { t, initialView: slotProps?.initialView }),
-              )
+              h(ErrorBoundary, { scope: 'app' }, h(WorkbenchPanel, { t, initialView: slotProps?.initialView }))
             // 槽位由父 entry 的 children 表声明（main 由 client-ui-layout 在 root 声明，
             // sidebar.panellist 同理）。插件条目是 immediately 激活的，不能在 apply 里直接
             // register：声明尚未建立会抛 "slot is not declared" 并拖垮整条 boot 链。
             // 官方写法：slots.inject(slotKey, () => disposer) —— 槽位被声明时才注册。
-            track(ctx.slots.inject('main', () =>
-              ctx.slots.register({ name: 'main', key: 'tp-workbench', locale: 'testpilot' }, MainPanel),
-            ))
-            track(ctx.slots.inject('sidebar.panellist', () =>
-              ctx.slots.register(
-                { name: 'sidebar.panellist', id: 'tp-workbench', order: -70, locale: 'testpilot', label: () => t('navWorkbench') },
-                WorkbenchIcon,
+            track(
+              ctx.slots.inject('main', () =>
+                ctx.slots.register({ name: 'main', key: 'tp-workbench', locale: 'testpilot' }, MainPanel),
               ),
-            ))
+            )
+            track(
+              ctx.slots.inject('sidebar.panellist', () =>
+                ctx.slots.register(
+                  {
+                    name: 'sidebar.panellist',
+                    id: 'tp-workbench',
+                    order: -70,
+                    locale: 'testpilot',
+                    label: () => t('navWorkbench'),
+                  },
+                  WorkbenchIcon,
+                ),
+              ),
+            )
             return () => {
               for (const dispose of disposers) dispose()
             }

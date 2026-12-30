@@ -157,7 +157,11 @@ function runFile(
       execFile(
         file,
         args,
-        { timeout: options.timeoutMs ?? AVD_LIST_TIMEOUT_MS, env: options.env ?? process.env, maxBuffer: 16 * 1024 * 1024 },
+        {
+          timeout: options.timeoutMs ?? AVD_LIST_TIMEOUT_MS,
+          env: options.env ?? process.env,
+          maxBuffer: 16 * 1024 * 1024,
+        },
         (error, stdout, stderr) => {
           const rawCode = (error as { code?: unknown } | null)?.code
           const code = typeof rawCode === 'number' ? rawCode : error ? 1 : 0
@@ -283,7 +287,10 @@ export function createAndroidAvdsService(options: AndroidAvdsServiceOptions): An
   }
 
   async function listNames(info: AndroidToolchainInfo & { emulator: string }): Promise<string[]> {
-    const result = await runFile(info.emulator, ['-list-avds'], { timeoutMs: AVD_LIST_TIMEOUT_MS, env: buildCliEnv(info) })
+    const result = await runFile(info.emulator, ['-list-avds'], {
+      timeoutMs: AVD_LIST_TIMEOUT_MS,
+      env: buildCliEnv(info),
+    })
     if (result.code !== 0) {
       throw new AndroidAvdsError(500, '读取虚拟设备列表失败：' + tail(result.stderr || result.stdout || '未知错误'))
     }
@@ -356,7 +363,13 @@ export function createAndroidAvdsService(options: AndroidAvdsServiceOptions): An
     try {
       info = await options.probe()
     } catch {
-      return { sdkReady: false, avdHome, avds: [], hints: ['无法探测 Android 运行环境，请稍后刷新重试。'], fetchedAt: now().toISOString() }
+      return {
+        sdkReady: false,
+        avdHome,
+        avds: [],
+        hints: ['无法探测 Android 运行环境，请稍后刷新重试。'],
+        fetchedAt: now().toISOString(),
+      }
     }
     if (!info.sdk.avdmanager || !info.sdk.emulator) {
       return {
@@ -367,7 +380,10 @@ export function createAndroidAvdsService(options: AndroidAvdsServiceOptions): An
         fetchedAt: now().toISOString(),
       }
     }
-    const [names, running] = await Promise.all([listNames(Object.assign(info, { emulator: info.sdk.emulator })), runningAvdNames()])
+    const [names, running] = await Promise.all([
+      listNames(Object.assign(info, { emulator: info.sdk.emulator })),
+      runningAvdNames(),
+    ])
     const avds: AndroidAvd[] = []
     for (const name of names) {
       const item = await readAvd(name, running)
@@ -378,9 +394,13 @@ export function createAndroidAvdsService(options: AndroidAvdsServiceOptions): An
       return a.name.localeCompare(b.name)
     })
     const hints: string[] = []
-    if (avds.length === 0) hints.push('还没有虚拟设备，点击「创建虚拟设备」选择已安装的系统镜像创建；也可以直接在 Android Studio 中创建，刷新后会出现在这里。')
+    if (avds.length === 0)
+      hints.push(
+        '还没有虚拟设备，点击「创建虚拟设备」选择已安装的系统镜像创建；也可以直接在 Android Studio 中创建，刷新后会出现在这里。',
+      )
     const broken = names.length - avds.length
-    if (broken > 0) hints.push('有 ' + broken + ' 个虚拟设备配置无法解析（可能缺少系统镜像），可尝试在 Android Studio 中修复或删除。')
+    if (broken > 0)
+      hints.push('有 ' + broken + ' 个虚拟设备配置无法解析（可能缺少系统镜像），可尝试在 Android Studio 中修复或删除。')
     return { sdkReady: true, avdHome, avds, hints, fetchedAt: now().toISOString() }
   }
 
@@ -420,7 +440,10 @@ export function createAndroidAvdsService(options: AndroidAvdsServiceOptions): An
 
   async function create(input: AndroidAvdCreateInput): Promise<AndroidAvd> {
     const name = assertName(input.name, '虚拟设备名称')
-    if (typeof input.imageId !== 'string' || !/^system-images;android-\d+;[a-z_]+;(arm64-v8a|x86_64)$/.test(input.imageId)) {
+    if (
+      typeof input.imageId !== 'string' ||
+      !/^system-images;android-\d+;[a-z_]+;(arm64-v8a|x86_64)$/.test(input.imageId)
+    ) {
       throw new AndroidAvdsError(422, '请选择要使用的系统镜像。')
     }
     const imageId = input.imageId
@@ -459,7 +482,11 @@ export function createAndroidAvdsService(options: AndroidAvdsServiceOptions): An
     )
     if (createResult.code !== 0) {
       await cleanupAvd(name)
-      throw new AndroidAvdsError(500, '创建虚拟设备失败：' + tail(createResult.stderr || createResult.stdout || 'avdmanager 退出码 ' + createResult.code))
+      throw new AndroidAvdsError(
+        500,
+        '创建虚拟设备失败：' +
+          tail(createResult.stderr || createResult.stdout || 'avdmanager 退出码 ' + createResult.code),
+      )
     }
     const dirPath = join(avdHome, name + '.avd')
     const configPath = join(dirPath, 'config.ini')
@@ -478,7 +505,7 @@ export function createAndroidAvdsService(options: AndroidAvdsServiceOptions): An
       await writeFile(join(dirPath, AVD_MARKER_FILE), JSON.stringify(marker, null, 2) + '\n', 'utf8')
     } catch (error) {
       await cleanupAvd(name)
-      throw new AndroidAvdsError(500, '写入虚拟设备配置失败：' + (toErrorMessage(error)))
+      throw new AndroidAvdsError(500, '写入虚拟设备配置失败：' + toErrorMessage(error))
     }
     const created = await readAvd(name, await runningAvdNames())
     if (!created) {
@@ -503,7 +530,8 @@ export function createAndroidAvdsService(options: AndroidAvdsServiceOptions): An
   }
 
   async function rename(name: string, input: AndroidAvdRenameInput): Promise<AndroidAvd> {
-    if (typeof name !== 'string' || !ANDROID_AVD_NAME_PATTERN.test(name)) throw new AndroidAvdsError(422, '虚拟设备名称非法。')
+    if (typeof name !== 'string' || !ANDROID_AVD_NAME_PATTERN.test(name))
+      throw new AndroidAvdsError(422, '虚拟设备名称非法。')
     const newName = assertName(input.name, '新名称')
     if (newName === name) return findAvd(name)
     const info = await resolveToolchain()
@@ -553,7 +581,7 @@ export function createAndroidAvdsService(options: AndroidAvdsServiceOptions): An
       } catch {
         // 回滚失败时保留现场，交给用户手动处理。
       }
-      throw new AndroidAvdsError(500, '改名失败：' + (toErrorMessage(error)) + '（已尝试回滚，请刷新列表确认）')
+      throw new AndroidAvdsError(500, '改名失败：' + toErrorMessage(error) + '（已尝试回滚，请刷新列表确认）')
     }
     const updated = await readAvd(newName, await runningAvdNames())
     if (!updated) throw new AndroidAvdsError(500, '改名后无法读取虚拟设备，请刷新列表确认。')
@@ -561,7 +589,8 @@ export function createAndroidAvdsService(options: AndroidAvdsServiceOptions): An
   }
 
   async function remove(name: string): Promise<{ removed: boolean; name: string; path: string }> {
-    if (typeof name !== 'string' || !ANDROID_AVD_NAME_PATTERN.test(name)) throw new AndroidAvdsError(422, '虚拟设备名称非法。')
+    if (typeof name !== 'string' || !ANDROID_AVD_NAME_PATTERN.test(name))
+      throw new AndroidAvdsError(422, '虚拟设备名称非法。')
     const info = await resolveToolchain()
     const current = await findAvd(name)
     if (current.running) throw new AndroidAvdsError(409, '该虚拟设备正在运行，请先停止后再删除。')
@@ -575,7 +604,10 @@ export function createAndroidAvdsService(options: AndroidAvdsServiceOptions): An
       try {
         await cleanupAvd(name)
       } catch (error) {
-        throw new AndroidAvdsError(500, '删除虚拟设备失败：' + (toErrorMessage(error)) + '；请稍后重试或手动清理 ' + current.path)
+        throw new AndroidAvdsError(
+          500,
+          '删除虚拟设备失败：' + toErrorMessage(error) + '；请稍后重试或手动清理 ' + current.path,
+        )
       }
     }
     if (result.code !== 0) removed = true // 命令行失败但目录已清理，仍视为已删除。

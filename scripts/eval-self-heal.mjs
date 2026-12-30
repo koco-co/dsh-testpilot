@@ -44,7 +44,9 @@ for (const sample of dataset.samples) {
       healedCorrect += 1
       bucket.ok += 1
     } else {
-      console.error(`- 自愈未命中 ${sample.id}: 期望=${sample.expected.patchedTarget}，实际=${res.healed ? res.patchedTarget : '未自愈'} (${res.reason})`)
+      console.error(
+        `- 自愈未命中 ${sample.id}: 期望=${sample.expected.patchedTarget}，实际=${res.healed ? res.patchedTarget : '未自愈'} (${res.reason})`,
+      )
     }
   } else {
     unhealableTotal += 1

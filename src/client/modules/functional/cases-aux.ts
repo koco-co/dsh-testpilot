@@ -32,7 +32,9 @@ export function packSteps(rows: StructuredStepItem[]): { steps: string[]; struct
     .map((row) => ({ action: row.action.trim(), expected: row.expected.trim() }))
     .filter((row) => row.action.length > 0 || row.expected.length > 0)
     .map((row, idx) => ({ seq: idx + 1, action: row.action, expected: row.expected }))
-  const steps = cleaned.map((row) => (row.expected ? `${row.action} → 预期：${row.expected}` : row.action)).filter(Boolean)
+  const steps = cleaned
+    .map((row) => (row.expected ? `${row.action} → 预期：${row.expected}` : row.action))
+    .filter(Boolean)
   return { steps, structuredSteps: cleaned }
 }
 
@@ -122,9 +124,39 @@ export function createCasesAuxComponents(kit: ClientKit) {
           h(
             'div',
             { className: 'tp-step-edit-ops' },
-            h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: idx === 0, title: '上移', onClick: () => moveRow(idx, -1) }, '↑'),
-            h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: idx === rows.length - 1, title: '下移', onClick: () => moveRow(idx, 1) }, '↓'),
-            h('button', { type: 'button', className: 'tp-btn tp-btn-sm', title: '在下方插入步骤', 'aria-label': `在步骤 ${idx + 1} 后插入`, onClick: () => insertRowAfter(idx) }, '+'),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tp-btn tp-btn-sm',
+                disabled: idx === 0,
+                title: '上移',
+                onClick: () => moveRow(idx, -1),
+              },
+              '↑',
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tp-btn tp-btn-sm',
+                disabled: idx === rows.length - 1,
+                title: '下移',
+                onClick: () => moveRow(idx, 1),
+              },
+              '↓',
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tp-btn tp-btn-sm',
+                title: '在下方插入步骤',
+                'aria-label': `在步骤 ${idx + 1} 后插入`,
+                onClick: () => insertRowAfter(idx),
+              },
+              '+',
+            ),
             h(
               'button',
               {
@@ -134,7 +166,9 @@ export function createCasesAuxComponents(kit: ClientKit) {
                 onClick: () =>
                   setRows((prev) => {
                     const next = prev.filter((_, i) => i !== idx)
-                    return next.length > 0 ? next.map((r, i) => ({ ...r, seq: i + 1 })) : [{ seq: 1, action: '', expected: '' }]
+                    return next.length > 0
+                      ? next.map((r, i) => ({ ...r, seq: i + 1 }))
+                      : [{ seq: 1, action: '', expected: '' }]
                   }),
               },
               '×',
@@ -222,7 +256,9 @@ export function createCasesAuxComponents(kit: ClientKit) {
             skipDuplicateTitle: importSkipDup,
           }),
         })
-        props.onImported(`已从表格导入 ${res.importedCount ?? 0} 条用例草稿${res.duplicateCount ? `（跳过重复 ${res.duplicateCount} 条）` : ''}`)
+        props.onImported(
+          `已从表格导入 ${res.importedCount ?? 0} 条用例草稿${res.duplicateCount ? `（跳过重复 ${res.duplicateCount} 条）` : ''}`,
+        )
         props.onClose()
       } catch (err) {
         setImportError(toErrorMessage(err))
@@ -243,8 +279,30 @@ export function createCasesAuxComponents(kit: ClientKit) {
           'div',
           { className: 'tp-drawer-foot-group' },
           h('button', { type: 'button', className: 'tp-btn', onClick: props.onClose }, '取消'),
-          h('button', { type: 'button', className: 'tp-btn', disabled: importBusy || !importText.trim(), onClick: () => { void previewTableImport() } }, importBusy ? '解析中…' : '预览解析'),
-          h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: importBusy || !importText.trim(), onClick: () => { void executeTableImport() } }, importBusy ? '导入中…' : '确认导入'),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn',
+              disabled: importBusy || !importText.trim(),
+              onClick: () => {
+                void previewTableImport()
+              },
+            },
+            importBusy ? '解析中…' : '预览解析',
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn tp-btn-primary',
+              disabled: importBusy || !importText.trim(),
+              onClick: () => {
+                void executeTableImport()
+              },
+            },
+            importBusy ? '导入中…' : '确认导入',
+          ),
         ),
       },
       h(ErrorBanner, { error: importError }),
@@ -256,7 +314,12 @@ export function createCasesAuxComponents(kit: ClientKit) {
           { label: '格式识别' },
           h(
             Select,
-            { className: 'tp-select', value: importFormat, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setImportFormat(e.target.value as 'auto' | 'csv' | 'markdown') },
+            {
+              className: 'tp-select',
+              value: importFormat,
+              onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
+                setImportFormat(e.target.value as 'auto' | 'csv' | 'markdown'),
+            },
             h('option', { value: 'auto' }, '自动识别（CSV / Markdown）'),
             h('option', { value: 'csv' }, 'CSV 逗号分隔'),
             h('option', { value: 'markdown' }, 'Markdown 管道表格'),
@@ -267,7 +330,11 @@ export function createCasesAuxComponents(kit: ClientKit) {
           { label: '默认归属模块（可选）' },
           h(
             Select,
-            { className: 'tp-select', value: importModuleId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setImportModuleId(e.target.value) },
+            {
+              className: 'tp-select',
+              value: importModuleId,
+              onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setImportModuleId(e.target.value),
+            },
             h('option', { value: '' }, '未归类'),
             ...props.modules.map((m) => h('option', { key: m.id, value: m.id }, `${m.name}（${m.id}）`)),
           ),
@@ -279,7 +346,11 @@ export function createCasesAuxComponents(kit: ClientKit) {
         h(
           'label',
           { className: 'tp-row tp-gap-1 tp-items-center tp-cursor-pointer' },
-          h('input', { type: 'checkbox', checked: importSkipDup, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setImportSkipDup(e.target.checked) }),
+          h('input', {
+            type: 'checkbox',
+            checked: importSkipDup,
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setImportSkipDup(e.target.checked),
+          }),
           h('span', null, '自动跳过已存在的重名用例标题'),
         ),
         h('input', {
@@ -315,7 +386,9 @@ export function createCasesAuxComponents(kit: ClientKit) {
       importPreview
         ? h(
             DrawerSection,
-            { title: `解析预览（${importPreview.format.toUpperCase()} · 可导入 ${importPreview.importableCount} / 共 ${importPreview.totalParsed} 条，重复 ${importPreview.duplicateCount} 条）` },
+            {
+              title: `解析预览（${importPreview.format.toUpperCase()} · 可导入 ${importPreview.importableCount} / 共 ${importPreview.totalParsed} 条，重复 ${importPreview.duplicateCount} 条）`,
+            },
             importPreview.warnings.length > 0
               ? h('div', { className: 'tp-hint tp-text-warn tp-mb-1' }, importPreview.warnings.join('；'))
               : null,
@@ -337,7 +410,14 @@ export function createCasesAuxComponents(kit: ClientKit) {
                     'tbody',
                     null,
                     importPreview.preview.map((r) =>
-                      h('tr', { key: r.rowIndex }, h('td', { className: 'tp-mono' }, String(r.rowIndex)), h('td', null, r.title), h('td', { className: 'tp-mono' }, r.priority), h('td', { className: 'tp-mono' }, String(r.steps.length))),
+                      h(
+                        'tr',
+                        { key: r.rowIndex },
+                        h('td', { className: 'tp-mono' }, String(r.rowIndex)),
+                        h('td', null, r.title),
+                        h('td', { className: 'tp-mono' }, r.priority),
+                        h('td', { className: 'tp-mono' }, String(r.steps.length)),
+                      ),
                     ),
                   ),
                 )
@@ -360,7 +440,10 @@ export function createCasesAuxComponents(kit: ClientKit) {
     const [sharedError, setSharedError] = useState<string | null>(null)
 
     const saveSharedStep = async (): Promise<void> => {
-      const stepsArr = sharedLines.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
+      const stepsArr = sharedLines
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean)
       if (!sharedName.trim() || stepsArr.length === 0) {
         setSharedError('请填写共享步骤名称并至少输入一条步骤')
         return
@@ -444,8 +527,34 @@ export function createCasesAuxComponents(kit: ClientKit) {
           h(
             'div',
             { className: 'tp-row tp-gap-2' },
-            h('button', { type: 'button', className: 'tp-btn tp-btn-primary tp-btn-sm', disabled: sharedBusy, onClick: () => { void saveSharedStep() } }, sharedBusy ? '保存中…' : sharedEditingId ? '保存修改' : '新增共享步骤'),
-            sharedEditingId ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { setSharedEditingId(null); setSharedName(''); setSharedDesc(''); setSharedLines('') } }, '取消编辑') : null,
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tp-btn tp-btn-primary tp-btn-sm',
+                disabled: sharedBusy,
+                onClick: () => {
+                  void saveSharedStep()
+                },
+              },
+              sharedBusy ? '保存中…' : sharedEditingId ? '保存修改' : '新增共享步骤',
+            ),
+            sharedEditingId
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn tp-btn-sm',
+                    onClick: () => {
+                      setSharedEditingId(null)
+                      setSharedName('')
+                      setSharedDesc('')
+                      setSharedLines('')
+                    },
+                  },
+                  '取消编辑',
+                )
+              : null,
           ),
         ),
       ),
@@ -464,16 +573,49 @@ export function createCasesAuxComponents(kit: ClientKit) {
                   h(
                     'div',
                     { className: 'tp-row tp-flex-between tp-gap-2' },
-                    h('div', null, h('strong', null, ss.name), h('span', { className: 'tp-mono tp-hint tp-ml-2' }, ss.id)),
+                    h(
+                      'div',
+                      null,
+                      h('strong', null, ss.name),
+                      h('span', { className: 'tp-mono tp-hint tp-ml-2' }, ss.id),
+                    ),
                     h(
                       'div',
                       { className: 'tp-row tp-gap-1' },
-                      h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { setSharedEditingId(ss.id); setSharedName(ss.name); setSharedDesc(ss.description); setSharedLines(ss.steps.join('\n')) } }, '编辑'),
-                      h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: sharedBusy, onClick: () => { void deleteSharedStep(ss.id) } }, '删除'),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tp-btn tp-btn-sm',
+                          onClick: () => {
+                            setSharedEditingId(ss.id)
+                            setSharedName(ss.name)
+                            setSharedDesc(ss.description)
+                            setSharedLines(ss.steps.join('\n'))
+                          },
+                        },
+                        '编辑',
+                      ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tp-btn tp-btn-sm tp-btn-danger',
+                          disabled: sharedBusy,
+                          onClick: () => {
+                            void deleteSharedStep(ss.id)
+                          },
+                        },
+                        '删除',
+                      ),
                     ),
                   ),
                   ss.description ? h('div', { className: 'tp-hint tp-mt-1' }, ss.description) : null,
-                  h('ol', { className: 'tp-text-base', style: { margin: '6px 0 0 18px' } }, ss.steps.map((line, i) => h('li', { key: i }, line))),
+                  h(
+                    'ol',
+                    { className: 'tp-text-base', style: { margin: '6px 0 0 18px' } },
+                    ss.steps.map((line, i) => h('li', { key: i }, line)),
+                  ),
                 ),
               ),
             ),

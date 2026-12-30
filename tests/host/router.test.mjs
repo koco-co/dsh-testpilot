@@ -22,7 +22,9 @@ test('router 解码 :param 并校验 Zod schema 返回 422', async () => {
       pattern: '/tp/api/demo/:id',
       guard: 'write',
       schema: z.object({ name: z.string().min(2) }),
-      handler: ({ params, body }) => { captured = { params, body } },
+      handler: ({ params, body }) => {
+        captured = { params, body }
+      },
     }),
   ])
   const ok = await router(fakeRc('POST', '/tp/api/demo/WEB%201', { name: 'ok' }))
@@ -45,7 +47,9 @@ test('router human-ui 守卫正向校验 uiNonce（缺失 403，匹配放行）'
         pattern: '/tp/api/l2-demo',
         guard: 'human-ui',
         guardLevel: 'L2',
-        handler: () => { hit += 1 },
+        handler: () => {
+          hit += 1
+        },
       }),
     ])
     await assert.rejects(

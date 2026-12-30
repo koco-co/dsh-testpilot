@@ -131,8 +131,13 @@ export function createInterfacesSection(kit: ClientKit) {
     const [importUrl, setImportUrl] = useState('')
     const [fileName, setFileName] = useState('')
     const runs = useLoad<{ items: RunItem[] }>(() => call('/tp/api/runs?limit=100&excludeKind=web,app,perf'), [])
-    const cases = useLoad<{ items: Array<{ id: string; title: string; interfaceId?: string | null; scenarioId?: string | null }> }>(() => call('/tp/api/cases'), [])
-    const casesByInterface = new Map<string, Array<{ id: string; title: string; interfaceId?: string | null; scenarioId?: string | null }>>()
+    const cases = useLoad<{
+      items: Array<{ id: string; title: string; interfaceId?: string | null; scenarioId?: string | null }>
+    }>(() => call('/tp/api/cases'), [])
+    const casesByInterface = new Map<
+      string,
+      Array<{ id: string; title: string; interfaceId?: string | null; scenarioId?: string | null }>
+    >()
     for (const item of cases.data?.items ?? []) {
       if (!item.interfaceId) continue
       const bucket = casesByInterface.get(item.interfaceId) ?? []
@@ -143,7 +148,7 @@ export function createInterfacesSection(kit: ClientKit) {
     const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments?scope=api'), [])
     const [runEnvId, setRunEnvId] = useState('')
     const envItems = envs.data?.items ?? []
-    const effectiveRunEnvId = envItems.some((e) => e.id === runEnvId) ? runEnvId : envItems[0]?.id ?? ''
+    const effectiveRunEnvId = envItems.some((e) => e.id === runEnvId) ? runEnvId : (envItems[0]?.id ?? '')
     const activeRunEnv = envItems.find((e) => e.id === effectiveRunEnvId) ?? null
 
     interface BatchRunCaseResult {
@@ -155,7 +160,16 @@ export function createInterfacesSection(kit: ClientKit) {
       ms: number
       error?: string | null
       errorDetail?: string | null
-      steps: Array<{ name: string; method?: string; kind?: string; statusCode?: number | null; status: string; ms: number; error?: string | null; errorDetail?: string | null }>
+      steps: Array<{
+        name: string
+        method?: string
+        kind?: string
+        statusCode?: number | null
+        status: string
+        ms: number
+        error?: string | null
+        errorDetail?: string | null
+      }>
     }
     const [batchProgress, setBatchProgress] = useState<{
       api: ApiItem
@@ -187,7 +201,14 @@ export function createInterfacesSection(kit: ClientKit) {
       const results: BatchRunCaseResult[] = []
       try {
         if (targets.length === 0) {
-          setBatchProgress({ api: item, envName, total: 1, completed: 0, currentTitle: `${item.name}（接口调试）`, hidden: false })
+          setBatchProgress({
+            api: item,
+            envName,
+            total: 1,
+            completed: 0,
+            currentTitle: `${item.name}（接口调试）`,
+            hidden: false,
+          })
           const started = Date.now()
           const data = await call('/tp/api/execute', {
             method: 'POST',
@@ -218,7 +239,14 @@ export function createInterfacesSection(kit: ClientKit) {
           })
           setBatchProgress((p) => (p ? { ...p, completed: 1 } : null))
         } else {
-          setBatchProgress({ api: item, envName, total: targets.length, completed: 0, currentTitle: targets[0]?.title ?? '', hidden: false })
+          setBatchProgress({
+            api: item,
+            envName,
+            total: targets.length,
+            completed: 0,
+            currentTitle: targets[0]?.title ?? '',
+            hidden: false,
+          })
           for (let idx = 0; idx < targets.length; idx += 1) {
             const entry = targets[idx]
             setBatchProgress((p) => (p ? { ...p, completed: idx, currentTitle: entry.title } : null))
@@ -354,10 +382,7 @@ export function createInterfacesSection(kit: ClientKit) {
         const targetLines =
           importTab === 'url'
             ? [`- 文档地址：${importUrl.trim()}`]
-            : [
-                `- 文档路径：${uploadPath.trim()}`,
-                ...(fileName ? [`- 文件名：${fileName}`] : []),
-              ]
+            : [`- 文档路径：${uploadPath.trim()}`, ...(fileName ? [`- 文件名：${fileName}`] : [])]
         await startTestModeAiTask({
           title:
             importTab === 'url'
@@ -401,8 +426,13 @@ export function createInterfacesSection(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        const payload = uploadPath.trim() ? { filePath: uploadPath.trim(), mode: 'preview' } : { content, mode: 'preview' }
-        const data = (await call('/tp/api/interfaces/import', { method: 'POST', body: JSON.stringify(payload) })) as ContractPreviewState
+        const payload = uploadPath.trim()
+          ? { filePath: uploadPath.trim(), mode: 'preview' }
+          : { content, mode: 'preview' }
+        const data = (await call('/tp/api/interfaces/import', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        })) as ContractPreviewState
         setContractPreview(data)
         const defaults: Record<string, boolean> = {}
         for (const u of data.updated ?? []) {
@@ -423,11 +453,20 @@ export function createInterfacesSection(kit: ClientKit) {
       casesList: Array<{ id: string; title?: string; interfaceId?: string }>,
       changedInterfaces?: Array<{ interfaceId: string; key?: string; changes?: Array<{ field: string }> }>,
     ): Promise<void> => {
-      const scLines = scenarios.slice(0, 10).map((s) => `${s.id}${s.name ? `（${s.name}）` : ''}`).join('、')
-      const caseLines = casesList.slice(0, 10).map((c) => `${c.id}${c.title ? `（${c.title}）` : ''}`).join('、')
+      const scLines = scenarios
+        .slice(0, 10)
+        .map((s) => `${s.id}${s.name ? `（${s.name}）` : ''}`)
+        .join('、')
+      const caseLines = casesList
+        .slice(0, 10)
+        .map((c) => `${c.id}${c.title ? `（${c.title}）` : ''}`)
+        .join('、')
       const diffLines = (changedInterfaces ?? [])
         .slice(0, 10)
-        .map((u) => `${u.interfaceId}${u.key ? ` ${u.key}` : ''}（变更字段：${(u.changes ?? []).map((c) => c.field).join(', ')}）`)
+        .map(
+          (u) =>
+            `${u.interfaceId}${u.key ? ` ${u.key}` : ''}（变更字段：${(u.changes ?? []).map((c) => c.field).join(', ')}）`,
+        )
         .join('；')
       await startTestModeAiTask({
         title: '依据契约变更一键修复受影响接口编排与用例草稿',
@@ -511,11 +550,16 @@ export function createInterfacesSection(kit: ClientKit) {
 
     const items = list.data?.items ?? []
     const methods = Array.from(new Set(items.map((item) => item.method))).sort()
-    const modules = Array.from(new Set(items.map((item) => item.module).filter((value): value is string => Boolean(value)))).sort()
-    const sources = Array.from(new Set(items.map((item) => item.source).filter((value): value is string => Boolean(value)))).sort()
+    const modules = Array.from(
+      new Set(items.map((item) => item.module).filter((value): value is string => Boolean(value))),
+    ).sort()
+    const sources = Array.from(
+      new Set(items.map((item) => item.source).filter((value): value is string => Boolean(value))),
+    ).sort()
     const keyword = query.trim().toLowerCase()
     const filtered = items.filter((item) => {
-      if (keyword && !item.path.toLowerCase().includes(keyword) && !item.name.toLowerCase().includes(keyword)) return false
+      if (keyword && !item.path.toLowerCase().includes(keyword) && !item.name.toLowerCase().includes(keyword))
+        return false
       if (!matchesQueryConditions(item, conditions)) return false
       return true
     })
@@ -547,11 +591,15 @@ export function createInterfacesSection(kit: ClientKit) {
         'div',
         { className: 'tp-stack' },
         h(ErrorBanner, { error: list.error, detail: list.errorDetail }),
-        h('div', { className: 'tp-panel' }, h(Empty, {
-          text: '接口列表加载失败',
-          hint: '请检查网络或宿主状态后重试。',
-          action: h(Button, { variant: 'default', onClick: list.reload }, '重试'),
-        })),
+        h(
+          'div',
+          { className: 'tp-panel' },
+          h(Empty, {
+            text: '接口列表加载失败',
+            hint: '请检查网络或宿主状态后重试。',
+            action: h(Button, { variant: 'default', onClick: list.reload }, '重试'),
+          }),
+        ),
       )
     }
     return h(
@@ -567,7 +615,12 @@ export function createInterfacesSection(kit: ClientKit) {
         : null,
       importSummary
         ? h(summary.SummaryCard, {
-            title: importSummary.imported > 0 ? '导入完成' : importSummary.enriched > 0 ? '导入完成（以补全为主）' : '导入完成，没有新增接口',
+            title:
+              importSummary.imported > 0
+                ? '导入完成'
+                : importSummary.enriched > 0
+                  ? '导入完成（以补全为主）'
+                  : '导入完成，没有新增接口',
             tooltip: `${importSummary.title || '未命名文档'}${importSummary.version ? ` ${importSummary.version}` : ''}${importSummary.fileName ? ` · ${importSummary.fileName}` : ''} · ${nowText(importSummary.createdAt)}`,
             tone: importSummary.imported > 0 ? 'good' : importSummary.enriched > 0 ? 'good' : 'warn',
             metrics: [
@@ -638,8 +691,29 @@ export function createInterfacesSection(kit: ClientKit) {
                     ),
                   ]
                 : []),
-              h('button', { key: 'history', className: 'tp-btn tp-btn-sm', onClick: () => { void openImportHistory() } }, '查看导入历史'),
-              h('button', { key: 'skip', className: 'tp-btn tp-btn-sm', onClick: () => { resetFilters(); list.reload() } }, '刷新列表'),
+              h(
+                'button',
+                {
+                  key: 'history',
+                  className: 'tp-btn tp-btn-sm',
+                  onClick: () => {
+                    void openImportHistory()
+                  },
+                },
+                '查看导入历史',
+              ),
+              h(
+                'button',
+                {
+                  key: 'skip',
+                  className: 'tp-btn tp-btn-sm',
+                  onClick: () => {
+                    resetFilters()
+                    list.reload()
+                  },
+                },
+                '刷新列表',
+              ),
             ],
             onClose: () => {
               setImportSummary(null)
@@ -687,7 +761,13 @@ export function createInterfacesSection(kit: ClientKit) {
             h(ActionMenu, {
               label: '更多',
               items: [
-                { key: 'history', label: '导入历史', onClick: () => { void openImportHistory() } },
+                {
+                  key: 'history',
+                  label: '导入历史',
+                  onClick: () => {
+                    void openImportHistory()
+                  },
+                },
                 { key: 'refresh', label: '刷新接口', onClick: () => list.reload() },
               ],
             }),
@@ -699,10 +779,24 @@ export function createInterfacesSection(kit: ClientKit) {
           onSearchChange: setQuery,
           searchPlaceholder: '搜索接口名称或路径…',
           fields: [
-            { key: 'method', label: '方法', options: (methods.length > 0 ? methods : ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).map((m) => ({ value: m, label: m })) },
+            {
+              key: 'method',
+              label: '方法',
+              options: (methods.length > 0 ? methods : ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).map((m) => ({
+                value: m,
+                label: m,
+              })),
+            },
             { key: 'module', label: '模块', options: modules.map((m) => ({ value: m, label: m })) },
             { key: 'source', label: '来源', options: sources.map((s) => ({ value: s, label: SOURCE_LABEL[s] ?? s })) },
-            { key: 'status', label: '状态', options: [{ value: 'draft', label: '草稿' }, { value: 'confirmed', label: '已确认' }] },
+            {
+              key: 'status',
+              label: '状态',
+              options: [
+                { value: 'draft', label: '草稿' },
+                { value: 'confirmed', label: '已确认' },
+              ],
+            },
           ],
           conditions,
           onConditionsChange: setConditions,
@@ -736,7 +830,16 @@ export function createInterfacesSection(kit: ClientKit) {
                     { label: '方法 · 路径', width: '23%', sortable: true, sortKey: 'path', narrow: 'secondary' },
                     { label: '模块', width: '8%', sortable: true, sortKey: 'module', narrow: 'secondary' },
                     { label: '用例数', width: '6%', compact: true, align: 'center', narrow: 'hidden' },
-                    { label: '更新时间', width: '14%', compact: true, align: 'right', optional: true, sortable: true, sortKey: 'updatedAt', narrow: 'hidden' },
+                    {
+                      label: '更新时间',
+                      width: '14%',
+                      compact: true,
+                      align: 'right',
+                      optional: true,
+                      sortable: true,
+                      sortKey: 'updatedAt',
+                      narrow: 'hidden',
+                    },
                     { label: '操作', width: '28%', align: 'center' },
                   ],
                 },
@@ -756,15 +859,37 @@ export function createInterfacesSection(kit: ClientKit) {
                         h(
                           'div',
                           { className: 'tp-api-meta' },
-                          h('span', { className: 'tp-hint tp-api-source' }, `来源：${item.source === 'openapi' ? 'OpenAPI' : '手工'}`),
-                          item.docSource?.reviewRequired ? h('span', { className: 'tp-pill tp-pill-amber', 'data-testid': 'interface-review-badge' }, '待复核') : null,
-                          lastRun ? h('span', { className: 'tp-hint tp-api-last-run' }, '最近 ', h(Badge, { status: lastRun.status })) : null,
+                          h(
+                            'span',
+                            { className: 'tp-hint tp-api-source' },
+                            `来源：${item.source === 'openapi' ? 'OpenAPI' : '手工'}`,
+                          ),
+                          item.docSource?.reviewRequired
+                            ? h(
+                                'span',
+                                { className: 'tp-pill tp-pill-amber', 'data-testid': 'interface-review-badge' },
+                                '待复核',
+                              )
+                            : null,
+                          lastRun
+                            ? h(
+                                'span',
+                                { className: 'tp-hint tp-api-last-run' },
+                                '最近 ',
+                                h(Badge, { status: lastRun.status }),
+                              )
+                            : null,
                         ),
                       ),
                       h(
                         'td',
                         { className: 'tp-col-method' },
-                        h('div', { className: 'tp-flex-row tp-gap-1 tp-flex-nowrap' }, h('span', { className: `tp-method tp-method-${methodClass(item.method)}` }, item.method), h('span', { className: 'tp-mono', title: item.path }, item.path)),
+                        h(
+                          'div',
+                          { className: 'tp-flex-row tp-gap-1 tp-flex-nowrap' },
+                          h('span', { className: `tp-method tp-method-${methodClass(item.method)}` }, item.method),
+                          h('span', { className: 'tp-mono', title: item.path }, item.path),
+                        ),
                       ),
                       h('td', { className: 'tp-nowrap' }, item.module || '—'),
                       h('td', null, String(linked.length)),
@@ -776,10 +901,24 @@ export function createInterfacesSection(kit: ClientKit) {
                           direct: [
                             { key: 'detail', label: '详情', onClick: () => setDetailId(item.id) },
                             { key: 'generate', label: '生成用例', onClick: () => setGenerateId(item.id) },
-                            { key: 'run', label: runningId === item.id ? '运行中…' : '运行全部用例', disabled: runningId === item.id, onClick: () => { void runAll(item) } },
+                            {
+                              key: 'run',
+                              label: runningId === item.id ? '运行中…' : '运行全部用例',
+                              disabled: runningId === item.id,
+                              onClick: () => {
+                                void runAll(item)
+                              },
+                            },
                           ],
                           overflow: [
-                            { key: 'delete', label: '删除', danger: true, onClick: () => { void removeInterfaceRow(item) } },
+                            {
+                              key: 'delete',
+                              label: '删除',
+                              danger: true,
+                              onClick: () => {
+                                void removeInterfaceRow(item)
+                              },
+                            },
                           ],
                         }),
                       ),
@@ -788,71 +927,71 @@ export function createInterfacesSection(kit: ClientKit) {
                 ),
               ),
         h(Pager, { page: pagedInterfaces.page, total: sortedInterfaces.length, onPage: pagedInterfaces.setPage }),
-      renderInterfacesOverlays({
-        GenerateCasesDrawer,
-        InterfaceDrawer,
-        InterfaceEditorDrawer,
-        batchFilter,
-        batchProgress,
-        batchResult,
-        busy,
-        content,
-        contractPreview,
-        createOpen,
-        detailId,
-        detailVersion,
-        doImport,
-        editingItem,
-        expandedCaseIds,
-        fileName,
-        filtered,
-        generateId,
-        historyError,
-        historyItems,
-        historyLoading,
-        historyOpen,
-        importAiPrompt,
-        importFileError,
-        importTab,
-        importUrl,
-        importUrlError,
-        importViaAi,
-        items,
-        launchContractRepairAi,
-        list,
-        modules,
-        previewImportDiff,
-        readFile,
-        removeImportRecord,
-        selectedDiffFields,
-        setBatchFilter,
-        setBatchProgress,
-        setBatchResult,
-        setContent,
-        setCreateOpen,
-        setDetailId,
-        setDetailVersion,
-        setEditingItem,
-        setExpandedCaseIds,
-        setGenerateId,
-        setHistoryOpen,
-        setImportAiPrompt,
-        setImportFileError,
-        setImportSummary,
-        setImportTab,
-        setImportUrl,
-        setImportUrlError,
-        setMessage,
-        setSelectedDiffFields,
-        setShowImport,
-        setUploadPath,
-        showImport,
-        summary,
-        uploadPath,
-        uploadSize,
-        uploading,
-      }),
-    )
+        renderInterfacesOverlays({
+          GenerateCasesDrawer,
+          InterfaceDrawer,
+          InterfaceEditorDrawer,
+          batchFilter,
+          batchProgress,
+          batchResult,
+          busy,
+          content,
+          contractPreview,
+          createOpen,
+          detailId,
+          detailVersion,
+          doImport,
+          editingItem,
+          expandedCaseIds,
+          fileName,
+          filtered,
+          generateId,
+          historyError,
+          historyItems,
+          historyLoading,
+          historyOpen,
+          importAiPrompt,
+          importFileError,
+          importTab,
+          importUrl,
+          importUrlError,
+          importViaAi,
+          items,
+          launchContractRepairAi,
+          list,
+          modules,
+          previewImportDiff,
+          readFile,
+          removeImportRecord,
+          selectedDiffFields,
+          setBatchFilter,
+          setBatchProgress,
+          setBatchResult,
+          setContent,
+          setCreateOpen,
+          setDetailId,
+          setDetailVersion,
+          setEditingItem,
+          setExpandedCaseIds,
+          setGenerateId,
+          setHistoryOpen,
+          setImportAiPrompt,
+          setImportFileError,
+          setImportSummary,
+          setImportTab,
+          setImportUrl,
+          setImportUrlError,
+          setMessage,
+          setSelectedDiffFields,
+          setShowImport,
+          setUploadPath,
+          showImport,
+          summary,
+          uploadPath,
+          uploadSize,
+          uploading,
+        }),
+      ),
     )
   }
   return { InterfacesTab, InterfaceInlineDebug, InterfaceDrawer, GenerateCasesDrawer }

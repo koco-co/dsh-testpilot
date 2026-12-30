@@ -93,11 +93,7 @@ function renderStepCode(step: RecordedAppStep, index: number): string[] {
   if (step.action === 'key') {
     const key = String(p.key ?? '')
     if (key === 'back') {
-      return [
-        `  await step(${stepTitle}, async () => {`,
-        `    await driver.back()`,
-        `  })`,
-      ]
+      return [`  await step(${stepTitle}, async () => {`, `    await driver.back()`, `  })`]
     }
     const mapped = KEY_CODE_MAP[key]
     if (mapped) {

@@ -195,11 +195,7 @@ export function createErrorBoundaries(deps: CreateErrorBoundariesDeps) {
         h(
           'div',
           { className: 'tp-error-card-actions' },
-          h(
-            'button',
-            { type: 'button', className: 'tp-btn tp-btn-primary', onClick: this.handleRetry },
-            '重试',
-          ),
+          h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: this.handleRetry }, '重试'),
           h(
             'button',
             { type: 'button', className: 'tp-btn', onClick: this.handleCopy },

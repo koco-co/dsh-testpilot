@@ -63,13 +63,29 @@ function parseOptionLines(raw: string): ClarificationOption[] {
   if (lines.length === 1) {
     const single = lines[0]
     if (/(?:^|\s)[A-E][.、)）]/.test(single)) {
-      candidates = single.split(/(?=(?:^|\s)[A-E][.、)）])/).map((s) => s.trim()).filter(Boolean)
+      candidates = single
+        .split(/(?=(?:^|\s)[A-E][.、)）])/)
+        .map((s) => s.trim())
+        .filter(Boolean)
     } else if (/(?:^|\s)[1-6][.、)）]/.test(single)) {
-      candidates = single.split(/(?=(?:^|\s)[1-6][.、)）])/).map((s) => s.trim()).filter(Boolean)
+      candidates = single
+        .split(/(?=(?:^|\s)[1-6][.、)）])/)
+        .map((s) => s.trim())
+        .filter(Boolean)
     } else if (/[；;]/.test(single)) {
-      candidates = single.split(/[；;]/).map((s) => s.trim()).filter(Boolean)
-    } else if (/\s*\/\s*/.test(single) && single.split(/\s*\/\s*/).length >= 2 && single.split(/\s*\/\s*/).length <= 6) {
-      candidates = single.split(/\s*\/\s*/).map((s) => s.trim()).filter(Boolean)
+      candidates = single
+        .split(/[；;]/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    } else if (
+      /\s*\/\s*/.test(single) &&
+      single.split(/\s*\/\s*/).length >= 2 &&
+      single.split(/\s*\/\s*/).length <= 6
+    ) {
+      candidates = single
+        .split(/\s*\/\s*/)
+        .map((s) => s.trim())
+        .filter(Boolean)
     } else {
       candidates = [single]
     }
@@ -126,15 +142,30 @@ export function parseClarificationContent(item: ClarificationContentLike): Parse
   let current: SectionKey = 'free'
 
   const headerMatchers: Array<{ key: SectionKey; re: RegExp }> = [
-    { key: 'background', re: /^(?:[-*•#>\s]*)(?:【|\[|\*\*)?(?:为什么问|问题背景|背景说明|原因|背景)(?:】|\]|\*\*)?\s*[：:]\s*(.*)$/ },
-    { key: 'impact', re: /^(?:[-*•#>\s]*)(?:【|\[|\*\*)?(?:影响哪个模块|影响范围|影响模块|涉及模块|影响)(?:】|\]|\*\*)?\s*[：:]\s*(.*)$/ },
-    { key: 'options', re: /^(?:[-*•#>\s]*)(?:【|\[|\*\*)?(?:可选答案|候选方案|可选方案|建议方案|选项)(?:】|\]|\*\*)?\s*[：:]\s*(.*)$/ },
+    {
+      key: 'background',
+      re: /^(?:[-*•#>\s]*)(?:【|\[|\*\*)?(?:为什么问|问题背景|背景说明|原因|背景)(?:】|\]|\*\*)?\s*[：:]\s*(.*)$/,
+    },
+    {
+      key: 'impact',
+      re: /^(?:[-*•#>\s]*)(?:【|\[|\*\*)?(?:影响哪个模块|影响范围|影响模块|涉及模块|影响)(?:】|\]|\*\*)?\s*[：:]\s*(.*)$/,
+    },
+    {
+      key: 'options',
+      re: /^(?:[-*•#>\s]*)(?:【|\[|\*\*)?(?:可选答案|候选方案|可选方案|建议方案|选项)(?:】|\]|\*\*)?\s*[：:]\s*(.*)$/,
+    },
   ]
 
   // 先处理单行内以「；」或「|」分隔多个标签的旧格式（如 "为什么问：xxx；影响模块：yyy；可选答案：A / B"）
   const normalizedLines = detail
-    .replace(/\s*[；;]\s*(?=(?:为什么问|问题背景|背景说明|影响哪个模块|影响范围|影响模块|可选答案|候选方案|可选方案)\s*[：:])/g, '\n')
-    .replace(/\s*\|\s*(?=(?:为什么问|问题背景|背景说明|影响哪个模块|影响范围|影响模块|可选答案|候选方案|可选方案)\s*[：:])/g, '\n')
+    .replace(
+      /\s*[；;]\s*(?=(?:为什么问|问题背景|背景说明|影响哪个模块|影响范围|影响模块|可选答案|候选方案|可选方案)\s*[：:])/g,
+      '\n',
+    )
+    .replace(
+      /\s*\|\s*(?=(?:为什么问|问题背景|背景说明|影响哪个模块|影响范围|影响模块|可选答案|候选方案|可选方案)\s*[：:])/g,
+      '\n',
+    )
     .split(/\r?\n/)
 
   let matchedAnyHeader = false
@@ -171,7 +202,9 @@ export function parseClarificationContent(item: ClarificationContentLike): Parse
 }
 
 /** 生成用于表格单行展示的已确认结论摘要。 */
-export function formatClarificationAnswerSummary(item: Pick<ClarificationContentLike, 'selectedOption' | 'answer'>): string {
+export function formatClarificationAnswerSummary(
+  item: Pick<ClarificationContentLike, 'selectedOption' | 'answer'>,
+): string {
   const opt = (item.selectedOption ?? '').trim()
   const ans = (item.answer ?? '').trim()
   if (opt && ans && ans !== opt) return `${opt}（${ans}）`

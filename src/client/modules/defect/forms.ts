@@ -92,7 +92,10 @@ export function createDefectFormDrawers(kit: DefectModuleKit, deps: DefectFormDe
             description: description.trim(),
             expected: expected.trim(),
             actual: actual.trim(),
-            steps: steps.split('\n').map((line) => line.trim()).filter(Boolean),
+            steps: steps
+              .split('\n')
+              .map((line) => line.trim())
+              .filter(Boolean),
             assignee: assignee.trim(),
             ...(milestone.trim() ? { milestone: milestone.trim() } : {}),
           }),
@@ -108,11 +111,7 @@ export function createDefectFormDrawers(kit: DefectModuleKit, deps: DefectFormDe
     }
 
     const dedupMatches = createDedup
-      ? [
-          ...createDedup.matchedOpen,
-          ...createDedup.matchedRecentClosed,
-          ...createDedup.matchedRejectedOrCannotRepro,
-        ]
+      ? [...createDedup.matchedOpen, ...createDedup.matchedRecentClosed, ...createDedup.matchedRejectedOrCannotRepro]
       : []
 
     return h(
@@ -120,11 +119,23 @@ export function createDefectFormDrawers(kit: DefectModuleKit, deps: DefectFormDe
       {
         title: '新建缺陷',
         subtitle: '保存后列表保持原位；可继续在详情抽屉中补充信息与流转状态。',
-        dirty: Boolean(title.trim() || description.trim() || expected.trim() || actual.trim() || steps.trim() || assignee.trim()),
+        dirty: Boolean(
+          title.trim() || description.trim() || expected.trim() || actual.trim() || steps.trim() || assignee.trim(),
+        ),
         onClose,
         footer: [
           h('button', { key: 'cancel', type: 'button', className: 'tp-btn', onClick: onClose }, '取消'),
-          h('button', { key: 'save', type: 'submit', form: 'tp-defect-create-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '创建缺陷'),
+          h(
+            'button',
+            {
+              key: 'save',
+              type: 'submit',
+              form: 'tp-defect-create-form',
+              className: 'tp-btn tp-btn-primary',
+              disabled: busy,
+            },
+            busy ? '保存中…' : '创建缺陷',
+          ),
         ],
       },
       h(
@@ -137,7 +148,6 @@ export function createDefectFormDrawers(kit: DefectModuleKit, deps: DefectFormDe
               {
                 className: 'tp-form-2col-full tp-alert-bar tp-flex-col tp-gap-1',
                 role: 'status',
-
               },
               h(
                 'strong',
@@ -165,7 +175,20 @@ export function createDefectFormDrawers(kit: DefectModuleKit, deps: DefectFormDe
               ),
             )
           : null,
-        h('div', { className: 'tp-form-2col-full' }, h(Field, { label: '标题' }, h('input', { value: title, required: true, maxLength: 200, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value) }))),
+        h(
+          'div',
+          { className: 'tp-form-2col-full' },
+          h(
+            Field,
+            { label: '标题' },
+            h('input', {
+              value: title,
+              required: true,
+              maxLength: 200,
+              onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value),
+            }),
+          ),
+        ),
         h(
           Field,
           { label: '严重级' },
@@ -177,15 +200,77 @@ export function createDefectFormDrawers(kit: DefectModuleKit, deps: DefectFormDe
               'aria-label': '严重级',
               onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setSeverity(event.target.value),
             },
-            Object.keys(DEFECT_SEVERITY_LABEL).map((value) => h('option', { key: value, value }, DEFECT_SEVERITY_LABEL[value])),
+            Object.keys(DEFECT_SEVERITY_LABEL).map((value) =>
+              h('option', { key: value, value }, DEFECT_SEVERITY_LABEL[value]),
+            ),
           ),
         ),
-        h(Field, { label: '指派给' }, h('input', { value: assignee, placeholder: '可留空，可选择已有成员或直接输入', maxLength: 40, list: 'tp-defect-assignees', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setAssignee(event.target.value) })),
-        h(Field, { label: '关联版本 / 里程碑（可选）' }, h('input', { value: milestone, placeholder: '例如 v1.20.0（用于发版放行门禁聚合）', maxLength: 80, list: 'tp-defect-milestones', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setMilestone(event.target.value) })),
-        h('div', { className: 'tp-form-2col-full' }, h(Field, { label: '描述' }, h('textarea', { value: description, rows: 3, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(event.target.value) }))),
-        h(Field, { label: '预期' }, h('textarea', { value: expected, rows: 2, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setExpected(event.target.value) })),
-        h(Field, { label: '实际' }, h('textarea', { value: actual, rows: 2, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setActual(event.target.value) })),
-        h('div', { className: 'tp-form-2col-full' }, h(Field, { label: '复现步骤（每行一条）' }, h('textarea', { value: steps, rows: 3, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setSteps(event.target.value) }))),
+        h(
+          Field,
+          { label: '指派给' },
+          h('input', {
+            value: assignee,
+            placeholder: '可留空，可选择已有成员或直接输入',
+            maxLength: 40,
+            list: 'tp-defect-assignees',
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setAssignee(event.target.value),
+          }),
+        ),
+        h(
+          Field,
+          { label: '关联版本 / 里程碑（可选）' },
+          h('input', {
+            value: milestone,
+            placeholder: '例如 v1.20.0（用于发版放行门禁聚合）',
+            maxLength: 80,
+            list: 'tp-defect-milestones',
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setMilestone(event.target.value),
+          }),
+        ),
+        h(
+          'div',
+          { className: 'tp-form-2col-full' },
+          h(
+            Field,
+            { label: '描述' },
+            h('textarea', {
+              value: description,
+              rows: 3,
+              onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(event.target.value),
+            }),
+          ),
+        ),
+        h(
+          Field,
+          { label: '预期' },
+          h('textarea', {
+            value: expected,
+            rows: 2,
+            onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setExpected(event.target.value),
+          }),
+        ),
+        h(
+          Field,
+          { label: '实际' },
+          h('textarea', {
+            value: actual,
+            rows: 2,
+            onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setActual(event.target.value),
+          }),
+        ),
+        h(
+          'div',
+          { className: 'tp-form-2col-full' },
+          h(
+            Field,
+            { label: '复现步骤（每行一条）' },
+            h('textarea', {
+              value: steps,
+              rows: 3,
+              onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setSteps(event.target.value),
+            }),
+          ),
+        ),
       ),
     )
   }
@@ -219,7 +304,10 @@ export function createDefectFormDrawers(kit: DefectModuleKit, deps: DefectFormDe
             description: editDescription.trim(),
             expected: editExpected.trim(),
             actual: editActual.trim(),
-            steps: editSteps.split('\n').map((line) => line.trim()).filter(Boolean),
+            steps: editSteps
+              .split('\n')
+              .map((line) => line.trim())
+              .filter(Boolean),
             assignee: editAssignee.trim(),
             milestone: editMilestone.trim(),
           }),
@@ -254,19 +342,35 @@ export function createDefectFormDrawers(kit: DefectModuleKit, deps: DefectFormDe
         footer: h(
           'div',
           { className: 'tp-drawer-foot-split' },
-          h('button', { type: 'button', className: 'tp-btn tp-btn-danger', disabled: editBusy, onClick: () => onDelete(defect) }, '删除缺陷'),
+          h(
+            'button',
+            { type: 'button', className: 'tp-btn tp-btn-danger', disabled: editBusy, onClick: () => onDelete(defect) },
+            '删除缺陷',
+          ),
           h(
             'div',
             { className: 'tp-drawer-foot-group' },
             h('button', { type: 'button', className: 'tp-btn', onClick: onClose }, '取消'),
-            h('button', { type: 'submit', form: 'tp-defect-edit-form', className: 'tp-btn tp-btn-primary', disabled: editBusy }, editBusy ? '保存中…' : '保存修改'),
+            h(
+              'button',
+              { type: 'submit', form: 'tp-defect-edit-form', className: 'tp-btn tp-btn-primary', disabled: editBusy },
+              editBusy ? '保存中…' : '保存修改',
+            ),
           ),
         ),
       },
       h(
         'form',
         { id: 'tp-defect-edit-form', className: 'tp-form', onSubmit: saveEdit },
-        h(Field, { label: '标题' }, h('input', { value: editTitle, maxLength: 200, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditTitle(event.target.value) })),
+        h(
+          Field,
+          { label: '标题' },
+          h('input', {
+            value: editTitle,
+            maxLength: 200,
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditTitle(event.target.value),
+          }),
+        ),
         editError ? h('div', { className: 'tp-field-err' }, editError) : null,
         h(
           Field,
@@ -279,15 +383,67 @@ export function createDefectFormDrawers(kit: DefectModuleKit, deps: DefectFormDe
               'aria-label': '编辑严重级',
               onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEditSeverity(event.target.value),
             },
-            Object.keys(DEFECT_SEVERITY_LABEL).map((value) => h('option', { key: value, value }, DEFECT_SEVERITY_LABEL[value])),
+            Object.keys(DEFECT_SEVERITY_LABEL).map((value) =>
+              h('option', { key: value, value }, DEFECT_SEVERITY_LABEL[value]),
+            ),
           ),
         ),
-        h(Field, { label: '指派给' }, h('input', { value: editAssignee, placeholder: '可留空，可选择已有成员或直接输入', maxLength: 40, list: 'tp-defect-assignees', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditAssignee(event.target.value) })),
-        h(Field, { label: '关联版本 / 里程碑（可选）' }, h('input', { value: editMilestone, placeholder: '例如 v1.20.0', maxLength: 80, list: 'tp-defect-milestones', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditMilestone(event.target.value) })),
-        h(Field, { label: '描述' }, h('textarea', { value: editDescription, rows: 2, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setEditDescription(event.target.value) })),
-        h(Field, { label: '预期' }, h('input', { value: editExpected, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditExpected(event.target.value) })),
-        h(Field, { label: '实际' }, h('input', { value: editActual, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditActual(event.target.value) })),
-        h(Field, { label: '复现步骤（每行一条）' }, h('textarea', { value: editSteps, rows: 3, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setEditSteps(event.target.value) })),
+        h(
+          Field,
+          { label: '指派给' },
+          h('input', {
+            value: editAssignee,
+            placeholder: '可留空，可选择已有成员或直接输入',
+            maxLength: 40,
+            list: 'tp-defect-assignees',
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditAssignee(event.target.value),
+          }),
+        ),
+        h(
+          Field,
+          { label: '关联版本 / 里程碑（可选）' },
+          h('input', {
+            value: editMilestone,
+            placeholder: '例如 v1.20.0',
+            maxLength: 80,
+            list: 'tp-defect-milestones',
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditMilestone(event.target.value),
+          }),
+        ),
+        h(
+          Field,
+          { label: '描述' },
+          h('textarea', {
+            value: editDescription,
+            rows: 2,
+            onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setEditDescription(event.target.value),
+          }),
+        ),
+        h(
+          Field,
+          { label: '预期' },
+          h('input', {
+            value: editExpected,
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditExpected(event.target.value),
+          }),
+        ),
+        h(
+          Field,
+          { label: '实际' },
+          h('input', {
+            value: editActual,
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setEditActual(event.target.value),
+          }),
+        ),
+        h(
+          Field,
+          { label: '复现步骤（每行一条）' },
+          h('textarea', {
+            value: editSteps,
+            rows: 3,
+            onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setEditSteps(event.target.value),
+          }),
+        ),
       ),
     )
   }

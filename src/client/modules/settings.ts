@@ -11,9 +11,7 @@ import {
   type WorkbenchPageDef,
   type WorkspaceSettingsData,
 } from '../workbench-config.js'
-import type {
-  AllowlistEntryKind,
-} from '../../shared/target-url.js'
+import type { AllowlistEntryKind } from '../../shared/target-url.js'
 import type { GlobalSecurityLimits, WorkspaceSecurityConfig } from '../../shared/entities.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
@@ -157,17 +155,27 @@ export function createSettingsSection(kit: ClientKit) {
         { className: 'tp-flex-row tp-flex-wrap tp-gap-2' },
         h(
           Button,
-          { size: 'sm', disabled: busy, onClick: () => { void save(draft) } },
+          {
+            size: 'sm',
+            disabled: busy,
+            onClick: () => {
+              void save(draft)
+            },
+          },
           busy ? '保存中…' : '保存目录',
         ),
         h(
           Button,
-          { size: 'sm', disabled: busy, onClick: () => { void restore() } },
+          {
+            size: 'sm',
+            disabled: busy,
+            onClick: () => {
+              void restore()
+            },
+          },
           '恢复默认',
         ),
-        effective?.root
-          ? h('span', { className: 'tp-hint tp-m-0 tp-break-all' }, `当前生效：${effective.root}`)
-          : null,
+        effective?.root ? h('span', { className: 'tp-hint tp-m-0 tp-break-all' }, `当前生效：${effective.root}`) : null,
       ),
       h('span', { className: 'tp-hint tp-m-0' }, sourceText),
       flash ? h('span', { className: 'tp-success tp-text-sm' }, flash) : null,
@@ -191,7 +199,10 @@ export function createSettingsSection(kit: ClientKit) {
     const [auditError, setAuditError] = useState('')
     const activeWorkspaceId = useActiveWorkspaceId()
     const health = useLoad<{ version?: string }>(() => call('/tp/api/health'), [])
-    const consistency = useLoad<{ last: ConsistencyAuditReport | null }>(() => call('/tp/api/maintenance/consistency'), [activeWorkspaceId])
+    const consistency = useLoad<{ last: ConsistencyAuditReport | null }>(
+      () => call('/tp/api/maintenance/consistency'),
+      [activeWorkspaceId],
+    )
     const runConsistencyNow = async (): Promise<void> => {
       setAuditBusy(true)
       setAuditError('')
@@ -232,15 +243,23 @@ export function createSettingsSection(kit: ClientKit) {
           const items = Array.isArray(plansData?.items) ? plansData.items : []
           plans = items
             .filter((plan: { enabled?: boolean }) => plan?.enabled === true)
-            .map((plan: { id: string; name: string; cron?: string; lastError?: string | null; lastRunAt?: string | null }) => ({
-              key: `perfplan:${plan.id}`,
-              planId: plan.id,
-              planName: plan.name,
-              planType: 'perfplan' as const,
-              cron: plan.cron ?? '',
-              lastError: plan.lastError ?? null,
-              lastRunAt: plan.lastRunAt ?? null,
-            }))
+            .map(
+              (plan: {
+                id: string
+                name: string
+                cron?: string
+                lastError?: string | null
+                lastRunAt?: string | null
+              }) => ({
+                key: `perfplan:${plan.id}`,
+                planId: plan.id,
+                planName: plan.name,
+                planType: 'perfplan' as const,
+                cron: plan.cron ?? '',
+                lastError: plan.lastError ?? null,
+                lastRunAt: plan.lastRunAt ?? null,
+              }),
+            )
         } else {
           const [plansData, suitesData] = await Promise.all([call('/tp/api/plans'), call('/tp/api/suites')])
           const suiteKindById = new Map<string, string>()
@@ -254,15 +273,23 @@ export function createSettingsSection(kit: ClientKit) {
               const suiteKind = suiteKindById.get(plan.suiteId)
               return (suiteKind === 'scenario' ? 'api' : suiteKind) === moduleId
             })
-            .map((plan: { id: string; name: string; cron?: string; lastError?: string | null; lastRunAt?: string | null }) => ({
-              key: `plan:${plan.id}`,
-              planId: plan.id,
-              planName: plan.name,
-              planType: 'plan' as const,
-              cron: plan.cron ?? '',
-              lastError: plan.lastError ?? null,
-              lastRunAt: plan.lastRunAt ?? null,
-            }))
+            .map(
+              (plan: {
+                id: string
+                name: string
+                cron?: string
+                lastError?: string | null
+                lastRunAt?: string | null
+              }) => ({
+                key: `plan:${plan.id}`,
+                planId: plan.id,
+                planName: plan.name,
+                planType: 'plan' as const,
+                cron: plan.cron ?? '',
+                lastError: plan.lastError ?? null,
+                lastRunAt: plan.lastRunAt ?? null,
+              }),
+            )
         }
         if (plans.length === 0) {
           // 没有启用中的关联计划：沿用原有直接隐藏行为
@@ -273,7 +300,15 @@ export function createSettingsSection(kit: ClientKit) {
         setHideConfirm({ moduleId, moduleName, loading: false, error: '', plans, pauseSelected: true, busy: false })
       } catch (err) {
         // 无法确认是否存在启用计划时不静默隐藏，避免把后台计划藏在页面之外
-        setHideConfirm({ moduleId, moduleName, loading: false, error: `读取关联计划失败，模块保持显示：${toErrorMessage(err)}`, plans: [], pauseSelected: true, busy: false })
+        setHideConfirm({
+          moduleId,
+          moduleName,
+          loading: false,
+          error: `读取关联计划失败，模块保持显示：${toErrorMessage(err)}`,
+          plans: [],
+          pauseSelected: true,
+          busy: false,
+        })
       }
     }
     const confirmHide = async (): Promise<void> => {
@@ -284,10 +319,15 @@ export function createSettingsSection(kit: ClientKit) {
         const failed: string[] = []
         for (const plan of state.plans) {
           try {
-            await call(plan.planType === 'perfplan' ? `/tp/api/perf/plans/${encodeURIComponent(plan.planId)}` : `/tp/api/plans/${encodeURIComponent(plan.planId)}`, {
-              method: 'PATCH',
-              body: JSON.stringify({ enabled: false, paused: true }),
-            })
+            await call(
+              plan.planType === 'perfplan'
+                ? `/tp/api/perf/plans/${encodeURIComponent(plan.planId)}`
+                : `/tp/api/plans/${encodeURIComponent(plan.planId)}`,
+              {
+                method: 'PATCH',
+                body: JSON.stringify({ enabled: false, paused: true }),
+              },
+            )
           } catch (err) {
             failed.push(`${plan.planName}：${toErrorMessage(err)}`)
           }
@@ -314,7 +354,9 @@ export function createSettingsSection(kit: ClientKit) {
       .map((item) => {
         const allPages = item.groups.reduce<WorkbenchPageDef[]>((all, group) => all.concat(group.items), [])
         const matchedPages = keyword
-          ? allPages.filter((page) => `${t(page.labelKey)} ${page.id} ${t(item.labelKey)}`.toLowerCase().includes(keyword))
+          ? allPages.filter((page) =>
+              `${t(page.labelKey)} ${page.id} ${t(item.labelKey)}`.toLowerCase().includes(keyword),
+            )
           : allPages
         const moduleMatches = keyword ? t(item.labelKey).toLowerCase().includes(keyword) : true
         return { module: item, allPages, pages: moduleMatches && keyword ? allPages : matchedPages }
@@ -334,7 +376,9 @@ export function createSettingsSection(kit: ClientKit) {
           h('span', { className: 'tp-settings-brand' }, 'TestPilot'),
           versionText ? h('span', { className: 'tp-badge tp-badge-deprecated' }, versionText) : null,
         ),
-        props.flash ? h('span', { className: 'tp-success tp-text-sm', style: { padding: '2px 8px' } }, props.flash) : null,
+        props.flash
+          ? h('span', { className: 'tp-success tp-text-sm', style: { padding: '2px 8px' } }, props.flash)
+          : null,
       ),
       h(WorkspaceRegistrySection),
       h('input', {
@@ -378,10 +422,21 @@ export function createSettingsSection(kit: ClientKit) {
                         height: 14,
                         viewBox: '0 0 16 16',
                         fill: 'none',
-                        className: 'tp-text-secondary', style: { flex: '0 0 auto', transform: isOpen ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform .14s ease' },
+                        className: 'tp-text-secondary',
+                        style: {
+                          flex: '0 0 auto',
+                          transform: isOpen ? 'rotate(0deg)' : 'rotate(-90deg)',
+                          transition: 'transform .14s ease',
+                        },
                         'aria-hidden': 'true',
                       },
-                      h('path', { d: 'M4.5 6.5L8 10L11.5 6.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+                      h('path', {
+                        d: 'M4.5 6.5L8 10L11.5 6.5',
+                        stroke: 'currentColor',
+                        strokeWidth: 1.5,
+                        strokeLinecap: 'round',
+                        strokeLinejoin: 'round',
+                      }),
                     ),
                     h('span', null, t(item.labelKey)),
                     locked ? h('span', { className: 'tp-core-pill' }, '核心基础') : null,
@@ -399,7 +454,10 @@ export function createSettingsSection(kit: ClientKit) {
                       title: locked ? '核心基础功能，不可关闭' : '开启/关闭该模块并同步其下全部子菜单',
                       onClick: () => {
                         if (locked) return
-                        if (HIDE_PLAN_MODULE_IDS.includes(item.id as HidePlanModuleId) && props.settings.modules[moduleHostKey(item.id)] === true) {
+                        if (
+                          HIDE_PLAN_MODULE_IDS.includes(item.id as HidePlanModuleId) &&
+                          props.settings.modules[moduleHostKey(item.id)] === true
+                        ) {
                           void openHideConfirm(item)
                           return
                         }
@@ -448,7 +506,11 @@ export function createSettingsSection(kit: ClientKit) {
             'div',
             { className: 'tp-flex-col tp-gap-1' },
             h('strong', { className: 'tp-settings-card-title' }, '表格列显示偏好'),
-            h('span', { className: 'tp-hint tp-m-0' }, '列表「显示全部列」的选择按页面与表格分别记住；恢复后，下次进入列表回到默认列显示。'),
+            h(
+              'span',
+              { className: 'tp-hint tp-m-0' },
+              '列表「显示全部列」的选择按页面与表格分别记住；恢复后，下次进入列表回到默认列显示。',
+            ),
           ),
           h(
             Button,
@@ -475,11 +537,21 @@ export function createSettingsSection(kit: ClientKit) {
             'div',
             { className: 'tp-flex-col tp-gap-1' },
             h('strong', { className: 'tp-settings-card-title' }, '数据维护'),
-            h('span', { className: 'tp-hint tp-m-0' }, '巡检只清理已删除资产留下的悬空引用（依赖映射、套件引用与执行计划），不校验业务数据正确性。'),
+            h(
+              'span',
+              { className: 'tp-hint tp-m-0' },
+              '巡检只清理已删除资产留下的悬空引用（依赖映射、套件引用与执行计划），不校验业务数据正确性。',
+            ),
           ),
           h(
             Button,
-            { size: 'sm', disabled: auditBusy, onClick: () => { void runConsistencyNow() } },
+            {
+              size: 'sm',
+              disabled: auditBusy,
+              onClick: () => {
+                void runConsistencyNow()
+              },
+            },
             auditBusy ? '巡检中…' : '立即巡检',
           ),
         ),
@@ -492,11 +564,24 @@ export function createSettingsSection(kit: ClientKit) {
                 { className: 'tp-hint tp-m-0' },
                 `最近巡检：${formatDate(consistency.data.last.at, { withTime: true })}（${consistency.data.last.trigger === 'manual' ? '手动触发' : consistency.data.last.trigger === 'scheduled' ? '定时巡检' : '宿主启动'}）｜检查 ${consistency.data.last.checkedSuites} 个套件、${consistency.data.last.checkedPlans} 个计划｜清理映射 ${consistency.data.last.cleanedMappings} 项、修剪引用 ${consistency.data.last.prunedSuiteRefs} 条、停用计划 ${consistency.data.last.disabledPlans} 个`,
               ),
-              consistency.data.last.cleanedMappings + consistency.data.last.prunedSuiteRefs + consistency.data.last.disabledPlans > 0
-                ? h('span', { className: 'tp-success tp-text-sm' }, `已清理 ${consistency.data.last.cleanedMappings + consistency.data.last.prunedSuiteRefs + consistency.data.last.disabledPlans} 项`)
+              consistency.data.last.cleanedMappings +
+                consistency.data.last.prunedSuiteRefs +
+                consistency.data.last.disabledPlans >
+                0
+                ? h(
+                    'span',
+                    { className: 'tp-success tp-text-sm' },
+                    `已清理 ${consistency.data.last.cleanedMappings + consistency.data.last.prunedSuiteRefs + consistency.data.last.disabledPlans} 项`,
+                  )
                 : h('span', { className: 'tp-hint tp-m-0' }, '未发现失效引用'),
             )
-          : h('span', { className: 'tp-hint tp-m-0' }, consistency.error ? `巡检状态读取失败：${consistency.error}` : '暂无巡检记录：宿主启动时会自动执行一次，之后每 6 小时执行一次。'),
+          : h(
+              'span',
+              { className: 'tp-hint tp-m-0' },
+              consistency.error
+                ? `巡检状态读取失败：${consistency.error}`
+                : '暂无巡检记录：宿主启动时会自动执行一次，之后每 6 小时执行一次。',
+            ),
         auditMsg ? h('span', { className: 'tp-success tp-text-sm' }, auditMsg) : null,
         auditError ? h('span', { className: 'tp-error tp-text-sm' }, `巡检失败：${auditError}`) : null,
       ),
@@ -505,14 +590,18 @@ export function createSettingsSection(kit: ClientKit) {
         ? h(
             Modal,
             {
-              title: hideConfirm.loading ? `正在检查「${hideConfirm.moduleName}」的关联计划…` : `隐藏「${hideConfirm.moduleName}」前请确认关联计划`,
+              title: hideConfirm.loading
+                ? `正在检查「${hideConfirm.moduleName}」的关联计划…`
+                : `隐藏「${hideConfirm.moduleName}」前请确认关联计划`,
               description: hideConfirm.loading
                 ? '请稍候，正在读取当前工作区启用中的定时计划与压测计划。'
                 : hideConfirm.plans.length > 0
                   ? `以下 ${hideConfirm.plans.length} 个计划处于启用状态。模块隐藏后左侧不再显示入口，请选择如何处理这些计划：`
                   : undefined,
               wide: true,
-              onClose: () => { if (!hideConfirm.busy) setHideConfirm(null) },
+              onClose: () => {
+                if (!hideConfirm.busy) setHideConfirm(null)
+              },
               footer: h(
                 'div',
                 { className: 'tp-flex-row tp-flex-end' },
@@ -534,14 +623,28 @@ export function createSettingsSection(kit: ClientKit) {
                           void confirmHide()
                         },
                       },
-                      hideConfirm.busy ? '正在暂停计划…' : hideConfirm.plans.length === 0 ? '重试' : hideConfirm.pauseSelected ? '暂停计划并隐藏' : '仍然隐藏',
+                      hideConfirm.busy
+                        ? '正在暂停计划…'
+                        : hideConfirm.plans.length === 0
+                          ? '重试'
+                          : hideConfirm.pauseSelected
+                            ? '暂停计划并隐藏'
+                            : '仍然隐藏',
                     ),
               ),
             },
             hideConfirm.loading
-              ? h('div', { className: 'tp-hint tp-m-0', 'data-tp-hide-loading': 'true' }, '正在读取当前工作区启用中的计划，请稍候…')
+              ? h(
+                  'div',
+                  { className: 'tp-hint tp-m-0', 'data-tp-hide-loading': 'true' },
+                  '正在读取当前工作区启用中的计划，请稍候…',
+                )
               : hideConfirm.plans.length === 0
-                ? h('div', { className: 'tp-error', 'data-tp-hide-error': 'true' }, hideConfirm.error || '读取关联计划失败，模块保持显示。')
+                ? h(
+                    'div',
+                    { className: 'tp-error', 'data-tp-hide-error': 'true' },
+                    hideConfirm.error || '读取关联计划失败，模块保持显示。',
+                  )
                 : h(
                     'div',
                     { 'data-tp-hide-modal': 'true', className: 'tp-flex-col tp-gap-3' },
@@ -551,12 +654,20 @@ export function createSettingsSection(kit: ClientKit) {
                       hideConfirm.plans.map((plan) =>
                         h(
                           'div',
-                          { key: plan.key, 'data-tp-hide-plan': plan.planId, className: 'tp-surface-box tp-flex-col tp-gap-1' },
+                          {
+                            key: plan.key,
+                            'data-tp-hide-plan': plan.planId,
+                            className: 'tp-surface-box tp-flex-col tp-gap-1',
+                          },
                           h(
                             'div',
                             { className: 'tp-flex-row tp-flex-wrap tp-gap-1' },
                             h('strong', null, plan.planName),
-                            h('span', { className: 'tp-badge tp-badge-deprecated' }, plan.planType === 'perfplan' ? '压测计划' : '定时计划'),
+                            h(
+                              'span',
+                              { className: 'tp-badge tp-badge-deprecated' },
+                              plan.planType === 'perfplan' ? '压测计划' : '定时计划',
+                            ),
                             plan.lastError ? h('span', { className: 'tp-badge tp-badge-failed' }, '最近失败') : null,
                           ),
                           h(
@@ -564,7 +675,9 @@ export function createSettingsSection(kit: ClientKit) {
                             { className: 'tp-hint tp-m-0 tp-text-sm' },
                             `${plan.planId} · cron ${plan.cron}${plan.lastRunAt ? ` · 最近运行 ${formatDate(plan.lastRunAt, { withTime: true })}` : ' · 尚未运行'}`,
                           ),
-                          plan.lastError ? h('span', { className: 'tp-error tp-m-0 tp-text-sm' }, `最近错误：${plan.lastError}`) : null,
+                          plan.lastError
+                            ? h('span', { className: 'tp-error tp-m-0 tp-text-sm' }, `最近错误：${plan.lastError}`)
+                            : null,
                         ),
                       ),
                     ),
@@ -575,7 +688,9 @@ export function createSettingsSection(kit: ClientKit) {
                         'button',
                         {
                           type: 'button',
-                          className: hideConfirm.pauseSelected ? 'tp-option-card tp-option-card-active' : 'tp-option-card',
+                          className: hideConfirm.pauseSelected
+                            ? 'tp-option-card tp-option-card-active'
+                            : 'tp-option-card',
                           'data-tp-hide-option': 'pause',
                           'aria-pressed': hideConfirm.pauseSelected,
                           disabled: hideConfirm.busy,
@@ -586,14 +701,20 @@ export function createSettingsSection(kit: ClientKit) {
                           'span',
                           { className: 'tp-flex-col', style: { gap: 2 } },
                           h('strong', { className: 'tp-text-base' }, '暂停这些计划（推荐）'),
-                          h('span', { className: 'tp-hint tp-text-sm tp-m-0' }, '隐藏前逐一停用并标记暂停，保留最近失败与运行记录；之后可到对应计划页重新启用。'),
+                          h(
+                            'span',
+                            { className: 'tp-hint tp-text-sm tp-m-0' },
+                            '隐藏前逐一停用并标记暂停，保留最近失败与运行记录；之后可到对应计划页重新启用。',
+                          ),
                         ),
                       ),
                       h(
                         'button',
                         {
                           type: 'button',
-                          className: !hideConfirm.pauseSelected ? 'tp-option-card tp-option-card-active' : 'tp-option-card',
+                          className: !hideConfirm.pauseSelected
+                            ? 'tp-option-card tp-option-card-active'
+                            : 'tp-option-card',
                           'data-tp-hide-option': 'background',
                           'aria-pressed': !hideConfirm.pauseSelected,
                           disabled: hideConfirm.busy,
@@ -604,11 +725,17 @@ export function createSettingsSection(kit: ClientKit) {
                           'span',
                           { className: 'tp-flex-col', style: { gap: 2 } },
                           h('strong', { className: 'tp-text-base' }, '隐藏后继续在后台运行'),
-                          h('span', { className: 'tp-hint tp-text-sm tp-m-0' }, '计划仍按 cron 触发并产生运行记录；概览会保留隐藏模块的后台计划提醒（失败、已错过、最近运行）。'),
+                          h(
+                            'span',
+                            { className: 'tp-hint tp-text-sm tp-m-0' },
+                            '计划仍按 cron 触发并产生运行记录；概览会保留隐藏模块的后台计划提醒（失败、已错过、最近运行）。',
+                          ),
                         ),
                       ),
                     ),
-                    hideConfirm.error ? h('div', { className: 'tp-error tp-text-sm', 'data-tp-hide-error': 'true' }, hideConfirm.error) : null,
+                    hideConfirm.error
+                      ? h('div', { className: 'tp-error tp-text-sm', 'data-tp-hide-error': 'true' }, hideConfirm.error)
+                      : null,
                   ),
           )
         : null,
@@ -674,7 +801,12 @@ export function createSettingsSection(kit: ClientKit) {
       try {
         await call('/tp/api/security/allowlist', {
           method: 'POST',
-          body: JSON.stringify({ kind: wlKind, pattern: wlPattern.trim(), note: wlNote.trim(), allowSlash16Confirmed: wlKind === 'cidr' ? wlSlash16 : false }),
+          body: JSON.stringify({
+            kind: wlKind,
+            pattern: wlPattern.trim(),
+            note: wlNote.trim(),
+            allowSlash16Confirmed: wlKind === 'cidr' ? wlSlash16 : false,
+          }),
         })
         setWlPattern('')
         setWlNote('')
@@ -748,7 +880,11 @@ export function createSettingsSection(kit: ClientKit) {
               h(
                 'div',
                 { className: 'tp-flex-between tp-gap-3' },
-                h('span', { className: 'tp-text-sm' }, 'APP 生产标签应用执行总开关（默认关闭；开启后仍需界面强二次确认，且永久禁定时）'),
+                h(
+                  'span',
+                  { className: 'tp-text-sm' },
+                  'APP 生产标签应用执行总开关（默认关闭；开启后仍需界面强二次确认，且永久禁定时）',
+                ),
                 h(
                   'button',
                   {
@@ -764,8 +900,16 @@ export function createSettingsSection(kit: ClientKit) {
               h(
                 'div',
                 { className: 'tp-flex-row tp-flex-wrap tp-gap-2' },
-                h('span', { className: 'tp-hint tp-m-0' }, `DB 查询上限：${limits.dbMaxRows} 行 / ${limits.dbTimeoutSec} 秒`),
-                h('span', { className: 'tp-hint tp-m-0' }, `压测上限：${limits.perfMaxVus} 并发（>${limits.perfConfirmVus} 强确认）`),
+                h(
+                  'span',
+                  { className: 'tp-hint tp-m-0' },
+                  `DB 查询上限：${limits.dbMaxRows} 行 / ${limits.dbTimeoutSec} 秒`,
+                ),
+                h(
+                  'span',
+                  { className: 'tp-hint tp-m-0' },
+                  `压测上限：${limits.perfMaxVus} 并发（>${limits.perfConfirmVus} 强确认）`,
+                ),
                 h('span', { className: 'tp-hint tp-m-0' }, `自愈上限：${limits.selfHealMaxRetries} 次`),
                 h('span', { className: 'tp-hint tp-m-0' }, `审计保留：${limits.auditRetentionDays} 天`),
                 h(
@@ -789,7 +933,11 @@ export function createSettingsSection(kit: ClientKit) {
           ? h(
               'div',
               { className: 'tp-stack tp-gap-2' },
-              h('div', { className: 'tp-text-sm tp-fw-500' }, '1. 安全白名单（默认仅放行本机回环；IPv4 默认 ≤ /24，IPv6 ≤ /64，禁止顶级域通配）'),
+              h(
+                'div',
+                { className: 'tp-text-sm tp-fw-500' },
+                '1. 安全白名单（默认仅放行本机回环；IPv4 默认 ≤ /24，IPv6 ≤ /64，禁止顶级域通配）',
+              ),
               h(
                 'div',
                 { className: 'tp-flex-row tp-flex-wrap tp-gap-1' },
@@ -801,7 +949,8 @@ export function createSettingsSection(kit: ClientKit) {
                     searchable: false,
                     'aria-label': '白名单规则类型',
                     value: wlKind,
-                    onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setWlKind(e.target.value as AllowlistEntryKind),
+                    onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
+                      setWlKind(e.target.value as AllowlistEntryKind),
                   },
                   h('option', { value: 'domain' }, '域名规则'),
                   h('option', { value: 'cidr' }, 'IP 网段 (CIDR)'),
@@ -826,9 +975,13 @@ export function createSettingsSection(kit: ClientKit) {
                       '确认 /16 宽网段',
                     )
                   : null,
-                h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => void addAllowlist() }, '添加白名单'),
+                h(
+                  'button',
+                  { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => void addAllowlist() },
+                  '添加白名单',
+                ),
               ),
-                wsSec.allowlist.length > 0
+              wsSec.allowlist.length > 0
                 ? h(
                     'div',
                     { className: 'tp-stack tp-gap-1' },
@@ -836,8 +989,16 @@ export function createSettingsSection(kit: ClientKit) {
                       h(
                         'div',
                         { key: entry.id, className: 'tp-flex-between tp-text-sm' },
-                        h('span', null, `[${ALLOWLIST_KIND_LABEL[entry.kind] ?? entry.kind}] ${entry.pattern}${entry.note ? `（${entry.note}）` : ''}`),
-                        h('button', { type: 'button', className: 'tp-btn', onClick: () => void removeAllowlist(entry.id) }, '移除'),
+                        h(
+                          'span',
+                          null,
+                          `[${ALLOWLIST_KIND_LABEL[entry.kind] ?? entry.kind}] ${entry.pattern}${entry.note ? `（${entry.note}）` : ''}`,
+                        ),
+                        h(
+                          'button',
+                          { type: 'button', className: 'tp-btn', onClick: () => void removeAllowlist(entry.id) },
+                          '移除',
+                        ),
                       ),
                     ),
                   )
@@ -893,7 +1054,11 @@ export function createSettingsSection(kit: ClientKit) {
                   'div',
                   { key: rule.id, className: 'tp-flex-between tp-text-sm' },
                   h('span', null, `${rule.fieldName}${rule.pattern ? ` / ${rule.pattern}` : ''}`),
-                  h('button', { type: 'button', className: 'tp-btn', onClick: () => void removeRedactRule(rule.id) }, '移除'),
+                  h(
+                    'button',
+                    { type: 'button', className: 'tp-btn', onClick: () => void removeRedactRule(rule.id) },
+                    '移除',
+                  ),
                 ),
               ),
             )

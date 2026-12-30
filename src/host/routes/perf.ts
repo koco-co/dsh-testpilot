@@ -43,9 +43,21 @@ import { artifactsRoot } from '../web.js'
 import { cronNext } from '../core/cron.js'
 import { emitRunEvent } from '../core/run-events.js'
 
-interface PromPoint { t: number; v: number }
-interface PromSeries { metric: Record<string, string>; points: PromPoint[] }
-interface PromStats { count: number; min: number; max: number; avg: number; last: number }
+interface PromPoint {
+  t: number
+  v: number
+}
+interface PromSeries {
+  metric: Record<string, string>
+  points: PromPoint[]
+}
+interface PromStats {
+  count: number
+  min: number
+  max: number
+  avg: number
+  last: number
+}
 
 async function assertPerfTarget(rc: RouteContext, raw: string): Promise<void> {
   const wsSec = await getWorkspaceSecurityConfig(rc.domain, rc.activeProjectId)
@@ -57,7 +69,11 @@ async function collectorUrl(rc: RouteContext, raw: string): Promise<URL> {
   const wsSec = await getWorkspaceSecurityConfig(rc.domain, rc.activeProjectId)
   const check = await checkTargetUrlStrict(raw, wsSec.allowlist)
   if (!check.ok) {
-    throw new HttpError(422, `采集器地址不可用：${check.message}`, check.allowlistBlocked ? 'ALLOWLIST_BLOCKED' : undefined)
+    throw new HttpError(
+      422,
+      `采集器地址不可用：${check.message}`,
+      check.allowlistBlocked ? 'ALLOWLIST_BLOCKED' : undefined,
+    )
   }
   return new URL(raw)
 }
@@ -107,7 +123,11 @@ async function queryPrometheus(
   expr: string,
   rangeSeconds: number,
   stepSeconds: number,
-): Promise<{ series: PromSeries[]; stats: PromStats; query: { expr: string; start: number; end: number; step: number } }> {
+): Promise<{
+  series: PromSeries[]
+  stats: PromStats
+  query: { expr: string; start: number; end: number; step: number }
+}> {
   const base = await collectorUrl(rc, collector.baseUrl)
   const raw = base.toString().replace(/\/+$/, '')
   const url = new URL(/\/api\/v1\/query_range$/.test(raw) ? raw : `${raw}/api/v1/query_range`)
@@ -136,9 +156,16 @@ async function queryPrometheus(
   }
   const series = normalizePromResult(payload)
   const values = series.flatMap((item) => item.points.map((point) => point.v))
-  const stats: PromStats = values.length > 0
-    ? { count: values.length, min: Math.min(...values), max: Math.max(...values), avg: values.reduce((sum, item) => sum + item, 0) / values.length, last: values[values.length - 1] ?? 0 }
-    : { count: 0, min: 0, max: 0, avg: 0, last: 0 }
+  const stats: PromStats =
+    values.length > 0
+      ? {
+          count: values.length,
+          min: Math.min(...values),
+          max: Math.max(...values),
+          avg: values.reduce((sum, item) => sum + item, 0) / values.length,
+          last: values[values.length - 1] ?? 0,
+        }
+      : { count: 0, min: 0, max: 0, avg: 0, last: 0 }
   return { series, stats, query: { expr, start, end, step: stepSeconds } }
 }
 
@@ -153,7 +180,11 @@ const perfRouter = createRouter([
       const status = (rc.url.searchParams.get('status') ?? '').trim()
       const items = (await collect(rc.tableOf<PerfScenario>('perfscenarios')))
         .sort((a, b) => a.id.localeCompare(b.id))
-        .filter((s) => (!status || s.status === status) && (!q || `${s.id} ${s.name} ${s.url} ${s.method}`.toLowerCase().includes(q)))
+        .filter(
+          (s) =>
+            (!status || s.status === status) &&
+            (!q || `${s.id} ${s.name} ${s.url} ${s.method}`.toLowerCase().includes(q)),
+        )
       send(rc.res, 200, { ok: true, ...optionalPaginateItems(items, rc.url.searchParams) })
     },
   }),
@@ -167,7 +198,11 @@ const perfRouter = createRouter([
         const linked = await rc.tableOf<Scenario>('scenarios').get(body.scenarioId)
         if (!linked) throw new HttpError(404, `关联接口场景不存在：${body.scenarioId}`)
         if (linked.steps.some((st) => st.kind === 'condition' || st.kind === 'loop')) {
-          throw new HttpError(422, '有限步接口链路压测不支持包含复杂条件分支或循环的场景编排', 'COMPLEX_SCENARIO_BLOCKED')
+          throw new HttpError(
+            422,
+            '有限步接口链路压测不支持包含复杂条件分支或循环的场景编排',
+            'COMPLEX_SCENARIO_BLOCKED',
+          )
         }
       }
       await assertPerfTarget(rc, body.url)
@@ -188,11 +223,21 @@ const perfRouter = createRouter([
       const id = await nextEntityId(rc.store, DEFAULT_PROJECT_ID, 'perf')
       const at = nowIso()
       const scenario: PerfScenario = {
-        id, name: body.name, description: body.description ?? '', method: scenarioMethod, url: body.url,
-        headers: scenarioHeaders, body: scenarioBody, vus: createVus, rampUpSec: body.rampUpSec ?? 0,
-        scenarioId: body.scenarioId ?? null, durationSec: body.durationSec ?? 10,
-        datasetId: body.datasetId ?? null, environmentId: body.environmentId ?? null,
-        status: body.status ?? 'confirmed', source: body.source ?? 'manual',
+        id,
+        name: body.name,
+        description: body.description ?? '',
+        method: scenarioMethod,
+        url: body.url,
+        headers: scenarioHeaders,
+        body: scenarioBody,
+        vus: createVus,
+        rampUpSec: body.rampUpSec ?? 0,
+        scenarioId: body.scenarioId ?? null,
+        durationSec: body.durationSec ?? 10,
+        datasetId: body.datasetId ?? null,
+        environmentId: body.environmentId ?? null,
+        status: body.status ?? 'confirmed',
+        source: body.source ?? 'manual',
         ...(body.sla ? { sla: body.sla } : {}),
         meta: { createdAt: at, updatedAt: at, createdBy: (body.source ?? 'manual') === 'ai' ? 'ai' : 'human' },
       }
@@ -234,7 +279,11 @@ const perfRouter = createRouter([
         const linked = await rc.tableOf<Scenario>('scenarios').get(input.data.scenarioId)
         if (!linked) throw new HttpError(404, `关联接口场景不存在：${input.data.scenarioId}`)
         if (linked.steps.some((st) => st.kind === 'condition' || st.kind === 'loop')) {
-          throw new HttpError(422, '有限步接口链路压测不支持包含复杂条件分支或循环的场景编排', 'COMPLEX_SCENARIO_BLOCKED')
+          throw new HttpError(
+            422,
+            '有限步接口链路压测不支持包含复杂条件分支或循环的场景编排',
+            'COMPLEX_SCENARIO_BLOCKED',
+          )
         }
       }
       if (input.data.datasetId && !(await rc.tableOf<PerfDataset>('perfdatasets').get(input.data.datasetId))) {
@@ -260,7 +309,11 @@ const perfRouter = createRouter([
         ...(input.data.datasetId !== undefined ? { datasetId: input.data.datasetId } : {}),
         ...(input.data.environmentId !== undefined ? { environmentId: input.data.environmentId } : {}),
         ...(input.data.status !== undefined ? { status: input.data.status } : {}),
-        ...(input.data.sla !== undefined ? (input.data.sla === null ? { sla: undefined } : { sla: input.data.sla }) : {}),
+        ...(input.data.sla !== undefined
+          ? input.data.sla === null
+            ? { sla: undefined }
+            : { sla: input.data.sla }
+          : {}),
         meta: { ...existing.meta, updatedAt: nowIso(), version: nextVersion({ version: existing.meta.version }) },
       }
       await table.put(params.id, updated)
@@ -292,7 +345,13 @@ const perfRouter = createRouter([
       }
       if (scenario.vus > limits.perfConfirmVus) {
         const body = (await readJson(rc.req).catch(() => ({}))) as { credentialId?: unknown }
-        await consumeOneTimeCredential(rc.domain, typeof body?.credentialId === 'string' ? body.credentialId : null, 'l2_onetime', 'perf_high_vus', scenario.id)
+        await consumeOneTimeCredential(
+          rc.domain,
+          typeof body?.credentialId === 'string' ? body.credentialId : null,
+          'l2_onetime',
+          'perf_high_vus',
+          scenario.id,
+        )
       }
       if (rc.url.searchParams.get('async') === '1') {
         if (rc.activeRuns.size >= rc.maxActiveRuns) {
@@ -300,13 +359,33 @@ const perfRouter = createRouter([
         }
         const runId = await nextEntityId(rc.domain, DEFAULT_PROJECT_ID, 'run')
         const createdAt = nowIso()
-        const artifactRoot = await rc.services.resolveArtifactPaths(rc.activeProjectId).then((paths) => paths.root).catch(() => artifactsRoot())
+        const artifactRoot = await rc.services
+          .resolveArtifactPaths(rc.activeProjectId)
+          .then((paths) => paths.root)
+          .catch(() => artifactsRoot())
         const stub: Run = {
-          id: runId, projectId: rc.activeProjectId, kind: 'perf', artifactsDir: artifactRoot,
-          interfaceId: null, environmentId: scenario.environmentId, dataRow: null,
+          id: runId,
+          projectId: rc.activeProjectId,
+          kind: 'perf',
+          artifactsDir: artifactRoot,
+          interfaceId: null,
+          environmentId: scenario.environmentId,
+          dataRow: null,
           request: { method: scenario.method, url: scenario.url, headers: {}, body: null },
-          response: null, assertions: [], extracted: {}, steps: [], artifacts: [], defectId: null, analysis: null,
-          status: 'queued', error: null, startedAt: createdAt, finishedAt: createdAt, createdAt, updatedAt: createdAt, createdBy: 'human',
+          response: null,
+          assertions: [],
+          extracted: {},
+          steps: [],
+          artifacts: [],
+          defectId: null,
+          analysis: null,
+          status: 'queued',
+          error: null,
+          startedAt: createdAt,
+          finishedAt: createdAt,
+          createdAt,
+          updatedAt: createdAt,
+          createdBy: 'human',
         }
         await rc.tables.runs.put(runId, stub)
         const controller = new AbortController()
@@ -318,16 +397,24 @@ const perfRouter = createRouter([
             const runningRun: Run = { ...stub, status: 'running', startedAt, updatedAt: startedAt }
             await rc.tables.runs.put(runId, runningRun)
             emitRunEvent(runId, { type: 'snapshot', run: runningRun, at: startedAt })
-            const executed = await rc.services.runPerfScenarioShared(scenario, rc.activeProjectId, controller.signal, runId)
+            const executed = await rc.services.runPerfScenarioShared(
+              scenario,
+              rc.activeProjectId,
+              controller.signal,
+              runId,
+            )
             const finalRun: Run = { ...executed.run, id: runId, startedAt }
             await rc.tables.runs.put(runId, finalRun)
             emitRunEvent(runId, { type: 'done', run: finalRun, at: finalRun.finishedAt })
           } catch (error) {
             const finishedAt = nowIso()
             const failedRun: Run = {
-              ...stub, status: controller.signal.aborted ? 'canceled' : 'error',
+              ...stub,
+              status: controller.signal.aborted ? 'canceled' : 'error',
               error: controller.signal.aborted ? '压测已取消' : errorText(error),
-              startedAt, finishedAt, updatedAt: finishedAt,
+              startedAt,
+              finishedAt,
+              updatedAt: finishedAt,
             }
             await rc.tables.runs.put(runId, failedRun)
             emitRunEvent(runId, { type: 'done', run: failedRun, at: finishedAt })
@@ -361,7 +448,10 @@ const perfRouter = createRouter([
       const id = await nextEntityId(rc.store, DEFAULT_PROJECT_ID, 'pdata')
       const at = nowIso()
       const dataset: PerfDataset = {
-        id, name: body.name, description: body.description ?? '', rows: body.rows,
+        id,
+        name: body.name,
+        description: body.description ?? '',
+        rows: body.rows,
         meta: { createdAt: at, updatedAt: at, createdBy: createdByOf(rc.req) },
       }
       await rc.tableOf<PerfDataset>('perfdatasets').put(id, dataset)
@@ -387,10 +477,17 @@ const perfRouter = createRouter([
       const existing = (await table.get(params.id)) ?? null
       if (!existing) throw new HttpError(404, `压测数据集不存在：${params.id}`)
       const rawBody = (await readJson(rc.req)) as Record<string, unknown>
-      if (typeof rawBody?.expectedUpdatedAt === 'string' && rawBody.expectedUpdatedAt.trim().length > 0 && rawBody.expectedUpdatedAt !== existing.meta.updatedAt) {
+      if (
+        typeof rawBody?.expectedUpdatedAt === 'string' &&
+        rawBody.expectedUpdatedAt.trim().length > 0 &&
+        rawBody.expectedUpdatedAt !== existing.meta.updatedAt
+      ) {
         throw new HttpError(409, '该资产已被他处修改，请刷新后合并处理', 'VERSION_CONFLICT')
       }
-      assertVersionMatch({ version: (existing.meta as { version?: number }).version ?? 1 }, rawBody?.expectedVersion ?? rawBody?.version)
+      assertVersionMatch(
+        { version: (existing.meta as { version?: number }).version ?? 1 },
+        rawBody?.expectedVersion ?? rawBody?.version,
+      )
       const input = perfDatasetPatch.safeParse(rawBody)
       if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
       const updated: PerfDataset = {
@@ -398,7 +495,11 @@ const perfRouter = createRouter([
         ...(input.data.name !== undefined ? { name: input.data.name } : {}),
         ...(input.data.description !== undefined ? { description: input.data.description } : {}),
         ...(input.data.rows !== undefined ? { rows: input.data.rows } : {}),
-        meta: { ...existing.meta, updatedAt: nowIso(), version: nextVersion({ version: (existing.meta as { version?: number }).version ?? 1 }) } as PerfDataset['meta'],
+        meta: {
+          ...existing.meta,
+          updatedAt: nowIso(),
+          version: nextVersion({ version: (existing.meta as { version?: number }).version ?? 1 }),
+        } as PerfDataset['meta'],
       }
       await table.put(params.id, updated)
       send(rc.res, 200, { ok: true, item: updated })
@@ -411,9 +512,14 @@ const perfRouter = createRouter([
     handler: async ({ rc, params }) => {
       const table = rc.tableOf<PerfDataset>('perfdatasets')
       if (!(await table.get(params.id))) throw new HttpError(404, `压测数据集不存在：${params.id}`)
-      const referenced = (await collect(rc.tableOf<PerfScenario>('perfscenarios'))).filter((scenario) => scenario.datasetId === params.id)
+      const referenced = (await collect(rc.tableOf<PerfScenario>('perfscenarios'))).filter(
+        (scenario) => scenario.datasetId === params.id,
+      )
       if (referenced.length > 0) {
-        throw new HttpError(409, `数据集仍被压测场景引用：${referenced.map((item) => item.id).join('、')}；请先在场景里解绑`)
+        throw new HttpError(
+          409,
+          `数据集仍被压测场景引用：${referenced.map((item) => item.id).join('、')}；请先在场景里解绑`,
+        )
       }
       await table.delete?.(params.id)
       send(rc.res, 200, { ok: true })
@@ -438,25 +544,52 @@ const perfRouter = createRouter([
     handler: async ({ rc, body }) => {
       if (body.enabled === true) assertHumanUiAction(rc.req, '启用压测定时计划')
       if (body.enabled === true && !body.authCredentialId) {
-        throw new HttpError(403, 'L2 安全红线：启用压测定时计划必须提供有效的 L2 计划授权凭证（authCredentialId）', 'L2_CREDENTIAL_REQUIRED')
+        throw new HttpError(
+          403,
+          'L2 安全红线：启用压测定时计划必须提供有效的 L2 计划授权凭证（authCredentialId）',
+          'L2_CREDENTIAL_REQUIRED',
+        )
       }
       const scenario = (await rc.tableOf<PerfScenario>('perfscenarios').get(body.scenarioId)) ?? null
       if (!scenario) throw new HttpError(422, `压测场景不存在：${body.scenarioId}`)
-      try { cronNext(body.cron) } catch (error) { throw new HttpError(422, `cron 表达式不合法：${errorText(error)}`) }
+      try {
+        cronNext(body.cron)
+      } catch (error) {
+        throw new HttpError(422, `cron 表达式不合法：${errorText(error)}`)
+      }
       const id = await nextEntityId(rc.store, DEFAULT_PROJECT_ID, 'pplan')
       const at = nowIso()
       const plan: PerfPlan = {
-        id, projectId: rc.activeProjectId, name: body.name, scenarioId: body.scenarioId,
-        cron: body.cron, enabled: body.enabled ?? false, paused: false,
-        authCredentialId: body.authCredentialId ?? null, lastRunAt: null, lastRunId: null, lastError: null,
+        id,
+        projectId: rc.activeProjectId,
+        name: body.name,
+        scenarioId: body.scenarioId,
+        cron: body.cron,
+        enabled: body.enabled ?? false,
+        paused: false,
+        authCredentialId: body.authCredentialId ?? null,
+        lastRunAt: null,
+        lastRunId: null,
+        lastError: null,
         meta: { createdAt: at, updatedAt: at, createdBy: createdByOf(rc.req) },
       }
       if (plan.enabled) {
         const auth = await verifyPerfPlanBinding(rc.store, rc.tableOf, rc.activeProjectId, plan)
-        if (!auth.ok) throw new HttpError(403, auth.reason, plan.authCredentialId ? 'L2_CREDENTIAL_INVALID' : 'L2_CREDENTIAL_REQUIRED')
+        if (!auth.ok)
+          throw new HttpError(
+            403,
+            auth.reason,
+            plan.authCredentialId ? 'L2_CREDENTIAL_INVALID' : 'L2_CREDENTIAL_REQUIRED',
+          )
         const limits = await getGlobalSecurityLimits(rc.store)
         if (scenario.vus > limits.perfConfirmVus) {
-          await consumeOneTimeCredential(rc.store, body.credentialId ?? null, 'l2_onetime', 'perf_high_vus_plan_enable', scenario.id)
+          await consumeOneTimeCredential(
+            rc.store,
+            body.credentialId ?? null,
+            'l2_onetime',
+            'perf_high_vus_plan_enable',
+            scenario.id,
+          )
         }
       }
       await rc.tableOf<PerfPlan>('perfplans').put(id, plan)
@@ -483,10 +616,17 @@ const perfRouter = createRouter([
       const existing = (await table.get(params.id)) ?? null
       if (!existing) throw new HttpError(404, `压测计划不存在：${params.id}`)
       const rawBody = (await readJson(rc.req)) as Record<string, unknown>
-      if (typeof rawBody?.expectedUpdatedAt === 'string' && rawBody.expectedUpdatedAt.trim().length > 0 && rawBody.expectedUpdatedAt !== existing.meta.updatedAt) {
+      if (
+        typeof rawBody?.expectedUpdatedAt === 'string' &&
+        rawBody.expectedUpdatedAt.trim().length > 0 &&
+        rawBody.expectedUpdatedAt !== existing.meta.updatedAt
+      ) {
         throw new HttpError(409, '该资产已被他处修改，请刷新后合并处理', 'VERSION_CONFLICT')
       }
-      assertVersionMatch({ version: (existing.meta as { version?: number }).version ?? 1 }, rawBody?.expectedVersion ?? rawBody?.version)
+      assertVersionMatch(
+        { version: (existing.meta as { version?: number }).version ?? 1 },
+        rawBody?.expectedVersion ?? rawBody?.version,
+      )
       const input = perfPlanPatch.safeParse(rawBody)
       if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
       const pauseRequested = input.data.paused === true
@@ -495,7 +635,11 @@ const perfRouter = createRouter([
       const scenario = (await rc.tableOf<PerfScenario>('perfscenarios').get(targetScenarioId)) ?? null
       if (!scenario) throw new HttpError(422, `压测场景不存在：${targetScenarioId}`)
       if (input.data.cron) {
-        try { cronNext(input.data.cron) } catch (error) { throw new HttpError(422, `cron 表达式不合法：${errorText(error)}`) }
+        try {
+          cronNext(input.data.cron)
+        } catch (error) {
+          throw new HttpError(422, `cron 表达式不合法：${errorText(error)}`)
+        }
       }
       const updated: PerfPlan = {
         ...existing,
@@ -506,18 +650,32 @@ const perfRouter = createRouter([
         ...(input.data.paused !== undefined ? { paused: input.data.paused } : {}),
         ...(input.data.authCredentialId !== undefined ? { authCredentialId: input.data.authCredentialId } : {}),
         ...(pauseRequested ? { paused: true } : {}),
-        meta: { ...existing.meta, updatedAt: nowIso(), version: nextVersion({ version: (existing.meta as { version?: number }).version ?? 1 }) } as PerfPlan['meta'],
+        meta: {
+          ...existing.meta,
+          updatedAt: nowIso(),
+          version: nextVersion({ version: (existing.meta as { version?: number }).version ?? 1 }),
+        } as PerfPlan['meta'],
       }
       if (updated.enabled) {
         const auth = await verifyPerfPlanBinding(rc.store, rc.tableOf, rc.activeProjectId, updated)
         if (!auth.ok) {
           await table.put(params.id, { ...updated, enabled: false, paused: true, lastError: auth.reason })
           rc.services.clearPerfPlanTimer(params.id)
-          throw new HttpError(403, auth.reason, updated.authCredentialId ? 'L2_CREDENTIAL_INVALID' : 'L2_CREDENTIAL_REQUIRED')
+          throw new HttpError(
+            403,
+            auth.reason,
+            updated.authCredentialId ? 'L2_CREDENTIAL_INVALID' : 'L2_CREDENTIAL_REQUIRED',
+          )
         }
         const limits = await getGlobalSecurityLimits(rc.store)
         if (!existing.enabled && scenario.vus > limits.perfConfirmVus) {
-          await consumeOneTimeCredential(rc.store, input.data.credentialId ?? null, 'l2_onetime', 'perf_high_vus_plan_enable', scenario.id)
+          await consumeOneTimeCredential(
+            rc.store,
+            input.data.credentialId ?? null,
+            'l2_onetime',
+            'perf_high_vus_plan_enable',
+            scenario.id,
+          )
         }
         updated.paused = false
         updated.lastError = null
@@ -554,7 +712,13 @@ const perfRouter = createRouter([
       if (!scenario) throw new HttpError(422, `压测场景不存在：${plan.scenarioId}`)
       if (scenario.status === 'draft') throw new HttpError(409, `压测场景 ${scenario.id} 为草稿，请先在压测场景页确认`)
       const executed = await rc.services.runPerfScenarioShared(scenario, plan.projectId || DEFAULT_PROJECT_ID)
-      const updated: PerfPlan = { ...plan, lastRunId: executed.run.id, lastRunAt: nowIso(), lastError: null, updatedAt: nowIso() }
+      const updated: PerfPlan = {
+        ...plan,
+        lastRunId: executed.run.id,
+        lastRunAt: nowIso(),
+        lastError: null,
+        updatedAt: nowIso(),
+      }
       await rc.tableOf<PerfPlan>('perfplans').put(params.id, updated)
       send(rc.res, 200, { ok: true, run: executed.run, result: executed.result, item: updated })
     },
@@ -566,7 +730,9 @@ const perfRouter = createRouter([
     pattern: '/tp/api/perf/collectors',
     guard: 'read',
     handler: async ({ rc }) => {
-      const items = (await collect(rc.tableOf<PerfCollector>('perfcollectors'))).sort((a, b) => a.id.localeCompare(b.id))
+      const items = (await collect(rc.tableOf<PerfCollector>('perfcollectors'))).sort((a, b) =>
+        a.id.localeCompare(b.id),
+      )
       send(rc.res, 200, { ok: true, items })
     },
   }),
@@ -580,8 +746,13 @@ const perfRouter = createRouter([
       const id = await nextEntityId(rc.store, DEFAULT_PROJECT_ID, 'pcoll')
       const at = nowIso()
       const collector: PerfCollector = {
-        id, projectId: rc.activeProjectId, name: body.name, description: body.description ?? '',
-        baseUrl: body.baseUrl, panels: [], meta: { createdAt: at, updatedAt: at, createdBy: createdByOf(rc.req) },
+        id,
+        projectId: rc.activeProjectId,
+        name: body.name,
+        description: body.description ?? '',
+        baseUrl: body.baseUrl,
+        panels: [],
+        meta: { createdAt: at, updatedAt: at, createdBy: createdByOf(rc.req) },
       }
       await rc.tableOf<PerfCollector>('perfcollectors').put(id, collector)
       send(rc.res, 201, { ok: true, item: collector })
@@ -608,7 +779,13 @@ const perfRouter = createRouter([
       if (!existing) throw new HttpError(404, `性能采集器不存在：${params.id}`)
       const startedAt = Date.now()
       const result = await queryPrometheus(rc, existing, 'up', 300, 60)
-      send(rc.res, 200, { ok: true, collectorId: params.id, latencyMs: Date.now() - startedAt, samples: result.stats.count, series: result.series.length })
+      send(rc.res, 200, {
+        ok: true,
+        collectorId: params.id,
+        latencyMs: Date.now() - startedAt,
+        samples: result.stats.count,
+        series: result.series.length,
+      })
     },
   }),
   defineRoute({
@@ -630,10 +807,17 @@ const perfRouter = createRouter([
       const existing = (await table.get(params.id)) ?? null
       if (!existing) throw new HttpError(404, `性能采集器不存在：${params.id}`)
       const rawBody = (await readJson(rc.req)) as Record<string, unknown>
-      if (typeof rawBody?.expectedUpdatedAt === 'string' && rawBody.expectedUpdatedAt.trim().length > 0 && rawBody.expectedUpdatedAt !== existing.meta.updatedAt) {
+      if (
+        typeof rawBody?.expectedUpdatedAt === 'string' &&
+        rawBody.expectedUpdatedAt.trim().length > 0 &&
+        rawBody.expectedUpdatedAt !== existing.meta.updatedAt
+      ) {
         throw new HttpError(409, '该资产已被他处修改，请刷新后合并处理', 'VERSION_CONFLICT')
       }
-      assertVersionMatch({ version: (existing.meta as { version?: number }).version ?? 1 }, rawBody?.expectedVersion ?? rawBody?.version)
+      assertVersionMatch(
+        { version: (existing.meta as { version?: number }).version ?? 1 },
+        rawBody?.expectedVersion ?? rawBody?.version,
+      )
       const input = perfCollectorPatch.safeParse(rawBody)
       if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
       if (input.data.baseUrl) await collectorUrl(rc, input.data.baseUrl)
@@ -643,7 +827,11 @@ const perfRouter = createRouter([
         ...(input.data.description !== undefined ? { description: input.data.description } : {}),
         ...(input.data.baseUrl !== undefined ? { baseUrl: input.data.baseUrl } : {}),
         ...(input.data.panels !== undefined ? { panels: input.data.panels } : {}),
-        meta: { ...existing.meta, updatedAt: nowIso(), version: nextVersion({ version: (existing.meta as { version?: number }).version ?? 1 }) } as PerfCollector['meta'],
+        meta: {
+          ...existing.meta,
+          updatedAt: nowIso(),
+          version: nextVersion({ version: (existing.meta as { version?: number }).version ?? 1 }),
+        } as PerfCollector['meta'],
       }
       await table.put(params.id, updated)
       send(rc.res, 200, { ok: true, item: updated })
@@ -689,18 +877,32 @@ const perfRouter = createRouter([
       const at = nowIso()
       const envId = run.environmentId ?? scenario.environmentId ?? null
       const baselinesTable = rc.tableOf<PerfBaseline>('perfbaselines')
-      const existing = (await collect(baselinesTable)).find((b) => b.scenarioId === params.id && (b.environmentId ?? null) === envId)
+      const existing = (await collect(baselinesTable)).find(
+        (b) => b.scenarioId === params.id && (b.environmentId ?? null) === envId,
+      )
       if (existing) {
-        const updated = { ...existing, runId, datasetId: scenario.datasetId ?? null, note: typeof raw?.note === 'string' ? raw.note.slice(0, 300) : existing.note, updatedAt: at }
+        const updated = {
+          ...existing,
+          runId,
+          datasetId: scenario.datasetId ?? null,
+          note: typeof raw?.note === 'string' ? raw.note.slice(0, 300) : existing.note,
+          updatedAt: at,
+        }
         await baselinesTable.put(existing.id, updated)
         send(rc.res, 200, { ok: true, item: updated })
         return
       }
       const id = await nextEntityId(rc.domain, DEFAULT_PROJECT_ID, 'pbase')
       const item: PerfBaseline = {
-        id, projectId: rc.activeProjectId, scenarioId: params.id, runId,
-        environmentId: envId, datasetId: scenario.datasetId ?? null,
-        note: typeof raw?.note === 'string' ? raw.note.slice(0, 300) : '', createdAt: at, updatedAt: at,
+        id,
+        projectId: rc.activeProjectId,
+        scenarioId: params.id,
+        runId,
+        environmentId: envId,
+        datasetId: scenario.datasetId ?? null,
+        note: typeof raw?.note === 'string' ? raw.note.slice(0, 300) : '',
+        createdAt: at,
+        updatedAt: at,
       }
       await baselinesTable.put(id, item)
       send(rc.res, 201, { ok: true, item })
@@ -724,12 +926,15 @@ const perfRouter = createRouter([
     handler: async ({ rc, params }) => {
       const run = await rc.tables.runs.get(params.id)
       if (!run || run.kind !== 'perf' || !run.perf) throw new HttpError(404, `压测运行记录不存在：${params.id}`)
-      const scenario = run.perf.scenarioId ? await rc.tableOf<PerfScenario>('perfscenarios').get(run.perf.scenarioId) : undefined
+      const scenario = run.perf.scenarioId
+        ? await rc.tableOf<PerfScenario>('perfscenarios').get(run.perf.scenarioId)
+        : undefined
       let baselineRunId = rc.url.searchParams.get('baselineRunId')?.trim() ?? ''
       let storedBaselineRunId: string | null = null
       if (run.perf.scenarioId) {
         const b = (await collect(rc.tableOf<PerfBaseline>('perfbaselines'))).find(
-          (item) => item.scenarioId === run.perf!.scenarioId && (item.environmentId ?? null) === (run.environmentId ?? null),
+          (item) =>
+            item.scenarioId === run.perf!.scenarioId && (item.environmentId ?? null) === (run.environmentId ?? null),
         )
         if (b) {
           storedBaselineRunId = b.runId
@@ -743,7 +948,10 @@ const perfRouter = createRouter([
       const baseRun = await rc.tables.runs.get(baselineRunId)
       if (!baseRun || !baseRun.perf) {
         send(rc.res, 200, {
-          ok: true, hasBaseline: false, baselineMissing: true, storedBaselineRunId,
+          ok: true,
+          hasBaseline: false,
+          baselineMissing: true,
+          storedBaselineRunId,
           message: `无可用基线：基线运行记录 ${baselineRunId} 不存在或已删除，请选择另一条同场景运行作为基线。`,
         })
         return
@@ -751,14 +959,24 @@ const perfRouter = createRouter([
       const { comparePerfMetrics, resolveEffectiveSla } = await import('../../shared/perf-sla.js')
       const eff = resolveEffectiveSla(scenario?.sla)
       const envMismatch = (baseRun.environmentId ?? null) !== (run.environmentId ?? null)
-      const scenarioMismatch = Boolean(baseRun.perf.scenarioId && run.perf.scenarioId && baseRun.perf.scenarioId !== run.perf.scenarioId)
+      const scenarioMismatch = Boolean(
+        baseRun.perf.scenarioId && run.perf.scenarioId && baseRun.perf.scenarioId !== run.perf.scenarioId,
+      )
       const diff = comparePerfMetrics(run.perf, baseRun.perf, eff.degradeThresholdPct, envMismatch)
       diff.scenarioMismatch = scenarioMismatch
       send(rc.res, 200, {
-        ok: true, hasBaseline: true, storedBaselineRunId,
+        ok: true,
+        hasBaseline: true,
+        storedBaselineRunId,
         current: { id: run.id, startedAt: run.startedAt, environmentId: run.environmentId, perf: run.perf },
-        baseline: { id: baseRun.id, startedAt: baseRun.startedAt, environmentId: baseRun.environmentId, perf: baseRun.perf },
-        diff, sla: eff,
+        baseline: {
+          id: baseRun.id,
+          startedAt: baseRun.startedAt,
+          environmentId: baseRun.environmentId,
+          perf: baseRun.perf,
+        },
+        diff,
+        sla: eff,
       })
     },
   }),

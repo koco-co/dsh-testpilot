@@ -27,7 +27,9 @@ const postmanPath = (rawUrl: string): string => {
   const value = rawUrl.trim()
   if (!value) return '/'
   try {
-    const withProtocol = /^[a-z]+:\/\//i.test(value) ? value : `http://placeholder${value.startsWith('/') ? '' : '/'}${value}`
+    const withProtocol = /^[a-z]+:\/\//i.test(value)
+      ? value
+      : `http://placeholder${value.startsWith('/') ? '' : '/'}${value}`
     const url = new URL(withProtocol)
     return decodeURIComponent(url.pathname) || '/'
   } catch {
@@ -44,20 +46,28 @@ const bodyParams = (body: Record<string, unknown>): ImportedParam[] => {
   try {
     const parsed = JSON.parse(body.raw)
     const record = asRecord(parsed)
-    return Object.keys(record).slice(0, 100).map((name) => ({ name, in: 'body' as const }))
+    return Object.keys(record)
+      .slice(0, 100)
+      .map((name) => ({ name, in: 'body' as const }))
   } catch {
     return []
   }
 }
 
 const urlencodedFields = (body: Record<string, unknown>): Array<Record<string, unknown>> =>
-  (Array.isArray(body.urlencoded) ? body.urlencoded : []).map(asRecord).filter((entry) => entry.disabled !== true && typeof entry.key === 'string' && entry.key.trim())
+  (Array.isArray(body.urlencoded) ? body.urlencoded : [])
+    .map(asRecord)
+    .filter((entry) => entry.disabled !== true && typeof entry.key === 'string' && entry.key.trim())
 
 const formdataFields = (body: Record<string, unknown>): Array<Record<string, unknown>> =>
-  (Array.isArray(body.formdata) ? body.formdata : []).map(asRecord).filter((entry) => entry.disabled !== true && typeof entry.key === 'string' && entry.key.trim())
+  (Array.isArray(body.formdata) ? body.formdata : [])
+    .map(asRecord)
+    .filter((entry) => entry.disabled !== true && typeof entry.key === 'string' && entry.key.trim())
 
 /** 解析 urlencoded / formdata 请求体：返回表单字段定义、请求参数与 JSON 请求体示例。 */
-const formBodyOf = (body: Record<string, unknown>): { contentType?: string; formData?: ImportedFormField[]; params: ImportedParam[]; example: string } => {
+const formBodyOf = (
+  body: Record<string, unknown>,
+): { contentType?: string; formData?: ImportedFormField[]; params: ImportedParam[]; example: string } => {
   const mode = typeof body.mode === 'string' ? body.mode : ''
   if (mode !== 'urlencoded' && mode !== 'formdata') return { params: [], example: '' }
   const entries = mode === 'urlencoded' ? urlencodedFields(body) : formdataFields(body)
@@ -80,7 +90,16 @@ const formBodyOf = (body: Record<string, unknown>): { contentType?: string; form
 }
 
 /** 敏感请求头：值不得入库，统一替换为执行时可替换的变量占位符。 */
-const SENSITIVE_HEADER_KEYS = new Set(['authorization', 'proxy-authorization', 'cookie', 'token', 'x-auth-token', 'x-api-key', 'api-key', 'apikey'])
+const SENSITIVE_HEADER_KEYS = new Set([
+  'authorization',
+  'proxy-authorization',
+  'cookie',
+  'token',
+  'x-auth-token',
+  'x-api-key',
+  'api-key',
+  'apikey',
+])
 
 const headerPlaceholder = (key: string, value: string): string => {
   const lower = key.toLowerCase()
@@ -113,11 +132,7 @@ const requestUrl = (request: Record<string, unknown>): string => {
   return typeof record.raw === 'string' ? record.raw : ''
 }
 
-const collectItems = (
-  items: unknown[],
-  fallbackModule: string,
-  out: ImportedInterface[],
-): void => {
+const collectItems = (items: unknown[], fallbackModule: string, out: ImportedInterface[]): void => {
   for (const entry of items) {
     const item = asRecord(entry)
     const nested = Array.isArray(item.item) ? item.item : null

@@ -16,7 +16,8 @@ export function aiTaskPrompt(task: AiSessionTask): string {
   const rawContext = task.context.trim()
   const rawInstruction = task.instruction.trim()
   const combined = `${rawTitle}\n${rawInstruction}`
-  const skillPrefix = task.skill && !combined.includes(task.skill) ? `请依据 \`${task.skill}\` 技能的标准流程处理以下任务：\n\n` : ''
+  const skillPrefix =
+    task.skill && !combined.includes(task.skill) ? `请依据 \`${task.skill}\` 技能的标准流程处理以下任务：\n\n` : ''
   if (rawTitle) parts.push(`${skillPrefix}${rawTitle}`)
   else if (skillPrefix) parts.push(skillPrefix.trim())
   if (rawContext) parts.push(rawContext)
@@ -58,7 +59,14 @@ export function createPromptBuilders(call: ApiCallFn) {
     request?: { url?: string; method?: string } | null
     response?: { status?: number | null } | null
     error?: string | null
-    assertions?: Array<{ ok?: boolean; type?: string; target?: string; expected?: unknown; actual?: unknown; message?: string }>
+    assertions?: Array<{
+      ok?: boolean
+      type?: string
+      target?: string
+      expected?: unknown
+      actual?: unknown
+      message?: string
+    }>
   }): AiSessionTask {
     const failedAssertions = (run.assertions ?? []).filter((a) => !a.ok)
     const lines = [
@@ -70,7 +78,10 @@ export function createPromptBuilders(call: ApiCallFn) {
       failedAssertions.length > 0
         ? `- 失败断言：\n${failedAssertions
             .slice(0, 8)
-            .map((a) => `  - ${a.target || a.type || '断言'}：期望 ${String(a.expected ?? '—')}，实际 ${String(a.actual ?? '—')}${a.message ? `（${a.message}）` : ''}`)
+            .map(
+              (a) =>
+                `  - ${a.target || a.type || '断言'}：期望 ${String(a.expected ?? '—')}，实际 ${String(a.actual ?? '—')}${a.message ? `（${a.message}）` : ''}`,
+            )
             .join('\n')}`
         : '',
     ].filter(Boolean)
@@ -103,7 +114,9 @@ export function createPromptBuilders(call: ApiCallFn) {
         '查询需求：（请补充具体查询目标，例如：查询最近 10 条状态异常的订单）',
       ].join('\n'),
       context: [
-        connection ? `- 数据库连接：${connection.id}（${connection.name}）` : '- 数据库连接：未指定（请先查看当前工作区已配置的连接）',
+        connection
+          ? `- 数据库连接：${connection.id}（${connection.name}）`
+          : '- 数据库连接：未指定（请先查看当前工作区已配置的连接）',
         currentSql.trim() ? `- 当前编辑器 SQL：\n\`\`\`sql\n${currentSql.trim()}\n\`\`\`` : '',
       ]
         .filter(Boolean)
@@ -117,9 +130,10 @@ export function createPromptBuilders(call: ApiCallFn) {
     envs?: Array<{ id: string; name?: string; baseUrl?: string; scope?: string }>,
   ): AiSessionTask {
     const envList = (envs ?? []).filter((e) => e && e.id).slice(0, 8)
-    const envLines = envList.length > 0
-      ? `- 已配置测试环境（${envList.length} 个）：\n${envList.map((e) => `  - ${e.id}${e.name ? ` ${e.name}` : ''}${e.baseUrl ? `（${e.baseUrl}）` : ''}`).join('\n')}`
-      : '- 已配置测试环境：暂无（请先确认目标回环或白名单地址）'
+    const envLines =
+      envList.length > 0
+        ? `- 已配置测试环境（${envList.length} 个）：\n${envList.map((e) => `  - ${e.id}${e.name ? ` ${e.name}` : ''}${e.baseUrl ? `（${e.baseUrl}）` : ''}`).join('\n')}`
+        : '- 已配置测试环境：暂无（请先确认目标回环或白名单地址）'
     return {
       title: '请结合当前工作区资产设计性能压测场景草稿：',
       skill: 'perf-analysis',
@@ -139,7 +153,13 @@ export function createPromptBuilders(call: ApiCallFn) {
   /** 构造批量生成 Web Playwright 脚本的 AI 任务（单会话顺序生成，#188）。 */
   function buildBatchWebScriptsAiTask(
     batch: { id: string; name: string; docId?: string | null },
-    cases: Array<{ id: string; title: string; steps?: string[]; moduleId?: string | null; webScriptId?: string | null }>,
+    cases: Array<{
+      id: string
+      title: string
+      steps?: string[]
+      moduleId?: string | null
+      webScriptId?: string | null
+    }>,
   ): AiSessionTask {
     const listText = cases
       .map((c, idx) => {
@@ -174,7 +194,9 @@ export function createPromptBuilders(call: ApiCallFn) {
     moduleId?: string | null
     rebind?: boolean
   }): AiSessionTask {
-    const stepsText = (item.steps ?? []).map((s, idx) => `${idx + 1}. ${s}`).join('\n') || '（暂无步骤，请按用例标题补充关键操作与断言）'
+    const stepsText =
+      (item.steps ?? []).map((s, idx) => `${idx + 1}. ${s}`).join('\n') ||
+      '（暂无步骤，请按用例标题补充关键操作与断言）'
     return {
       title: `请为功能用例 ${item.id} 生成 Web 自动化（Playwright）脚本：`,
       skill: 'web-automation',
@@ -247,7 +269,9 @@ export function createPromptBuilders(call: ApiCallFn) {
     moduleId?: string | null
     rebind?: boolean
   }): AiSessionTask {
-    const stepsText = (item.steps ?? []).map((s, idx) => `${idx + 1}. ${s}`).join('\n') || '（暂无步骤，请按用例标题补充关键操作与断言）'
+    const stepsText =
+      (item.steps ?? []).map((s, idx) => `${idx + 1}. ${s}`).join('\n') ||
+      '（暂无步骤，请按用例标题补充关键操作与断言）'
     return {
       title: `请为功能用例 ${item.id} 生成 APP 自动化（Appium）脚本：`,
       skill: 'app-automation',
@@ -275,9 +299,10 @@ export function createPromptBuilders(call: ApiCallFn) {
   ): AiSessionTask {
     const envList = (envs ?? []).filter((e) => e && e.id).slice(0, 8)
     const firstEnvId = envList[0]?.id
-    const envLines = envList.length > 0
-      ? `- 已配置 Web 环境（${envList.length} 个）：\n${envList.map((e) => `  - ${e.id}${e.name ? ` ${e.name}` : ''}${e.baseUrl ? `（${e.baseUrl}）` : ''}`).join('\n')}`
-      : '- 已配置 Web 环境：暂无（请先在「环境配置」添加 baseUrl）'
+    const envLines =
+      envList.length > 0
+        ? `- 已配置 Web 环境（${envList.length} 个）：\n${envList.map((e) => `  - ${e.id}${e.name ? ` ${e.name}` : ''}${e.baseUrl ? `（${e.baseUrl}）` : ''}`).join('\n')}`
+        : '- 已配置 Web 环境：暂无（请先在「环境配置」添加 baseUrl）'
     return {
       title: '请为目标页面流程编写 Web 自动化（Playwright）脚本草稿：',
       skill: 'web-automation',
@@ -314,7 +339,10 @@ export function createPromptBuilders(call: ApiCallFn) {
       const data = await call('/tp/api/case-specs?status=confirmed')
       const first = asItems(data)[0] ?? null
       if (!first) return null
-      const fields = asRecord(first.fields) as Record<string, { required?: boolean; rule?: string; sample?: string } | undefined>
+      const fields = asRecord(first.fields) as Record<
+        string,
+        { required?: boolean; rule?: string; sample?: string } | undefined
+      >
       const lines: string[] = []
       for (const key of Object.keys(CASE_SPEC_FIELD_LABELS)) {
         const field = fields[key]
@@ -342,7 +370,14 @@ export function createPromptBuilders(call: ApiCallFn) {
     const extracts = Array.isArray(item.extracts) ? item.extracts : []
     const contextLines = [
       `- 所属模块：${String(item.module ?? '未归属')}`,
-      `- 已有关联用例：${linked.length} 条${linked.length > 0 ? `（${linked.slice(0, 6).map((e) => `${String(e.id)} ${String(e.title)}`).join('；')}${linked.length > 6 ? '…' : ''}）` : ''}`,
+      `- 已有关联用例：${linked.length} 条${
+        linked.length > 0
+          ? `（${linked
+              .slice(0, 6)
+              .map((e) => `${String(e.id)} ${String(e.title)}`)
+              .join('；')}${linked.length > 6 ? '…' : ''}）`
+          : ''
+      }`,
       Object.keys(headers).length > 0 ? `- 默认请求头：${JSON.stringify(headers)}` : '',
       assertions.length > 0 ? `- 已有断言：${assertions.length} 条` : '',
       extracts.length > 0 ? `- 变量提取：${extracts.length} 条` : '',
@@ -360,7 +395,10 @@ export function createPromptBuilders(call: ApiCallFn) {
           ? `4. **团队用例规范**：本次生成应用已确认规范 ${spec.id}（v${spec.version}${spec.title ? `，${spec.title}` : ''}）。字段级优先级：团队规范已覆盖的字段必须按团队要求书写，未覆盖字段回退内置规范，不做整体替换；通过 \`tp draft cases --stdin\` 写入时传入 caseSpecId: "${spec.id}"。`
           : '4. **团队用例规范**：当前工作区未配置已确认的团队规范，按内置规范生成。',
       ].join('\n'),
-      context: [...contextLines, spec ? `- 团队用例规范摘要（字段级）：${spec.lines.join('；')}` : '- 团队用例规范：未配置（使用内置规范）'].join('\n'),
+      context: [
+        ...contextLines,
+        spec ? `- 团队用例规范摘要（字段级）：${spec.lines.join('；')}` : '- 团队用例规范：未配置（使用内置规范）',
+      ].join('\n'),
     }
   }
 
@@ -390,7 +428,10 @@ export function createPromptBuilders(call: ApiCallFn) {
           ? `4. **团队用例规范**：本次生成应用已确认规范 ${spec.id}（v${spec.version}${spec.title ? `，${spec.title}` : ''}）。字段级优先级：团队规范已覆盖的字段必须按团队要求书写，未覆盖字段回退内置规范，不做整体替换；通过 \`tp draft cases --stdin\` 写入时传入 caseSpecId: "${spec.id}"。`
           : '4. **团队用例规范**：当前工作区未配置已确认的团队规范，按内置规范生成。',
       ].join('\n'),
-      context: [...stepLines, spec ? `- 团队用例规范摘要（字段级）：${spec.lines.join('；')}` : '- 团队用例规范：未配置（使用内置规范）'].join('\n'),
+      context: [
+        ...stepLines,
+        spec ? `- 团队用例规范摘要（字段级）：${spec.lines.join('；')}` : '- 团队用例规范：未配置（使用内置规范）',
+      ].join('\n'),
     }
   }
 
@@ -433,14 +474,16 @@ export function createPromptBuilders(call: ApiCallFn) {
 
   /** 构造性能分析的上下文：压测场景与最近压测结果摘要（含 10s 超时兜底，避免慢响应阻塞会话启动）。 */
   async function buildPerfAiTask(): Promise<AiSessionTask> {
-    const withTimeout = <T,>(p: Promise<T>, fallback: T, ms = 10_000): Promise<T> =>
+    const withTimeout = <T>(p: Promise<T>, fallback: T, ms = 10_000): Promise<T> =>
       Promise.race([p.catch(() => fallback), new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))])
     const [scenarioData, runData] = await Promise.all([
       withTimeout(call('/tp/api/perf/scenarios'), { items: [] }),
       withTimeout(call('/tp/api/runs?limit=100'), { items: [] }),
     ])
     const scenarios = asItems(scenarioData)
-    const perfRuns = asItems(runData).filter((run) => run.kind === 'perf').slice(0, 6)
+    const perfRuns = asItems(runData)
+      .filter((run) => run.kind === 'perf')
+      .slice(0, 6)
     const contextLines = [
       scenarios.length === 0
         ? '- 压测场景：暂无'
@@ -470,12 +513,14 @@ export function createPromptBuilders(call: ApiCallFn) {
   }
 
   /** 构造「覆盖缺口 AI 补全」任务：针对未覆盖模块/规则直接生成测试点与用例草稿。 */
-  function buildCoverageGapAiTask(summary: {
-    moduleName?: string
-    uncoveredRules?: string[]
-    uncoveredTestPoints?: string[]
-    moduleGaps?: string[]
-  } = {}): AiSessionTask {
+  function buildCoverageGapAiTask(
+    summary: {
+      moduleName?: string
+      uncoveredRules?: string[]
+      uncoveredTestPoints?: string[]
+      moduleGaps?: string[]
+    } = {},
+  ): AiSessionTask {
     const contextLines = summary.moduleGaps
       ? [
           summary.moduleGaps.length > 0
@@ -506,10 +551,7 @@ export function createPromptBuilders(call: ApiCallFn) {
   }
 
   /** 构造「从接口依赖链路生成节点流」任务。 */
-  function buildDependencyToScenarioAiTask(
-    chainSummary: string,
-    options?: { title?: string },
-  ): AiSessionTask {
+  function buildDependencyToScenarioAiTask(chainSummary: string, options?: { title?: string }): AiSessionTask {
     return {
       title: options?.title ?? '请根据以下接口依赖链路自动编排一条可执行节点流草稿：',
       skill: 'api-case-orchestration',
@@ -591,8 +633,14 @@ export async function buildScriptSyncAiTask(
   const allCases = asItems(casesRes)
   const linkedCases = allCases.filter((tc) => {
     if (script.sourceCaseId && tc.id === script.sourceCaseId) return true
-    if (kind === 'web') return tc.webScriptId === script.id || (Array.isArray(tc.linkedWebScripts) && tc.linkedWebScripts.includes(script.id))
-    if (kind === 'app') return tc.appScriptId === script.id || (Array.isArray(tc.linkedAppScripts) && tc.linkedAppScripts.includes(script.id))
+    if (kind === 'web')
+      return (
+        tc.webScriptId === script.id || (Array.isArray(tc.linkedWebScripts) && tc.linkedWebScripts.includes(script.id))
+      )
+    if (kind === 'app')
+      return (
+        tc.appScriptId === script.id || (Array.isArray(tc.linkedAppScripts) && tc.linkedAppScripts.includes(script.id))
+      )
     return tc.scenarioId === script.id || (Array.isArray(tc.linkedScenarios) && tc.linkedScenarios.includes(script.id))
   })
   const skill = kind === 'web' ? 'web-automation' : kind === 'app' ? 'app-automation' : 'api-case-orchestration'
@@ -601,14 +649,19 @@ export async function buildScriptSyncAiTask(
 
   const diffLines: string[] = []
   for (const tc of linkedCases.slice(0, 3)) {
-    const snap = tc.lastApprovedSnapshot as { title?: string; preconditions?: string; steps?: string[]; approvedAt?: string } | undefined
+    const snap = tc.lastApprovedSnapshot as
+      { title?: string; preconditions?: string; steps?: string[]; approvedAt?: string } | undefined
     diffLines.push(`### 上游功能用例 ${String(tc.id)}：${String(tc.title ?? '')}`)
     if (snap) {
-      diffLines.push(`- 旧版评审快照（${String(snap.approvedAt ?? '历史')}）：标题「${String(snap.title ?? '')}」，步骤：${(snap.steps ?? []).join(' → ') || '无'}`)
+      diffLines.push(
+        `- 旧版评审快照（${String(snap.approvedAt ?? '历史')}）：标题「${String(snap.title ?? '')}」，步骤：${(snap.steps ?? []).join(' → ') || '无'}`,
+      )
     } else {
       diffLines.push('- 旧版评审快照：无（请直接对齐当前用例）')
     }
-    diffLines.push(`- 当前最新版本：标题「${String(tc.title ?? '')}」，步骤：${Array.isArray(tc.steps) ? tc.steps.join(' → ') : '无'}`)
+    diffLines.push(
+      `- 当前最新版本：标题「${String(tc.title ?? '')}」，步骤：${Array.isArray(tc.steps) ? tc.steps.join(' → ') : '无'}`,
+    )
   }
 
   return {
@@ -621,6 +674,9 @@ export async function buildScriptSyncAiTask(
       `2. **写回更新**：通过 \`tp update ${cliRes} --id ${script.id} --stdin\` 更新脚本内容（保持安全边界，不硬编码明文凭据）。`,
       '3. **收尾汇报**：列出修改点及建议验证方式。',
     ].join('\n'),
-    context: diffLines.length > 0 ? diffLines.join('\n') : `- 关联脚本：${script.id}（${script.name}），暂未找到带快照的上游功能用例，请先查询最新用例列表对齐。`,
+    context:
+      diffLines.length > 0
+        ? diffLines.join('\n')
+        : `- 关联脚本：${script.id}（${script.name}），暂未找到带快照的上游功能用例，请先查询最新用例列表对齐。`,
   }
 }

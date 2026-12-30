@@ -1,16 +1,16 @@
 /** 节点流执行结果视图、历史对比与执行抽屉（#466）。 */
 import type React from 'react'
-import type { ClientKit } from "../../kit.js"
+import type { ClientKit } from '../../kit.js'
 import {
   type ScenarioRecord,
   type ScenarioResultData,
   type ScenarioRunRecord,
   type ScenarioRunStep,
-} from "../scenario.js"
-import { formatBodyPreview, mergeExtracted, runToResultData, runsOfScenario } from "../scenario-shared.js"
-import type { EnvItem } from "../api/types.js"
-import { copyText as copyToClipboard } from "../../ui/clipboard.js"
-import { toErrorMessage } from "../../../shared/utils.js"
+} from '../scenario.js'
+import { formatBodyPreview, mergeExtracted, runToResultData, runsOfScenario } from '../scenario-shared.js'
+import type { EnvItem } from '../api/types.js'
+import { copyText as copyToClipboard } from '../../ui/clipboard.js'
+import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createScenarioExecutionDrawers(kit: ClientKit) {
   const {
@@ -21,7 +21,7 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
     call,
     useLoad,
     navigateWorkbench,
-    
+
     confirmDialog,
     nowText,
     Badge,
@@ -37,13 +37,26 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
     TableFrame,
   } = kit
 
-  const STEP_KIND_LABEL: Record<string, string> = { request: '调用接口', wait: '等待', condition: '条件分支', loop: '循环控制', db_assert: '只读 DB 断言' }
+  const STEP_KIND_LABEL: Record<string, string> = {
+    request: '调用接口',
+    wait: '等待',
+    condition: '条件分支',
+    loop: '循环控制',
+    db_assert: '只读 DB 断言',
+  }
 
   function MethodPill({ method }: { method: string }): JSX.Element {
     const upper = String(method || 'GET').toUpperCase()
-    const key = upper === 'FIX' || upper === 'WAIT' || upper === 'GET' || upper === 'POST' || upper === 'PUT' || upper === 'PATCH' || upper === 'DELETE'
-      ? upper.toLowerCase()
-      : 'wait'
+    const key =
+      upper === 'FIX' ||
+      upper === 'WAIT' ||
+      upper === 'GET' ||
+      upper === 'POST' ||
+      upper === 'PUT' ||
+      upper === 'PATCH' ||
+      upper === 'DELETE'
+        ? upper.toLowerCase()
+        : 'wait'
     return h('span', { className: `tp-method-pill tp-method-${key}` }, upper)
   }
 
@@ -91,7 +104,9 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
         h(
           'tbody',
           null,
-          entries.map(([k, v]) => h('tr', { key: k }, h('td', { className: 'tp-mono' }, k), h('td', { className: 'tp-mono tp-break' }, v))),
+          entries.map(([k, v]) =>
+            h('tr', { key: k }, h('td', { className: 'tp-mono' }, k), h('td', { className: 'tp-mono tp-break' }, v)),
+          ),
         ),
       )
     }
@@ -125,7 +140,13 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                 h(
                   'div',
                   { className: 'tp-flow-rail' },
-                  h('span', { className: `tp-flow-node${step.status === 'passed' ? ' tp-flow-node-pass' : ' tp-flow-node-fail'}` }, step.nodeId),
+                  h(
+                    'span',
+                    {
+                      className: `tp-flow-node${step.status === 'passed' ? ' tp-flow-node-pass' : ' tp-flow-node-fail'}`,
+                    },
+                    step.nodeId,
+                  ),
                   index === data.steps.length - 1 ? null : h('span', { className: 'tp-flow-connector' }),
                 ),
                 h(
@@ -149,8 +170,18 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                     h('span', { className: 'tp-flow-title' }, step.name || step.nodeId),
                     h('span', { className: 'tp-hint' }, STEP_KIND_LABEL[step.kind] ?? step.kind),
                     h(Badge, { status: step.status }),
-                    h('span', { className: 'tp-flow-meta' }, '状态码 ', h('span', { className: 'tp-mono' }, step.statusCode == null ? '—' : String(step.statusCode))),
-                    h('span', { className: 'tp-flow-meta' }, '耗时 ', h('span', { className: 'tp-mono' }, `${Math.round(step.ms)}ms`)),
+                    h(
+                      'span',
+                      { className: 'tp-flow-meta' },
+                      '状态码 ',
+                      h('span', { className: 'tp-mono' }, step.statusCode == null ? '—' : String(step.statusCode)),
+                    ),
+                    h(
+                      'span',
+                      { className: 'tp-flow-meta' },
+                      '耗时 ',
+                      h('span', { className: 'tp-mono' }, `${Math.round(step.ms)}ms`),
+                    ),
                     h(
                       'button',
                       {
@@ -222,14 +253,20 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                                     h(
                                       'dl',
                                       { className: 'tp-kv' },
-                                      Object.entries(step.extracted ?? {}).map(([k, v]) => h(Kv, { key: k, label: k }, h('span', { className: 'tp-mono' }, String(v)))),
+                                      Object.entries(step.extracted ?? {}).map(([k, v]) =>
+                                        h(Kv, { key: k, label: k }, h('span', { className: 'tp-mono' }, String(v))),
+                                      ),
                                     ),
                                   )
                                 : null,
                             )
                           : activeTab === 'request'
                             ? !hasHttpDetail || !step.request
-                              ? h('div', { className: 'tp-hint' }, '该历史执行记录未采集原始请求明细，重新执行节点流后即可查看。')
+                              ? h(
+                                  'div',
+                                  { className: 'tp-hint' },
+                                  '该历史执行记录未采集原始请求明细，重新执行节点流后即可查看。',
+                                )
                               : h(
                                   'div',
                                   { className: 'tp-step-http-panel' },
@@ -244,11 +281,19 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                                   h(
                                     'div',
                                     { className: 'tp-step-subhead-row' },
-                                    h('span', { className: 'tp-step-subhead' }, `请求体${reqBody.isJson ? '（JSON）' : ''}`),
+                                    h(
+                                      'span',
+                                      { className: 'tp-step-subhead' },
+                                      `请求体${reqBody.isJson ? '（JSON）' : ''}`,
+                                    ),
                                     reqBody.text
                                       ? h(
                                           'button',
-                                          { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => copyText(`req-${key}`, reqBody.text) },
+                                          {
+                                            type: 'button',
+                                            className: 'tp-btn tp-btn-sm',
+                                            onClick: () => copyText(`req-${key}`, reqBody.text),
+                                          },
                                           copiedKey === `req-${key}` ? '已复制' : '复制',
                                         )
                                       : null,
@@ -258,7 +303,11 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                                     : h('div', { className: 'tp-hint' }, '（无请求体）'),
                                 )
                             : !hasHttpDetail || !step.response
-                              ? h('div', { className: 'tp-hint' }, '该历史执行记录未采集原始响应明细，重新执行节点流后即可查看。')
+                              ? h(
+                                  'div',
+                                  { className: 'tp-hint' },
+                                  '该历史执行记录未采集原始响应明细，重新执行节点流后即可查看。',
+                                )
                               : h(
                                   'div',
                                   { className: 'tp-step-http-panel' },
@@ -266,7 +315,11 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                                     'div',
                                     { className: 'tp-step-url-bar' },
                                     h('span', { className: 'tp-hint' }, 'HTTP 状态码'),
-                                    h('span', { className: 'tp-mono' }, step.response.status == null ? '—' : String(step.response.status)),
+                                    h(
+                                      'span',
+                                      { className: 'tp-mono' },
+                                      step.response.status == null ? '—' : String(step.response.status),
+                                    ),
                                     h('span', { className: 'tp-hint' }, '耗时'),
                                     h('span', { className: 'tp-mono' }, `${Math.round(step.ms)}ms`),
                                   ),
@@ -275,11 +328,19 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                                   h(
                                     'div',
                                     { className: 'tp-step-subhead-row' },
-                                    h('span', { className: 'tp-step-subhead' }, `响应体${resBody.isJson ? '（JSON）' : ''}`),
+                                    h(
+                                      'span',
+                                      { className: 'tp-step-subhead' },
+                                      `响应体${resBody.isJson ? '（JSON）' : ''}`,
+                                    ),
                                     resBody.text
                                       ? h(
                                           'button',
-                                          { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => copyText(`res-${key}`, resBody.text) },
+                                          {
+                                            type: 'button',
+                                            className: 'tp-btn tp-btn-sm',
+                                            onClick: () => copyText(`res-${key}`, resBody.text),
+                                          },
                                           copiedKey === `res-${key}` ? '已复制' : resBody.isJson ? '复制 JSON' : '复制',
                                         )
                                       : null,
@@ -313,7 +374,14 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
               h(
                 'tbody',
                 null,
-                extracted.map(([key, value]) => h('tr', { key }, h('td', { className: 'tp-mono' }, key), h('td', { className: 'tp-mono tp-break' }, value))),
+                extracted.map(([key, value]) =>
+                  h(
+                    'tr',
+                    { key },
+                    h('td', { className: 'tp-mono' }, key),
+                    h('td', { className: 'tp-mono tp-break' }, value),
+                  ),
+                ),
               ),
             ),
           )
@@ -362,13 +430,22 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                   h(
                     'td',
                     null,
-                    h('button', { className: 'tp-btn', onClick: () => setOpenId(openId === run.id ? null : run.id) }, openId === run.id ? '收起' : '查看'),
+                    h(
+                      'button',
+                      { className: 'tp-btn', onClick: () => setOpenId(openId === run.id ? null : run.id) },
+                      openId === run.id ? '收起' : '查看',
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-      openRun ? h(ScenarioResultView, { data: runToResultData(openRun), envName: props.envName(openRun.environmentId ?? null) }) : null,
+      openRun
+        ? h(ScenarioResultView, {
+            data: runToResultData(openRun),
+            envName: props.envName(openRun.environmentId ?? null),
+          })
+        : null,
     )
   }
 
@@ -388,7 +465,10 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
     const [error, setError] = useState<string | null>(null)
     const [outcome, setOutcome] = useState<ScenarioRunRecord | null>(null)
     const [dataRowsText, setDataRowsText] = useState('')
-    const [rowOutcome, setRowOutcome] = useState<{ summary: { total: number; passed: number; failed: number }; rows: Array<Record<string, any>> } | null>(null)
+    const [rowOutcome, setRowOutcome] = useState<{
+      summary: { total: number; passed: number; failed: number }
+      rows: Array<Record<string, any>>
+    } | null>(null)
     const [batchOutcome, setBatchOutcome] = useState<{
       id: string
       status: string
@@ -432,7 +512,10 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
         if (!record || typeof record.variables !== 'object' || record.variables === null) {
           throw new Error(`第 ${index + 1} 行缺少 variables 对象`)
         }
-        return { name: typeof record.name === 'string' ? record.name : undefined, variables: record.variables as Record<string, string> }
+        return {
+          name: typeof record.name === 'string' ? record.name : undefined,
+          variables: record.variables as Record<string, string>,
+        }
       })
     }
     const envList = envs.data?.items ?? []
@@ -466,7 +549,9 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
             environmentId,
             ...trialCred,
             ...(dataRows ? { dataRows } : {}),
-            ...(typeof stopIdx === 'number' && Number.isInteger(stopIdx) && stopIdx >= 0 ? { stopAfterStep: stopIdx } : {}),
+            ...(typeof stopIdx === 'number' && Number.isInteger(stopIdx) && stopIdx >= 0
+              ? { stopAfterStep: stopIdx }
+              : {}),
           }),
         })
         if (data.batchRun && data.batchRun.id) {
@@ -477,7 +562,9 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
           return
         }
         if (data.summary && Array.isArray(data.rows)) {
-          setRowOutcome(data as { summary: { total: number; passed: number; failed: number }; rows: Array<Record<string, any>> })
+          setRowOutcome(
+            data as { summary: { total: number; passed: number; failed: number }; rows: Array<Record<string, any>> },
+          )
           setOutcome(null)
           setBatchOutcome(null)
           props.onChanged()
@@ -515,9 +602,18 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
             h('button', { type: 'button', className: 'tp-btn', onClick: props.onClose }, '关闭'),
             h(
               'button',
-              { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy || !environmentId, onClick: () => { void execute() } },
+              {
+                type: 'button',
+                className: 'tp-btn tp-btn-primary',
+                disabled: busy || !environmentId,
+                onClick: () => {
+                  void execute()
+                },
+              },
               busy
-                ? (background ? '启动中…' : '执行中…')
+                ? background
+                  ? '启动中…'
+                  : '执行中…'
                 : props.scenario.status === 'draft'
                   ? '试跑（L2 确认）'
                   : background
@@ -533,7 +629,9 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
       h(
         DrawerSection,
         { title: '执行' },
-        envList.length === 0 ? h('div', { className: 'tp-hint' }, '还没有测试环境，先去「执行分析 → 测试环境」创建一个。') : null,
+        envList.length === 0
+          ? h('div', { className: 'tp-hint' }, '还没有测试环境，先去「执行分析 → 测试环境」创建一个。')
+          : null,
         h(
           'div',
           { className: 'tp-row tp-items-end' },
@@ -542,7 +640,11 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
             { label: '执行环境' },
             h(
               Select,
-              { value: environmentId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvironmentId(event.target.value), 'aria-label': '执行环境' },
+              {
+                value: environmentId,
+                onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvironmentId(event.target.value),
+                'aria-label': '执行环境',
+              },
               h('option', { value: '' }, '选择执行环境…'),
               envList.map((env) => h('option', { key: env.id, value: env.id }, `${env.id} ${env.name}`)),
             ),
@@ -580,12 +682,19 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
           h(
             'div',
             { className: 'tp-row tp-flex-between' },
-            h('span', { className: 'tp-hint' }, 'CSV 第一行是表头，每行转成一组 variables；name 取同名列，没有则按行号命名。'),
+            h(
+              'span',
+              { className: 'tp-hint' },
+              'CSV 第一行是表头，每行转成一组 variables；name 取同名列，没有则按行号命名。',
+            ),
             h(CsvImportButton, {
               onRows: (rows: Array<Record<string, string>>) => {
                 setDataRowsText(
                   JSON.stringify(
-                    rows.map((row: Record<string, string>, index: number) => ({ name: row.name ?? row.username ?? '第 ' + String(index + 1) + ' 行', variables: row })),
+                    rows.map((row: Record<string, string>, index: number) => ({
+                      name: row.name ?? row.username ?? '第 ' + String(index + 1) + ' 行',
+                      variables: row,
+                    })),
                     null,
                     2,
                   ),
@@ -603,13 +712,31 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
             },
           }),
         ),
-        h('div', { className: 'tp-hint' }, '填写数据行后逐行执行节点流（同一环境，变量在每行内覆盖）；勾选「后台执行」将创建 BatchRun 父批次并在下方实时轮询进度。'),
-        h('div', { className: 'tp-hint' }, `${props.scenario.steps.length} 个步骤按顺序执行，遇到失败停止；变量以 {{name}} 替换。`),
+        h(
+          'div',
+          { className: 'tp-hint' },
+          '填写数据行后逐行执行节点流（同一环境，变量在每行内覆盖）；勾选「后台执行」将创建 BatchRun 父批次并在下方实时轮询进度。',
+        ),
+        h(
+          'div',
+          { className: 'tp-hint' },
+          `${props.scenario.steps.length} 个步骤按顺序执行，遇到失败停止；变量以 {{name}} 替换。`,
+        ),
         background
-          ? h('div', { className: 'tp-hint' }, '勾选后立即返回页面，运行在后台排队/执行；可在节点流页「后台执行」中查看状态或取消。')
+          ? h(
+              'div',
+              { className: 'tp-hint' },
+              '勾选后立即返回页面，运行在后台排队/执行；可在节点流页「后台执行」中查看状态或取消。',
+            )
           : h('div', { className: 'tp-hint' }, '不勾选为同步执行：需要停留在此抽屉等待结果。'),
       ),
-      outcome ? h(DrawerSection, { title: '执行结果' }, h(ScenarioResultView, { data: runToResultData(outcome), envName: envName(outcome.environmentId) })) : null,
+      outcome
+        ? h(
+            DrawerSection,
+            { title: '执行结果' },
+            h(ScenarioResultView, { data: runToResultData(outcome), envName: envName(outcome.environmentId) }),
+          )
+        : null,
       batchOutcome
         ? (() => {
             const done = (batchOutcome.counts?.passed ?? 0) + (batchOutcome.counts?.failed ?? 0)
@@ -628,7 +755,11 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                     'div',
                     { className: 'tp-row tp-gap-2 tp-items-center' },
                     h(Badge, { status: batchOutcome.status }),
-                    h('span', { className: 'tp-mono' }, `已完成 ${done}/${batchOutcome.counts?.total ?? 0}（通过 ${batchOutcome.counts?.passed ?? 0} / 失败 ${batchOutcome.counts?.failed ?? 0}）`),
+                    h(
+                      'span',
+                      { className: 'tp-mono' },
+                      `已完成 ${done}/${batchOutcome.counts?.total ?? 0}（通过 ${batchOutcome.counts?.passed ?? 0} / 失败 ${batchOutcome.counts?.failed ?? 0}）`,
+                    ),
                   ),
                   h(
                     'button',
@@ -643,9 +774,17 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                     '前往测试报告查看汇总 →',
                   ),
                 ),
-                h('div', { className: 'tp-progress' }, h('div', { className: 'tp-progress-fill', style: { width: `${pct}%` } })),
+                h(
+                  'div',
+                  { className: 'tp-progress' },
+                  h('div', { className: 'tp-progress-fill', style: { width: `${pct}%` } }),
+                ),
                 batchOutcome.childRunIds && batchOutcome.childRunIds.length > 0
-                  ? h('div', { className: 'tp-hint tp-mono' }, `子运行（${batchOutcome.childRunIds.length}）：${batchOutcome.childRunIds.slice(0, 10).join('、')}${batchOutcome.childRunIds.length > 10 ? '…' : ''}`)
+                  ? h(
+                      'div',
+                      { className: 'tp-hint tp-mono' },
+                      `子运行（${batchOutcome.childRunIds.length}）：${batchOutcome.childRunIds.slice(0, 10).join('、')}${batchOutcome.childRunIds.length > 10 ? '…' : ''}`,
+                    )
                   : h('div', { className: 'tp-hint' }, '正在后台排队/执行数据行，进度每秒自动刷新…'),
               ),
             )
@@ -715,8 +854,19 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
         : h(
             React.Fragment,
             null,
-            h(DrawerSection, { title: '执行结果' }, h(ScenarioResultView, { data: runToResultData(latest), envName: props.envName(latest.environmentId ?? null) })),
-            h(DrawerSection, { title: '历史执行' }, h(ScenarioHistory, { scenarioId: props.scenario.id, runs: props.runs, envName: props.envName })),
+            h(
+              DrawerSection,
+              { title: '执行结果' },
+              h(ScenarioResultView, {
+                data: runToResultData(latest),
+                envName: props.envName(latest.environmentId ?? null),
+              }),
+            ),
+            h(
+              DrawerSection,
+              { title: '历史执行' },
+              h(ScenarioHistory, { scenarioId: props.scenario.id, runs: props.runs, envName: props.envName }),
+            ),
           ),
     )
   }

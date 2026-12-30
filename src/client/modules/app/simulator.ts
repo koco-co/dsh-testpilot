@@ -3,7 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
-import {formatBytes as formatByteSize, toErrorMessage } from '../../../shared/utils.js'
+import { formatBytes as formatByteSize, toErrorMessage } from '../../../shared/utils.js'
 import { copyText as copyToClipboard } from '../../ui/clipboard.js'
 import { createSimulatorModals } from './simulator-modals.js'
 import { createSimulatorApkAppiumPanels } from './simulator-apk-appium.js'
@@ -80,7 +80,8 @@ export function createAppSimulatorSection(kit: ClientKit) {
     const [prefBusy, setPrefBusy] = useState('')
     const ready = info !== null && Boolean(info.sdk.sdkmanager && info.sdk.platformTools && info.sdk.emulator)
     const javaReady = info !== null && info.java.available && info.java.compatible
-    const jobTerminal = job !== null && (job.status === 'succeeded' || job.status === 'failed' || job.status === 'canceled')
+    const jobTerminal =
+      job !== null && (job.status === 'succeeded' || job.status === 'failed' || job.status === 'canceled')
 
     // #109：Android 系统镜像目录（稳定渠道），下载任务沿用 #108 的 job 模型。
     const images = useLoad<{ images: AndroidImagesCatalogView }>(() => call('/tp/api/android/images'), [])
@@ -123,10 +124,18 @@ export function createAppSimulatorSection(kit: ClientKit) {
         } catch {
           // 网络抖动时继续轮询，避免镜像状态卡在「下载中」。
         }
-        if (!cancelled) setTimeout(() => { void tick() }, 1500)
+        if (!cancelled)
+          setTimeout(() => {
+            void tick()
+          }, 1500)
       }
-      const timer = setTimeout(() => { void tick() }, 1200)
-      return () => { cancelled = true; clearTimeout(timer) }
+      const timer = setTimeout(() => {
+        void tick()
+      }, 1200)
+      return () => {
+        cancelled = true
+        clearTimeout(timer)
+      }
     }, [imageJob?.id])
 
     useEffect(() => {
@@ -152,16 +161,45 @@ export function createAppSimulatorSection(kit: ClientKit) {
         } catch {
           // 网络抖动时继续轮询，避免任务状态卡在「安装中」。
         }
-        if (!cancelled) setTimeout(() => { void tick() }, 1500)
+        if (!cancelled)
+          setTimeout(() => {
+            void tick()
+          }, 1500)
       }
-      const timer = setTimeout(() => { void tick() }, 1200)
-      return () => { cancelled = true; clearTimeout(timer) }
+      const timer = setTimeout(() => {
+        void tick()
+      }, 1200)
+      return () => {
+        cancelled = true
+        clearTimeout(timer)
+      }
     }, [job?.id])
 
-    const stageLabel = (status: string): string => status === 'done' ? '完成' : status === 'active' ? '进行中' : status === 'failed' ? '失败' : '等待'
-    const stageTone = (status: string): string => status === 'done' ? 'tp-badge-confirmed' : status === 'active' ? 'tp-badge-running' : status === 'failed' ? 'tp-badge-failed' : 'tp-badge-draft'
-    const capabilityLabel = info === null ? (toolchain.loading ? '检测中' : '未接入') : ready ? '已就绪' : javaReady ? '待安装组件' : '待配置 JDK'
-    const capabilityHint = ready ? 'ADB / Emulator / SDK 均可用' : javaReady ? 'JDK 已就绪，待安装 Android 工具与模拟器' : '需要 JDK 17+ 才能安装 Android 工具链'
+    const stageLabel = (status: string): string =>
+      status === 'done' ? '完成' : status === 'active' ? '进行中' : status === 'failed' ? '失败' : '等待'
+    const stageTone = (status: string): string =>
+      status === 'done'
+        ? 'tp-badge-confirmed'
+        : status === 'active'
+          ? 'tp-badge-running'
+          : status === 'failed'
+            ? 'tp-badge-failed'
+            : 'tp-badge-draft'
+    const capabilityLabel =
+      info === null
+        ? toolchain.loading
+          ? '检测中'
+          : '未接入'
+        : ready
+          ? '已就绪'
+          : javaReady
+            ? '待安装组件'
+            : '待配置 JDK'
+    const capabilityHint = ready
+      ? 'ADB / Emulator / SDK 均可用'
+      : javaReady
+        ? 'JDK 已就绪，待安装 Android 工具与模拟器'
+        : '需要 JDK 17+ 才能安装 Android 工具链'
 
     const copyText = (text: string): void => {
       void copyToClipboard(text).then((ok) => {
@@ -179,7 +217,10 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setInstalling(true)
       setInstallError('')
       try {
-        const created = (await call('/tp/api/android/sdk/bootstrap', { method: 'POST', body: JSON.stringify({ acceptLicense: true }) })) as { job: AndroidJobView }
+        const created = (await call('/tp/api/android/sdk/bootstrap', {
+          method: 'POST',
+          body: JSON.stringify({ acceptLicense: true }),
+        })) as { job: AndroidJobView }
         setJob(created.job)
         setLicenseOpen(false)
         setLicenseChecked(false)
@@ -195,7 +236,9 @@ export function createAppSimulatorSection(kit: ClientKit) {
     const cancelInstall = async (): Promise<void> => {
       if (!job) return
       try {
-        const next = (await call('/tp/api/android/jobs/' + job.id + '/cancel', { method: 'POST' })) as { job: AndroidJobView }
+        const next = (await call('/tp/api/android/jobs/' + job.id + '/cancel', { method: 'POST' })) as {
+          job: AndroidJobView
+        }
         setJob(next.job)
       } catch (cause) {
         setInstallError(toErrorMessage(cause))
@@ -206,7 +249,10 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setPrefBusy(candidate.path)
       setInstallError('')
       try {
-        await call('/tp/api/android/toolchain/preferences', { method: 'POST', body: JSON.stringify({ javaPath: candidate.path }) })
+        await call('/tp/api/android/toolchain/preferences', {
+          method: 'POST',
+          body: JSON.stringify({ javaPath: candidate.path }),
+        })
         toolchain.reload()
         setGuideOpen(false)
       } catch (cause) {
@@ -219,17 +265,27 @@ export function createAppSimulatorSection(kit: ClientKit) {
     // #109：系统镜像交互（下载任务、删除保护、磁盘余量提示）。
     const imageJobActive = imageJob !== null && (imageJob.status === 'pending' || imageJob.status === 'running')
     const formatBytes = (bytes: number | null): string => formatByteSize(bytes, { minMb: true })
-    const freeDiskText = catalog !== null && catalog.disk.freeBytes !== null ? formatBytes(catalog.disk.freeBytes) : '未知'
-    const imageTagLabel = (tag: string): string => tag === 'google_apis' ? 'Google APIs' : tag === 'google_apis_playstore' ? 'Google Play' : tag === 'default' ? '默认镜像' : tag
+    const freeDiskText =
+      catalog !== null && catalog.disk.freeBytes !== null ? formatBytes(catalog.disk.freeBytes) : '未知'
+    const imageTagLabel = (tag: string): string =>
+      tag === 'google_apis'
+        ? 'Google APIs'
+        : tag === 'google_apis_playstore'
+          ? 'Google Play'
+          : tag === 'default'
+            ? '默认镜像'
+            : tag
     const visibleImages = imageItems.filter((image) => {
       if (imageTab === 'available' && image.installed) return false
       if (imageTab === 'installed' && !image.installed) return false
       const keyword = imageQuery.trim().toLowerCase()
       if (keyword === '') return true
-      return image.displayName.toLowerCase().includes(keyword)
-        || String(image.apiLevel) === keyword
-        || ('android-' + image.apiLevel).includes(keyword)
-        || image.tag.includes(keyword)
+      return (
+        image.displayName.toLowerCase().includes(keyword) ||
+        String(image.apiLevel) === keyword ||
+        ('android-' + image.apiLevel).includes(keyword) ||
+        image.tag.includes(keyword)
+      )
     })
     const openImageInstall = (image: AndroidSystemImageView): void => {
       setImageStartError('')
@@ -241,7 +297,10 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setImageStarting(true)
       setImageStartError('')
       try {
-        const created = (await call('/tp/api/android/images/' + encodeURIComponent(imageInstallTarget.id) + '/install', { method: 'POST' })) as { job: AndroidImageJobView }
+        const created = (await call(
+          '/tp/api/android/images/' + encodeURIComponent(imageInstallTarget.id) + '/install',
+          { method: 'POST' },
+        )) as { job: AndroidImageJobView }
         setImageJob(created.job)
         setImageJobOpen(true)
         setImageInstallTarget(null)
@@ -258,7 +317,9 @@ export function createAppSimulatorSection(kit: ClientKit) {
       if (!imageJob) return
       setImageBusy(imageJob.id)
       try {
-        const next = (await call('/tp/api/android/jobs/' + imageJob.id + '/cancel', { method: 'POST' })) as { job: AndroidImageJobView }
+        const next = (await call('/tp/api/android/jobs/' + imageJob.id + '/cancel', { method: 'POST' })) as {
+          job: AndroidImageJobView
+        }
         setImageJob(next.job)
       } catch (cause) {
         setImageError(toErrorMessage(cause))
@@ -268,7 +329,11 @@ export function createAppSimulatorSection(kit: ClientKit) {
     }
     const removeImage = async (image: AndroidSystemImageView): Promise<void> => {
       const confirmed = await confirmDialog(
-        '删除系统镜像「' + image.displayName + '」' + (image.sizeBytes === null ? '' : '将释放约 ' + formatBytes(image.sizeBytes)) + '，删除后需重新下载，且不可恢复。',
+        '删除系统镜像「' +
+          image.displayName +
+          '」' +
+          (image.sizeBytes === null ? '' : '将释放约 ' + formatBytes(image.sizeBytes)) +
+          '，删除后需重新下载，且不可恢复。',
         { title: '删除系统镜像', confirmLabel: '删除', danger: true },
       )
       if (!confirmed) return
@@ -276,7 +341,9 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setImageError('')
       setImageNotice('')
       try {
-        const result = (await call('/tp/api/android/images/' + encodeURIComponent(image.id), { method: 'DELETE' })) as { result: { freedBytes: number } }
+        const result = (await call('/tp/api/android/images/' + encodeURIComponent(image.id), { method: 'DELETE' })) as {
+          result: { freedBytes: number }
+        }
         setImageNotice('已删除 ' + image.displayName + '，释放 ' + formatBytes(result.result.freedBytes) + '。')
         setImageDetail(null)
         images.reload()
@@ -317,7 +384,9 @@ export function createAppSimulatorSection(kit: ClientKit) {
     const [appiumError, setAppiumError] = useState('')
     useEffect(() => {
       if (appiumInfo?.installJob.status !== 'installing') return
-      const timer = window.setInterval(() => { appium.reload() }, 2000)
+      const timer = window.setInterval(() => {
+        appium.reload()
+      }, 2000)
       return () => window.clearInterval(timer)
     }, [appiumInfo?.installJob.status])
     const installAppium = async (): Promise<void> => {
@@ -370,23 +439,42 @@ export function createAppSimulatorSection(kit: ClientKit) {
             reloadAvdSources()
             sessions.reload()
             const serial = next.job.result === null ? '' : next.job.result.serial
-            setAvdNotice('虚拟设备「' + next.job.avdName + '」已启动' + (serial === '' ? '' : '：' + serial) + '，可在「模拟器与设备」中查看连接状态。')
+            setAvdNotice(
+              '虚拟设备「' +
+                next.job.avdName +
+                '」已启动' +
+                (serial === '' ? '' : '：' + serial) +
+                '，可在「模拟器与设备」中查看连接状态。',
+            )
             return
           }
           if (next.job.status === 'failed' || next.job.status === 'canceled') {
             finished = true
             reloadAvdSources()
             sessions.reload()
-            if (next.job.status === 'failed') setAvdError(next.job.error === null || next.job.error === '' ? (next.job.message || '启动失败，请查看日志。') : next.job.error)
+            if (next.job.status === 'failed')
+              setAvdError(
+                next.job.error === null || next.job.error === ''
+                  ? next.job.message || '启动失败，请查看日志。'
+                  : next.job.error,
+              )
             return
           }
         } catch {
           // 网络抖动时继续轮询，避免启动状态卡在「启动中」。
         }
-        if (!cancelled) setTimeout(() => { void tick() }, 1500)
+        if (!cancelled)
+          setTimeout(() => {
+            void tick()
+          }, 1500)
       }
-      const timer = setTimeout(() => { void tick() }, 1200)
-      return () => { cancelled = true; clearTimeout(timer) }
+      const timer = setTimeout(() => {
+        void tick()
+      }, 1200)
+      return () => {
+        cancelled = true
+        clearTimeout(timer)
+      }
     }, [avdJob?.id])
 
     // #147：APK 安装、HTTPS 下载安装、卸载与全局拖拽安装。
@@ -466,13 +554,26 @@ export function createAppSimulatorSection(kit: ClientKit) {
         } catch {
           // 轮询遇到网络抖动时继续重试
         }
-        if (!cancelled) setTimeout(() => { void tick() }, 1000)
+        if (!cancelled)
+          setTimeout(() => {
+            void tick()
+          }, 1000)
       }
-      const timer = setTimeout(() => { void tick() }, 800)
-      return () => { cancelled = true; clearTimeout(timer) }
+      const timer = setTimeout(() => {
+        void tick()
+      }, 800)
+      return () => {
+        cancelled = true
+        clearTimeout(timer)
+      }
     }, [apkJob?.id])
 
-    const runApkInstall = async (override?: { serial?: string; apkPath?: string; fileName?: string; base64?: string }): Promise<void> => {
+    const runApkInstall = async (override?: {
+      serial?: string
+      apkPath?: string
+      fileName?: string
+      base64?: string
+    }): Promise<void> => {
       const targetSerial = (override?.serial ?? apkSerial).trim()
       if (!targetSerial) {
         setApkError('请先连接并选择目标设备（可在下方启动模拟器或到设备管理连接真机）。')
@@ -521,7 +622,9 @@ export function createAppSimulatorSection(kit: ClientKit) {
     const cancelApkJob = async (): Promise<void> => {
       if (!apkJob) return
       try {
-        const next = (await call('/tp/api/android/jobs/' + apkJob.id + '/cancel', { method: 'POST' })) as { job: AndroidAppJobView }
+        const next = (await call('/tp/api/android/jobs/' + apkJob.id + '/cancel', { method: 'POST' })) as {
+          job: AndroidAppJobView
+        }
         setApkJob(next.job)
         setApkInstalling(false)
         setApkNotice('已取消 APK 下载安装，临时文件已清理。')
@@ -564,7 +667,9 @@ export function createAppSimulatorSection(kit: ClientKit) {
       else if (payload.fileName) setApkPathInput(payload.fileName)
       const targetSerial = apkSerial || connectedDevices[0]?.serial || ''
       if (!targetSerial) {
-        setApkError('已接收 APK「' + payload.fileName + '」，但当前没有已连接的可用设备；请先启动模拟器或连接设备后再试。')
+        setApkError(
+          '已接收 APK「' + payload.fileName + '」，但当前没有已连接的可用设备；请先启动模拟器或连接设备后再试。',
+        )
         return
       }
       if (payload.apkPath) {
@@ -575,7 +680,7 @@ export function createAppSimulatorSection(kit: ClientKit) {
     })
 
     const avdNamePattern = /^[A-Za-z0-9._-]{1,48}$/
-    const avdSourceLabel = (source: string): string => source === 'android-studio' ? 'Android Studio' : '本插件'
+    const avdSourceLabel = (source: string): string => (source === 'android-studio' ? 'Android Studio' : '本插件')
     const avdImageLabel = (avd: AndroidAvdView): string => {
       if (avd.imageId === null) return '未配置镜像'
       const parts = avd.imageId.split(';')
@@ -584,10 +689,25 @@ export function createAppSimulatorSection(kit: ClientKit) {
       const target = avd.target === null ? '' : avd.target.replace('android-', 'API ') + ' · '
       return target + imageTagLabel(tag) + (abi === '' ? '' : ' · ' + abi)
     }
-    const sessionFor = (name: string): AndroidSessionView | null => sessionItems.find((item) => item.name === name) ?? null
+    const sessionFor = (name: string): AndroidSessionView | null =>
+      sessionItems.find((item) => item.name === name) ?? null
     const avdJobActive = avdJob !== null && (avdJob.status === 'pending' || avdJob.status === 'running')
-    const sessionStateLabel = (session: AndroidSessionView): string => session.state === 'online' ? '已连接' : session.state === 'orphan' ? '孤儿进程' : session.state === 'offline' ? '已离线' : '等待开机'
-    const sessionStateTone = (session: AndroidSessionView): string => session.state === 'online' ? 'tp-badge-confirmed' : session.state === 'orphan' ? 'tp-badge-failed' : session.state === 'offline' ? 'tp-badge-draft' : 'tp-badge-running'
+    const sessionStateLabel = (session: AndroidSessionView): string =>
+      session.state === 'online'
+        ? '已连接'
+        : session.state === 'orphan'
+          ? '孤儿进程'
+          : session.state === 'offline'
+            ? '已离线'
+            : '等待开机'
+    const sessionStateTone = (session: AndroidSessionView): string =>
+      session.state === 'online'
+        ? 'tp-badge-confirmed'
+        : session.state === 'orphan'
+          ? 'tp-badge-failed'
+          : session.state === 'offline'
+            ? 'tp-badge-draft'
+            : 'tp-badge-running'
     const elapsedText = (ms: number | null): string => {
       if (ms === null) return '—'
       if (ms < 60_000) return Math.max(1, Math.round(ms / 1000)) + ' 秒'
@@ -595,7 +715,8 @@ export function createAppSimulatorSection(kit: ClientKit) {
     }
     const avdRuntimeLabel = (avd: AndroidAvdView): string => {
       const session = sessionFor(avd.name)
-      if (avdJobActive && avdJob !== null && avdJob.avdName === avd.name) return avdJob.stage === 'booting' ? '等待开机' : '启动中'
+      if (avdJobActive && avdJob !== null && avdJob.avdName === avd.name)
+        return avdJob.stage === 'booting' ? '等待开机' : '启动中'
       if (session !== null) return sessionStateLabel(session)
       return avd.running ? '运行中' : '已停止'
     }
@@ -615,15 +736,18 @@ export function createAppSimulatorSection(kit: ClientKit) {
       if (avdTab === 'studio' && avd.source !== 'android-studio') return false
       const keyword = avdQuery.trim().toLowerCase()
       if (keyword === '') return true
-      return avd.name.toLowerCase().includes(keyword)
-        || (avd.imageId ?? '').toLowerCase().includes(keyword)
-        || (avd.deviceProfile ?? '').toLowerCase().includes(keyword)
+      return (
+        avd.name.toLowerCase().includes(keyword) ||
+        (avd.imageId ?? '').toLowerCase().includes(keyword) ||
+        (avd.deviceProfile ?? '').toLowerCase().includes(keyword)
+      )
     })
     const avdNameError = (() => {
       const value = avdName.trim()
       if (value === '') return '请输入虚拟设备名称。'
       if (!avdNamePattern.test(value)) return '名称仅允许字母、数字、点、下划线与短横线，长度 1–48 个字符。'
-      if (avdItems.some((item) => item.name.toLowerCase() === value.toLowerCase())) return '已存在同名虚拟设备「' + value + '」，请更换名称。'
+      if (avdItems.some((item) => item.name.toLowerCase() === value.toLowerCase()))
+        return '已存在同名虚拟设备「' + value + '」，请更换名称。'
       return ''
     })()
     const avdRenameError = (() => {
@@ -631,7 +755,8 @@ export function createAppSimulatorSection(kit: ClientKit) {
       const value = avdRenameName.trim()
       if (value === '') return '请输入新名称。'
       if (!avdNamePattern.test(value)) return '名称仅允许字母、数字、点、下划线与短横线，长度 1–48 个字符。'
-      if (value !== avdRenameTarget.name && avdItems.some((item) => item.name.toLowerCase() === value.toLowerCase())) return '已存在同名虚拟设备「' + value + '」，请更换名称。'
+      if (value !== avdRenameTarget.name && avdItems.some((item) => item.name.toLowerCase() === value.toLowerCase()))
+        return '已存在同名虚拟设备「' + value + '」，请更换名称。'
       return ''
     })()
     const reloadAvdSources = (): void => {
@@ -651,7 +776,8 @@ export function createAppSimulatorSection(kit: ClientKit) {
         try {
           const result = (await call('/tp/api/android/device-profiles')) as { profiles: AndroidDeviceProfileView[] }
           setAvdProfiles(result.profiles)
-          const preferredProfile = result.profiles.find((profile) => profile.id === 'medium_phone') ?? result.profiles[0]
+          const preferredProfile =
+            result.profiles.find((profile) => profile.id === 'medium_phone') ?? result.profiles[0]
           setAvdProfile(preferredProfile === undefined ? '' : preferredProfile.id)
         } catch (cause) {
           setAvdFormError(toErrorMessage(cause))
@@ -675,7 +801,16 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setAvdBusy('create')
       setAvdFormError('')
       try {
-        const created = (await call('/tp/api/android/avds', { method: 'POST', body: JSON.stringify({ name: avdName.trim(), imageId: avdImageId, deviceProfile: avdProfile, ramMb: avdRam, diskGb: avdDisk }) })) as { avd: AndroidAvdView }
+        const created = (await call('/tp/api/android/avds', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: avdName.trim(),
+            imageId: avdImageId,
+            deviceProfile: avdProfile,
+            ramMb: avdRam,
+            diskGb: avdDisk,
+          }),
+        })) as { avd: AndroidAvdView }
         setAvdCreateOpen(false)
         setAvdError('')
         setAvdNotice('已创建虚拟设备「' + created.avd.name + '」，可在列表中查看参数或设为当前工作区的默认设备。')
@@ -695,7 +830,10 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setAvdBusy('rename')
       setAvdError('')
       try {
-        await call('/tp/api/android/avds/' + encodeURIComponent(avdRenameTarget.name), { method: 'PATCH', body: JSON.stringify({ name: avdRenameName.trim() }) })
+        await call('/tp/api/android/avds/' + encodeURIComponent(avdRenameTarget.name), {
+          method: 'PATCH',
+          body: JSON.stringify({ name: avdRenameName.trim() }),
+        })
         setAvdNotice('已将虚拟设备「' + avdRenameTarget.name + '」改名为「' + avdRenameName.trim() + '」。')
         setAvdRenameTarget(null)
         reloadAvdSources()
@@ -707,7 +845,13 @@ export function createAppSimulatorSection(kit: ClientKit) {
     }
     const removeAvd = async (avd: AndroidAvdView): Promise<void> => {
       const confirmed = await confirmDialog(
-        '删除虚拟设备「' + avd.name + '」会一并删除其数据分区（' + (avd.diskGb === null ? '未知大小' : avd.diskGb + ' GB') + '），删除后不可恢复' + (avd.source === 'android-studio' ? '，且会同时从 Android Studio 的设备列表中移除' : '') + '。',
+        '删除虚拟设备「' +
+          avd.name +
+          '」会一并删除其数据分区（' +
+          (avd.diskGb === null ? '未知大小' : avd.diskGb + ' GB') +
+          '），删除后不可恢复' +
+          (avd.source === 'android-studio' ? '，且会同时从 Android Studio 的设备列表中移除' : '') +
+          '。',
         { title: '删除虚拟设备', confirmLabel: '删除', danger: true },
       )
       if (!confirmed) return
@@ -771,10 +915,14 @@ export function createAppSimulatorSection(kit: ClientKit) {
       setAvdError('')
       setAvdNotice('')
       try {
-        const result = (await call('/tp/api/android/avds/' + encodeURIComponent(name) + '/stop', { method: 'POST' })) as { result: { stopped: boolean; forced: boolean; serial: string | null } }
-        setAvdNotice(result.result.forced
-          ? '已强制结束虚拟设备「' + name + '」的模拟器进程，adb 会话已清理。'
-          : '已停止虚拟设备「' + name + '」，模拟器进程与 adb 会话已清理。')
+        const result = (await call('/tp/api/android/avds/' + encodeURIComponent(name) + '/stop', {
+          method: 'POST',
+        })) as { result: { stopped: boolean; forced: boolean; serial: string | null } }
+        setAvdNotice(
+          result.result.forced
+            ? '已强制结束虚拟设备「' + name + '」的模拟器进程，adb 会话已清理。'
+            : '已停止虚拟设备「' + name + '」，模拟器进程与 adb 会话已清理。',
+        )
         reloadAvdSources()
         sessions.reload()
       } catch (cause) {
@@ -788,7 +936,10 @@ export function createAppSimulatorSection(kit: ClientKit) {
     const openAvdLog = async (name: string): Promise<void> => {
       setAvdLogBusy(name)
       try {
-        const result = (await call('/tp/api/android/sessions/' + encodeURIComponent(name) + '/log')) as { path: string; tail: string }
+        const result = (await call('/tp/api/android/sessions/' + encodeURIComponent(name) + '/log')) as {
+          path: string
+          tail: string
+        }
         setAvdLogTarget({ name, path: result.path, tail: result.tail })
       } catch (cause) {
         if (avdJob !== null && avdJob.logPath !== null) {
@@ -803,7 +954,9 @@ export function createAppSimulatorSection(kit: ClientKit) {
     const cancelAvdJob = async (): Promise<void> => {
       if (!avdJob) return
       try {
-        const next = (await call('/tp/api/android/jobs/' + avdJob.id + '/cancel', { method: 'POST' })) as { job: AndroidSessionJobView }
+        const next = (await call('/tp/api/android/jobs/' + avdJob.id + '/cancel', { method: 'POST' })) as {
+          job: AndroidSessionJobView
+        }
         setAvdJob(next.job)
         sessions.reload()
       } catch (cause) {
@@ -811,14 +964,73 @@ export function createAppSimulatorSection(kit: ClientKit) {
       }
     }
 
-    const rows: Array<{ key: string; label: string; value: string; fullPath?: string; status: string; tone: string; copy: string | null }> = info === null ? [] : [
-      { key: 'java', label: 'Java 运行环境', value: info.java.available ? info.java.version + ' · ' + shortRepoPath(info.java.path) : '未检测到 Java', fullPath: info.java.available ? info.java.path : undefined, status: info.java.available ? (info.java.compatible ? '可用' : '版本过低') : '缺失', tone: info.java.available && info.java.compatible ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: info.java.available ? info.java.path : null },
-      { key: 'sdk', label: 'SDK 根目录', value: shortRepoPath(info.sdk.root), fullPath: info.sdk.root, status: info.sdk.exists ? (info.sdk.managed ? '插件自管' : '复用已有') : '待创建', tone: info.sdk.exists ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: info.sdk.root },
-      { key: 'cmdline-tools', label: 'cmdline-tools', value: info.sdk.sdkmanager ? shortRepoPath(info.sdk.sdkmanager) : '未安装', fullPath: info.sdk.sdkmanager ?? undefined, status: info.sdk.sdkmanager ? '可用' : '缺失', tone: info.sdk.sdkmanager ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: null },
-      { key: 'platform-tools', label: 'platform-tools · adb', value: info.sdk.adb ? shortRepoPath(info.sdk.adb) : '未安装', fullPath: info.sdk.adb ?? undefined, status: info.sdk.platformTools ? '可用' : '缺失', tone: info.sdk.platformTools ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: null },
-      { key: 'emulator', label: 'emulator', value: info.sdk.emulator ? shortRepoPath(info.sdk.emulator) : '未安装', fullPath: info.sdk.emulator ?? undefined, status: info.sdk.emulator ? '可用' : '缺失', tone: info.sdk.emulator ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: null },
-      { key: 'scrcpy', label: 'scrcpy（投屏）', value: info.scrcpy.path ? shortRepoPath(info.scrcpy.path) : '未检测到', fullPath: info.scrcpy.path ?? undefined, status: info.scrcpy.available ? '可用' : '缺失', tone: info.scrcpy.available ? 'tp-badge-confirmed' : 'tp-badge-draft', copy: null },
-    ]
+    const rows: Array<{
+      key: string
+      label: string
+      value: string
+      fullPath?: string
+      status: string
+      tone: string
+      copy: string | null
+    }> =
+      info === null
+        ? []
+        : [
+            {
+              key: 'java',
+              label: 'Java 运行环境',
+              value: info.java.available ? info.java.version + ' · ' + shortRepoPath(info.java.path) : '未检测到 Java',
+              fullPath: info.java.available ? info.java.path : undefined,
+              status: info.java.available ? (info.java.compatible ? '可用' : '版本过低') : '缺失',
+              tone: info.java.available && info.java.compatible ? 'tp-badge-confirmed' : 'tp-badge-draft',
+              copy: info.java.available ? info.java.path : null,
+            },
+            {
+              key: 'sdk',
+              label: 'SDK 根目录',
+              value: shortRepoPath(info.sdk.root),
+              fullPath: info.sdk.root,
+              status: info.sdk.exists ? (info.sdk.managed ? '插件自管' : '复用已有') : '待创建',
+              tone: info.sdk.exists ? 'tp-badge-confirmed' : 'tp-badge-draft',
+              copy: info.sdk.root,
+            },
+            {
+              key: 'cmdline-tools',
+              label: 'cmdline-tools',
+              value: info.sdk.sdkmanager ? shortRepoPath(info.sdk.sdkmanager) : '未安装',
+              fullPath: info.sdk.sdkmanager ?? undefined,
+              status: info.sdk.sdkmanager ? '可用' : '缺失',
+              tone: info.sdk.sdkmanager ? 'tp-badge-confirmed' : 'tp-badge-draft',
+              copy: null,
+            },
+            {
+              key: 'platform-tools',
+              label: 'platform-tools · adb',
+              value: info.sdk.adb ? shortRepoPath(info.sdk.adb) : '未安装',
+              fullPath: info.sdk.adb ?? undefined,
+              status: info.sdk.platformTools ? '可用' : '缺失',
+              tone: info.sdk.platformTools ? 'tp-badge-confirmed' : 'tp-badge-draft',
+              copy: null,
+            },
+            {
+              key: 'emulator',
+              label: 'emulator',
+              value: info.sdk.emulator ? shortRepoPath(info.sdk.emulator) : '未安装',
+              fullPath: info.sdk.emulator ?? undefined,
+              status: info.sdk.emulator ? '可用' : '缺失',
+              tone: info.sdk.emulator ? 'tp-badge-confirmed' : 'tp-badge-draft',
+              copy: null,
+            },
+            {
+              key: 'scrcpy',
+              label: 'scrcpy（投屏）',
+              value: info.scrcpy.path ? shortRepoPath(info.scrcpy.path) : '未检测到',
+              fullPath: info.scrcpy.path ?? undefined,
+              status: info.scrcpy.available ? '可用' : '缺失',
+              tone: info.scrcpy.available ? 'tp-badge-confirmed' : 'tp-badge-draft',
+              copy: null,
+            },
+          ]
 
     const pagedImages = usePaged(visibleImages)
     const pagedAvds = usePaged(visibleAvds)
@@ -835,7 +1047,17 @@ export function createAppSimulatorSection(kit: ClientKit) {
         actions: h(
           'div',
           { className: 'tp-table-actions' },
-          h(Button, { onClick: () => { toolchain.reload(); devices.reload(); appium.reload() } }, '刷新'),
+          h(
+            Button,
+            {
+              onClick: () => {
+                toolchain.reload()
+                devices.reload()
+                appium.reload()
+              },
+            },
+            '刷新',
+          ),
           h(NavButton, { moduleId: 'app', pageId: 'devices' }, '去设备管理'),
         ),
       }),
@@ -866,17 +1088,27 @@ export function createAppSimulatorSection(kit: ClientKit) {
         apkUninstallPkg,
         setApkUninstallPkg,
         apkUninstalling,
-        runApkInstall: () => { void runApkInstall() },
-        cancelApkJob: () => { void cancelApkJob() },
-        uninstallApk: () => { void uninstallApk() },
+        runApkInstall: () => {
+          void runApkInstall()
+        },
+        cancelApkJob: () => {
+          void cancelApkJob()
+        },
+        uninstallApk: () => {
+          void uninstallApk()
+        },
         formatMs,
       }),
       h(AppiumEnginePanel, {
         appiumInfo,
         appiumBusy,
         appiumError,
-        installAppium: () => { void installAppium() },
-        toggleAppiumServer: () => { void toggleAppiumServer() },
+        installAppium: () => {
+          void installAppium()
+        },
+        toggleAppiumServer: () => {
+          void toggleAppiumServer()
+        },
       }),
       h(AppProfilesPanel),
       h(
@@ -886,7 +1118,13 @@ export function createAppSimulatorSection(kit: ClientKit) {
           'div',
           { className: 'tp-panel-head' },
           h('h3', null, '运行环境能力'),
-          h('span', { className: 'tp-hint', title: info ? info.sdk.root : undefined }, info === null ? '正在探测本机 Android 工具链…' : 'SDK 位于 ' + shortRepoPath(info.sdk.root) + ' · 平台 ' + info.platform + '/' + info.arch),
+          h(
+            'span',
+            { className: 'tp-hint', title: info ? info.sdk.root : undefined },
+            info === null
+              ? '正在探测本机 Android 工具链…'
+              : 'SDK 位于 ' + shortRepoPath(info.sdk.root) + ' · 平台 ' + info.platform + '/' + info.arch,
+          ),
         ),
         h(
           'div',
@@ -895,16 +1133,38 @@ export function createAppSimulatorSection(kit: ClientKit) {
             'div',
             { className: 'tp-row tp-flex-wrap' },
             h(Button, { size: 'sm', onClick: () => toolchain.reload() }, '刷新'),
-            h(Button, { size: 'sm', disabled: ready || installing || (info !== null && !javaReady), title: ready ? 'Android 运行环境已就绪' : info !== null && !javaReady ? '需要先配置 JDK 17 及以上版本，请点「安装指引」' : '下载并安装 cmdline-tools、platform-tools 与 emulator', onClick: openInstall }, installing ? '安装中…' : '安装运行环境'),
+            h(
+              Button,
+              {
+                size: 'sm',
+                disabled: ready || installing || (info !== null && !javaReady),
+                title: ready
+                  ? 'Android 运行环境已就绪'
+                  : info !== null && !javaReady
+                    ? '需要先配置 JDK 17 及以上版本，请点「安装指引」'
+                    : '下载并安装 cmdline-tools、platform-tools 与 emulator',
+                onClick: openInstall,
+              },
+              installing ? '安装中…' : '安装运行环境',
+            ),
             h(Button, { size: 'sm', onClick: () => setGuideOpen(true) }, '安装指引'),
           ),
           info !== null && !javaReady
-            ? h('div', { className: 'tp-hint' }, '当前 Java 版本不满足 JDK 17 及以上要求，无法安装 Android 工具链；请点「安装指引」选择一个本机可用的 JDK，或安装 openjdk@21。')
+            ? h(
+                'div',
+                { className: 'tp-hint' },
+                '当前 Java 版本不满足 JDK 17 及以上要求，无法安装 Android 工具链；请点「安装指引」选择一个本机可用的 JDK，或安装 openjdk@21。',
+              )
             : null,
-          info !== null && info.hints.length > 0 ? h('div', { className: 'tp-hint' }, '待处理：' + info.hints.join('；')) : null,
+          info !== null && info.hints.length > 0
+            ? h('div', { className: 'tp-hint' }, '待处理：' + info.hints.join('；'))
+            : null,
           installError && !licenseOpen && !jobOpen ? h('div', { className: 'tp-field-err' }, installError) : null,
           info === null
-            ? h(Empty, { text: toolchain.loading ? '正在探测运行环境…' : '未能获取运行环境信息', hint: '点「刷新」重新探测。' })
+            ? h(Empty, {
+                text: toolchain.loading ? '正在探测运行环境…' : '未能获取运行环境信息',
+                hint: '点「刷新」重新探测。',
+              })
             : h(
                 TableFrame,
                 {
@@ -921,36 +1181,36 @@ export function createAppSimulatorSection(kit: ClientKit) {
                   'tbody',
                   null,
                   rows.map((row) =>
-                        h(
-                          'tr',
-                          { key: row.key },
-                          h('td', null, row.label),
-                          h(
-                            'td',
-                            {
-                              className: 'tp-mono tp-break-all',
-                              title: row.copy ? `${row.fullPath ?? row.value}（点击或按回车复制完整路径）` : row.fullPath,
-                              role: row.copy ? 'button' : undefined,
-                              tabIndex: row.copy ? 0 : undefined,
-                              'aria-label': row.copy ? `复制${row.label}路径` : undefined,
-                              style: { cursor: row.copy ? 'pointer' : undefined },
-                              onClick: row.copy ? () => copyText(row.copy as string) : undefined,
-                              onKeyDown: row.copy
-                                ? (event: React.KeyboardEvent<HTMLTableCellElement>) => {
-                                    if (event.key === 'Enter' || event.key === ' ') {
-                                      event.preventDefault()
-                                      copyText(row.copy as string)
-                                    }
-                                  }
-                                : undefined,
-                            },
-                            row.value,
-                          ),
-                          h('td', null, h('span', { className: 'tp-badge ' + row.tone }, row.status)),
-                        ),
+                    h(
+                      'tr',
+                      { key: row.key },
+                      h('td', null, row.label),
+                      h(
+                        'td',
+                        {
+                          className: 'tp-mono tp-break-all',
+                          title: row.copy ? `${row.fullPath ?? row.value}（点击或按回车复制完整路径）` : row.fullPath,
+                          role: row.copy ? 'button' : undefined,
+                          tabIndex: row.copy ? 0 : undefined,
+                          'aria-label': row.copy ? `复制${row.label}路径` : undefined,
+                          style: { cursor: row.copy ? 'pointer' : undefined },
+                          onClick: row.copy ? () => copyText(row.copy as string) : undefined,
+                          onKeyDown: row.copy
+                            ? (event: React.KeyboardEvent<HTMLTableCellElement>) => {
+                                if (event.key === 'Enter' || event.key === ' ') {
+                                  event.preventDefault()
+                                  copyText(row.copy as string)
+                                }
+                              }
+                            : undefined,
+                        },
+                        row.value,
                       ),
+                      h('td', null, h('span', { className: 'tp-badge ' + row.tone }, row.status)),
                     ),
                   ),
+                ),
+              ),
         ),
       ),
       h(
@@ -960,9 +1220,19 @@ export function createAppSimulatorSection(kit: ClientKit) {
           'div',
           { className: 'tp-panel-head' },
           h('h3', null, 'Android 系统镜像'),
-          h('span', { className: 'tp-hint' }, catalog === null
-            ? '正在读取镜像目录…'
-            : '稳定渠道 · ' + catalog.abi + ' · 磁盘剩余 ' + freeDiskText + ' · 已安装 ' + catalog.installed.length + ' 个'),
+          h(
+            'span',
+            { className: 'tp-hint' },
+            catalog === null
+              ? '正在读取镜像目录…'
+              : '稳定渠道 · ' +
+                  catalog.abi +
+                  ' · 磁盘剩余 ' +
+                  freeDiskText +
+                  ' · 已安装 ' +
+                  catalog.installed.length +
+                  ' 个',
+          ),
         ),
         h(
           'div',
@@ -987,7 +1257,9 @@ export function createAppSimulatorSection(kit: ClientKit) {
             }),
             h(Button, { size: 'sm', onClick: () => images.reload() }, '刷新'),
           ),
-          catalog !== null && catalog.hints.length > 0 ? h('div', { className: 'tp-hint' }, catalog.hints.join('；')) : null,
+          catalog !== null && catalog.hints.length > 0
+            ? h('div', { className: 'tp-hint' }, catalog.hints.join('；'))
+            : null,
           imageNotice !== '' ? h('div', { className: 'tp-hint' }, imageNotice) : null,
           imageError !== '' ? h('div', { className: 'tp-field-err' }, imageError) : null,
           images.loading && catalog === null
@@ -1003,7 +1275,10 @@ export function createAppSimulatorSection(kit: ClientKit) {
                 : visibleImages.length === 0
                   ? h(Empty, {
                       text: imageQuery.trim() !== '' ? '没有匹配的系统镜像' : '暂无可显示的系统镜像',
-                      hint: imageQuery.trim() !== '' ? '尝试清空搜索关键词或切换筛选。' : '可点「刷新」重新拉取稳定渠道目录。',
+                      hint:
+                        imageQuery.trim() !== ''
+                          ? '尝试清空搜索关键词或切换筛选。'
+                          : '可点「刷新」重新拉取稳定渠道目录。',
                     })
                   : h(
                       TableFrame,
@@ -1023,52 +1298,98 @@ export function createAppSimulatorSection(kit: ClientKit) {
                         'tbody',
                         null,
                         pagedImages.items.map((image) => {
-                              const rowBusy = imageJobActive && imageJob !== null && imageJob.imageId === image.id
-                              const rowFailed = imageJob !== null && imageJob.imageId === image.id && imageJob.status === 'failed'
-                              const usedBy = image.usedByAvds.length
-                              return h(
-                                'tr',
-                                { key: image.id },
-                                h('td', { className: 'tp-mono' }, 'API ' + image.apiLevel),
-                                h('td', null, imageTagLabel(image.tag)),
-                                h('td', { className: 'tp-mono' }, image.abi),
-                                h('td', null, image.installed ? formatBytes(image.sizeBytes) : '按下载包计'),
-                                h(
-                                  'td',
-                                  null,
-                                  rowBusy && imageJob !== null
+                          const rowBusy = imageJobActive && imageJob !== null && imageJob.imageId === image.id
+                          const rowFailed =
+                            imageJob !== null && imageJob.imageId === image.id && imageJob.status === 'failed'
+                          const usedBy = image.usedByAvds.length
+                          return h(
+                            'tr',
+                            { key: image.id },
+                            h('td', { className: 'tp-mono' }, 'API ' + image.apiLevel),
+                            h('td', null, imageTagLabel(image.tag)),
+                            h('td', { className: 'tp-mono' }, image.abi),
+                            h('td', null, image.installed ? formatBytes(image.sizeBytes) : '按下载包计'),
+                            h(
+                              'td',
+                              null,
+                              rowBusy && imageJob !== null
+                                ? h(
+                                    'div',
+                                    { style: { minWidth: '180px' } },
+                                    h(
+                                      'div',
+                                      { className: 'tp-progress-label' },
+                                      h('span', null, imageJob.message || '安装中'),
+                                      h('span', { className: 'tp-mono' }, imageJob.percent + '%'),
+                                    ),
+                                    h(
+                                      'div',
+                                      { className: 'tp-progress' },
+                                      h('div', {
+                                        className: 'tp-progress-fill',
+                                        style: { width: Math.max(2, Math.min(100, imageJob.percent)) + '%' },
+                                      }),
+                                    ),
+                                  )
+                                : rowFailed
+                                  ? h('span', { className: 'tp-field-err' }, '安装失败')
+                                  : h(
+                                      'span',
+                                      {
+                                        className:
+                                          'tp-badge ' + (image.installed ? 'tp-badge-confirmed' : 'tp-badge-draft'),
+                                      },
+                                      image.installed ? '已安装' : '可下载',
+                                    ),
+                            ),
+                            h(
+                              'td',
+                              null,
+                              h(
+                                'div',
+                                { className: 'tp-table-actions' },
+                                rowBusy && imageJob !== null
+                                  ? h(
+                                      Button,
+                                      {
+                                        size: 'sm',
+                                        disabled: imageBusy === imageJob.id,
+                                        onClick: () => {
+                                          void cancelImageJob()
+                                        },
+                                      },
+                                      '取消',
+                                    )
+                                  : image.installed
                                     ? h(
                                         'div',
-                                        { style: { minWidth: '180px' } },
-                                        h('div', { className: 'tp-progress-label' }, h('span', null, imageJob.message || '安装中'), h('span', { className: 'tp-mono' }, imageJob.percent + '%')),
-                                        h('div', { className: 'tp-progress' }, h('div', { className: 'tp-progress-fill', style: { width: Math.max(2, Math.min(100, imageJob.percent)) + '%' } })),
+                                        { className: 'tp-table-actions' },
+                                        h(Button, { size: 'sm', onClick: () => setImageDetail(image) }, '详情'),
+                                        h(
+                                          Button,
+                                          {
+                                            size: 'sm',
+                                            variant: 'danger',
+                                            disabled: imageBusy === image.id || usedBy > 0,
+                                            title:
+                                              usedBy > 0
+                                                ? '该镜像正被虚拟设备使用，请先删除或改配这些设备：' +
+                                                  image.usedByAvds.join('、')
+                                                : '删除该镜像并释放磁盘空间',
+                                            onClick: () => {
+                                              void removeImage(image)
+                                            },
+                                          },
+                                          '删除',
+                                        ),
                                       )
-                                    : rowFailed
-                                      ? h('span', { className: 'tp-field-err' }, '安装失败')
-                                      : h('span', { className: 'tp-badge ' + (image.installed ? 'tp-badge-confirmed' : 'tp-badge-draft') }, image.installed ? '已安装' : '可下载'),
-                                ),
-                                h(
-                                  'td',
-                                  null,
-                                  h(
-                                    'div',
-                                    { className: 'tp-table-actions' },
-                                    rowBusy && imageJob !== null
-                                      ? h(Button, { size: 'sm', disabled: imageBusy === imageJob.id, onClick: () => { void cancelImageJob() } }, '取消')
-                                      : image.installed
-                                        ? h(
-                                            'div',
-                                            { className: 'tp-table-actions' },
-                                            h(Button, { size: 'sm', onClick: () => setImageDetail(image) }, '详情'),
-                                            h(Button, { size: 'sm', variant: 'danger', disabled: imageBusy === image.id || usedBy > 0, title: usedBy > 0 ? '该镜像正被虚拟设备使用，请先删除或改配这些设备：' + image.usedByAvds.join('、') : '删除该镜像并释放磁盘空间', onClick: () => { void removeImage(image) } }, '删除'),
-                                          )
-                                        : h(Button, { size: 'sm', onClick: () => openImageInstall(image) }, '下载'),
-                                  ),
-                                ),
-                              )
-                            }),
-                          ),
-                        ),
+                                    : h(Button, { size: 'sm', onClick: () => openImageInstall(image) }, '下载'),
+                              ),
+                            ),
+                          )
+                        }),
+                      ),
+                    ),
           h(Pager, { page: pagedImages.page, total: visibleImages.length, onPage: pagedImages.setPage }),
         ),
       ),
@@ -1079,9 +1400,18 @@ export function createAppSimulatorSection(kit: ClientKit) {
           'div',
           { className: 'tp-panel-head' },
           h('h3', null, '虚拟设备'),
-          h('span', { className: 'tp-hint', title: avdCatalog ? avdCatalog.avdHome : undefined }, avdCatalog === null
-            ? '正在读取本机虚拟设备…'
-            : '本机目录 ' + shortRepoPath(avdCatalog.avdHome) + ' · 共 ' + avdItems.length + ' 个' + (avdCatalog.defaultAvd === null ? '' : ' · 默认 ' + avdCatalog.defaultAvd)),
+          h(
+            'span',
+            { className: 'tp-hint', title: avdCatalog ? avdCatalog.avdHome : undefined },
+            avdCatalog === null
+              ? '正在读取本机虚拟设备…'
+              : '本机目录 ' +
+                  shortRepoPath(avdCatalog.avdHome) +
+                  ' · 共 ' +
+                  avdItems.length +
+                  ' 个' +
+                  (avdCatalog.defaultAvd === null ? '' : ' · 默认 ' + avdCatalog.defaultAvd),
+          ),
         ),
         h(
           'div',
@@ -1105,17 +1435,29 @@ export function createAppSimulatorSection(kit: ClientKit) {
               onChange: (event: React.ChangeEvent<HTMLInputElement>) => setAvdQuery(event.target.value),
             }),
             h(Button, { size: 'sm', onClick: reloadAvdSources }, '刷新'),
-            h(Button, {
-              size: 'sm',
-              disabled: avdCatalog === null || !avdCatalog.sdkReady || installedImageItems.length === 0,
-              title: avdCatalog !== null && !avdCatalog.sdkReady ? '请先安装 Android 运行环境' : installedImageItems.length === 0 ? '请先下载并安装系统镜像' : '新建虚拟设备',
-              onClick: openAvdCreate,
-            }, '新建虚拟设备'),
-            h('label', {
-              className: 'tp-row tp-gap-1 tp-text-sm tp-cursor-pointer',
-              style: { userSelect: 'none' },
-              title: '开启后使用 -no-window 启动模拟器，不在桌面弹出独立窗口，直接在「设备管理」与「设备工作台」内嵌显示',
-            },
+            h(
+              Button,
+              {
+                size: 'sm',
+                disabled: avdCatalog === null || !avdCatalog.sdkReady || installedImageItems.length === 0,
+                title:
+                  avdCatalog !== null && !avdCatalog.sdkReady
+                    ? '请先安装 Android 运行环境'
+                    : installedImageItems.length === 0
+                      ? '请先下载并安装系统镜像'
+                      : '新建虚拟设备',
+                onClick: openAvdCreate,
+              },
+              '新建虚拟设备',
+            ),
+            h(
+              'label',
+              {
+                className: 'tp-row tp-gap-1 tp-text-sm tp-cursor-pointer',
+                style: { userSelect: 'none' },
+                title:
+                  '开启后使用 -no-window 启动模拟器，不在桌面弹出独立窗口，直接在「设备管理」与「设备工作台」内嵌显示',
+              },
               h('input', {
                 type: 'checkbox',
                 checked: headlessLaunch,
@@ -1124,7 +1466,9 @@ export function createAppSimulatorSection(kit: ClientKit) {
               h('span', null, '无窗口内嵌启动'),
             ),
           ),
-          avdCatalog !== null && avdCatalog.hints.length > 0 ? h('div', { className: 'tp-hint' }, avdCatalog.hints.join('；')) : null,
+          avdCatalog !== null && avdCatalog.hints.length > 0
+            ? h('div', { className: 'tp-hint' }, avdCatalog.hints.join('；'))
+            : null,
           avdNotice !== '' ? h('div', { className: 'tp-hint' }, avdNotice) : null,
           avdError !== '' ? h('div', { className: 'tp-field-err' }, avdError) : null,
           avds.loading && avdCatalog === null
@@ -1141,16 +1485,33 @@ export function createAppSimulatorSection(kit: ClientKit) {
                   ? h(Empty, {
                       text: '暂无已安装的系统镜像',
                       hint: '虚拟设备需基于已安装的系统镜像创建，请先在「Android 系统镜像」下载安装。',
-                      action: h(Button, {
-                        size: 'sm',
-                        variant: 'default',
-                        onClick: () => document.getElementById('tp-android-images')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-                      }, '去下载系统镜像'),
+                      action: h(
+                        Button,
+                        {
+                          size: 'sm',
+                          variant: 'default',
+                          onClick: () =>
+                            document
+                              .getElementById('tp-android-images')
+                              ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+                        },
+                        '去下载系统镜像',
+                      ),
                     })
                   : visibleAvds.length === 0
                     ? h(Empty, {
-                        text: avdQuery.trim() !== '' ? '没有匹配的虚拟设备' : avdTab === 'running' ? '当前没有运行中的虚拟设备' : avdTab === 'studio' ? '没有来自 Android Studio 的虚拟设备' : '还没有虚拟设备',
-                        hint: avdQuery.trim() !== '' ? '尝试清空搜索关键词或切换筛选。' : '点「创建虚拟设备」按向导创建第一个虚拟设备。',
+                        text:
+                          avdQuery.trim() !== ''
+                            ? '没有匹配的虚拟设备'
+                            : avdTab === 'running'
+                              ? '当前没有运行中的虚拟设备'
+                              : avdTab === 'studio'
+                                ? '没有来自 Android Studio 的虚拟设备'
+                                : '还没有虚拟设备',
+                        hint:
+                          avdQuery.trim() !== ''
+                            ? '尝试清空搜索关键词或切换筛选。'
+                            : '点「创建虚拟设备」按向导创建第一个虚拟设备。',
                       })
                     : h(
                         TableFrame,
@@ -1171,88 +1532,156 @@ export function createAppSimulatorSection(kit: ClientKit) {
                           'tbody',
                           null,
                           pagedAvds.items.map((avd) =>
+                            h(
+                              'tr',
+                              { key: avd.name },
+                              h(
+                                'td',
+                                null,
                                 h(
-                                  'tr',
-                                  { key: avd.name },
+                                  'div',
+                                  { className: 'tp-row-title-wrap' },
                                   h(
-                                    'td',
-                                    null,
-                                    h('div', { className: 'tp-row-title-wrap' },
-                                      h('div', { className: 'tp-row tp-flex-nowrap' },
-                                        h('span', { className: 'tp-mono tp-row-title-text', title: avd.name }, avd.name),
-                                        avd.isDefault ? h('span', { className: 'tp-badge tp-badge-confirmed' }, '默认') : null,
-                                      ),
-                                      h('div', { className: 'tp-hint tp-ellipsis', title: avd.path }, shortRepoPath(avd.path)),
-                                      avdSessionHint(avd.name) === null ? null : h('div', { className: 'tp-hint tp-mono' }, avdSessionHint(avd.name)),
-                                    ),
-                                  ),
-                                  h('td', { title: avd.imageId ?? undefined }, avdImageLabel(avd)),
-                                  h('td', { className: 'tp-mono' }, avd.deviceProfile ?? '—'),
-                                  h('td', { className: 'tp-mono' }, (avd.ramMb === null ? '—' : avd.ramMb + ' MB') + ' / ' + (avd.diskGb === null ? '—' : avd.diskGb + ' GB')),
-                                  h('td', null, h('span', { className: 'tp-badge ' + (avd.source === 'plugin' ? 'tp-badge-draft' : 'tp-badge-confirmed') }, avdSourceLabel(avd.source))),
-                                  h('td', null,
-                                    h('span', { className: 'tp-badge ' + avdRuntimeTone(avd) }, avdRuntimeLabel(avd)),
-                                    avdJobActive && avdJob !== null && avdJob.avdName === avd.name && avdJob.stage === 'booting'
-                                      ? h('div', { className: 'tp-hint tp-mono' }, avdJob.percent + '%')
+                                    'div',
+                                    { className: 'tp-row tp-flex-nowrap' },
+                                    h('span', { className: 'tp-mono tp-row-title-text', title: avd.name }, avd.name),
+                                    avd.isDefault
+                                      ? h('span', { className: 'tp-badge tp-badge-confirmed' }, '默认')
                                       : null,
                                   ),
                                   h(
-                                    'td',
-                                    { className: 'tp-table-actions' },
-                                    h(RowActions, {
-                                      direct: [
-                                        avdRunning(avd)
-                                          ? {
-                                              label: '停止',
-                                              danger: true,
-                                              disabled: avdBusy !== '' || (avdJobActive && avdJob !== null && avdJob.avdName === avd.name),
-                                              title: '停止该虚拟设备并清理 adb 会话',
-                                              onClick: () => { void stopAvd(avd.name) },
-                                            }
-                                          : {
-                                              label: avdJobActive && avdJob !== null && avdJob.avdName === avd.name ? '启动中…' : '启动',
-                                              disabled: avdBusy !== '' || !ready,
-                                              title: ready ? '启动该虚拟设备并等待开机完成' : '请先安装 Android 运行环境',
-                                              onClick: () => { void startAvd(avd) },
-                                            },
-                                        {
-                                          label: avdLogBusy === avd.name ? '日志…' : '日志',
-                                          disabled: avdLogBusy === avd.name,
-                                          title: '查看该虚拟设备最近一次启动日志',
-                                          onClick: () => { void openAvdLog(avd.name) },
-                                        },
-                                      ],
-                                      overflow: [
-                                        avd.isDefault
-                                          ? null
-                                          : { label: '设为默认', disabled: avdBusy !== '', onClick: () => { void setAvdDefault(avd) } },
-                                        {
-                                          label: '改名',
-                                          disabled: avdRunning(avd) || avdBusy !== '',
-                                          title: avdRunning(avd) ? '虚拟设备运行中，请先停止后再改名' : '重命名该虚拟设备',
-                                          onClick: () => { setAvdError(''); setAvdRenameName(avd.name); setAvdRenameTarget(avd) },
-                                        },
-                                        {
-                                          label: '删除',
-                                          danger: true,
-                                          disabled: avdRunning(avd) || avdBusy !== '',
-                                          title: avdRunning(avd) ? '虚拟设备运行中，请先停止后再删除' : '删除该虚拟设备及其数据分区',
-                                          onClick: () => { void removeAvd(avd) },
-                                        },
-                                      ],
-                                    }),
+                                    'div',
+                                    { className: 'tp-hint tp-ellipsis', title: avd.path },
+                                    shortRepoPath(avd.path),
                                   ),
+                                  avdSessionHint(avd.name) === null
+                                    ? null
+                                    : h('div', { className: 'tp-hint tp-mono' }, avdSessionHint(avd.name)),
                                 ),
+                              ),
+                              h('td', { title: avd.imageId ?? undefined }, avdImageLabel(avd)),
+                              h('td', { className: 'tp-mono' }, avd.deviceProfile ?? '—'),
+                              h(
+                                'td',
+                                { className: 'tp-mono' },
+                                (avd.ramMb === null ? '—' : avd.ramMb + ' MB') +
+                                  ' / ' +
+                                  (avd.diskGb === null ? '—' : avd.diskGb + ' GB'),
+                              ),
+                              h(
+                                'td',
+                                null,
+                                h(
+                                  'span',
+                                  {
+                                    className:
+                                      'tp-badge ' + (avd.source === 'plugin' ? 'tp-badge-draft' : 'tp-badge-confirmed'),
+                                  },
+                                  avdSourceLabel(avd.source),
+                                ),
+                              ),
+                              h(
+                                'td',
+                                null,
+                                h('span', { className: 'tp-badge ' + avdRuntimeTone(avd) }, avdRuntimeLabel(avd)),
+                                avdJobActive &&
+                                  avdJob !== null &&
+                                  avdJob.avdName === avd.name &&
+                                  avdJob.stage === 'booting'
+                                  ? h('div', { className: 'tp-hint tp-mono' }, avdJob.percent + '%')
+                                  : null,
+                              ),
+                              h(
+                                'td',
+                                { className: 'tp-table-actions' },
+                                h(RowActions, {
+                                  direct: [
+                                    avdRunning(avd)
+                                      ? {
+                                          label: '停止',
+                                          danger: true,
+                                          disabled:
+                                            avdBusy !== '' ||
+                                            (avdJobActive && avdJob !== null && avdJob.avdName === avd.name),
+                                          title: '停止该虚拟设备并清理 adb 会话',
+                                          onClick: () => {
+                                            void stopAvd(avd.name)
+                                          },
+                                        }
+                                      : {
+                                          label:
+                                            avdJobActive && avdJob !== null && avdJob.avdName === avd.name
+                                              ? '启动中…'
+                                              : '启动',
+                                          disabled: avdBusy !== '' || !ready,
+                                          title: ready ? '启动该虚拟设备并等待开机完成' : '请先安装 Android 运行环境',
+                                          onClick: () => {
+                                            void startAvd(avd)
+                                          },
+                                        },
+                                    {
+                                      label: avdLogBusy === avd.name ? '日志…' : '日志',
+                                      disabled: avdLogBusy === avd.name,
+                                      title: '查看该虚拟设备最近一次启动日志',
+                                      onClick: () => {
+                                        void openAvdLog(avd.name)
+                                      },
+                                    },
+                                  ],
+                                  overflow: [
+                                    avd.isDefault
+                                      ? null
+                                      : {
+                                          label: '设为默认',
+                                          disabled: avdBusy !== '',
+                                          onClick: () => {
+                                            void setAvdDefault(avd)
+                                          },
+                                        },
+                                    {
+                                      label: '改名',
+                                      disabled: avdRunning(avd) || avdBusy !== '',
+                                      title: avdRunning(avd) ? '虚拟设备运行中，请先停止后再改名' : '重命名该虚拟设备',
+                                      onClick: () => {
+                                        setAvdError('')
+                                        setAvdRenameName(avd.name)
+                                        setAvdRenameTarget(avd)
+                                      },
+                                    },
+                                    {
+                                      label: '删除',
+                                      danger: true,
+                                      disabled: avdRunning(avd) || avdBusy !== '',
+                                      title: avdRunning(avd)
+                                        ? '虚拟设备运行中，请先停止后再删除'
+                                        : '删除该虚拟设备及其数据分区',
+                                      onClick: () => {
+                                        void removeAvd(avd)
+                                      },
+                                    },
+                                  ],
+                                }),
                               ),
                             ),
                           ),
+                        ),
+                      ),
           h(Pager, { page: pagedAvds.page, total: visibleAvds.length, onPage: pagedAvds.setPage }),
         ),
       ),
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '模拟器与设备'), h('span', { className: 'tp-hint' }, deviceItems.length + ' 台已登记 · ' + sessionItems.length + ' 台模拟器运行中')),
+        h(
+          'div',
+          { className: 'tp-panel-head' },
+          h('h3', null, '模拟器与设备'),
+          h(
+            'span',
+            { className: 'tp-hint' },
+            deviceItems.length + ' 台已登记 · ' + sessionItems.length + ' 台模拟器运行中',
+          ),
+        ),
         devices.loading && sessionItems.length === 0
           ? h(Empty, { text: '加载中…' })
           : deviceItems.length === 0 && sessionItems.length === 0
@@ -1284,7 +1713,15 @@ export function createAppSimulatorSection(kit: ClientKit) {
                       h('td', { className: 'tp-ellipsis', title: device.name }, device.name),
                       h('td', null, device.platform === 'ios' ? 'iOS' : 'Android'),
                       h('td', { className: 'tp-mono' }, device.serial || '—'),
-                      h('td', null, h('span', { className: 'tp-badge ' + (DEVICE_STATE_CLASS[device.status] ?? 'tp-badge-draft') }, DEVICE_STATUS_LABEL[device.status] ?? device.status)),
+                      h(
+                        'td',
+                        null,
+                        h(
+                          'span',
+                          { className: 'tp-badge ' + (DEVICE_STATE_CLASS[device.status] ?? 'tp-badge-draft') },
+                          DEVICE_STATUS_LABEL[device.status] ?? device.status,
+                        ),
+                      ),
                       h(
                         'td',
                         null,
@@ -1293,7 +1730,11 @@ export function createAppSimulatorSection(kit: ClientKit) {
                           { className: 'tp-table-actions' },
                           h(
                             Button,
-                            { size: 'sm', onClick: () => requestPageAction('app', 'device-workbench', 'select-device', { deviceId: device.id }) },
+                            {
+                              size: 'sm',
+                              onClick: () =>
+                                requestPageAction('app', 'device-workbench', 'select-device', { deviceId: device.id }),
+                            },
                             '在工作台使用',
                           ),
                         ),
@@ -1304,8 +1745,12 @@ export function createAppSimulatorSection(kit: ClientKit) {
                     h(
                       'tr',
                       { key: 'session:' + session.name },
-                      h('td', null,
-                        h('div', { className: 'tp-row tp-flex-wrap' },
+                      h(
+                        'td',
+                        null,
+                        h(
+                          'div',
+                          { className: 'tp-row tp-flex-wrap' },
                           h('span', null, session.name),
                           h('span', { className: 'tp-badge tp-badge-draft' }, '模拟器'),
                         ),
@@ -1313,15 +1758,57 @@ export function createAppSimulatorSection(kit: ClientKit) {
                       ),
                       h('td', null, 'Android'),
                       h('td', { className: 'tp-mono' }, session.serial ?? '—'),
-                      h('td', null,
-                        h('span', { className: 'tp-badge ' + sessionStateTone(session) }, '模拟器 · ' + sessionStateLabel(session)),
+                      h(
+                        'td',
+                        null,
+                        h(
+                          'span',
+                          { className: 'tp-badge ' + sessionStateTone(session) },
+                          '模拟器 · ' + sessionStateLabel(session),
+                        ),
                         session.warning === null ? null : h('div', { className: 'tp-hint' }, session.warning),
                       ),
-                      h('td', null,
-                        h('div', { className: 'tp-table-actions' },
-                          h(Button, { size: 'sm', disabled: session.serial === null, onClick: () => requestPageAction('app', 'device-workbench', 'select-device', { emulatorSerial: session.serial ?? '' }) }, '在工作台使用'),
-                          h(Button, { size: 'sm', variant: 'danger', disabled: avdBusy !== '', onClick: () => { void stopAvd(session.name) } }, '停止'),
-                          h(Button, { size: 'sm', disabled: avdLogBusy === session.name, onClick: () => { void openAvdLog(session.name) } }, '日志'),
+                      h(
+                        'td',
+                        null,
+                        h(
+                          'div',
+                          { className: 'tp-table-actions' },
+                          h(
+                            Button,
+                            {
+                              size: 'sm',
+                              disabled: session.serial === null,
+                              onClick: () =>
+                                requestPageAction('app', 'device-workbench', 'select-device', {
+                                  emulatorSerial: session.serial ?? '',
+                                }),
+                            },
+                            '在工作台使用',
+                          ),
+                          h(
+                            Button,
+                            {
+                              size: 'sm',
+                              variant: 'danger',
+                              disabled: avdBusy !== '',
+                              onClick: () => {
+                                void stopAvd(session.name)
+                              },
+                            },
+                            '停止',
+                          ),
+                          h(
+                            Button,
+                            {
+                              size: 'sm',
+                              disabled: avdLogBusy === session.name,
+                              onClick: () => {
+                                void openAvdLog(session.name)
+                              },
+                            },
+                            '日志',
+                          ),
                         ),
                       ),
                     ),
@@ -1333,7 +1820,16 @@ export function createAppSimulatorSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '模拟器运行会话'), h('span', { className: 'tp-hint' }, sessionItems.length === 0 ? '暂无运行中的模拟器' : sessionItems.length + ' 台模拟器进程')),
+        h(
+          'div',
+          { className: 'tp-panel-head' },
+          h('h3', null, '模拟器运行会话'),
+          h(
+            'span',
+            { className: 'tp-hint' },
+            sessionItems.length === 0 ? '暂无运行中的模拟器' : sessionItems.length + ' 台模拟器进程',
+          ),
+        ),
         sessions.loading && sessionItems.length === 0
           ? h(Empty, { text: '加载中…' })
           : sessionItems.length === 0
@@ -1361,17 +1857,48 @@ export function createAppSimulatorSection(kit: ClientKit) {
                     h(
                       'tr',
                       { key: 'live:' + session.name },
-                      h('td', null,
+                      h(
+                        'td',
+                        null,
                         h('span', { className: 'tp-mono' }, session.name),
                         session.warning === null ? null : h('div', { className: 'tp-hint' }, session.warning),
                       ),
                       h('td', { className: 'tp-mono' }, session.serial ?? '—'),
-                      h('td', null, h('span', { className: 'tp-badge ' + sessionStateTone(session) }, sessionStateLabel(session))),
+                      h(
+                        'td',
+                        null,
+                        h('span', { className: 'tp-badge ' + sessionStateTone(session) }, sessionStateLabel(session)),
+                      ),
                       h('td', { className: 'tp-mono' }, elapsedText(session.elapsedMs)),
-                      h('td', null,
-                        h('div', { className: 'tp-table-actions' },
-                          h(Button, { size: 'sm', disabled: avdLogBusy === session.name, onClick: () => { void openAvdLog(session.name) } }, '日志'),
-                          h(Button, { size: 'sm', variant: 'danger', disabled: avdBusy !== '', onClick: () => { void stopAvd(session.name) } }, session.state === 'orphan' ? '强制结束' : '停止'),
+                      h(
+                        'td',
+                        null,
+                        h(
+                          'div',
+                          { className: 'tp-table-actions' },
+                          h(
+                            Button,
+                            {
+                              size: 'sm',
+                              disabled: avdLogBusy === session.name,
+                              onClick: () => {
+                                void openAvdLog(session.name)
+                              },
+                            },
+                            '日志',
+                          ),
+                          h(
+                            Button,
+                            {
+                              size: 'sm',
+                              variant: 'danger',
+                              disabled: avdBusy !== '',
+                              onClick: () => {
+                                void stopAvd(session.name)
+                              },
+                            },
+                            session.state === 'orphan' ? '强制结束' : '停止',
+                          ),
                         ),
                       ),
                     ),
@@ -1382,20 +1909,81 @@ export function createAppSimulatorSection(kit: ClientKit) {
       ),
       h(PortForwardingPanel, { sessionItems }),
       h(SimulatorModals, {
-        info, catalog, avdCatalog, installedImageItems, freeDiskText,
-        licenseOpen, setLicenseOpen, licenseChecked, setLicenseChecked, installing, installError, startInstall,
-        jobOpen, setJobOpen, job, jobTerminal, cancelInstall,
-        imageInstallTarget, setImageInstallTarget, imageLicenseChecked, setImageLicenseChecked, imageStarting, imageStartError, setImageStartError, startImageInstall,
-        imageDetail, setImageDetail, imageBusy, removeImage,
-        imageJobOpen, setImageJobOpen, imageJob, imageJobActive, cancelImageJob,
-        avdCreateOpen, setAvdCreateOpen, avdBusy, avdCreateStep, setAvdCreateStep,
-        avdName, setAvdName, avdNameError, avdImageId, setAvdImageId, avdProfile, setAvdProfile, avdProfiles,
-        avdRam, setAvdRam, avdDisk, setAvdDisk, avdFormError, setAvdFormError, createAvd,
-        avdRenameTarget, setAvdRenameTarget, avdRenameName, setAvdRenameName, avdRenameError, submitAvdRename,
-        avdJobOpen, setAvdJobOpen, avdJob, avdJobActive, cancelAvdJob,
-        avdLogTarget, setAvdLogTarget,
-        guideOpen, setGuideOpen, prefBusy, useJava,
-        stageLabel, stageTone, formatBytes, imageTagLabel,
+        info,
+        catalog,
+        avdCatalog,
+        installedImageItems,
+        freeDiskText,
+        licenseOpen,
+        setLicenseOpen,
+        licenseChecked,
+        setLicenseChecked,
+        installing,
+        installError,
+        startInstall,
+        jobOpen,
+        setJobOpen,
+        job,
+        jobTerminal,
+        cancelInstall,
+        imageInstallTarget,
+        setImageInstallTarget,
+        imageLicenseChecked,
+        setImageLicenseChecked,
+        imageStarting,
+        imageStartError,
+        setImageStartError,
+        startImageInstall,
+        imageDetail,
+        setImageDetail,
+        imageBusy,
+        removeImage,
+        imageJobOpen,
+        setImageJobOpen,
+        imageJob,
+        imageJobActive,
+        cancelImageJob,
+        avdCreateOpen,
+        setAvdCreateOpen,
+        avdBusy,
+        avdCreateStep,
+        setAvdCreateStep,
+        avdName,
+        setAvdName,
+        avdNameError,
+        avdImageId,
+        setAvdImageId,
+        avdProfile,
+        setAvdProfile,
+        avdProfiles,
+        avdRam,
+        setAvdRam,
+        avdDisk,
+        setAvdDisk,
+        avdFormError,
+        setAvdFormError,
+        createAvd,
+        avdRenameTarget,
+        setAvdRenameTarget,
+        avdRenameName,
+        setAvdRenameName,
+        avdRenameError,
+        submitAvdRename,
+        avdJobOpen,
+        setAvdJobOpen,
+        avdJob,
+        avdJobActive,
+        cancelAvdJob,
+        avdLogTarget,
+        setAvdLogTarget,
+        guideOpen,
+        setGuideOpen,
+        prefBusy,
+        useJava,
+        stageLabel,
+        stageTone,
+        formatBytes,
+        imageTagLabel,
       }),
     )
   }

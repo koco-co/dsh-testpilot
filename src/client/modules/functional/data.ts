@@ -101,8 +101,21 @@ export function createDataSection(kit: ClientKit) {
 
   function SettingsDataPage(): JSX.Element {
     const backup = useLoad<BackupPayload>(() => call('/tp/api/backup'), [])
-    const audit = useLoad<{ items: Array<{ id: string; at: string; action: string; target: string; detail: string; actor?: string; batchId?: string }> }>(() => call('/tp/api/audit?limit=200'), [])
-    const aiBatches = useLoad<{ items: AiWriteBatchItem[] }>(() => call('/tp/api/ai-batches').catch(() => ({ items: [] })), [])
+    const audit = useLoad<{
+      items: Array<{
+        id: string
+        at: string
+        action: string
+        target: string
+        detail: string
+        actor?: string
+        batchId?: string
+      }>
+    }>(() => call('/tp/api/audit?limit=200'), [])
+    const aiBatches = useLoad<{ items: AiWriteBatchItem[] }>(
+      () => call('/tp/api/ai-batches').catch(() => ({ items: [] })),
+      [],
+    )
 
     const [activeTab, setActiveTab] = useState<'backup' | 'batches' | 'audit'>('backup')
     const [hideEmptyTables, setHideEmptyTables] = useState(true)
@@ -144,7 +157,12 @@ export function createDataSection(kit: ClientKit) {
             return (Object.keys(tables[a] ?? {}).length - Object.keys(tables[b] ?? {}).length) * mul
           }
           if (tableSort.key === 'name') {
-            return (TABLE_DISPLAY_NAMES[a.toLowerCase()] ?? a).localeCompare(TABLE_DISPLAY_NAMES[b.toLowerCase()] ?? b, 'zh-Hans-CN') * mul
+            return (
+              (TABLE_DISPLAY_NAMES[a.toLowerCase()] ?? a).localeCompare(
+                TABLE_DISPLAY_NAMES[b.toLowerCase()] ?? b,
+                'zh-Hans-CN',
+              ) * mul
+            )
           }
           return a.localeCompare(b) * mul
         })
@@ -154,8 +172,12 @@ export function createDataSection(kit: ClientKit) {
     const restorePreview = (() => {
       if (!restoreText.trim()) return null
       try {
-        const parsed = JSON.parse(restoreText) as { tables?: Record<string, Record<string, unknown>>; exportedAt?: string }
-        if (!parsed || typeof parsed !== 'object' || !parsed.tables) return { valid: false as const, error: 'JSON 缺少 tables 字段，请确认是有效的 TestPilot 备份文件' }
+        const parsed = JSON.parse(restoreText) as {
+          tables?: Record<string, Record<string, unknown>>
+          exportedAt?: string
+        }
+        if (!parsed || typeof parsed !== 'object' || !parsed.tables)
+          return { valid: false as const, error: 'JSON 缺少 tables 字段，请确认是有效的 TestPilot 备份文件' }
         const tblKeys = Object.keys(parsed.tables)
         const recCount = tblKeys.reduce((sum, k) => sum + Object.keys(parsed.tables?.[k] ?? {}).length, 0)
         return { valid: true as const, tables: tblKeys.length, records: recCount, exportedAt: parsed.exportedAt }
@@ -173,7 +195,11 @@ export function createDataSection(kit: ClientKit) {
       setBusy(true)
       setLocalError(null)
       try {
-        const exported = (await call('/tp/api/assets/export?format=yaml')) as { filename: string; content: string; contentType: string }
+        const exported = (await call('/tp/api/assets/export?format=yaml')) as {
+          filename: string
+          content: string
+          contentType: string
+        }
         downloadFile(exported.filename, exported.content, exported.contentType || 'application/yaml; charset=utf-8')
         setMessage('已导出资产 YAML（含接口/用例/文档等，不含密钥）。')
       } catch (err) {
@@ -187,7 +213,10 @@ export function createDataSection(kit: ClientKit) {
       setLocalError(null)
       setMessage(null)
       try {
-        const res = (await call('/tp/api/artifacts/sanitize-traces', { method: 'POST' })) as { scanned?: number; sanitized?: number }
+        const res = (await call('/tp/api/artifacts/sanitize-traces', { method: 'POST' })) as {
+          scanned?: number
+          sanitized?: number
+        }
         setMessage(`历史 trace 扫描完成：共扫描 ${res.scanned ?? 0} 个，已脱敏更新 ${res.sanitized ?? 0} 个。`)
       } catch (err) {
         setLocalError(toErrorMessage(err))
@@ -209,7 +238,9 @@ export function createDataSection(kit: ClientKit) {
       try {
         const text = await file.text()
         setRestoreText(text)
-        setMessage(`已读取备份文件「${file.name}」（${(file.size / 1024).toFixed(1)} KB），核对下方预估后输入 RESTORE 即可恢复。`)
+        setMessage(
+          `已读取备份文件「${file.name}」（${(file.size / 1024).toFixed(1)} KB），核对下方预估后输入 RESTORE 即可恢复。`,
+        )
       } catch (err) {
         setLocalError(toErrorMessage(err))
       }
@@ -243,7 +274,9 @@ export function createDataSection(kit: ClientKit) {
         const snapshotTip = data?.snapshotName ? `（已自动生成恢复前快照 ${String(data.snapshotName)}）` : ''
         const pausedTip = data?.plansPaused ? '；所有定时计划已暂停，计划授权凭证已作废' : ''
         const modeTip = restoreMode === 'new_workspace' ? '；安全配置已重置为最严默认值' : ''
-        const missingList: MissingCredentialItem[] = (Array.isArray(data?.missingCredentials) ? data.missingCredentials : [])
+        const missingList: MissingCredentialItem[] = (
+          Array.isArray(data?.missingCredentials) ? data.missingCredentials : []
+        )
           .map((item) => ({ kind: item.kind, id: String(item.id ?? ''), name: String(item.name || item.id || '') }))
           .filter((item) => item.id.length > 0)
         const newWorkspaceId = String(data?.newWorkspace?.workspaceId ?? '').trim()
@@ -252,8 +285,17 @@ export function createDataSection(kit: ClientKit) {
         const switchTip = switched ? `；已自动切换到新工作区「${newWorkspaceTitle}」` : ''
         const restoredMessage = `已恢复备份：${restoredEntries.length} 张表、${rowCount} 条记录${snapshotTip}${pausedTip}${modeTip}${switchTip}`
         if (switched) {
-          queueRestoreNotice({ workspaceId: newWorkspaceId, message: restoredMessage, missingCredentials: missingList, newWorkspace: true })
-          await activateImportedWorkspace({ workspaceId: newWorkspaceId, title: newWorkspaceTitle, path: data?.newWorkspace?.path })
+          queueRestoreNotice({
+            workspaceId: newWorkspaceId,
+            message: restoredMessage,
+            missingCredentials: missingList,
+            newWorkspace: true,
+          })
+          await activateImportedWorkspace({
+            workspaceId: newWorkspaceId,
+            title: newWorkspaceTitle,
+            path: data?.newWorkspace?.path,
+          })
         } else {
           setMessage(restoredMessage)
           setMissingCredentials(missingList)
@@ -302,11 +344,19 @@ export function createDataSection(kit: ClientKit) {
     const auditKw = auditQuery.trim().toLowerCase()
     const filteredAudit = auditItems.filter((item) => {
       if (auditActor && (item.actor ?? 'human') !== auditActor) return false
-      if (auditKw && ![item.action, item.target, item.detail, item.batchId ?? ''].join(' ').toLowerCase().includes(auditKw)) return false
+      if (
+        auditKw &&
+        ![item.action, item.target, item.detail, item.batchId ?? ''].join(' ').toLowerCase().includes(auditKw)
+      )
+        return false
       return true
     })
     const pagedAudit = usePaged(filteredAudit)
-    const disabled = busy || restoreText.trim() === '' || confirmText !== 'RESTORE' || (restorePreview !== null && !restorePreview.valid)
+    const disabled =
+      busy ||
+      restoreText.trim() === '' ||
+      confirmText !== 'RESTORE' ||
+      (restorePreview !== null && !restorePreview.valid)
 
     return h(
       'div',
@@ -332,7 +382,18 @@ export function createDataSection(kit: ClientKit) {
           ],
           onChange: (v: string) => setActiveTab(v as 'backup' | 'batches' | 'audit'),
         }),
-        h(Button, { size: 'sm', onClick: () => { backup.reload(); aiBatches.reload(); audit.reload() } }, '刷新'),
+        h(
+          Button,
+          {
+            size: 'sm',
+            onClick: () => {
+              backup.reload()
+              aiBatches.reload()
+              audit.reload()
+            },
+          },
+          '刷新',
+        ),
       ),
 
       activeTab === 'backup'
@@ -351,18 +412,52 @@ export function createDataSection(kit: ClientKit) {
               h(
                 'div',
                 { className: 'tp-row tp-flex-wrap tp-gap-2', style: { padding: '14px 18px 12px' } },
-                h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: download, disabled: !backup.data }, '导出备份 JSON'),
-                h('button', { type: 'button', className: 'tp-btn', onClick: () => { void exportAssets() }, disabled: busy }, '导出资产 YAML'),
-                h('button', { type: 'button', className: 'tp-btn', onClick: () => { void sanitizeTraces() }, disabled: busy }, '脱敏历史 trace'),
+                h(
+                  'button',
+                  { type: 'button', className: 'tp-btn tp-btn-primary', onClick: download, disabled: !backup.data },
+                  '导出备份 JSON',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn',
+                    onClick: () => {
+                      void exportAssets()
+                    },
+                    disabled: busy,
+                  },
+                  '导出资产 YAML',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn',
+                    onClick: () => {
+                      void sanitizeTraces()
+                    },
+                    disabled: busy,
+                  },
+                  '脱敏历史 trace',
+                ),
               ),
-              h('div', { className: 'tp-hint tp-px-4 tp-pb-3' }, '导出文件仅含资产，不含原始凭据：接口请求头/请求体、节点流请求与环境变量中的敏感字段会替换为「***」。掩码不可还原，导出文件不能直接用于带鉴权的导入或回放，请在重新登记凭据后再执行。'),
+              h(
+                'div',
+                { className: 'tp-hint tp-px-4 tp-pb-3' },
+                '导出文件仅含资产，不含原始凭据：接口请求头/请求体、节点流请求与环境变量中的敏感字段会替换为「***」。掩码不可还原，导出文件不能直接用于带鉴权的导入或回放，请在重新登记凭据后再执行。',
+              ),
               h(
                 'div',
                 { className: 'tp-stack', style: { padding: '0 18px 16px' } },
                 h(
                   'label',
                   { className: 'tp-check-inline' },
-                  h('input', { type: 'checkbox', checked: hideEmptyTables, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setHideEmptyTables(e.target.checked) }),
+                  h('input', {
+                    type: 'checkbox',
+                    checked: hideEmptyTables,
+                    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setHideEmptyTables(e.target.checked),
+                  }),
                   h('span', null, '隐藏 0 条记录空表'),
                 ),
                 visibleTableNames.length === 0
@@ -379,9 +474,31 @@ export function createDataSection(kit: ClientKit) {
                           pagedTableNames.setPage(1)
                         },
                         columns: [
-                          { label: '数据表', width: '40%', align: 'left', narrow: 'primary', sortable: true, sortKey: 'name' },
-                          { label: '内部键', width: '40%', align: 'left', narrow: 'secondary', sortable: true, sortKey: 'key' },
-                          { label: '记录数', width: '20%', align: 'right', compact: true, narrow: 'secondary', sortable: true, sortKey: 'count' },
+                          {
+                            label: '数据表',
+                            width: '40%',
+                            align: 'left',
+                            narrow: 'primary',
+                            sortable: true,
+                            sortKey: 'name',
+                          },
+                          {
+                            label: '内部键',
+                            width: '40%',
+                            align: 'left',
+                            narrow: 'secondary',
+                            sortable: true,
+                            sortKey: 'key',
+                          },
+                          {
+                            label: '记录数',
+                            width: '20%',
+                            align: 'right',
+                            compact: true,
+                            narrow: 'secondary',
+                            sortable: true,
+                            sortKey: 'count',
+                          },
                         ],
                       },
                       h(
@@ -398,7 +515,11 @@ export function createDataSection(kit: ClientKit) {
                         ),
                       ),
                     ),
-                h(Pager, { page: pagedTableNames.page, total: visibleTableNames.length, onPage: pagedTableNames.setPage }),
+                h(Pager, {
+                  page: pagedTableNames.page,
+                  total: visibleTableNames.length,
+                  onPage: pagedTableNames.setPage,
+                }),
               ),
             ),
             h(
@@ -428,7 +549,9 @@ export function createDataSection(kit: ClientKit) {
                   'div',
                   { className: 'tp-row tp-gap-2 tp-items-center' },
                   h(Button, { size: 'sm', onClick: () => backupFileRef.current?.click() }, '选择备份文件 (.json)'),
-                  restoreText.trim() ? h(Button, { size: 'sm', onClick: () => setRestoreText('') }, '清空已填内容') : null,
+                  restoreText.trim()
+                    ? h(Button, { size: 'sm', onClick: () => setRestoreText('') }, '清空已填内容')
+                    : null,
                 ),
                 h(
                   Field,
@@ -443,7 +566,15 @@ export function createDataSection(kit: ClientKit) {
                 ),
                 restorePreview
                   ? restorePreview.valid
-                    ? h('div', { className: 'tp-callout tp-callout-info' }, h('span', null, `已解析备份：${restorePreview.tables} 张表、共 ${restorePreview.records} 条记录${restorePreview.exportedAt ? `（导出于 ${nowText(restorePreview.exportedAt)}）` : ''}。`))
+                    ? h(
+                        'div',
+                        { className: 'tp-callout tp-callout-info' },
+                        h(
+                          'span',
+                          null,
+                          `已解析备份：${restorePreview.tables} 张表、共 ${restorePreview.records} 条记录${restorePreview.exportedAt ? `（导出于 ${nowText(restorePreview.exportedAt)}）` : ''}。`,
+                        ),
+                      )
                     : h('div', { className: 'tp-callout tp-callout-danger' }, h('span', null, restorePreview.error))
                   : null,
                 h(
@@ -475,8 +606,17 @@ export function createDataSection(kit: ClientKit) {
                           className: `tp-clar-option${selected ? ' tp-clar-option-selected' : ''}`,
                           onClick: () => setRestoreMode(opt.value),
                         },
-                        h('span', { className: 'tp-clar-option-radio', 'aria-hidden': 'true' }, selected ? h('span', { className: 'tp-clar-option-radio-dot' }) : null),
-                        h('span', { className: 'tp-clar-option-body' }, h('span', { className: 'tp-clar-option-label' }, opt.label), h('span', { className: 'tp-clar-option-desc' }, opt.desc)),
+                        h(
+                          'span',
+                          { className: 'tp-clar-option-radio', 'aria-hidden': 'true' },
+                          selected ? h('span', { className: 'tp-clar-option-radio-dot' }) : null,
+                        ),
+                        h(
+                          'span',
+                          { className: 'tp-clar-option-body' },
+                          h('span', { className: 'tp-clar-option-label' }, opt.label),
+                          h('span', { className: 'tp-clar-option-desc' }, opt.desc),
+                        ),
                       )
                     }),
                   ),
@@ -499,9 +639,17 @@ export function createDataSection(kit: ClientKit) {
                     {
                       type: 'button',
                       className: 'tp-btn tp-btn-danger',
-                      onClick: () => { void restore() },
+                      onClick: () => {
+                        void restore()
+                      },
                       disabled,
-                      title: busy ? undefined : restoreText.trim() === '' ? '请先选择或粘贴备份 JSON' : confirmText !== 'RESTORE' ? '请输入确认口令 RESTORE' : undefined,
+                      title: busy
+                        ? undefined
+                        : restoreText.trim() === ''
+                          ? '请先选择或粘贴备份 JSON'
+                          : confirmText !== 'RESTORE'
+                            ? '请输入确认口令 RESTORE'
+                            : undefined,
                     },
                     busy ? '恢复中…' : '恢复备份',
                   ),
@@ -509,15 +657,27 @@ export function createDataSection(kit: ClientKit) {
                 missingCredentials.length > 0
                   ? h(
                       'div',
-                      { className: 'tp-summary tp-summary-warn', role: 'status', 'data-testid': 'tp-missing-credentials' },
+                      {
+                        className: 'tp-summary tp-summary-warn',
+                        role: 'status',
+                        'data-testid': 'tp-missing-credentials',
+                      },
                       h(
                         'div',
                         { className: 'tp-summary-head' },
                         h(
                           'div',
                           { className: 'tp-summary-heading' },
-                          h('span', { className: 'tp-summary-title' }, `恢复完成，有 ${missingCredentials.length} 项凭据待补填`),
-                          h('span', { className: 'tp-summary-sub' }, '备份不包含密钥，逐条点击右侧按钮可直达对应配置页补填。'),
+                          h(
+                            'span',
+                            { className: 'tp-summary-title' },
+                            `恢复完成，有 ${missingCredentials.length} 项凭据待补填`,
+                          ),
+                          h(
+                            'span',
+                            { className: 'tp-summary-sub' },
+                            '备份不包含密钥，逐条点击右侧按钮可直达对应配置页补填。',
+                          ),
                         ),
                       ),
                       h(
@@ -532,9 +692,29 @@ export function createDataSection(kit: ClientKit) {
                           const displayName = item.name || item.id
                           return h(
                             'li',
-                            { key: `${item.kind}:${item.id}`, className: 'tp-cred-item', 'data-credential-kind': item.kind, 'data-credential-id': item.id },
-                            h('div', { className: 'tp-cred-main' }, h('span', { className: 'tp-cred-kind' }, kindLabel), h('span', { className: 'tp-cred-name', title: displayName }, displayName), h('span', { className: 'tp-cred-id tp-mono' }, `（${item.id}）`)),
-                            h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary tp-cred-action', 'data-testid': `tp-credential-fix-${item.kind}-${item.id}`, onClick: () => navigateWorkbench(moduleId, pageId) }, actionLabel),
+                            {
+                              key: `${item.kind}:${item.id}`,
+                              className: 'tp-cred-item',
+                              'data-credential-kind': item.kind,
+                              'data-credential-id': item.id,
+                            },
+                            h(
+                              'div',
+                              { className: 'tp-cred-main' },
+                              h('span', { className: 'tp-cred-kind' }, kindLabel),
+                              h('span', { className: 'tp-cred-name', title: displayName }, displayName),
+                              h('span', { className: 'tp-cred-id tp-mono' }, `（${item.id}）`),
+                            ),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tp-btn tp-btn-sm tp-btn-primary tp-cred-action',
+                                'data-testid': `tp-credential-fix-${item.kind}-${item.id}`,
+                                onClick: () => navigateWorkbench(moduleId, pageId),
+                              },
+                              actionLabel,
+                            ),
                           )
                         }),
                       ),
@@ -563,7 +743,10 @@ export function createDataSection(kit: ClientKit) {
               h('span', { className: 'tp-hint' }, '支持界面 L2 整批/部分撤销，已人工编辑或被引用的条目自动跳过'),
             ),
             batchItems.length === 0
-              ? h(Empty, { text: '暂无 AI 写入批次记录', hint: '在测试模式由 AI 批量写入测试资产后，批次记录将在此汇总并支持一键撤销。' })
+              ? h(Empty, {
+                  text: '暂无 AI 写入批次记录',
+                  hint: '在测试模式由 AI 批量写入测试资产后，批次记录将在此汇总并支持一键撤销。',
+                })
               : h(
                   TableFrame,
                   {
@@ -574,7 +757,14 @@ export function createDataSection(kit: ClientKit) {
                       { label: '技能 / 对象', width: '24%', align: 'left', narrow: 'primary' },
                       { label: '条数', width: '8%', align: 'right', compact: true, narrow: 'secondary' },
                       { label: '状态', width: '14%', align: 'center', compact: true, narrow: 'badge' },
-                      { label: '创建时间', width: '20%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                      {
+                        label: '创建时间',
+                        width: '20%',
+                        align: 'right',
+                        optional: true,
+                        compact: true,
+                        narrow: 'hidden',
+                      },
                       { label: '操作', width: '18%', align: 'center', compact: true },
                     ],
                   },
@@ -586,15 +776,33 @@ export function createDataSection(kit: ClientKit) {
                         'tr',
                         { key: b.id },
                         h('td', { className: 'tp-mono' }, b.id),
-                        h('td', null, h('div', null, b.skill), h('div', { className: 'tp-hint tp-mono' }, b.objectType)),
+                        h(
+                          'td',
+                          null,
+                          h('div', null, b.skill),
+                          h('div', { className: 'tp-hint tp-mono' }, b.objectType),
+                        ),
                         h('td', { className: 'tp-mono' }, String(b.totalCount)),
                         h(
                           'td',
                           null,
-                          h(Badge, { status: b.status === 'reverted' ? 'deprecated' : b.status === 'partial_reverted' ? 'draft' : 'confirmed' }),
-                          b.skippedItems && b.skippedItems.length > 0 ? h('div', { className: 'tp-hint' }, `已跳过 ${b.skippedItems.length} 条`) : null,
+                          h(Badge, {
+                            status:
+                              b.status === 'reverted'
+                                ? 'deprecated'
+                                : b.status === 'partial_reverted'
+                                  ? 'draft'
+                                  : 'confirmed',
+                          }),
+                          b.skippedItems && b.skippedItems.length > 0
+                            ? h('div', { className: 'tp-hint' }, `已跳过 ${b.skippedItems.length} 条`)
+                            : null,
                         ),
-                        h('td', { className: 'tp-hint' }, formatDate(b.createdAt, { withTime: true, withSeconds: true })),
+                        h(
+                          'td',
+                          { className: 'tp-hint' },
+                          formatDate(b.createdAt, { withTime: true, withSeconds: true }),
+                        ),
                         h(
                           'td',
                           null,
@@ -606,7 +814,9 @@ export function createDataSection(kit: ClientKit) {
                                   type: 'button',
                                   className: 'tp-btn tp-btn-sm tp-btn-danger',
                                   disabled: revertingBatchId !== null,
-                                  onClick: () => { void revertBatch(b) },
+                                  onClick: () => {
+                                    void revertBatch(b)
+                                  },
                                 },
                                 revertingBatchId === b.id ? '撤销中…' : 'L2 撤销批次',
                               ),
@@ -625,11 +835,21 @@ export function createDataSection(kit: ClientKit) {
             h(
               'div',
               { className: 'tp-panel-head' },
-              h('h3', null, `审计日志（${filteredAudit.length}${filteredAudit.length !== auditItems.length ? ` / ${auditItems.length}` : ''}）`),
+              h(
+                'h3',
+                null,
+                `审计日志（${filteredAudit.length}${filteredAudit.length !== auditItems.length ? ` / ${auditItems.length}` : ''}）`,
+              ),
             ),
             h(
               FilterBar,
-              { activeCount: [auditQuery.trim(), auditActor].filter(Boolean).length, onReset: () => { setAuditQuery(''); setAuditActor('') } },
+              {
+                activeCount: [auditQuery.trim(), auditActor].filter(Boolean).length,
+                onReset: () => {
+                  setAuditQuery('')
+                  setAuditActor('')
+                },
+              },
               h('input', {
                 className: 'tp-input tp-filter-search',
                 value: auditQuery,
@@ -639,7 +859,12 @@ export function createDataSection(kit: ClientKit) {
               }),
               h(
                 Select,
-                { className: 'tp-select', value: auditActor, 'aria-label': '按操作来源筛选', onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setAuditActor(e.target.value) },
+                {
+                  className: 'tp-select',
+                  value: auditActor,
+                  'aria-label': '按操作来源筛选',
+                  onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setAuditActor(e.target.value),
+                },
                 h('option', { value: '' }, '全部来源'),
                 h('option', { value: 'human' }, '人工操作'),
                 h('option', { value: 'ai' }, 'AI 工具写入'),
@@ -652,7 +877,14 @@ export function createDataSection(kit: ClientKit) {
                     className: 'tp-table',
                     tableId: 'settings-data-audit',
                     columns: [
-                      { label: '时间', width: '18%', align: 'right', compact: true, optional: true, narrow: 'secondary' },
+                      {
+                        label: '时间',
+                        width: '18%',
+                        align: 'right',
+                        compact: true,
+                        optional: true,
+                        narrow: 'secondary',
+                      },
                       { label: '来源', width: '10%', align: 'center', compact: true, narrow: 'badge' },
                       { label: '操作', width: '22%', align: 'left', compact: true, narrow: 'primary' },
                       { label: '对象', width: '20%', align: 'left', narrow: 'secondary' },
@@ -666,17 +898,38 @@ export function createDataSection(kit: ClientKit) {
                       h(
                         'tr',
                         { key: item.id },
-                        h('td', { className: 'tp-hint tp-nowrap' }, formatDate(item.at, { withTime: true, withSeconds: true })),
-                        h('td', null, h('span', { className: item.actor === 'ai' ? 'tp-pill tp-pill-amber' : 'tp-pill tp-pill-gray' }, item.actor === 'ai' ? 'AI' : '人工')),
+                        h(
+                          'td',
+                          { className: 'tp-hint tp-nowrap' },
+                          formatDate(item.at, { withTime: true, withSeconds: true }),
+                        ),
+                        h(
+                          'td',
+                          null,
+                          h(
+                            'span',
+                            { className: item.actor === 'ai' ? 'tp-pill tp-pill-amber' : 'tp-pill tp-pill-gray' },
+                            item.actor === 'ai' ? 'AI' : '人工',
+                          ),
+                        ),
                         h('td', { className: 'tp-mono' }, item.action),
                         h('td', { className: 'tp-mono' }, item.target),
-                        h('td', null, item.detail || '—', item.batchId ? h('span', { className: 'tp-hint tp-mono tp-ml-1' }, `[${item.batchId}]`) : null),
+                        h(
+                          'td',
+                          null,
+                          item.detail || '—',
+                          item.batchId
+                            ? h('span', { className: 'tp-hint tp-mono tp-ml-1' }, `[${item.batchId}]`)
+                            : null,
+                        ),
                       ),
                     ),
                   ),
                 )
               : h(Empty, { text: '暂无匹配的审计记录。' }),
-            filteredAudit.length > 0 ? h(Pager, { page: pagedAudit.page, total: filteredAudit.length, onPage: pagedAudit.setPage }) : null,
+            filteredAudit.length > 0
+              ? h(Pager, { page: pagedAudit.page, total: filteredAudit.length, onPage: pagedAudit.setPage })
+              : null,
           )
         : null,
     )
@@ -723,7 +976,10 @@ export function createDataSection(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        await call('/tp/api/experiences', { method: 'POST', body: JSON.stringify({ title: title.trim(), content: content.trim(), tags }) })
+        await call('/tp/api/experiences', {
+          method: 'POST',
+          body: JSON.stringify({ title: title.trim(), content: content.trim(), tags }),
+        })
         setTitle('')
         setContent('')
         setTags([])
@@ -774,11 +1030,12 @@ export function createDataSection(kit: ClientKit) {
     const kw = query.trim().toLowerCase()
     const visible = items.filter((item) => {
       if (tagFilter && !(item.tags ?? []).includes(tagFilter)) return false
-      if (kw && ![item.id, item.title, item.content, ...(item.tags ?? [])].join(' ').toLowerCase().includes(kw)) return false
+      if (kw && ![item.id, item.title, item.content, ...(item.tags ?? [])].join(' ').toLowerCase().includes(kw))
+        return false
       return true
     })
     const pagedExp = usePaged(visible)
-    const detailItem = detailId ? items.find((item) => item.id === detailId) ?? null : null
+    const detailItem = detailId ? (items.find((item) => item.id === detailId) ?? null) : null
     const activeFilterCount = [query.trim(), tagFilter].filter(Boolean).length
 
     return h(
@@ -800,11 +1057,27 @@ export function createDataSection(kit: ClientKit) {
           'div',
           { className: 'tp-panel-head' },
           h('h3', null, `经验沉淀（${visible.length}${visible.length !== items.length ? ` / ${items.length}` : ''}）`),
-          h(Button, { variant: 'primary', onClick: () => { setError(null); setCreateOpen(true) } }, '新建经验'),
+          h(
+            Button,
+            {
+              variant: 'primary',
+              onClick: () => {
+                setError(null)
+                setCreateOpen(true)
+              },
+            },
+            '新建经验',
+          ),
         ),
         h(
           FilterBar,
-          { activeCount: activeFilterCount, onReset: () => { setQuery(''); setTagFilter('') } },
+          {
+            activeCount: activeFilterCount,
+            onReset: () => {
+              setQuery('')
+              setTagFilter('')
+            },
+          },
           h('input', {
             className: 'tp-input tp-filter-search',
             value: query,
@@ -815,16 +1088,38 @@ export function createDataSection(kit: ClientKit) {
           allTags.length > 0
             ? h(
                 Select,
-                { className: 'tp-select', value: tagFilter, 'aria-label': '按标签筛选', onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setTagFilter(e.target.value) },
+                {
+                  className: 'tp-select',
+                  value: tagFilter,
+                  'aria-label': '按标签筛选',
+                  onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setTagFilter(e.target.value),
+                },
                 h('option', { value: '' }, '全部标签'),
                 ...allTags.map((tag) => h('option', { key: tag, value: tag }, tag)),
               )
             : null,
         ),
         items.length === 0
-          ? h(Empty, { text: '暂无经验沉淀', hint: '沉淀排障与测试经验，供 AI 会话与团队复用。', action: h(Button, { onClick: () => setCreateOpen(true) }, '新建经验') })
+          ? h(Empty, {
+              text: '暂无经验沉淀',
+              hint: '沉淀排障与测试经验，供 AI 会话与团队复用。',
+              action: h(Button, { onClick: () => setCreateOpen(true) }, '新建经验'),
+            })
           : visible.length === 0
-            ? h(Empty, { text: '暂无匹配的经验条目', hint: '请调整搜索词或标签筛选。', action: h(Button, { onClick: () => { setQuery(''); setTagFilter('') } }, '清除筛选') })
+            ? h(Empty, {
+                text: '暂无匹配的经验条目',
+                hint: '请调整搜索词或标签筛选。',
+                action: h(
+                  Button,
+                  {
+                    onClick: () => {
+                      setQuery('')
+                      setTagFilter('')
+                    },
+                  },
+                  '清除筛选',
+                ),
+              })
             : h(
                 'div',
                 { className: 'tp-stack tp-gap-2', style: { padding: '0 16px 16px' } },
@@ -857,7 +1152,11 @@ export function createDataSection(kit: ClientKit) {
                             label: '删除',
                             danger: true,
                             onClick: () => {
-                              void confirmDialog(`删除经验 ${item.id}？删除后不可恢复。`, { title: '删除经验沉淀', confirmLabel: '确认删除', danger: true }).then((ok) => {
+                              void confirmDialog(`删除经验 ${item.id}？删除后不可恢复。`, {
+                                title: '删除经验沉淀',
+                                confirmLabel: '确认删除',
+                                danger: true,
+                              }).then((ok) => {
                                 if (ok) void remove(item.id)
                               })
                             },
@@ -884,12 +1183,20 @@ export function createDataSection(kit: ClientKit) {
                           ),
                         )
                       : null,
-                    item.content ? h('div', { className: 'tp-clamp-3 tp-hint', style: { lineHeight: 1.6 } }, markdownToPlainText(item.content)) : null,
+                    item.content
+                      ? h(
+                          'div',
+                          { className: 'tp-clamp-3 tp-hint', style: { lineHeight: 1.6 } },
+                          markdownToPlainText(item.content),
+                        )
+                      : null,
                     h(
                       'div',
                       { className: 'tp-row tp-gap-3 tp-text-sm tp-text-muted' },
                       h('span', null, '更新于 ' + nowText(item.meta.updatedAt)),
-                      typeof item.citeCount === 'number' && item.citeCount > 0 ? h('span', null, `已引用 ${item.citeCount} 次`) : null,
+                      typeof item.citeCount === 'number' && item.citeCount > 0
+                        ? h('span', null, `已引用 ${item.citeCount} 次`)
+                        : null,
                     ),
                   ),
                 ),
@@ -909,16 +1216,49 @@ export function createDataSection(kit: ClientKit) {
                 'div',
                 { className: 'tp-drawer-foot-split' },
                 h(Button, { disabled: busy, onClick: () => setCreateOpen(false) }, '取消'),
-                h('button', { type: 'submit', form: 'tp-exp-create-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存经验'),
+                h(
+                  'button',
+                  { type: 'submit', form: 'tp-exp-create-form', className: 'tp-btn tp-btn-primary', disabled: busy },
+                  busy ? '保存中…' : '保存经验',
+                ),
               ),
             },
             h(ErrorBanner, { error }),
             h(
               'form',
               { id: 'tp-exp-create-form', className: 'tp-stack', onSubmit: submitCreate },
-              h(Field, { label: '标题' }, h('input', { className: 'tp-input', value: title, required: true, placeholder: '例如：Petstore v3 接口 path 需带 /api/v3 前缀', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value) })),
-              h(Field, { label: '标签' }, h(TagInput, { value: tags, onChange: setTags, allowComma: true, placeholder: '输入标签后回车（如 接口编排 / 节点流）' })),
-              h(Field, { label: '内容' }, h('textarea', { className: 'tp-input', rows: 10, value: content, placeholder: '记录背景、根因、实测结论或注意事项…', onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setContent(event.target.value) })),
+              h(
+                Field,
+                { label: '标题' },
+                h('input', {
+                  className: 'tp-input',
+                  value: title,
+                  required: true,
+                  placeholder: '例如：Petstore v3 接口 path 需带 /api/v3 前缀',
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value),
+                }),
+              ),
+              h(
+                Field,
+                { label: '标签' },
+                h(TagInput, {
+                  value: tags,
+                  onChange: setTags,
+                  allowComma: true,
+                  placeholder: '输入标签后回车（如 接口编排 / 节点流）',
+                }),
+              ),
+              h(
+                Field,
+                { label: '内容' },
+                h('textarea', {
+                  className: 'tp-input',
+                  rows: 10,
+                  value: content,
+                  placeholder: '记录背景、根因、实测结论或注意事项…',
+                  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setContent(event.target.value),
+                }),
+              ),
             ),
           )
         : null,
@@ -930,7 +1270,11 @@ export function createDataSection(kit: ClientKit) {
               subtitle: `${detailItem.id} · 更新于 ${nowText(detailItem.meta.updatedAt)}${typeof detailItem.citeCount === 'number' && detailItem.citeCount > 0 ? ` · 已引用 ${detailItem.citeCount} 次` : ''}`,
               wide: true,
               backdropDismiss: !editMode,
-              dirty: editMode && (editTitle !== detailItem.title || editContent !== (detailItem.content ?? '') || editTags.join(',') !== (detailItem.tags ?? []).join(',')),
+              dirty:
+                editMode &&
+                (editTitle !== detailItem.title ||
+                  editContent !== (detailItem.content ?? '') ||
+                  editTags.join(',') !== (detailItem.tags ?? []).join(',')),
               onClose: () => {
                 setDetailId(null)
                 setEditMode(false)
@@ -940,7 +1284,11 @@ export function createDataSection(kit: ClientKit) {
                     'div',
                     { className: 'tp-drawer-foot-split' },
                     h(Button, { disabled: busy, onClick: () => setEditMode(false) }, '取消'),
-                    h('button', { type: 'submit', form: 'tp-exp-edit-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存修改'),
+                    h(
+                      'button',
+                      { type: 'submit', form: 'tp-exp-edit-form', className: 'tp-btn tp-btn-primary', disabled: busy },
+                      busy ? '保存中…' : '保存修改',
+                    ),
                   )
                 : h(
                     'div',
@@ -949,14 +1297,29 @@ export function createDataSection(kit: ClientKit) {
                       'div',
                       { className: 'tp-drawer-foot-group' },
                       h(Button, { size: 'sm', onClick: () => setEditMode(true) }, '编辑'),
-                      h(Button, { size: 'sm', onClick: () => { void copyText(detailItem.content || detailItem.title).then(() => setNotice(`已复制 ${detailItem.id} 正文`)) } }, '复制正文'),
+                      h(
+                        Button,
+                        {
+                          size: 'sm',
+                          onClick: () => {
+                            void copyText(detailItem.content || detailItem.title).then(() =>
+                              setNotice(`已复制 ${detailItem.id} 正文`),
+                            )
+                          },
+                        },
+                        '复制正文',
+                      ),
                       h(
                         Button,
                         {
                           size: 'sm',
                           variant: 'danger',
                           onClick: () => {
-                            void confirmDialog(`删除经验 ${detailItem.id}？删除后不可恢复。`, { title: '删除经验沉淀', confirmLabel: '确认删除', danger: true }).then((ok) => {
+                            void confirmDialog(`删除经验 ${detailItem.id}？删除后不可恢复。`, {
+                              title: '删除经验沉淀',
+                              confirmLabel: '确认删除',
+                              danger: true,
+                            }).then((ok) => {
                               if (ok) void remove(detailItem.id)
                             })
                           },
@@ -972,9 +1335,31 @@ export function createDataSection(kit: ClientKit) {
               ? h(
                   'form',
                   { id: 'tp-exp-edit-form', className: 'tp-stack', onSubmit: submitEdit },
-                  h(Field, { label: '标题' }, h('input', { className: 'tp-input', value: editTitle, required: true, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setEditTitle(e.target.value) })),
-                  h(Field, { label: '标签' }, h(TagInput, { value: editTags, onChange: setEditTags, allowComma: true })),
-                  h(Field, { label: '内容' }, h('textarea', { className: 'tp-input', rows: 12, value: editContent, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setEditContent(e.target.value) })),
+                  h(
+                    Field,
+                    { label: '标题' },
+                    h('input', {
+                      className: 'tp-input',
+                      value: editTitle,
+                      required: true,
+                      onChange: (e: React.ChangeEvent<HTMLInputElement>) => setEditTitle(e.target.value),
+                    }),
+                  ),
+                  h(
+                    Field,
+                    { label: '标签' },
+                    h(TagInput, { value: editTags, onChange: setEditTags, allowComma: true }),
+                  ),
+                  h(
+                    Field,
+                    { label: '内容' },
+                    h('textarea', {
+                      className: 'tp-input',
+                      rows: 12,
+                      value: editContent,
+                      onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setEditContent(e.target.value),
+                    }),
+                  ),
                 )
               : h(
                   'div',
@@ -983,7 +1368,11 @@ export function createDataSection(kit: ClientKit) {
                     ? h(
                         DrawerSection,
                         { title: '标签' },
-                        h('div', { className: 'tp-row tp-gap-1 tp-flex-wrap' }, detailItem.tags.map((tag) => h('span', { key: tag, className: 'tp-tag' }, tag))),
+                        h(
+                          'div',
+                          { className: 'tp-row tp-gap-1 tp-flex-wrap' },
+                          detailItem.tags.map((tag) => h('span', { key: tag, className: 'tp-tag' }, tag)),
+                        ),
                       )
                     : null,
                   h(

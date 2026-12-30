@@ -57,7 +57,13 @@ export async function runScenarioScript(input: {
     }
     const timer = setTimeout(() => {
       child.kill('SIGKILL')
-      finish({ ok: false, variables: input.variables, request: input.request, logs: [], error: '脚本执行超时（> 2000ms）' })
+      finish({
+        ok: false,
+        variables: input.variables,
+        request: input.request,
+        logs: [],
+        error: '脚本执行超时（> 2000ms）',
+      })
     }, 2500)
     child.stdout.on('data', (c: Buffer) => out.push(c))
     child.stderr.on('data', (c: Buffer) => errBuf.push(c))
@@ -85,7 +91,13 @@ export async function runScenarioScript(input: {
         // 子进程 stdout 非合法 JSON（如崩溃或输出截断）时，落入下方按 stderr 返回失败
       }
       const stderr = Buffer.concat(errBuf).toString('utf8').trim()
-      finish({ ok: false, variables: input.variables, request: input.request, logs: [], error: stderr || '脚本子进程异常退出' })
+      finish({
+        ok: false,
+        variables: input.variables,
+        request: input.request,
+        logs: [],
+        error: stderr || '脚本子进程异常退出',
+      })
     })
     child.stdin.end(JSON.stringify(input))
   })
@@ -110,13 +122,10 @@ export function applyEnvironmentAuth(
 ): Record<string, string> {
   const auth = environment?.authConfig
   if (!auth || auth.type === 'none' || auth.type === 'login_fixture') return headers
-  const hasHeader = (name: string): boolean =>
-    Object.keys(headers).some((k) => k.toLowerCase() === name.toLowerCase())
+  const hasHeader = (name: string): boolean => Object.keys(headers).some((k) => k.toLowerCase() === name.toLowerCase())
   const rawRef = (auth.tokenRef ?? '').trim()
   if (!rawRef) return headers
-  const resolved = rawRef.includes('{{')
-    ? substituteVars(rawRef, variables)
-    : variables[rawRef] ?? rawRef
+  const resolved = rawRef.includes('{{') ? substituteVars(rawRef, variables) : (variables[rawRef] ?? rawRef)
   if (!resolved) return headers
   if (auth.type === 'bearer') {
     if (!hasHeader('Authorization')) {
@@ -259,7 +268,8 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
   let error: string | null = null
   let totalMs = 0
 
-  const scenarioTimeoutMs = typeof scenario.timeoutMs === 'number' && scenario.timeoutMs >= 1000 ? scenario.timeoutMs : null
+  const scenarioTimeoutMs =
+    typeof scenario.timeoutMs === 'number' && scenario.timeoutMs >= 1000 ? scenario.timeoutMs : null
   const timeoutController = new AbortController()
   let scenarioTimedOut = false
   let timeoutHandle: NodeJS.Timeout | null = null
@@ -283,7 +293,11 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
       ? Math.min(scenario.steps.length, spec.stopAfterStep + 1)
       : scenario.steps.length
 
-  const runSingleStep = async (step: ScenarioStep, index: number, isTeardown: boolean): Promise<{ ok: boolean; stepStatus: RunStep['status']; errMsg: string | null; aborted: boolean }> => {
+  const runSingleStep = async (
+    step: ScenarioStep,
+    index: number,
+    isTeardown: boolean,
+  ): Promise<{ ok: boolean; stepStatus: RunStep['status']; errMsg: string | null; aborted: boolean }> => {
     if (!isTeardown && effectiveSignal.aborted) {
       const msg = scenarioTimedOut ? `场景超时（${scenarioTimeoutMs}ms）` : '执行已取消'
       return { ok: false, stepStatus: 'error', errMsg: msg, aborted: true }
@@ -620,8 +634,7 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
       }
     }
 
-    const stepStatus: RunStep['status'] =
-      stepOk ? 'passed' : outcome.status === null ? 'error' : 'failed'
+    const stepStatus: RunStep['status'] = stepOk ? 'passed' : outcome.status === null ? 'error' : 'failed'
     const recordedStep: RunStep = {
       index,
       nodeId: step.nodeId,
@@ -699,7 +712,12 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
         if (index + 1 < mainLimit) {
           const targetStep = scenario.steps[index + 1]
           let passedIter = 0
-          let loopFailedRes: { ok: boolean; stepStatus: RunStep['status']; errMsg: string | null; aborted: boolean } | null = null
+          let loopFailedRes: {
+            ok: boolean
+            stepStatus: RunStep['status']
+            errMsg: string | null
+            aborted: boolean
+          } | null = null
           for (let iter = 0; iter < loopCount; iter += 1) {
             variables.__loopIndex = String(iter)
             variables.__loopIteration = String(iter + 1)

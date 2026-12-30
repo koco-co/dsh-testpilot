@@ -92,7 +92,12 @@ export function createDependencySection(kit: ClientKit) {
   }
 
   function dependencyMethodColor(method: string): { fill: string; text: string } {
-    return DEPENDENCY_METHOD_COLORS[method.toUpperCase()] ?? { fill: 'var(--tp-bg-layer-1)', text: 'var(--tp-text-secondary)' }
+    return (
+      DEPENDENCY_METHOD_COLORS[method.toUpperCase()] ?? {
+        fill: 'var(--tp-bg-layer-1)',
+        text: 'var(--tp-text-secondary)',
+      }
+    )
   }
 
   /** SVG 文本没有 text-overflow，按字符数截断避免溢出卡片。 */
@@ -214,7 +219,11 @@ export function createDependencySection(kit: ClientKit) {
                 h('span', { className: 'tp-deps-catalog-name', title: node.name }, node.name || node.id),
                 node.inCount === 0 && node.outCount === 0
                   ? h('span', { className: 'tp-deps-catalog-muted' }, '文档未登记')
-                  : h('span', { className: 'tp-deps-catalog-meta' }, `${node.inCount} 个输入 · ${node.outCount} 个输出`),
+                  : h(
+                      'span',
+                      { className: 'tp-deps-catalog-meta' },
+                      `${node.inCount} 个输入 · ${node.outCount} 个输出`,
+                    ),
               )
             }),
           ),
@@ -274,7 +283,6 @@ export function createDependencySection(kit: ClientKit) {
       setDragging(false)
     }
 
-
     return h(
       'div',
       {
@@ -288,13 +296,28 @@ export function createDependencySection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-deps-graph-toolbar', onPointerDown: (event: React.PointerEvent) => event.stopPropagation() },
-        h('button', { type: 'button', className: 'tp-btn', onClick: () => setScale((value) => clampScale(value / 1.2)) }, '缩小'),
         h(
           'button',
-          { type: 'button', className: 'tp-btn', onClick: () => { setScale(1); setPan({ x: 0, y: 0 }) } },
+          { type: 'button', className: 'tp-btn', onClick: () => setScale((value) => clampScale(value / 1.2)) },
+          '缩小',
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tp-btn',
+            onClick: () => {
+              setScale(1)
+              setPan({ x: 0, y: 0 })
+            },
+          },
           '100%',
         ),
-        h('button', { type: 'button', className: 'tp-btn', onClick: () => setScale((value) => clampScale(value * 1.2)) }, '放大'),
+        h(
+          'button',
+          { type: 'button', className: 'tp-btn', onClick: () => setScale((value) => clampScale(value * 1.2)) },
+          '放大',
+        ),
         h('button', { type: 'button', className: 'tp-btn', onClick: fit }, '适应画布'),
       ),
       h(
@@ -305,7 +328,11 @@ export function createDependencySection(kit: ClientKit) {
           return h(
             'span',
             { key: method, className: 'tp-deps-legend-item' },
-            h('span', { className: 'tp-deps-legend-dot', style: { background: color.fill, color: color.text } }, method),
+            h(
+              'span',
+              { className: 'tp-deps-legend-dot', style: { background: color.fill, color: color.text } },
+              method,
+            ),
             h('span', { className: 'tp-hint' }, `${props.nodes.filter((node) => node.method === method).length}`),
           )
         }),
@@ -318,12 +345,28 @@ export function createDependencySection(kit: ClientKit) {
           null,
           h(
             'marker',
-            { id: 'tp-deps-arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto' },
+            {
+              id: 'tp-deps-arrow',
+              viewBox: '0 0 10 10',
+              refX: 9,
+              refY: 5,
+              markerWidth: 6,
+              markerHeight: 6,
+              orient: 'auto',
+            },
             h('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'var(--tp-border-3)' }),
           ),
           h(
             'marker',
-            { id: 'tp-deps-arrow-active', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto' },
+            {
+              id: 'tp-deps-arrow-active',
+              viewBox: '0 0 10 10',
+              refX: 9,
+              refY: 5,
+              markerWidth: 6,
+              markerHeight: 6,
+              orient: 'auto',
+            },
             h('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'var(--tp-fill-primary)' }),
           ),
         ),
@@ -333,7 +376,14 @@ export function createDependencySection(kit: ClientKit) {
           layout.modules.map((module) =>
             h(
               'text',
-              { key: `module-${module.name}`, x: module.x, y: module.y, fontSize: 'var(--tp-fs-sm)', fontWeight: 600, fill: 'var(--tp-text-tertiary)' },
+              {
+                key: `module-${module.name}`,
+                x: module.x,
+                y: module.y,
+                fontSize: 'var(--tp-fs-sm)',
+                fontWeight: 600,
+                fill: 'var(--tp-text-tertiary)',
+              },
               `${clipText(module.name, 16)}（${module.count}）`,
             ),
           ),
@@ -358,7 +408,11 @@ export function createDependencySection(kit: ClientKit) {
                 key: mapping.id,
                 d,
                 fill: 'none',
-                stroke: related ? 'var(--tp-fill-primary)' : props.selectedId ? 'var(--tp-border-1)' : 'var(--tp-border-3)',
+                stroke: related
+                  ? 'var(--tp-fill-primary)'
+                  : props.selectedId
+                    ? 'var(--tp-border-1)'
+                    : 'var(--tp-border-3)',
                 strokeWidth: related ? 2.2 : 1.3,
                 markerEnd: related ? 'url(#tp-deps-arrow-active)' : 'url(#tp-deps-arrow)',
               })
@@ -402,24 +456,53 @@ export function createDependencySection(kit: ClientKit) {
               h('rect', { x: 10, y: 9, width: 56, height: 17, rx: 4, fill: color.fill }),
               h(
                 'text',
-                { x: 38, y: 21.5, textAnchor: 'middle', fontSize: 'var(--tp-fs-sm)', fontWeight: 700, fill: color.text },
+                {
+                  x: 38,
+                  y: 21.5,
+                  textAnchor: 'middle',
+                  fontSize: 'var(--tp-fs-sm)',
+                  fontWeight: 700,
+                  fill: color.text,
+                },
                 node.method,
               ),
               h(
                 'text',
-                { x: 74, y: 21, fontFamily: 'var(--tp-font-mono)', fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-primary)' },
+                {
+                  x: 74,
+                  y: 21,
+                  fontFamily: 'var(--tp-font-mono)',
+                  fontSize: 'var(--tp-fs-sm)',
+                  fill: 'var(--tp-text-primary)',
+                },
                 clipText(node.path, 18),
               ),
-              h('text', { x: 10, y: 41, fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-secondary)' }, clipText(node.name || node.id, 16)),
-              h('text', { x: 10, y: 57, fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-tertiary)' }, `${node.inCount} 个输入 · ${node.outCount} 个输出`),
+              h(
+                'text',
+                { x: 10, y: 41, fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-secondary)' },
+                clipText(node.name || node.id, 16),
+              ),
+              h(
+                'text',
+                { x: 10, y: 57, fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-tertiary)' },
+                `${node.inCount} 个输入 · ${node.outCount} 个输出`,
+              ),
             )
           }),
         ),
       ),
       props.mappings.length === 0
-        ? h('div', { className: props.nodes.length === 0 ? 'tp-deps-graph-empty' : 'tp-deps-graph-empty-banner' }, '暂无匹配的参数映射')
+        ? h(
+            'div',
+            { className: props.nodes.length === 0 ? 'tp-deps-graph-empty' : 'tp-deps-graph-empty-banner' },
+            '暂无匹配的参数映射',
+          )
         : null,
-      h('div', { className: 'tp-deps-graph-count' }, `当前显示 ${props.mappings.length} / ${props.totalMappings} 参数映射`),
+      h(
+        'div',
+        { className: 'tp-deps-graph-count' },
+        `当前显示 ${props.mappings.length} / ${props.totalMappings} 参数映射`,
+      ),
     )
   }
 
@@ -427,7 +510,8 @@ export function createDependencySection(kit: ClientKit) {
     mappings: DependencyMapping[]
     nodeById: Map<string, DependencyNode>
   }): JSX.Element {
-    if (props.mappings.length === 0) return h(Empty, { text: '暂无匹配的参数映射', hint: '请调整筛选条件或新建手工映射。' })
+    if (props.mappings.length === 0)
+      return h(Empty, { text: '暂无匹配的参数映射', hint: '请调整筛选条件或新建手工映射。' })
     const groups = new Map<string, DependencyMapping[]>()
     for (const mapping of props.mappings) {
       const bucket = groups.get(mapping.sourceInterfaceId)
@@ -448,7 +532,9 @@ export function createDependencySection(kit: ClientKit) {
             h(
               'div',
               { className: 'tp-deps-flow-head' },
-              source ? h('span', { className: `tp-method tp-method-${methodClass(source.method)}` }, source.method) : null,
+              source
+                ? h('span', { className: `tp-method tp-method-${methodClass(source.method)}` }, source.method)
+                : null,
               h('span', { className: 'tp-deps-flow-name' }, source ? source.path : sourceId),
               source ? h('span', { className: 'tp-hint' }, source.name) : null,
               h('span', { className: 'tp-deps-flow-count' }, `${rows.length} 条映射`),
@@ -466,8 +552,14 @@ export function createDependencySection(kit: ClientKit) {
                   h(
                     'span',
                     { className: 'tp-deps-flow-target' },
-                    target ? h('span', { className: `tp-method tp-method-${methodClass(target.method)}` }, target.method) : null,
-                    h('span', { className: 'tp-mono', title: target ? target.path : mapping.targetInterfaceId }, target ? target.path : mapping.targetInterfaceId),
+                    target
+                      ? h('span', { className: `tp-method tp-method-${methodClass(target.method)}` }, target.method)
+                      : null,
+                    h(
+                      'span',
+                      { className: 'tp-mono', title: target ? target.path : mapping.targetInterfaceId },
+                      target ? target.path : mapping.targetInterfaceId,
+                    ),
                   ),
                   h(DependencyParamIn, { value: mapping.targetIn }),
                   h('span', { className: 'tp-mono', title: mapping.targetParam }, mapping.targetParam),
@@ -485,7 +577,8 @@ export function createDependencySection(kit: ClientKit) {
     onDelete?: (id: string) => void
   }): JSX.Element {
     const paged = usePaged(props.mappings)
-    if (props.mappings.length === 0) return h(Empty, { text: '暂无匹配的参数映射', hint: '请调整筛选条件或新建手工映射。' })
+    if (props.mappings.length === 0)
+      return h(Empty, { text: '暂无匹配的参数映射', hint: '请调整筛选条件或新建手工映射。' })
     const nodeCell = (id: string): JSX.Element => {
       const node = props.nodeById.get(id)
       if (!node) return h('span', { className: 'tp-mono' }, id)
@@ -500,55 +593,60 @@ export function createDependencySection(kit: ClientKit) {
       React.Fragment,
       null,
       h(
-      'div',
-      { className: 'tp-deps-table-wrap' },
-      h(
-        TableFrame,
-        {
-          className: 'tp-table',
-          tableId: 'api-dependency-mappings',
-          columns: [
-            { label: '源接口', width: '16%', align: 'left', narrow: 'secondary' },
-            { label: '源字段', width: '13%', align: 'left', narrow: 'hidden' },
-            { label: '目标接口', width: '16%', align: 'left', narrow: 'primary' },
-            { label: '目标参数', width: '13%', align: 'left', narrow: 'secondary' },
-            { label: '参数位置', width: '9%', align: 'center', compact: true, narrow: 'hidden' },
-            { label: '状态', width: '9%', align: 'center', compact: true, narrow: 'badge' },
-            { label: '依据', width: '12%', align: 'left', optional: true, narrow: 'hidden' },
-            { label: '操作', width: '12%', align: 'center' },
-          ],
-        },
+        'div',
+        { className: 'tp-deps-table-wrap' },
         h(
-          'tbody',
-          null,
-          paged.items.map((mapping) =>
-            h(
-              'tr',
-              { key: mapping.id },
-              h('td', null, nodeCell(mapping.sourceInterfaceId)),
-              h('td', null, h('span', { className: 'tp-mono' }, mapping.sourceField)),
-              h('td', null, nodeCell(mapping.targetInterfaceId)),
-              h('td', null, h('span', { className: 'tp-mono' }, mapping.targetParam)),
-              h('td', null, h(DependencyParamIn, { value: mapping.targetIn })),
+          TableFrame,
+          {
+            className: 'tp-table',
+            tableId: 'api-dependency-mappings',
+            columns: [
+              { label: '源接口', width: '16%', align: 'left', narrow: 'secondary' },
+              { label: '源字段', width: '13%', align: 'left', narrow: 'hidden' },
+              { label: '目标接口', width: '16%', align: 'left', narrow: 'primary' },
+              { label: '目标参数', width: '13%', align: 'left', narrow: 'secondary' },
+              { label: '参数位置', width: '9%', align: 'center', compact: true, narrow: 'hidden' },
+              { label: '状态', width: '9%', align: 'center', compact: true, narrow: 'badge' },
+              { label: '依据', width: '12%', align: 'left', optional: true, narrow: 'hidden' },
+              { label: '操作', width: '12%', align: 'center' },
+            ],
+          },
+          h(
+            'tbody',
+            null,
+            paged.items.map((mapping) =>
               h(
-                'td',
-                null,
-                mapping.status === 'manual'
-                  ? h('span', { className: 'tp-badge tp-badge-confirmed' }, '已确认')
-                  : h('span', { className: 'tp-badge tp-badge-draft' }, '待验证'),
-              ),
-              h('td', { className: 'tp-deps-basis' }, mapping.basis, mapping.note ? h('div', { className: 'tp-hint' }, mapping.note) : null),
-              h(
-                'td',
-                null,
-                mapping.status === 'manual' && props.onDelete
-                  ? h('button', { className: 'tp-btn', onClick: () => props.onDelete?.(mapping.id) }, '删除')
-                  : h('span', { className: 'tp-hint' }, '—'),
+                'tr',
+                { key: mapping.id },
+                h('td', null, nodeCell(mapping.sourceInterfaceId)),
+                h('td', null, h('span', { className: 'tp-mono' }, mapping.sourceField)),
+                h('td', null, nodeCell(mapping.targetInterfaceId)),
+                h('td', null, h('span', { className: 'tp-mono' }, mapping.targetParam)),
+                h('td', null, h(DependencyParamIn, { value: mapping.targetIn })),
+                h(
+                  'td',
+                  null,
+                  mapping.status === 'manual'
+                    ? h('span', { className: 'tp-badge tp-badge-confirmed' }, '已确认')
+                    : h('span', { className: 'tp-badge tp-badge-draft' }, '待验证'),
+                ),
+                h(
+                  'td',
+                  { className: 'tp-deps-basis' },
+                  mapping.basis,
+                  mapping.note ? h('div', { className: 'tp-hint' }, mapping.note) : null,
+                ),
+                h(
+                  'td',
+                  null,
+                  mapping.status === 'manual' && props.onDelete
+                    ? h('button', { className: 'tp-btn', onClick: () => props.onDelete?.(mapping.id) }, '删除')
+                    : h('span', { className: 'tp-hint' }, '—'),
+                ),
               ),
             ),
           ),
         ),
-      ),
       ),
       h(Pager, { page: paged.page, total: props.mappings.length, onPage: paged.setPage }),
     )
@@ -608,7 +706,9 @@ export function createDependencySection(kit: ClientKit) {
       }
     }
     const deleteMapping = async (id: string): Promise<void> => {
-      const confirmed = await confirmDialog('确认删除该条手工映射吗？删除后需重新登记源字段与目标参数。', { title: '删除手工映射' })
+      const confirmed = await confirmDialog('确认删除该条手工映射吗？删除后需重新登记源字段与目标参数。', {
+        title: '删除手工映射',
+      })
       if (!confirmed) return
       try {
         await call(`/tp/api/dependencies/${'mappings'}/${id}`, { method: 'DELETE' })
@@ -642,13 +742,16 @@ export function createDependencySection(kit: ClientKit) {
       return node ? `${node.id} ${node.name} ${node.method} ${node.path}` : id
     }
     const visibleNodes = keyword
-      ? nodes.filter((node) => `${node.id} ${node.name} ${node.method} ${node.path} ${node.module}`.toLowerCase().includes(keyword))
+      ? nodes.filter((node) =>
+          `${node.id} ${node.name} ${node.method} ${node.path} ${node.module}`.toLowerCase().includes(keyword),
+        )
       : nodes
     const filteredMappings = mappings.filter((mapping) => {
       if (statusFilter && mapping.status !== statusFilter) return false
       if (inFilter && mapping.targetIn !== inFilter) return false
       if (keyword) {
-        const haystack = `${nodeText(mapping.sourceInterfaceId)} ${nodeText(mapping.targetInterfaceId)} ${mapping.sourceField} ${mapping.targetParam} ${mapping.basis}`.toLowerCase()
+        const haystack =
+          `${nodeText(mapping.sourceInterfaceId)} ${nodeText(mapping.targetInterfaceId)} ${mapping.sourceField} ${mapping.targetParam} ${mapping.basis}`.toLowerCase()
         if (!haystack.includes(keyword)) return false
       }
       return true
@@ -683,12 +786,19 @@ export function createDependencySection(kit: ClientKit) {
             className: 'tp-btn',
             disabled: graph.loading || nodes.length === 0,
             onClick: () => {
-              const sampleMappings = relatedMappings.slice(0, 15).map(
-                (m) => `  - ${m.sourceInterfaceId}.${m.sourceField} → ${m.targetInterfaceId}.${m.targetParam}（${m.targetIn}）`,
-              )
+              const sampleMappings = relatedMappings
+                .slice(0, 15)
+                .map(
+                  (m) =>
+                    `  - ${m.sourceInterfaceId}.${m.sourceField} → ${m.targetInterfaceId}.${m.targetParam}（${m.targetIn}）`,
+                )
               const chainSummary = [
-                activeSelectedId ? `- 聚焦接口：${nodeText(activeSelectedId)}` : `- 范围：全量依赖图谱（${nodes.length} 个接口，${mappings.length} 条映射）`,
-                sampleMappings.length > 0 ? `- 关键参数传递关系：\n${sampleMappings.join('\n')}` : '- 暂无映射记录，请先结合接口列表梳理上下游关系。',
+                activeSelectedId
+                  ? `- 聚焦接口：${nodeText(activeSelectedId)}`
+                  : `- 范围：全量依赖图谱（${nodes.length} 个接口，${mappings.length} 条映射）`,
+                sampleMappings.length > 0
+                  ? `- 关键参数传递关系：\n${sampleMappings.join('\n')}`
+                  : '- 暂无映射记录，请先结合接口列表梳理上下游关系。',
               ].join('\n')
               void startTestModeAiTask(
                 buildDependencyToScenarioAiTask(chainSummary, {
@@ -701,11 +811,7 @@ export function createDependencySection(kit: ClientKit) {
           },
           'AI 生成节点流',
         ),
-        h(
-          'button',
-          { type: 'button', className: 'tp-btn', onClick: retry, disabled: graph.loading },
-          '刷新关系',
-        ),
+        h('button', { type: 'button', className: 'tp-btn', onClick: retry, disabled: graph.loading }, '刷新关系'),
       ),
     )
     const errorPanel = graph.error
@@ -807,7 +913,18 @@ export function createDependencySection(kit: ClientKit) {
           'div',
           { className: 'tp-panel-head' },
           h('h3', null, '手工映射', h(InfoTip, { text: '自动推断不准时可手工补充，视为已确认并支持随时删除。' })),
-          h('button', { type: 'button', className: 'tp-btn tp-btn-primary tp-btn-sm', onClick: () => { setMapError(null); setMapOpen(true) } }, '新建映射'),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn tp-btn-primary tp-btn-sm',
+              onClick: () => {
+                setMapError(null)
+                setMapOpen(true)
+              },
+            },
+            '新建映射',
+          ),
         ),
         mapMessage ? h('div', { className: 'tp-hint', style: { padding: '0 18px 14px' } }, mapMessage) : null,
       ),
@@ -826,7 +943,18 @@ export function createDependencySection(kit: ClientKit) {
                   'div',
                   { className: 'tp-drawer-foot-group' },
                   h('button', { type: 'button', className: 'tp-btn', onClick: () => setMapOpen(false) }, '取消'),
-                  h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: mapBusy, onClick: () => { void createMapping() } }, mapBusy ? '保存中…' : '保存映射'),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn tp-btn-primary',
+                      disabled: mapBusy,
+                      onClick: () => {
+                        void createMapping()
+                      },
+                    },
+                    mapBusy ? '保存中…' : '保存映射',
+                  ),
                 ),
               ),
             },
@@ -837,25 +965,67 @@ export function createDependencySection(kit: ClientKit) {
               h(
                 Field,
                 { label: '源接口' },
-                h(Select, { value: mapSource, 'aria-label': '源接口', searchable: true, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMapSource(event.target.value) },
+                h(
+                  Select,
+                  {
+                    value: mapSource,
+                    'aria-label': '源接口',
+                    searchable: true,
+                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMapSource(event.target.value),
+                  },
                   h('option', { value: '' }, '选择源接口…'),
-                  nodes.map((node) => h('option', { key: node.id, value: node.id }, `${node.id} ${node.method} ${node.path}`)),
+                  nodes.map((node) =>
+                    h('option', { key: node.id, value: node.id }, `${node.id} ${node.method} ${node.path}`),
+                  ),
                 ),
               ),
-              h(Field, { label: '源字段' }, h('input', { className: 'tp-input', value: mapField, placeholder: '例如 data.token', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setMapField(event.target.value) })),
+              h(
+                Field,
+                { label: '源字段' },
+                h('input', {
+                  className: 'tp-input',
+                  value: mapField,
+                  placeholder: '例如 data.token',
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setMapField(event.target.value),
+                }),
+              ),
               h(
                 Field,
                 { label: '目标接口' },
-                h(Select, { value: mapTarget, 'aria-label': '目标接口', searchable: true, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMapTarget(event.target.value) },
+                h(
+                  Select,
+                  {
+                    value: mapTarget,
+                    'aria-label': '目标接口',
+                    searchable: true,
+                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMapTarget(event.target.value),
+                  },
                   h('option', { value: '' }, '选择目标接口…'),
-                  nodes.map((node) => h('option', { key: node.id, value: node.id }, `${node.id} ${node.method} ${node.path}`)),
+                  nodes.map((node) =>
+                    h('option', { key: node.id, value: node.id }, `${node.id} ${node.method} ${node.path}`),
+                  ),
                 ),
               ),
-              h(Field, { label: '目标参数' }, h('input', { className: 'tp-input', value: mapParam, placeholder: '例如 product_id', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setMapParam(event.target.value) })),
+              h(
+                Field,
+                { label: '目标参数' },
+                h('input', {
+                  className: 'tp-input',
+                  value: mapParam,
+                  placeholder: '例如 product_id',
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setMapParam(event.target.value),
+                }),
+              ),
               h(
                 Field,
                 { label: '参数位置' },
-                h(Select, { value: mapIn, 'aria-label': '参数位置', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMapIn(event.target.value) },
+                h(
+                  Select,
+                  {
+                    value: mapIn,
+                    'aria-label': '参数位置',
+                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setMapIn(event.target.value),
+                  },
                   ['path', 'query', 'header', 'body'].map((value) => h('option', { key: value, value }, value)),
                 ),
               ),
@@ -902,13 +1072,17 @@ export function createDependencySection(kit: ClientKit) {
               })
             : tab === 'flow'
               ? h(DependencyFlow, { mappings: relatedMappings, nodeById })
-              : h(DependencyMappingTable, { mappings: relatedMappings, nodeById, onDelete: (id) => { void deleteMapping(id) } }),
+              : h(DependencyMappingTable, {
+                  mappings: relatedMappings,
+                  nodeById,
+                  onDelete: (id) => {
+                    void deleteMapping(id)
+                  },
+                }),
         ),
       ),
     )
   }
-
-
 
   return { DependencyGraphPage }
 }

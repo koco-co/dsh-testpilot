@@ -1,9 +1,19 @@
 /** Web 自动化：运行详情抽屉、测试报告、概览与覆盖率页面。 */
-import type React from "react"
-import type { ClientKit } from "../../kit.js"
-import { isDefectModuleVisible } from "../../workbench-config.js"
-import { formatPercent, toErrorMessage } from "../../../shared/utils.js"
-import { WEB_BROWSER_LABELS, webRunScriptId, webRunScriptName, type EnvItem, type RunRecord, type WebBrowserKind, type WebRun, type WebRunStep, type WebScript } from "./types.js"
+import type React from 'react'
+import type { ClientKit } from '../../kit.js'
+import { isDefectModuleVisible } from '../../workbench-config.js'
+import { formatPercent, toErrorMessage } from '../../../shared/utils.js'
+import {
+  WEB_BROWSER_LABELS,
+  webRunScriptId,
+  webRunScriptName,
+  type EnvItem,
+  type RunRecord,
+  type WebBrowserKind,
+  type WebRun,
+  type WebRunStep,
+  type WebScript,
+} from './types.js'
 
 export function createWebReportsSection(
   kit: ClientKit,
@@ -101,7 +111,11 @@ export function createWebReportsSection(
                 { className: 'tp-kv' },
                 h(Kv, { label: '运行编号' }, h('span', { className: 'tp-mono' }, run.id)),
                 h(Kv, { label: '脚本地址' }, h('span', { className: 'tp-mono' }, run.request.url)),
-                h(Kv, { label: '浏览器' }, WEB_BROWSER_LABELS[(run.browser ?? 'chromium') as WebBrowserKind] ?? run.browser ?? 'Chromium'),
+                h(
+                  Kv,
+                  { label: '浏览器' },
+                  WEB_BROWSER_LABELS[(run.browser ?? 'chromium') as WebBrowserKind] ?? run.browser ?? 'Chromium',
+                ),
                 h(Kv, { label: '状态' }, webStatusText(run.status)),
                 h(Kv, { label: '耗时' }, webRunDuration(run)),
                 h(Kv, { label: '开始时间' }, nowText(run.startedAt)),
@@ -119,7 +133,13 @@ export function createWebReportsSection(
                     h(
                       Kv,
                       { label: '脚本来源' },
-                      [webAudit.scriptId, webAudit.scriptName, webAudit.scriptCreator === 'ai' ? 'AI 生成' : '人工创建', webAudit.sourceCaseId || '', webAudit.batchId || '']
+                      [
+                        webAudit.scriptId,
+                        webAudit.scriptName,
+                        webAudit.scriptCreator === 'ai' ? 'AI 生成' : '人工创建',
+                        webAudit.sourceCaseId || '',
+                        webAudit.batchId || '',
+                      ]
                         .filter(Boolean)
                         .join(' · '),
                     ),
@@ -136,11 +156,27 @@ export function createWebReportsSection(
                 runId: run.id,
                 artifacts: run.artifacts ?? [],
                 token: props.token,
-                scriptId: webAudit?.scriptId ?? (run.request?.url?.startsWith('web://') ? run.request.url.slice('web://'.length) : undefined),
+                scriptId:
+                  webAudit?.scriptId ??
+                  (run.request?.url?.startsWith('web://') ? run.request.url.slice('web://'.length) : undefined),
               }),
             ),
-            h(AnalysisSection, { run, onChange: (next) => setLocalRun({ ...run, status: next.status, analysis: next.analysis, error: next.error, errorDetail: next.errorDetail, defectId: next.defectId }) }),
-            h(DefectSection, { run, onChange: (next) => setLocalRun({ ...run, status: next.status, defectId: next.defectId }) }),
+            h(AnalysisSection, {
+              run,
+              onChange: (next) =>
+                setLocalRun({
+                  ...run,
+                  status: next.status,
+                  analysis: next.analysis,
+                  error: next.error,
+                  errorDetail: next.errorDetail,
+                  defectId: next.defectId,
+                }),
+            }),
+            h(DefectSection, {
+              run,
+              onChange: (next) => setLocalRun({ ...run, status: next.status, defectId: next.defectId }),
+            }),
             h(ReportExportSection, { run }),
           ),
     )
@@ -196,7 +232,10 @@ export function createWebReportsSection(
       try {
         if (deleteTargetIds.length === 1) {
           const id = deleteTargetIds[0]
-          const data = await call(`/tp/api/runs/${encodeURIComponent(id)}?deleteArtifacts=${deleteArtifacts ? '1' : '0'}`, { method: 'DELETE' })
+          const data = await call(
+            `/tp/api/runs/${encodeURIComponent(id)}?deleteArtifacts=${deleteArtifacts ? '1' : '0'}`,
+            { method: 'DELETE' },
+          )
           setDeleteMessage(`已删除运行记录 ${id}${data.artifactsDeleted ? '（已同步清理产物目录）' : ''}`)
           setSelectedIds((prev) => prev.filter((item) => item !== id))
           if (detailId === id) setDetailId(null)
@@ -224,19 +263,27 @@ export function createWebReportsSection(
       }
     }
     const scripts = scriptsQuery.data?.items ?? []
-    const settled = runs.filter((item) => item.status === 'passed' || item.status === 'failed' || item.status === 'error')
+    const settled = runs.filter(
+      (item) => item.status === 'passed' || item.status === 'failed' || item.status === 'error',
+    )
     const passed = settled.filter((item) => item.status === 'passed').length
     const failed = settled.filter((item) => item.status === 'failed' || item.status === 'error').length
     const passRate = formatPercent(settled.length > 0 ? passed / settled.length : null)
     const lastRun = runs[0] ?? null
     /** 存在排队中/执行中的 Web 运行，每 2s 自动刷新列表；全部结束后停止。 */
-    useAutoRefresh(runs.some((item) => isRunActive(item.status)), runsQuery.reload, 2000)
+    useAutoRefresh(
+      runs.some((item) => isRunActive(item.status)),
+      runsQuery.reload,
+      2000,
+    )
     /** 同时在 1.5s 粒度轮询单条运行，逐步骤结果填充后立即反映到列表和详情。 */
     const activeRunIds = runs.filter((item) => isRunActive(item.status)).map((item) => item.id)
     const [pollNotice, setPollNotice] = useState<string | null>(null)
     const [query, setQuery] = usePageMemory('web-reports:query', '')
     const kw = query.trim().toLowerCase()
-    const filteredRuns = runs.filter((run) => !kw || `${run.id} ${webRunScriptId(run)} ${webRunScriptName(run, scripts)}`.toLowerCase().includes(kw))
+    const filteredRuns = runs.filter(
+      (run) => !kw || `${run.id} ${webRunScriptId(run)} ${webRunScriptName(run, scripts)}`.toLowerCase().includes(kw),
+    )
     const pagedRuns = usePaged(filteredRuns)
     useRunPolling(activeRunIds, (run: RunRecord) => setRunOverrides((prev) => ({ ...prev, [run.id]: run })), {
       intervalMs: 1500,
@@ -281,7 +328,14 @@ export function createWebReportsSection(
                     { label: '脚本', width: '30%', align: 'left', narrow: 'primary' },
                     { label: '状态', width: '11%', align: 'center', compact: true, narrow: 'badge' },
                     { label: '耗时', width: '11%', align: 'right', compact: true, narrow: 'secondary' },
-                    { label: '开始时间', width: '16%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                    {
+                      label: '开始时间',
+                      width: '16%',
+                      align: 'right',
+                      optional: true,
+                      compact: true,
+                      narrow: 'hidden',
+                    },
                     { label: '操作', width: '14%', align: 'center' },
                   ],
                 },
@@ -300,7 +354,8 @@ export function createWebReportsSection(
                           'aria-label': `选择运行记录 ${run.id}`,
                           disabled: isRunActive(run.status),
                           checked: validSelectedIds.includes(run.id),
-                          onChange: (event: React.ChangeEvent<HTMLInputElement>) => toggleRowSelect(run.id, event.target.checked),
+                          onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                            toggleRowSelect(run.id, event.target.checked),
                         }),
                       ),
                       h('td', null, h('span', { className: 'tp-mono' }, run.id)),
@@ -312,7 +367,11 @@ export function createWebReportsSection(
                           'div',
                           { className: 'tp-flex-row tp-gap-1 tp-flex-wrap' },
                           h('span', { className: 'tp-mono' }, webRunScriptId(run)),
-                          h('span', { className: 'tp-pill tp-pill-gray' }, WEB_BROWSER_LABELS[(run.browser ?? 'chromium') as WebBrowserKind] ?? 'Chromium'),
+                          h(
+                            'span',
+                            { className: 'tp-pill tp-pill-gray' },
+                            WEB_BROWSER_LABELS[(run.browser ?? 'chromium') as WebBrowserKind] ?? 'Chromium',
+                          ),
                         ),
                       ),
                       h('td', null, h(Badge, { status: run.status })),
@@ -325,7 +384,11 @@ export function createWebReportsSection(
                           ? h(
                               'div',
                               { className: 'tp-flex-row tp-gap-1' },
-                              h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setDetailId(run.id) }, '查看'),
+                              h(
+                                'button',
+                                { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setDetailId(run.id) },
+                                '查看',
+                              ),
                               h(RunCancelButton, { runId: run.id, onCanceled: applyCanceled, onError: setCancelError }),
                             )
                           : h(RowActions, {
@@ -371,12 +434,17 @@ export function createWebReportsSection(
                 { className: 'tp-flex-row tp-gap-2 tp-flex-wrap' },
                 (['chromium', 'firefox', 'webkit'] as WebBrowserKind[]).map((b) => {
                   const list = runs.filter((r) => (r.browser ?? 'chromium') === b)
-                  const done = list.filter((r) => r.status === 'passed' || r.status === 'failed' || r.status === 'error')
+                  const done = list.filter(
+                    (r) => r.status === 'passed' || r.status === 'failed' || r.status === 'error',
+                  )
                   const ok = done.filter((r) => r.status === 'passed').length
                   const rate = done.length > 0 ? formatPercent(ok / done.length) : '—'
                   return h(
                     'span',
-                    { key: b, className: `tp-pill ${list.length === 0 ? 'tp-pill-gray' : ok === done.length && done.length > 0 ? 'tp-pill-green' : 'tp-pill-amber'}` },
+                    {
+                      key: b,
+                      className: `tp-pill ${list.length === 0 ? 'tp-pill-gray' : ok === done.length && done.length > 0 ? 'tp-pill-green' : 'tp-pill-amber'}`,
+                    },
                     `${WEB_BROWSER_LABELS[b]}：${ok}/${done.length}（${rate}）`,
                   )
                 }),
@@ -391,22 +459,41 @@ export function createWebReportsSection(
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, `Web 运行记录（${filteredRuns.length}${filteredRuns.length !== runs.length ? `/${runs.length}` : ''}）`),
+          h(
+            'h3',
+            null,
+            `Web 运行记录（${filteredRuns.length}${filteredRuns.length !== runs.length ? `/${runs.length}` : ''}）`,
+          ),
           h(
             'div',
             { className: 'tp-table-actions' },
-            runs.some((item) => isRunActive(item.status)) ? h('span', { className: 'tp-run-poll-note' }, '自动刷新中…') : null,
+            runs.some((item) => isRunActive(item.status))
+              ? h('span', { className: 'tp-run-poll-note' }, '自动刷新中…')
+              : null,
             h('span', { className: 'tp-hint' }, '支持后台执行与取消'),
             h(
               'button',
-              { className: 'tp-btn', onClick: () => { setPollNotice(null); runsQuery.reload() } },
+              {
+                className: 'tp-btn',
+                onClick: () => {
+                  setPollNotice(null)
+                  runsQuery.reload()
+                },
+              },
               '刷新',
             ),
           ),
         ),
         h(
           FilterBar,
-          { activeCount: [query, statusFilter, scriptFilter].filter(Boolean).length, onReset: () => { setQuery(''); setStatusFilter(''); setScriptFilter('') } },
+          {
+            activeCount: [query, statusFilter, scriptFilter].filter(Boolean).length,
+            onReset: () => {
+              setQuery('')
+              setStatusFilter('')
+              setScriptFilter('')
+            },
+          },
           h('input', {
             className: 'tp-input',
             style: { flex: '1 1 200px', maxWidth: 280 },
@@ -415,29 +502,50 @@ export function createWebReportsSection(
             placeholder: '搜索运行编号或脚本…',
             'aria-label': '搜索 Web 运行记录',
           }),
-          h(Select, {
-            className: 'tp-select',
-            value: statusFilter,
-            onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value),
-            'aria-label': '按运行状态筛选',
-          },
+          h(
+            Select,
+            {
+              className: 'tp-select',
+              value: statusFilter,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value),
+              'aria-label': '按运行状态筛选',
+            },
             h('option', { value: '' }, '全部状态'),
-            [['passed', '通过'], ['failed', '失败'], ['error', '异常'], ['running', '运行中'], ['queued', '排队中'], ['cancelled', '已取消']].map(([value, label]) => h('option', { key: value, value }, label)),
+            [
+              ['passed', '通过'],
+              ['failed', '失败'],
+              ['error', '异常'],
+              ['running', '运行中'],
+              ['queued', '排队中'],
+              ['cancelled', '已取消'],
+            ].map(([value, label]) => h('option', { key: value, value }, label)),
           ),
-          h(Select, {
-            className: 'tp-select',
-            value: scriptFilter,
-            onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setScriptFilter(event.target.value),
-            'aria-label': '按脚本筛选',
-          },
+          h(
+            Select,
+            {
+              className: 'tp-select',
+              value: scriptFilter,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setScriptFilter(event.target.value),
+              'aria-label': '按脚本筛选',
+            },
             h('option', { value: '' }, '全部脚本'),
-            (scriptsQuery.data?.items ?? []).map((script) => h('option', { key: script.id, value: script.id }, `${script.id} · ${script.name}`)),
+            (scriptsQuery.data?.items ?? []).map((script) =>
+              h('option', { key: script.id, value: script.id }, `${script.id} · ${script.name}`),
+            ),
           ),
         ),
         h(
           BatchBar,
           { selectedCount: validSelectedIds.length, onClear: () => setSelectedIds([]) },
-          h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => openDeleteConfirm(validSelectedIds) }, `批量删除（${validSelectedIds.length}）`),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn tp-btn-sm tp-btn-danger',
+              onClick: () => openDeleteConfirm(validSelectedIds),
+            },
+            `批量删除（${validSelectedIds.length}）`,
+          ),
         ),
         pollNotice ? h('div', { className: 'tp-hint tp-px-4 tp-pb-3' }, pollNotice) : null,
         deleteMessage ? h('div', { className: 'tp-hint tp-px-4 tp-pb-3' }, deleteMessage) : null,
@@ -448,21 +556,43 @@ export function createWebReportsSection(
         ? h(
             Modal,
             {
-              title: deleteTargetIds.length === 1 ? `删除运行记录 ${deleteTargetIds[0]}` : `批量删除 ${deleteTargetIds.length} 条运行记录`,
-              description: isDefectModuleVisible() ? '删除后记录不可恢复；关联的缺陷记录会保留并自动解除运行关联。' : '删除后记录不可恢复。',
+              title:
+                deleteTargetIds.length === 1
+                  ? `删除运行记录 ${deleteTargetIds[0]}`
+                  : `批量删除 ${deleteTargetIds.length} 条运行记录`,
+              description: isDefectModuleVisible()
+                ? '删除后记录不可恢复；关联的缺陷记录会保留并自动解除运行关联。'
+                : '删除后记录不可恢复。',
               onClose: () => {
                 if (!deleteBusy) setDeleteTargetIds(null)
               },
               footer: h(
                 React.Fragment,
                 null,
-                h('button', { type: 'button', className: 'tp-btn', disabled: deleteBusy, onClick: () => setDeleteTargetIds(null) }, '取消'),
-                h('button', { type: 'button', className: 'tp-btn tp-btn-danger', disabled: deleteBusy, onClick: confirmDelete }, deleteBusy ? '删除中…' : '确认删除'),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn',
+                    disabled: deleteBusy,
+                    onClick: () => setDeleteTargetIds(null),
+                  },
+                  '取消',
+                ),
+                h(
+                  'button',
+                  { type: 'button', className: 'tp-btn tp-btn-danger', disabled: deleteBusy, onClick: confirmDelete },
+                  deleteBusy ? '删除中…' : '确认删除',
+                ),
               ),
             },
             h(ErrorBanner, { error: deleteError }),
             deleteTargetIds.length > 1
-              ? h('div', { className: 'tp-hint' }, `待删除：${deleteTargetIds.slice(0, 6).join('、')}${deleteTargetIds.length > 6 ? ` 等 ${deleteTargetIds.length} 条` : ''}`)
+              ? h(
+                  'div',
+                  { className: 'tp-hint' },
+                  `待删除：${deleteTargetIds.slice(0, 6).join('、')}${deleteTargetIds.length > 6 ? ` 等 ${deleteTargetIds.length} 条` : ''}`,
+                )
               : null,
             h(
               'label',
@@ -493,7 +623,9 @@ export function createWebReportsSection(
     const scriptItems = scripts.data?.items ?? []
     const envItems = envs.data?.items ?? []
     const allRuns = runs.data?.items ?? []
-    const settledAll = allRuns.filter((run) => run.status === 'passed' || run.status === 'failed' || run.status === 'error')
+    const settledAll = allRuns.filter(
+      (run) => run.status === 'passed' || run.status === 'failed' || run.status === 'error',
+    )
     const days = buildWeekTrend(settledAll, rangeDays)
     const rangeKeys = new Set(days.map((day: { key: string }) => day.key))
     const inRange = (run: RunRecord): boolean => rangeKeys.has(dayKey(new Date(run.startedAt)))
@@ -504,7 +636,11 @@ export function createWebReportsSection(
     const passRate = formatPercent(settled.length > 0 ? passed / settled.length : null)
     const pickedEnv = envFilter ? envItems.find((env) => env.id === envFilter) : null
     const recent = (envFilter ? allRuns.filter((run) => run.environmentId === envFilter) : allRuns).slice(0, 8)
-    useAutoRefresh(allRuns.some((run) => isRunActive(run.status)), () => runs.reload(), 3000)
+    useAutoRefresh(
+      allRuns.some((run) => isRunActive(run.status)),
+      () => runs.reload(),
+      3000,
+    )
     const refresh = (): void => {
       scripts.reload()
       runs.reload()
@@ -542,20 +678,40 @@ export function createWebReportsSection(
             ],
             onChange: (value: string) => setRangeDays(Number(value)),
           }),
-          h(Select, {
-            key: 'env',
-            className: 'tp-select',
-            value: envFilter,
-            onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvFilter(event.target.value),
-            'aria-label': '按测试环境筛选',
-          }, h('option', { value: '' }, '全部测试环境'), envItems.map((env) => h('option', { key: env.id, value: env.id }, env.id + ' ' + env.name))),
+          h(
+            Select,
+            {
+              key: 'env',
+              className: 'tp-select',
+              value: envFilter,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvFilter(event.target.value),
+              'aria-label': '按测试环境筛选',
+            },
+            h('option', { value: '' }, '全部测试环境'),
+            envItems.map((env) => h('option', { key: env.id, value: env.id }, env.id + ' ' + env.name)),
+          ),
           h(Button, { key: 'refresh', size: 'sm', onClick: refresh, title: '重新拉取脚本、运行与环境' }, '刷新'),
-          h(Button, { key: 'new', size: 'sm', onClick: () => requestPageAction('web', 'cases', 'web:new-script'), title: '打开新建 Web 自动化脚本' }, '新建脚本'),
+          h(
+            Button,
+            {
+              key: 'new',
+              size: 'sm',
+              onClick: () => requestPageAction('web', 'cases', 'web:new-script'),
+              title: '打开新建 Web 自动化脚本',
+            },
+            '新建脚本',
+          ),
         ],
       }),
       h(QuickStartGrid, {
         cards: [
-          { title: '配置 Web 环境', tag: '环境管理', desc: '维护测试站点地址与登录态变量，供所有脚本复用；浏览器启动参数由宿主默认提供，无头模式按脚本配置。', cta: '去配置环境 →', onClick: () => navigateWorkbench('web', 'env') },
+          {
+            title: '配置 Web 环境',
+            tag: '环境管理',
+            desc: '维护测试站点地址与登录态变量，供所有脚本复用；浏览器启动参数由宿主默认提供，无头模式按脚本配置。',
+            cta: '去配置环境 →',
+            onClick: () => navigateWorkbench('web', 'env'),
+          },
           {
             title: '编写或生成脚本',
             tag: '测试模式',
@@ -571,7 +727,15 @@ export function createWebReportsSection(
             },
             onClick: () => requestPageAction('web', 'cases', 'web:new-script'),
           },
-          { title: '回放与查看报告', tag: '执行证据', desc: isDefectModuleVisible() ? '执行脚本并留存截图、trace 与失败原因，支持一键流转缺陷。' : '执行脚本并留存截图、trace 与失败原因，可直接查看报告。', cta: '查看报告 →', onClick: () => navigateWorkbench('web', 'report') },
+          {
+            title: '回放与查看报告',
+            tag: '执行证据',
+            desc: isDefectModuleVisible()
+              ? '执行脚本并留存截图、trace 与失败原因，支持一键流转缺陷。'
+              : '执行脚本并留存截图、trace 与失败原因，可直接查看报告。',
+            cta: '查看报告 →',
+            onClick: () => navigateWorkbench('web', 'report'),
+          },
         ],
       }),
       h('h2', { className: 'tp-section-heading' }, '测试概览'),
@@ -580,7 +744,11 @@ export function createWebReportsSection(
         { className: 'tp-grid' },
         h(StatCard, { label: 'Web 脚本', value: scriptItems.length }),
         h(StatCard, { label: '回放执行', value: settled.length, hint: '最近 ' + rangeDays + ' 天已判定运行' }),
-        h(StatCard, { label: '回放通过率', value: passRate, hint: settled.length > 0 ? passed + ' 次通过 / ' + settled.length + ' 次已判定' : '暂无执行记录' }),
+        h(StatCard, {
+          label: '回放通过率',
+          value: passRate,
+          hint: settled.length > 0 ? passed + ' 次通过 / ' + settled.length + ' 次已判定' : '暂无执行记录',
+        }),
         h(StatCard, { label: '探索测试点', value: '—' }),
       ),
       h(
@@ -590,7 +758,10 @@ export function createWebReportsSection(
           title: '回放执行趋势（' + rangeDays + ' 天）',
           days,
           loading: runs.loading,
-          emptyText: settledAll.length === 0 ? '还没有 Web 回放记录。到「自动化用例」执行脚本后这里会出现趋势。' : '最近 ' + rangeDays + ' 天暂无回放数据',
+          emptyText:
+            settledAll.length === 0
+              ? '还没有 Web 回放记录。到「自动化用例」执行脚本后这里会出现趋势。'
+              : '最近 ' + rangeDays + ' 天暂无回放数据',
           spanDays: rangeDays,
         }),
         h(ResultDonutPanel, {
@@ -606,9 +777,22 @@ export function createWebReportsSection(
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '最近测试活动'), pickedEnv ? h('span', { className: 'tp-hint' }, '环境：' + pickedEnv.name) : null),
+        h(
+          'div',
+          { className: 'tp-panel-head' },
+          h('h3', null, '最近测试活动'),
+          pickedEnv ? h('span', { className: 'tp-hint' }, '环境：' + pickedEnv.name) : null,
+        ),
         recent.length === 0
-          ? h(Empty, { text: '暂无 Web 执行记录', hint: '新建并执行 Playwright 脚本后，将在此展示回放记录与截图证据。', action: h(Button, { size: 'sm', variant: 'default', onClick: () => requestPageAction('web', 'cases', 'web:new-script') }, '新建脚本') })
+          ? h(Empty, {
+              text: '暂无 Web 执行记录',
+              hint: '新建并执行 Playwright 脚本后，将在此展示回放记录与截图证据。',
+              action: h(
+                Button,
+                { size: 'sm', variant: 'default', onClick: () => requestPageAction('web', 'cases', 'web:new-script') },
+                '新建脚本',
+              ),
+            })
           : h(
               TableFrame,
               {
@@ -618,7 +802,14 @@ export function createWebReportsSection(
                   { label: '执行方式', width: '12%', align: 'center', compact: true, narrow: 'hidden' },
                   { label: '用例', width: '34%', align: 'left', narrow: 'primary' },
                   { label: '结果', width: '12%', align: 'center', compact: true, narrow: 'badge' },
-                  { label: '开始时间', width: '18%', align: 'right', optional: true, compact: true, narrow: 'secondary' },
+                  {
+                    label: '开始时间',
+                    width: '18%',
+                    align: 'right',
+                    optional: true,
+                    compact: true,
+                    narrow: 'secondary',
+                  },
                   { label: '耗时', width: '10%', align: 'right', compact: true, narrow: 'secondary' },
                   { label: '操作', width: '14%', align: 'center' },
                 ],
@@ -631,17 +822,41 @@ export function createWebReportsSection(
                     'tr',
                     { key: run.id },
                     h('td', null, '脚本回放'),
-                    h('td', null, h('div', null, h('div', null, scriptName(run)), h('div', { className: 'tp-mono tp-hint' }, run.id, (run as WebRun).sourceCaseId ? ` · 来源 ${(run as WebRun).sourceCaseId}` : ''))),
-                    h('td', null, h('span', { className: statusMeta(run.status).className }, statusMeta(run.status).label)),
+                    h(
+                      'td',
+                      null,
+                      h(
+                        'div',
+                        null,
+                        h('div', null, scriptName(run)),
+                        h(
+                          'div',
+                          { className: 'tp-mono tp-hint' },
+                          run.id,
+                          (run as WebRun).sourceCaseId ? ` · 来源 ${(run as WebRun).sourceCaseId}` : '',
+                        ),
+                      ),
+                    ),
+                    h(
+                      'td',
+                      null,
+                      h('span', { className: statusMeta(run.status).className }, statusMeta(run.status).label),
+                    ),
                     h('td', { className: 'tp-mono' }, nowText(run.startedAt)),
                     h('td', { className: 'tp-mono' }, durationText(run)),
-                    h('td', null, h('button', { className: 'tp-btn tp-btn-sm', onClick: () => setOpenRunId(run.id) }, '查看')),
+                    h(
+                      'td',
+                      null,
+                      h('button', { className: 'tp-btn tp-btn-sm', onClick: () => setOpenRunId(run.id) }, '查看'),
+                    ),
                   ),
                 ),
               ),
             ),
       ),
-      openRunId ? h(RunDrawer, { runId: openRunId, onClose: () => setOpenRunId(null), onRunChange: () => runs.reload() }) : null,
+      openRunId
+        ? h(RunDrawer, { runId: openRunId, onClose: () => setOpenRunId(null), onRunChange: () => runs.reload() })
+        : null,
     )
   }
 

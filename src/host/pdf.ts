@@ -73,8 +73,7 @@ function extractFromContentStream(content: string): string {
       pending = []
     }
   }
-  const token =
-    /\((?:\\.|[^\\()])*\)|<[0-9A-Fa-f\s]+>|\bBT\b|\bET\b|\bTj\b|\bTJ\b|\bTd\b|\bTD\b|\bT\*\b|'|"/g
+  const token = /\((?:\\.|[^\\()])*\)|<[0-9A-Fa-f\s]+>|\bBT\b|\bET\b|\bTj\b|\bTJ\b|\bTd\b|\bTD\b|\bT\*\b|'|"/g
   let match: RegExpExecArray | null
   while ((match = token.exec(content)) !== null) {
     const value = match[0]

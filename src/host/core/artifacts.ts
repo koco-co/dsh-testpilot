@@ -1,14 +1,14 @@
 /** 运行产物根目录解析、工作区内路径校验、运行产物定位与系统文件管理器打开（#122）。 */
 
-import { spawn } from "node:child_process"
-import { existsSync } from "node:fs"
-import { realpath, stat } from "node:fs/promises"
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
-import { runsConfig } from "../../shared/entities.js"
-import { toErrorMessage } from "../../shared/utils.js"
-import { legacyArtifactsRoot, probeWritableDir } from "../web.js"
-import { DEFAULT_PROJECT_ID, HttpError, readWorkspaceDirectory, repoDir, type WorkspaceRegistryLike } from "./http.js"
-import { RUNS_CONFIG_KEY, type Domain, type SettingsRow } from "./storage.js"
+import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { realpath, stat } from 'node:fs/promises'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { runsConfig } from '../../shared/entities.js'
+import { toErrorMessage } from '../../shared/utils.js'
+import { legacyArtifactsRoot, probeWritableDir } from '../web.js'
+import { DEFAULT_PROJECT_ID, HttpError, readWorkspaceDirectory, repoDir, type WorkspaceRegistryLike } from './http.js'
+import { RUNS_CONFIG_KEY, type Domain, type SettingsRow } from './storage.js'
 
 export interface ArtifactServiceDeps {
   getDomain: () => Domain | null

@@ -55,7 +55,10 @@ export function createAppAssetsSection(kit: ClientKit) {
 
   function DevicesPage(): JSX.Element {
     const list = useLoad<{ items: DeviceItem[] }>(() => call('/tp/api/devices'), [])
-    const sessions = useLoad<{ sessions: AndroidSessionView[] } | null>(() => call('/tp/api/android/sessions').catch(() => null), [])
+    const sessions = useLoad<{ sessions: AndroidSessionView[] } | null>(
+      () => call('/tp/api/android/sessions').catch(() => null),
+      [],
+    )
     const [name, setName] = useState('')
     const [platform, setPlatform] = useState('android')
     const [serial, setSerial] = useState('')
@@ -74,11 +77,14 @@ export function createAppAssetsSection(kit: ClientKit) {
     const kw = query.trim().toLowerCase()
     const filteredItems = items.filter((item) => {
       if (statusFilter && item.status !== statusFilter) return false
-      if (kw && !`${item.id} ${item.name} ${item.serial ?? ''} ${item.note ?? ''}`.toLowerCase().includes(kw)) return false
+      if (kw && !`${item.id} ${item.name} ${item.serial ?? ''} ${item.note ?? ''}`.toLowerCase().includes(kw))
+        return false
       return true
     })
     const pagedItems = usePaged(filteredItems, 12)
-    const sessionItems = (sessions.data?.sessions ?? []).filter((session) => session.serial !== null && !items.some((item) => item.serial === session.serial))
+    const sessionItems = (sessions.data?.sessions ?? []).filter(
+      (session) => session.serial !== null && !items.some((item) => item.serial === session.serial),
+    )
     const available = items.filter((item) => item.status === 'online' && Boolean(item.serial?.trim())).length
     const missingSerialOnline = items.filter((item) => item.status === 'online' && !item.serial?.trim()).length
     const occupied = items.filter((item) => item.status === 'busy').length
@@ -104,7 +110,10 @@ export function createAppAssetsSection(kit: ClientKit) {
           })
           setNotice(`设备「${name.trim()}」已更新。`)
         } else {
-          await call('/tp/api/devices', { method: 'POST', body: JSON.stringify({ name, platform, serial, note, status: status || undefined }) })
+          await call('/tp/api/devices', {
+            method: 'POST',
+            body: JSON.stringify({ name, platform, serial, note, status: status || undefined }),
+          })
           setNotice(`设备「${name.trim()}」已登记。`)
         }
         setEditingId(null)
@@ -195,7 +204,10 @@ export function createAppAssetsSection(kit: ClientKit) {
       setPlatform('android')
       setSerial(device.serial)
       setStatus(device.state === 'device' ? 'online' : device.state === 'unauthorized' ? 'unauthorized' : 'offline')
-      setNote((device.source === 'emulator' ? '本机模拟器 · ' : '') + (device.os ? device.os + (device.resolution ? ' · ' + device.resolution : '') : ''))
+      setNote(
+        (device.source === 'emulator' ? '本机模拟器 · ' : '') +
+          (device.os ? device.os + (device.resolution ? ' · ' + device.resolution : '') : ''),
+      )
       openForm()
     }
 
@@ -207,12 +219,25 @@ export function createAppAssetsSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-flex-between tp-flex-wrap tp-gap-2' },
-        h('div', { className: 'tp-hint' }, '当前支持安卓设备登记与 adb 环境探测（含本机模拟器，来源自动标注）；真机投屏与自动执行处于实验阶段。'),
+        h(
+          'div',
+          { className: 'tp-hint' },
+          '当前支持安卓设备登记与 adb 环境探测（含本机模拟器，来源自动标注）；真机投屏与自动执行处于实验阶段。',
+        ),
         h(
           'div',
           { className: 'tp-flex-row tp-gap-2' },
           h(Button, { onClick: runDetect, disabled: busy }, busy ? '检查中…' : '检查执行环境'),
-          h(Button, { onClick: () => { list.reload(); sessions.reload() } }, '刷新设备'),
+          h(
+            Button,
+            {
+              onClick: () => {
+                list.reload()
+                sessions.reload()
+              },
+            },
+            '刷新设备',
+          ),
           h(Button, { variant: 'primary', onClick: openForm }, '登记设备'),
         ),
       ),
@@ -222,7 +247,10 @@ export function createAppAssetsSection(kit: ClientKit) {
         h(StatCard, {
           label: '可用设备',
           value: available,
-          hint: missingSerialOnline > 0 ? `另有 ${missingSerialOnline} 台已标在线但缺少序列号` : '按登记在线且有序列号统计，执行需 adb 实测在线',
+          hint:
+            missingSerialOnline > 0
+              ? `另有 ${missingSerialOnline} 台已标在线但缺少序列号`
+              : '按登记在线且有序列号统计，执行需 adb 实测在线',
         }),
         h(StatCard, { label: '占用中', value: occupied }),
         h(StatCard, { label: '待授权', value: pending }),
@@ -231,53 +259,142 @@ export function createAppAssetsSection(kit: ClientKit) {
         ? h(
             'div',
             { className: 'tp-panel' },
-            h('div', { className: 'tp-panel-head' },
+            h(
+              'div',
+              { className: 'tp-panel-head' },
               h('h3', null, '执行环境检查'),
-              h('span', { className: 'tp-hint' }, detect.adb.available ? 'adb：' + (detect.adb.path ?? '已找到') : '未找到 adb'),
+              h(
+                'span',
+                { className: 'tp-hint' },
+                detect.adb.available ? 'adb：' + (detect.adb.path ?? '已找到') : '未找到 adb',
+              ),
             ),
-            h('p', { className: 'tp-hint tp-px-4 tp-py-3 tp-m-0' }, detect.adb.available
-              ? (detected.length === 0 ? '已找到 adb，但没有已连接且授权调试的设备。连接设备、开启 USB 调试或启动本机模拟器后可再次检查。' : '检测到 ' + detected.length + ' 台设备' + (detectedEmulatorCount > 0 ? '，其中 ' + detectedEmulatorCount + ' 台来自本机模拟器' : '') + '；点「登记为资产」可把设备写入平台。')
-              : (detect.hint ?? '未检测到本机 adb，请到「环境与模拟」点「安装运行环境」完成一键安装。')),
+            h(
+              'p',
+              { className: 'tp-hint tp-px-4 tp-py-3 tp-m-0' },
+              detect.adb.available
+                ? detected.length === 0
+                  ? '已找到 adb，但没有已连接且授权调试的设备。连接设备、开启 USB 调试或启动本机模拟器后可再次检查。'
+                  : '检测到 ' +
+                    detected.length +
+                    ' 台设备' +
+                    (detectedEmulatorCount > 0 ? '，其中 ' + detectedEmulatorCount + ' 台来自本机模拟器' : '') +
+                    '；点「登记为资产」可把设备写入平台。'
+                : (detect.hint ?? '未检测到本机 adb，请到「环境与模拟」点「安装运行环境」完成一键安装。'),
+            ),
             detect.error ? h('p', { className: 'tp-error tp-px-4 tp-m-0' }, detect.error) : null,
             detected.length === 0
               ? null
-              : h('div', { className: 'tp-device-grid tp-px-4 tp-py-3' }, detected.map((device) => h('div', { key: device.serial, className: 'tp-card tp-device-preview-card' },
-                  h(AndroidDeviceLivePreview, {
-                    serial: device.serial,
-                    online: device.state === 'device',
-                    compact: true,
-                    placeholderText: device.state === 'device' ? '连接画面中…' : '设备 ' + device.state,
-                  }),
-                  h('div', { className: 'tp-device-preview-info' },
-                    h('div', { className: 'tp-flex-between tp-gap-1' },
-                      h('strong', null, device.model || device.serial),
-                      h('div', { className: 'tp-flex-row tp-gap-1' },
-                        h('span', { className: 'tp-badge ' + (device.source === 'emulator' ? 'tp-badge-running' : 'tp-badge-draft') }, device.source === 'emulator' ? '模拟器' : '真机'),
-                        h('span', { className: 'tp-badge ' + (DEVICE_STATE_CLASS[device.state] ?? 'tp-badge-draft') }, device.state),
+              : h(
+                  'div',
+                  { className: 'tp-device-grid tp-px-4 tp-py-3' },
+                  detected.map((device) =>
+                    h(
+                      'div',
+                      { key: device.serial, className: 'tp-card tp-device-preview-card' },
+                      h(AndroidDeviceLivePreview, {
+                        serial: device.serial,
+                        online: device.state === 'device',
+                        compact: true,
+                        placeholderText: device.state === 'device' ? '连接画面中…' : '设备 ' + device.state,
+                      }),
+                      h(
+                        'div',
+                        { className: 'tp-device-preview-info' },
+                        h(
+                          'div',
+                          { className: 'tp-flex-between tp-gap-1' },
+                          h('strong', null, device.model || device.serial),
+                          h(
+                            'div',
+                            { className: 'tp-flex-row tp-gap-1' },
+                            h(
+                              'span',
+                              {
+                                className:
+                                  'tp-badge ' + (device.source === 'emulator' ? 'tp-badge-running' : 'tp-badge-draft'),
+                              },
+                              device.source === 'emulator' ? '模拟器' : '真机',
+                            ),
+                            h(
+                              'span',
+                              { className: 'tp-badge ' + (DEVICE_STATE_CLASS[device.state] ?? 'tp-badge-draft') },
+                              device.state,
+                            ),
+                          ),
+                        ),
+                        h(
+                          'div',
+                          { className: 'tp-kv' },
+                          h('span', null, '序列号'),
+                          h('code', { className: 'tp-mono' }, device.serial),
+                        ),
+                        h('div', { className: 'tp-kv' }, h('span', null, '系统'), h('span', null, device.os || '—')),
+                        h(
+                          'div',
+                          { className: 'tp-kv' },
+                          h('span', null, '分辨率'),
+                          h('span', null, device.resolution || '—'),
+                        ),
+                        h(
+                          'div',
+                          { className: 'tp-kv' },
+                          h('span', null, '前台应用'),
+                          h('span', { className: 'tp-ellipsis', title: device.activeTask }, device.activeTask || '—'),
+                        ),
+                        device.source === 'emulator'
+                          ? h(
+                              'div',
+                              { className: 'tp-hint' },
+                              '来自本机模拟器，属临时设备；登记为资产后可长期在选择器中使用。',
+                            )
+                          : null,
+                        h(
+                          'div',
+                          { className: 'tp-flex-row tp-gap-2 tp-flex-wrap' },
+                          h(Button, { size: 'sm', onClick: () => adopt(device) }, '登记为资产'),
+                          device.state === 'device'
+                            ? h(
+                                Button,
+                                {
+                                  size: 'sm',
+                                  onClick: () =>
+                                    requestPageAction('app', 'device-workbench', 'select-device', {
+                                      emulatorSerial: device.serial,
+                                    }),
+                                },
+                                '在工作台使用',
+                              )
+                            : null,
+                        ),
                       ),
                     ),
-                    h('div', { className: 'tp-kv' }, h('span', null, '序列号'), h('code', { className: 'tp-mono' }, device.serial)),
-                    h('div', { className: 'tp-kv' }, h('span', null, '系统'), h('span', null, device.os || '—')),
-                    h('div', { className: 'tp-kv' }, h('span', null, '分辨率'), h('span', null, device.resolution || '—')),
-                    h('div', { className: 'tp-kv' }, h('span', null, '前台应用'), h('span', { className: 'tp-ellipsis', title: device.activeTask }, device.activeTask || '—')),
-                    device.source === 'emulator' ? h('div', { className: 'tp-hint' }, '来自本机模拟器，属临时设备；登记为资产后可长期在选择器中使用。') : null,
-                    h('div', { className: 'tp-flex-row tp-gap-2 tp-flex-wrap' },
-                      h(Button, { size: 'sm', onClick: () => adopt(device) }, '登记为资产'),
-                      device.state === 'device'
-                        ? h(Button, { size: 'sm', onClick: () => requestPageAction('app', 'device-workbench', 'select-device', { emulatorSerial: device.serial }) }, '在工作台使用')
-                        : null,
-                    ),
                   ),
-                ))),
+                ),
           )
         : null,
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '已登记设备'), h('span', { className: 'tp-hint' }, `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 台`)),
+        h(
+          'div',
+          { className: 'tp-panel-head' },
+          h('h3', null, '已登记设备'),
+          h(
+            'span',
+            { className: 'tp-hint' },
+            `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 台`,
+          ),
+        ),
         h(
           FilterBar,
-          { activeCount: [query, statusFilter].filter(Boolean).length, onReset: () => { setQuery(''); setStatusFilter('') } },
+          {
+            activeCount: [query, statusFilter].filter(Boolean).length,
+            onReset: () => {
+              setQuery('')
+              setStatusFilter('')
+            },
+          },
           h('input', {
             className: 'tp-input tp-filter-search',
 
@@ -288,7 +405,12 @@ export function createAppAssetsSection(kit: ClientKit) {
           }),
           h(
             Select,
-            { className: 'tp-select', value: statusFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value), 'aria-label': '按设备状态筛选' },
+            {
+              className: 'tp-select',
+              value: statusFilter,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value),
+              'aria-label': '按设备状态筛选',
+            },
             h('option', { value: '' }, '全部状态'),
             Object.keys(DEVICE_STATUS_LABEL).map((s) => h('option', { key: s, value: s }, DEVICE_STATUS_LABEL[s])),
           ),
@@ -299,38 +421,106 @@ export function createAppAssetsSection(kit: ClientKit) {
             ? h(Empty, { text: '暂无已登记设备', hint: '点击「检查执行环境」自动探测 adb，或手动「登记设备」。' })
             : filteredItems.length === 0
               ? h(Empty, { text: '暂无匹配的已登记设备', hint: '请调整搜索词或平台筛选。' })
-              : h('div', { className: 'tp-device-grid tp-px-4 tp-py-3' }, pagedItems.items.map((item) => h('div', { key: item.id, className: 'tp-card tp-device-preview-card' },
-                  h(AndroidDeviceLivePreview, {
-                    serial: item.platform === 'android' ? (item.serial || null) : null,
-                    online: item.platform === 'android' && item.status === 'online' && Boolean(item.serial),
-                    compact: true,
-                    placeholderText: item.platform === 'ios' ? 'iOS 暂不支持' : item.status !== 'online' ? '设备离线' : '无序列号',
-                  }),
-                  h('div', { className: 'tp-device-preview-info' },
-                    h('div', { className: 'tp-flex-between' },
-                      h('strong', null, item.name),
-                      h('span', { className: 'tp-badge ' + (DEVICE_STATE_CLASS[item.status] ?? 'tp-badge-draft') }, DEVICE_STATUS_LABEL[item.status] ?? item.status),
-                    ),
-                    h('div', { className: 'tp-kv' }, h('span', null, '编号'), h('span', { className: 'tp-mono' }, item.id)),
-                    h('div', { className: 'tp-kv' }, h('span', null, '平台'), h('span', null, item.platform === 'ios' ? 'iOS' : 'Android')),
-                    h('div', { className: 'tp-kv' }, h('span', null, '序列号'), h('code', { className: 'tp-mono' }, item.serial || '—')),
-                    h('div', { className: 'tp-kv' }, h('span', null, '来源'), h('span', null, item.source === 'adb' ? 'adb 探测' : '手动登记')),
-                    item.note ? h('div', { className: 'tp-hint' }, item.note) : null,
-                    h('div', { className: 'tp-flex-between tp-flex-wrap tp-gap-1' },
-                      h(Select, { className: 'tp-select', value: item.status, 'aria-label': '设置 ' + item.id + ' 状态', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => patchStatus(item.id, event.target.value) },
-                        Object.keys(DEVICE_STATUS_LABEL).map((s) => h('option', { key: s, value: s }, DEVICE_STATUS_LABEL[s])),
-                      ),
-                      h(Button, { size: 'sm', onClick: () => requestPageAction('app', 'device-workbench', 'select-device', { deviceId: item.id }) }, '在工作台使用'),
-                    ),
-                    h('div', { className: 'tp-flex-between' },
-                      h('span', { className: 'tp-hint' }, '更新 ' + nowText(item.meta.updatedAt)),
-                      h(RowActions, {
-                        direct: [{ label: '编辑', onClick: () => openEdit(item) }],
-                        overflow: [{ label: '删除', danger: true, disabled: busy, onClick: () => { void remove(item) } }],
+              : h(
+                  'div',
+                  { className: 'tp-device-grid tp-px-4 tp-py-3' },
+                  pagedItems.items.map((item) =>
+                    h(
+                      'div',
+                      { key: item.id, className: 'tp-card tp-device-preview-card' },
+                      h(AndroidDeviceLivePreview, {
+                        serial: item.platform === 'android' ? item.serial || null : null,
+                        online: item.platform === 'android' && item.status === 'online' && Boolean(item.serial),
+                        compact: true,
+                        placeholderText:
+                          item.platform === 'ios' ? 'iOS 暂不支持' : item.status !== 'online' ? '设备离线' : '无序列号',
                       }),
+                      h(
+                        'div',
+                        { className: 'tp-device-preview-info' },
+                        h(
+                          'div',
+                          { className: 'tp-flex-between' },
+                          h('strong', null, item.name),
+                          h(
+                            'span',
+                            { className: 'tp-badge ' + (DEVICE_STATE_CLASS[item.status] ?? 'tp-badge-draft') },
+                            DEVICE_STATUS_LABEL[item.status] ?? item.status,
+                          ),
+                        ),
+                        h(
+                          'div',
+                          { className: 'tp-kv' },
+                          h('span', null, '编号'),
+                          h('span', { className: 'tp-mono' }, item.id),
+                        ),
+                        h(
+                          'div',
+                          { className: 'tp-kv' },
+                          h('span', null, '平台'),
+                          h('span', null, item.platform === 'ios' ? 'iOS' : 'Android'),
+                        ),
+                        h(
+                          'div',
+                          { className: 'tp-kv' },
+                          h('span', null, '序列号'),
+                          h('code', { className: 'tp-mono' }, item.serial || '—'),
+                        ),
+                        h(
+                          'div',
+                          { className: 'tp-kv' },
+                          h('span', null, '来源'),
+                          h('span', null, item.source === 'adb' ? 'adb 探测' : '手动登记'),
+                        ),
+                        item.note ? h('div', { className: 'tp-hint' }, item.note) : null,
+                        h(
+                          'div',
+                          { className: 'tp-flex-between tp-flex-wrap tp-gap-1' },
+                          h(
+                            Select,
+                            {
+                              className: 'tp-select',
+                              value: item.status,
+                              'aria-label': '设置 ' + item.id + ' 状态',
+                              onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                patchStatus(item.id, event.target.value),
+                            },
+                            Object.keys(DEVICE_STATUS_LABEL).map((s) =>
+                              h('option', { key: s, value: s }, DEVICE_STATUS_LABEL[s]),
+                            ),
+                          ),
+                          h(
+                            Button,
+                            {
+                              size: 'sm',
+                              onClick: () =>
+                                requestPageAction('app', 'device-workbench', 'select-device', { deviceId: item.id }),
+                            },
+                            '在工作台使用',
+                          ),
+                        ),
+                        h(
+                          'div',
+                          { className: 'tp-flex-between' },
+                          h('span', { className: 'tp-hint' }, '更新 ' + nowText(item.meta.updatedAt)),
+                          h(RowActions, {
+                            direct: [{ label: '编辑', onClick: () => openEdit(item) }],
+                            overflow: [
+                              {
+                                label: '删除',
+                                danger: true,
+                                disabled: busy,
+                                onClick: () => {
+                                  void remove(item)
+                                },
+                              },
+                            ],
+                          }),
+                        ),
+                      ),
                     ),
                   ),
-                ))),
+                ),
         h(Pager, { page: pagedItems.page, total: filteredItems.length, onPage: pagedItems.setPage }),
       ),
       sessionItems.length === 0
@@ -338,60 +528,169 @@ export function createAppAssetsSection(kit: ClientKit) {
         : h(
             'div',
             { className: 'tp-panel' },
-            h('div', { className: 'tp-panel-head' }, h('h3', null, '运行中的模拟器'), h('span', { className: 'tp-hint' }, sessionItems.length + ' 台（平台内嵌显示）')),
-            h('div', { className: 'tp-device-grid tp-px-4 tp-py-3' }, sessionItems.map((session) => h('div', { key: 'session:' + session.name, className: 'tp-card tp-device-preview-card' },
-              h(AndroidDeviceLivePreview, {
-                serial: session.serial,
-                online: session.state === 'online' && Boolean(session.serial),
-                compact: true,
-                placeholderText: session.state === 'booting' ? '正在开机…' : '等待画面',
-              }),
-              h('div', { className: 'tp-device-preview-info' },
-                h('div', { className: 'tp-flex-between tp-gap-1' },
-                  h('strong', null, session.name),
-                  h('span', { className: 'tp-badge ' + (session.state === 'online' ? 'tp-badge-running' : 'tp-badge-draft') }, session.state === 'online' ? '在线' : session.state === 'booting' ? '启动中' : session.state),
-                ),
-                h('div', { className: 'tp-kv' }, h('span', null, '类型'), h('span', null, 'Android 模拟器（无窗口）')),
-                h('div', { className: 'tp-kv' }, h('span', null, '序列号'), h('code', { className: 'tp-mono' }, session.serial ?? '—')),
-                h('div', { className: 'tp-flex-row tp-gap-2 tp-mt-1' },
-                  h(Button, { size: 'sm', disabled: !session.serial, onClick: () => requestPageAction('app', 'device-workbench', 'select-device', { emulatorSerial: session.serial ?? '' }) }, '在工作台使用'),
+            h(
+              'div',
+              { className: 'tp-panel-head' },
+              h('h3', null, '运行中的模拟器'),
+              h('span', { className: 'tp-hint' }, sessionItems.length + ' 台（平台内嵌显示）'),
+            ),
+            h(
+              'div',
+              { className: 'tp-device-grid tp-px-4 tp-py-3' },
+              sessionItems.map((session) =>
+                h(
+                  'div',
+                  { key: 'session:' + session.name, className: 'tp-card tp-device-preview-card' },
+                  h(AndroidDeviceLivePreview, {
+                    serial: session.serial,
+                    online: session.state === 'online' && Boolean(session.serial),
+                    compact: true,
+                    placeholderText: session.state === 'booting' ? '正在开机…' : '等待画面',
+                  }),
+                  h(
+                    'div',
+                    { className: 'tp-device-preview-info' },
+                    h(
+                      'div',
+                      { className: 'tp-flex-between tp-gap-1' },
+                      h('strong', null, session.name),
+                      h(
+                        'span',
+                        {
+                          className: 'tp-badge ' + (session.state === 'online' ? 'tp-badge-running' : 'tp-badge-draft'),
+                        },
+                        session.state === 'online' ? '在线' : session.state === 'booting' ? '启动中' : session.state,
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { className: 'tp-kv' },
+                      h('span', null, '类型'),
+                      h('span', null, 'Android 模拟器（无窗口）'),
+                    ),
+                    h(
+                      'div',
+                      { className: 'tp-kv' },
+                      h('span', null, '序列号'),
+                      h('code', { className: 'tp-mono' }, session.serial ?? '—'),
+                    ),
+                    h(
+                      'div',
+                      { className: 'tp-flex-row tp-gap-2 tp-mt-1' },
+                      h(
+                        Button,
+                        {
+                          size: 'sm',
+                          disabled: !session.serial,
+                          onClick: () =>
+                            requestPageAction('app', 'device-workbench', 'select-device', {
+                              emulatorSerial: session.serial ?? '',
+                            }),
+                        },
+                        '在工作台使用',
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ))),
+            ),
           ),
       showForm
-        ? h(Drawer, {
-            title: editingId ? `编辑设备 ${editingId}` : '登记设备',
-            subtitle: editingId ? '更新已登记设备的名称、序列号、状态或备注。' : '登记设备后可统一管理状态；真机投屏与自动执行目前处于实验阶段。',
-            onClose: () => { setEditingId(null); setNameError(''); setShowForm(false) },
-            footer: h(
-              'div',
-              { className: 'tp-drawer-foot-split' },
-              h('span', { className: 'tp-hint' }, editingId ? `设备编号：${editingId}` : '手动登记为平台资产'),
-              h(
+        ? h(
+            Drawer,
+            {
+              title: editingId ? `编辑设备 ${editingId}` : '登记设备',
+              subtitle: editingId
+                ? '更新已登记设备的名称、序列号、状态或备注。'
+                : '登记设备后可统一管理状态；真机投屏与自动执行目前处于实验阶段。',
+              onClose: () => {
+                setEditingId(null)
+                setNameError('')
+                setShowForm(false)
+              },
+              footer: h(
                 'div',
-                { className: 'tp-drawer-foot-group' },
-                h(Button, { onClick: () => { setEditingId(null); setShowForm(false) } }, '取消'),
-                h(Button, { variant: 'primary', disabled: busy, onClick: () => { const form = document.getElementById('tp-device-form'); if (form instanceof HTMLFormElement) form.requestSubmit() } }, busy ? '保存中…' : editingId ? '保存修改' : '登记设备'),
+                { className: 'tp-drawer-foot-split' },
+                h('span', { className: 'tp-hint' }, editingId ? `设备编号：${editingId}` : '手动登记为平台资产'),
+                h(
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  h(
+                    Button,
+                    {
+                      onClick: () => {
+                        setEditingId(null)
+                        setShowForm(false)
+                      },
+                    },
+                    '取消',
+                  ),
+                  h(
+                    Button,
+                    {
+                      variant: 'primary',
+                      disabled: busy,
+                      onClick: () => {
+                        const form = document.getElementById('tp-device-form')
+                        if (form instanceof HTMLFormElement) form.requestSubmit()
+                      },
+                    },
+                    busy ? '保存中…' : editingId ? '保存修改' : '登记设备',
+                  ),
+                ),
+              ),
+            },
+            h(
+              'form',
+              { id: 'tp-device-form', className: 'tp-form', noValidate: true, onSubmit: submit },
+              h(
+                'label',
+                null,
+                '设备名称',
+                h('input', {
+                  id: 'tp-device-name',
+                  className: nameError ? 'tp-input-err' : undefined,
+                  value: name,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                    setName(event.target.value)
+                    if (nameError) setNameError('')
+                  },
+                  placeholder: '例如：Pixel 7 模拟器',
+                }),
+                nameError ? h('div', { className: 'tp-field-err' }, nameError) : null,
+              ),
+              h(
+                'label',
+                null,
+                '平台',
+                h(
+                  Select,
+                  { value: 'android', disabled: true },
+                  h('option', { value: 'android' }, 'Android（当前仅支持 Android）'),
+                ),
+              ),
+              h(
+                'label',
+                null,
+                '序列号/地址',
+                h('input', {
+                  value: serial,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setSerial(event.target.value),
+                  placeholder: '可选，例如 emulator-5554',
+                }),
+              ),
+              h(
+                'label',
+                null,
+                '备注',
+                h('input', {
+                  value: note,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setNote(event.target.value),
+                  placeholder: '可选',
+                }),
               ),
             ),
-          },
-          h('form', { id: 'tp-device-form', className: 'tp-form', noValidate: true, onSubmit: submit },
-            h('label', null, '设备名称',
-              h('input', {
-                id: 'tp-device-name',
-                className: nameError ? 'tp-input-err' : undefined,
-                value: name,
-                onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setName(event.target.value); if (nameError) setNameError('') },
-                placeholder: '例如：Pixel 7 模拟器',
-              }),
-              nameError ? h('div', { className: 'tp-field-err' }, nameError) : null,
-            ),
-            h('label', null, '平台', h(Select, { value: 'android', disabled: true }, h('option', { value: 'android' }, 'Android（当前仅支持 Android）'))),
-            h('label', null, '序列号/地址', h('input', { value: serial, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setSerial(event.target.value), placeholder: '可选，例如 emulator-5554' })),
-            h('label', null, '备注', h('input', { value: note, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setNote(event.target.value), placeholder: '可选' })),
-          ),
-        )
+          )
         : null,
     )
   }
@@ -419,7 +718,10 @@ export function createAppAssetsSection(kit: ClientKit) {
     const [description, setDescription] = useState('')
     const [source, setSource] = useState('')
     const [sourceCaseId, setSourceCaseId] = useState('')
-    const cases = useLoad<{ items: Array<{ id: string; title: string; appScriptId?: string | null }> }>(() => call('/tp/api/cases'), [])
+    const cases = useLoad<{ items: Array<{ id: string; title: string; appScriptId?: string | null }> }>(
+      () => call('/tp/api/cases'),
+      [],
+    )
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [nameError, setNameError] = useState('')
@@ -427,7 +729,11 @@ export function createAppAssetsSection(kit: ClientKit) {
     const items = list.data?.items ?? []
     const caseById = new Map((cases.data?.items ?? []).map((c) => [c.id, c.title]))
     const kw = query.trim().toLowerCase()
-    const filteredItems = items.filter((item) => !kw || `${item.id} ${item.name} ${item.description ?? ''} ${item.sourceCaseId ?? ''}`.toLowerCase().includes(kw))
+    const filteredItems = items.filter(
+      (item) =>
+        !kw ||
+        `${item.id} ${item.name} ${item.description ?? ''} ${item.sourceCaseId ?? ''}`.toLowerCase().includes(kw),
+    )
     const pagedItems = usePaged(filteredItems)
 
     const reset = (): void => {
@@ -517,9 +823,15 @@ export function createAppAssetsSection(kit: ClientKit) {
       setBusy(true)
       try {
         if (editing) {
-          await call(`/tp/api/appscripts/${editing}`, { method: 'PATCH', body: JSON.stringify({ name, platform, description, source, sourceCaseId: sourceCaseId || null }) })
+          await call(`/tp/api/appscripts/${editing}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ name, platform, description, source, sourceCaseId: sourceCaseId || null }),
+          })
         } else {
-          await call('/tp/api/appscripts', { method: 'POST', body: JSON.stringify({ name, platform, description, source, sourceCaseId: sourceCaseId || null }) })
+          await call('/tp/api/appscripts', {
+            method: 'POST',
+            body: JSON.stringify({ name, platform, description, source, sourceCaseId: sourceCaseId || null }),
+          })
         }
         reset()
         setFormOpen(false)
@@ -558,7 +870,16 @@ export function createAppAssetsSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '自动化用例'), h('span', { className: 'tp-hint' }, `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 个脚本`)),
+        h(
+          'div',
+          { className: 'tp-panel-head' },
+          h('h3', null, '自动化用例'),
+          h(
+            'span',
+            { className: 'tp-hint' },
+            `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 个脚本`,
+          ),
+        ),
         h(
           FilterBar,
           { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
@@ -603,17 +924,26 @@ export function createAppAssetsSection(kit: ClientKit) {
                       { key: item.id },
                       h('td', { className: 'tp-mono tp-nowrap' }, item.id),
                       h('td', { className: 'tp-ellipsis', title: item.name }, item.name),
-                      h('td', { className: 'tp-nowrap' },
-                        h('div', { className: 'tp-flex-row tp-flex-wrap tp-gap-1' },
-                          h('span', { className: 'tp-badge tp-badge-draft' }, item.platform === 'ios' ? 'iOS' : 'Android'),
+                      h(
+                        'td',
+                        { className: 'tp-nowrap' },
+                        h(
+                          'div',
+                          { className: 'tp-flex-row tp-flex-wrap tp-gap-1' },
+                          h(
+                            'span',
+                            { className: 'tp-badge tp-badge-draft' },
+                            item.platform === 'ios' ? 'iOS' : 'Android',
+                          ),
                           (item as AppScriptItem & { syncStatus?: string }).syncStatus &&
-                          (item as AppScriptItem & { syncStatus?: string }).syncStatus !== 'synced'
+                            (item as AppScriptItem & { syncStatus?: string }).syncStatus !== 'synced'
                             ? h(
                                 'span',
                                 { className: 'tp-pill tp-pill-amber' },
                                 (item as AppScriptItem & { syncStatus?: string }).syncStatus === 'pending_sync'
                                   ? '待同步'
-                                  : (item as AppScriptItem & { syncStatus?: string }).syncStatus === 'upstream_deprecated'
+                                  : (item as AppScriptItem & { syncStatus?: string }).syncStatus ===
+                                      'upstream_deprecated'
                                     ? '上游已废弃'
                                     : '上游变更预警',
                               )
@@ -631,7 +961,11 @@ export function createAppAssetsSection(kit: ClientKit) {
                             })
                           : h('span', { className: 'tp-hint' }, '—'),
                       ),
-                      h('td', { className: 'tp-hint', title: item.description || undefined }, h('div', { className: 'tp-clamp-2' }, item.description || '—')),
+                      h(
+                        'td',
+                        { className: 'tp-hint', title: item.description || undefined },
+                        h('div', { className: 'tp-clamp-2' }, item.description || '—'),
+                      ),
                       h('td', { className: 'tp-mono tp-nowrap' }, String(item.source.length)),
                       h('td', { className: 'tp-hint tp-nowrap' }, nowText(item.meta.updatedAt)),
                       h(
@@ -640,7 +974,12 @@ export function createAppAssetsSection(kit: ClientKit) {
                         h(RowActions, {
                           direct: [
                             { label: '查看脚本', onClick: () => setViewing(item) },
-                            { label: '执行', disabled: !item.source.trim(), title: item.source.trim() ? '通过 Appium 执行该 APP 脚本' : '脚本内容为空，请先编辑', onClick: () => openRunModal(item) },
+                            {
+                              label: '执行',
+                              disabled: !item.source.trim(),
+                              title: item.source.trim() ? '通过 Appium 执行该 APP 脚本' : '脚本内容为空，请先编辑',
+                              onClick: () => openRunModal(item),
+                            },
                           ],
                           overflow: [
                             (item as AppScriptItem & { syncStatus?: string }).syncStatus === 'pending_sync' ||
@@ -658,7 +997,13 @@ export function createAppAssetsSection(kit: ClientKit) {
                                 }
                               : null,
                             { label: '编辑', onClick: () => startEdit(item) },
-                            { label: '删除', danger: true, onClick: () => { void remove(item) } },
+                            {
+                              label: '删除',
+                              danger: true,
+                              onClick: () => {
+                                void remove(item)
+                              },
+                            },
                           ],
                         }),
                       ),
@@ -680,38 +1025,99 @@ export function createAppAssetsSection(kit: ClientKit) {
                 'div',
                 { className: 'tp-flex-row tp-flex-end tp-w-full tp-gap-2' },
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => setFormOpen(false) }, '取消'),
-                h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy, onClick: () => { const form = document.getElementById('tp-appscript-form'); if (form instanceof HTMLFormElement) form.requestSubmit() } }, busy ? '保存中…' : editing ? '保存修改' : '创建脚本'),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn tp-btn-primary',
+                    disabled: busy,
+                    onClick: () => {
+                      const form = document.getElementById('tp-appscript-form')
+                      if (form instanceof HTMLFormElement) form.requestSubmit()
+                    },
+                  },
+                  busy ? '保存中…' : editing ? '保存修改' : '创建脚本',
+                ),
               ),
             },
             h(
               'form',
-              { id: 'tp-appscript-form', className: 'tp-form', noValidate: true, onSubmit: (event: React.FormEvent) => { void save(event) } },
-              h('label', null, '名称',
+              {
+                id: 'tp-appscript-form',
+                className: 'tp-form',
+                noValidate: true,
+                onSubmit: (event: React.FormEvent) => {
+                  void save(event)
+                },
+              },
+              h(
+                'label',
+                null,
+                '名称',
                 h('input', {
                   id: 'tp-appscript-name',
                   className: nameError ? 'tp-input-err' : undefined,
                   value: name,
-                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setName(event.target.value); if (nameError) setNameError('') },
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                    setName(event.target.value)
+                    if (nameError) setNameError('')
+                  },
                   placeholder: '例如 登录流程冒烟',
                 }),
                 nameError ? h('div', { className: 'tp-field-err' }, nameError) : null,
               ),
-              h('label', null, '平台', h(Select, { value: 'android', disabled: true }, h('option', { value: 'android' }, 'Android（当前仅支持 Android）'))),
-              h('label', null, '关联来源功能用例（可选）',
-                h(Select, { value: sourceCaseId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setSourceCaseId(event.target.value) },
-                  h('option', { value: '' }, '不关联'),
-                  (cases.data?.items ?? []).filter((item) => !item.appScriptId || item.id === sourceCaseId).map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${item.title}`)),
+              h(
+                'label',
+                null,
+                '平台',
+                h(
+                  Select,
+                  { value: 'android', disabled: true },
+                  h('option', { value: 'android' }, 'Android（当前仅支持 Android）'),
                 ),
               ),
-              h('label', null, '说明（可选）', h('input', { value: description, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDescription(event.target.value), placeholder: '这个脚本覆盖什么场景' })),
-              h('label', null, '脚本内容（TypeScript，需导出默认执行函数）',
+              h(
+                'label',
+                null,
+                '关联来源功能用例（可选）',
+                h(
+                  Select,
+                  {
+                    value: sourceCaseId,
+                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setSourceCaseId(event.target.value),
+                  },
+                  h('option', { value: '' }, '不关联'),
+                  (cases.data?.items ?? [])
+                    .filter((item) => !item.appScriptId || item.id === sourceCaseId)
+                    .map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${item.title}`)),
+                ),
+              ),
+              h(
+                'label',
+                null,
+                '说明（可选）',
+                h('input', {
+                  value: description,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDescription(event.target.value),
+                  placeholder: '这个脚本覆盖什么场景',
+                }),
+              ),
+              h(
+                'label',
+                null,
+                '脚本内容（TypeScript，需导出默认执行函数）',
                 h('textarea', {
                   value: source,
                   rows: 12,
                   onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setSource(event.target.value),
-                  placeholder: '// 沙箱提供 driver/deviceId/variables/step/assert/log，不支持顶层 await\n// 可用：driver.$("~login").click()、setValue()、getText()、isDisplayed()、waitForDisplayed()、back()、activateApp(appId)、terminateApp(appId)、takeScreenshot()\nexport default async function ({ driver, step, assert }) {\n  await step("打开登录页", () => driver.activateApp("com.example.app"))\n  await step("输入账号", () => driver.$("~username").setValue("demo"))\n  await step("点击登录", () => driver.$("~login").click())\n  assert.ok(await driver.$("~home").isDisplayed(), "登录后应进入首页")\n}',
+                  placeholder:
+                    '// 沙箱提供 driver/deviceId/variables/step/assert/log，不支持顶层 await\n// 可用：driver.$("~login").click()、setValue()、getText()、isDisplayed()、waitForDisplayed()、back()、activateApp(appId)、terminateApp(appId)、takeScreenshot()\nexport default async function ({ driver, step, assert }) {\n  await step("打开登录页", () => driver.activateApp("com.example.app"))\n  await step("输入账号", () => driver.$("~username").setValue("demo"))\n  await step("点击登录", () => driver.$("~login").click())\n  assert.ok(await driver.$("~home").isDisplayed(), "登录后应进入首页")\n}',
                 }),
-                h('span', { className: 'tp-hint' }, '函数必须通过 export default 导出；不支持 require 与顶层 await；Appium 所需 driver 方法由沙箱注入。'),
+                h(
+                  'span',
+                  { className: 'tp-hint' },
+                  '函数必须通过 export default 导出；不支持 require 与顶层 await；Appium 所需 driver 方法由沙箱注入。',
+                ),
               ),
             ),
           )
@@ -733,12 +1139,34 @@ export function createAppAssetsSection(kit: ClientKit) {
                   'div',
                   { className: 'tp-drawer-foot-group' },
                   h(Button, { onClick: () => setViewing(null) }, '关闭'),
-                  h(Button, { onClick: () => { void copyText(viewing.source) } }, '复制脚本'),
-                  h(Button, { variant: 'primary', onClick: () => { startEdit(viewing); setViewing(null) } }, '编辑'),
+                  h(
+                    Button,
+                    {
+                      onClick: () => {
+                        void copyText(viewing.source)
+                      },
+                    },
+                    '复制脚本',
+                  ),
+                  h(
+                    Button,
+                    {
+                      variant: 'primary',
+                      onClick: () => {
+                        startEdit(viewing)
+                        setViewing(null)
+                      },
+                    },
+                    '编辑',
+                  ),
                 ),
               ),
             },
-            h(DrawerSection, { title: '脚本内容' }, h('pre', { className: 'tp-mono tp-code-box', style: { maxHeight: 520 } }, viewing.source || '（空脚本）')),
+            h(
+              DrawerSection,
+              { title: '脚本内容' },
+              h('pre', { className: 'tp-mono tp-code-box', style: { maxHeight: 520 } }, viewing.source || '（空脚本）'),
+            ),
           )
         : null,
       runningTarget
@@ -747,17 +1175,35 @@ export function createAppAssetsSection(kit: ClientKit) {
             {
               title: `执行 ${runningTarget.id} · ${runningTarget.name}`,
               description: '通过本机或远程 Appium 服务连接设备执行脚本（需先在「环境与模拟」启动 Appium）。',
-              onClose: () => { if (!runBusy) setRunningTarget(null) },
+              onClose: () => {
+                if (!runBusy) setRunningTarget(null)
+              },
               footer: h(
                 'div',
                 { className: 'tp-flex-row tp-flex-end tp-w-full tp-gap-2' },
                 h(Button, { disabled: runBusy, onClick: () => setRunningTarget(null) }, '取消'),
-                h('button', { type: 'submit', form: 'tp-appscript-run-form', className: 'tp-btn tp-btn-primary', disabled: runBusy }, runBusy ? '执行中…' : runningTarget.status === 'draft' ? '试跑（L2 确认）' : '开始执行'),
+                h(
+                  'button',
+                  {
+                    type: 'submit',
+                    form: 'tp-appscript-run-form',
+                    className: 'tp-btn tp-btn-primary',
+                    disabled: runBusy,
+                  },
+                  runBusy ? '执行中…' : runningTarget.status === 'draft' ? '试跑（L2 确认）' : '开始执行',
+                ),
               ),
             },
             h(
               'form',
-              { id: 'tp-appscript-run-form', className: 'tp-form', noValidate: true, onSubmit: (event: React.FormEvent) => { void executeScript(event) } },
+              {
+                id: 'tp-appscript-run-form',
+                className: 'tp-form',
+                noValidate: true,
+                onSubmit: (event: React.FormEvent) => {
+                  void executeScript(event)
+                },
+              },
               error ? h(ErrorBanner, { error }) : null,
               h(
                 'label',
@@ -780,12 +1226,22 @@ export function createAppAssetsSection(kit: ClientKit) {
                     'aria-label': '选择被测应用档案',
                     onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setRunAppProfileId(event.target.value),
                   },
-                  h('option', { value: '' }, (appProfiles.data?.items ?? []).length > 0 ? '自动匹配（仅唯一档案时可用）' : '暂无已登记应用档案'),
-                  (appProfiles.data?.items ?? []).map((p) => h('option', { key: p.id, value: p.id }, appProfileOptionLabel(p))),
+                  h(
+                    'option',
+                    { value: '' },
+                    (appProfiles.data?.items ?? []).length > 0 ? '自动匹配（仅唯一档案时可用）' : '暂无已登记应用档案',
+                  ),
+                  (appProfiles.data?.items ?? []).map((p) =>
+                    h('option', { key: p.id, value: p.id }, appProfileOptionLabel(p)),
+                  ),
                 ),
               ),
               (appProfiles.data?.items ?? []).length === 0
-                ? h('p', { className: 'tp-hint tp-m-0' }, '尚未登记被测应用档案，请先前往「环境与模拟 → 被测应用档案」新建 dev/test 档案后再执行。')
+                ? h(
+                    'p',
+                    { className: 'tp-hint tp-m-0' },
+                    '尚未登记被测应用档案，请先前往「环境与模拟 → 被测应用档案」新建 dev/test 档案后再执行。',
+                  )
                 : null,
               h(
                 'label',
@@ -803,7 +1259,13 @@ export function createAppAssetsSection(kit: ClientKit) {
       runResult
         ? h(
             Drawer,
-            { title: `执行结果 · ${runResult.id}`, subtitle: `状态：${runResult.status}`, wide: true, backdropDismiss: true, onClose: () => setRunResult(null) },
+            {
+              title: `执行结果 · ${runResult.id}`,
+              subtitle: `状态：${runResult.status}`,
+              wide: true,
+              backdropDismiss: true,
+              onClose: () => setRunResult(null),
+            },
             runResult.error ? h(ErrorBanner, { error: runResult.error }) : null,
             h(
               DrawerSection,
@@ -814,7 +1276,16 @@ export function createAppAssetsSection(kit: ClientKit) {
                     'div',
                     { className: 'tp-stack' },
                     runResult.steps.map((s, idx) =>
-                      h('div', { key: idx, className: 'tp-kv' }, h('span', null, `${idx + 1}. ${s.name}`), h('span', { className: 'tp-hint' }, `${s.status} · ${formatMs(s.ms)}${s.error ? ` · ${s.error}` : ''}`)),
+                      h(
+                        'div',
+                        { key: idx, className: 'tp-kv' },
+                        h('span', null, `${idx + 1}. ${s.name}`),
+                        h(
+                          'span',
+                          { className: 'tp-hint' },
+                          `${s.status} · ${formatMs(s.ms)}${s.error ? ` · ${s.error}` : ''}`,
+                        ),
+                      ),
                     ),
                   ),
             ),
@@ -826,7 +1297,16 @@ export function createAppAssetsSection(kit: ClientKit) {
                     'div',
                     { className: 'tp-stack' },
                     runResult.artifacts.map((file) =>
-                      h('img', { key: file, src: `/tp/api/artifacts/${encodeURIComponent(runResult.id)}/${encodeURIComponent(file)}?token=${encodeURIComponent(getCachedToken() ?? '')}&workspaceId=${encodeURIComponent(activeWorkspaceId() ?? '')}`, alt: file, style: { maxWidth: '100%', borderRadius: 'var(--tp-radius-md)', border: '0.5px solid var(--tp-border-2)' } }),
+                      h('img', {
+                        key: file,
+                        src: `/tp/api/artifacts/${encodeURIComponent(runResult.id)}/${encodeURIComponent(file)}?token=${encodeURIComponent(getCachedToken() ?? '')}&workspaceId=${encodeURIComponent(activeWorkspaceId() ?? '')}`,
+                        alt: file,
+                        style: {
+                          maxWidth: '100%',
+                          borderRadius: 'var(--tp-radius-md)',
+                          border: '0.5px solid var(--tp-border-2)',
+                        },
+                      }),
                     ),
                   ),
                 )

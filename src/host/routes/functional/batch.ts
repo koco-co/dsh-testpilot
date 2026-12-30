@@ -1,25 +1,30 @@
 /** Host 功能测试原子批量写入与幂等缓存辅助。 */
 
-import type { RouteContext } from "../../core/route-context.js"
-import { DEFAULT_PROJECT_ID, nowIso, send } from "../../core/http.js"
-import { nextEntityId } from "../../core/storage.js"
+import type { RouteContext } from '../../core/route-context.js'
+import { DEFAULT_PROJECT_ID, nowIso, send } from '../../core/http.js'
+import { nextEntityId } from '../../core/storage.js'
 
 const BATCH_IDEMPOTENCY_TTL_MS = 15 * 60 * 1000
 const batchIdempotencyCache = new Map<string, { at: number; payload: Record<string, unknown> }>()
 
-export async function runAtomicBatch<TInput, TRecord extends { id: string }>(rc: RouteContext, opts: {
-  endpoint: string
-  rawBody: unknown
-  maxItems?: number
-  schema: { safeParse: (v: unknown) => { success: boolean; data?: TInput; error?: { issues?: Array<{ message?: string }> } } }
-  validateExtra?: (data: TInput, index: number) => Promise<string | null>
-  idKind: 'tp' | 'case' | 'br' | 'clar'
-  buildRecord: (id: string, data: TInput, at: string) => TRecord
-  table: { put: (key: string, value: TRecord) => Promise<unknown> }
-  recordKind?: 'point' | 'rule' | 'clarification' | 'testcase'
-}): Promise<boolean> {
-const { res, activeProjectId, domain } = rc
-const { recordGenerated } = rc.services
+export async function runAtomicBatch<TInput, TRecord extends { id: string }>(
+  rc: RouteContext,
+  opts: {
+    endpoint: string
+    rawBody: unknown
+    maxItems?: number
+    schema: {
+      safeParse: (v: unknown) => { success: boolean; data?: TInput; error?: { issues?: Array<{ message?: string }> } }
+    }
+    validateExtra?: (data: TInput, index: number) => Promise<string | null>
+    idKind: 'tp' | 'case' | 'br' | 'clar'
+    buildRecord: (id: string, data: TInput, at: string) => TRecord
+    table: { put: (key: string, value: TRecord) => Promise<unknown> }
+    recordKind?: 'point' | 'rule' | 'clarification' | 'testcase'
+  },
+): Promise<boolean> {
+  const { res, activeProjectId, domain } = rc
+  const { recordGenerated } = rc.services
   const body = (opts.rawBody && typeof opts.rawBody === 'object' ? opts.rawBody : {}) as {
     items?: unknown
     clientRequestId?: unknown
@@ -48,7 +53,8 @@ const { recordGenerated } = rc.services
     return true
   }
   const dryRun = body.dryRun === true
-  const clientRequestId = typeof body.clientRequestId === 'string' && body.clientRequestId.trim() ? body.clientRequestId.trim() : ''
+  const clientRequestId =
+    typeof body.clientRequestId === 'string' && body.clientRequestId.trim() ? body.clientRequestId.trim() : ''
   const cacheKey = clientRequestId ? `${activeProjectId}:${opts.endpoint}:${clientRequestId}` : ''
   const nowMs = Date.now()
   for (const [k, v] of batchIdempotencyCache.entries()) {
@@ -115,7 +121,10 @@ const { recordGenerated } = rc.services
     created.push(record)
   }
   if (opts.recordKind && created.length > 0) {
-    await recordGenerated(opts.recordKind, created.map((r) => r.id))
+    await recordGenerated(
+      opts.recordKind,
+      created.map((r) => r.id),
+    )
   }
   const payload: Record<string, unknown> = {
     ok: true,

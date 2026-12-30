@@ -27,13 +27,13 @@ import {
   nowIso,
   readJson,
   send,
-} from "../../core/http.js"
-import { createRouter, defineRoute } from "../../core/router.js"
-import { propagateDocUpdate } from "../../core/traceability.js"
-import { applyCaseSpecFieldPatch, collect, coveredCaseSpecFields, nextEntityId } from "../../core/storage.js"
-import type { RouteContext } from "../../core/route-context.js"
-import { extractDocxText, isDocxFileName } from "../../docx.js"
-import { extractPdfText, isPdfFileName, PdfError } from "../../pdf.js"
+} from '../../core/http.js'
+import { createRouter, defineRoute } from '../../core/router.js'
+import { propagateDocUpdate } from '../../core/traceability.js'
+import { applyCaseSpecFieldPatch, collect, coveredCaseSpecFields, nextEntityId } from '../../core/storage.js'
+import type { RouteContext } from '../../core/route-context.js'
+import { extractDocxText, isDocxFileName } from '../../docx.js'
+import { extractPdfText, isPdfFileName, PdfError } from '../../pdf.js'
 
 const dispatchFunctionalDocsSpecsRoutes = createRouter([
   defineRoute({
@@ -203,7 +203,7 @@ const dispatchFunctionalDocsSpecsRoutes = createRouter([
           impact.skippedConfirmed += 1
           continue
         }
-        const fromSpec = testCase.caseSpecId ? specById.get(testCase.caseSpecId) ?? null : null
+        const fromSpec = testCase.caseSpecId ? (specById.get(testCase.caseSpecId) ?? null) : null
         const changes: CaseSpecSuggestion['changes'] = []
         for (const key of CASE_SPEC_FIELD_KEYS) {
           const before = fromSpec?.fields?.[key]
@@ -405,7 +405,11 @@ const dispatchFunctionalDocsSpecsRoutes = createRouter([
       }
       const rawBody = (await readJson(req)) as Record<string, unknown>
       assertVersionMatch(existing, rawBody?.expectedVersion)
-      if (typeof rawBody?.expectedUpdatedAt === 'string' && rawBody.expectedUpdatedAt.trim().length > 0 && rawBody.expectedUpdatedAt !== existing.updatedAt) {
+      if (
+        typeof rawBody?.expectedUpdatedAt === 'string' &&
+        rawBody.expectedUpdatedAt.trim().length > 0 &&
+        rawBody.expectedUpdatedAt !== existing.updatedAt
+      ) {
         throw new HttpError(409, '该资产已被他处修改，请刷新后合并处理', 'VERSION_CONFLICT')
       }
       const input = caseSpecPatch.safeParse(rawBody)
@@ -453,7 +457,8 @@ const dispatchFunctionalDocsSpecsRoutes = createRouter([
       const designPlatform = body.designPlatform ?? null
       if (body.sourceType === 'design' || body.format === 'design') {
         if (!designPlatform) throw new HttpError(422, '登记设计稿时必须提供设计平台（figma/lanhu/other）')
-        if ((body.sourceFiles ?? []).length === 0) throw new HttpError(422, '设计稿需至少提供链接或导出素材文件；请上传 PNG/PDF/JSON 导出文件或登记设计稿链接')
+        if ((body.sourceFiles ?? []).length === 0)
+          throw new HttpError(422, '设计稿需至少提供链接或导出素材文件；请上传 PNG/PDF/JSON 导出文件或登记设计稿链接')
       }
       const at = nowIso()
       const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'doc')
@@ -493,7 +498,10 @@ const dispatchFunctionalDocsSpecsRoutes = createRouter([
       const fileName = typeof body.fileName === 'string' ? body.fileName.trim() : ''
       const ext = fileName.includes('.') ? fileName.slice(fileName.lastIndexOf('.')).toLowerCase() : ''
       if (!['.md', '.markdown', '.txt', '.json', '.yaml', '.yml', '.docx', '.pdf'].includes(ext)) {
-        throw new HttpError(422, `不支持的文件格式${ext ? '：' + ext : ''}，仅支持 .md / .markdown / .txt / .json / .yaml / .yml / .docx / .pdf；图片请用「上传图片」，外部链接请用「登记链接」`)
+        throw new HttpError(
+          422,
+          `不支持的文件格式${ext ? '：' + ext : ''}，仅支持 .md / .markdown / .txt / .json / .yaml / .yml / .docx / .pdf；图片请用「上传图片」，外部链接请用「登记链接」`,
+        )
       }
       if (typeof body.base64 !== 'string' || body.base64.trim().length === 0) {
         throw new HttpError(422, '缺少文件内容（base64）')
@@ -528,7 +536,11 @@ const dispatchFunctionalDocsSpecsRoutes = createRouter([
         }
       } else {
         content = buffer.toString('utf8')
-        if (content.includes('\u0000')) throw new HttpError(422, '文件看起来是二进制格式，仅支持 .md/.txt/.json/.yaml/.docx/.pdf；图片请用「上传图片」')
+        if (content.includes('\u0000'))
+          throw new HttpError(
+            422,
+            '文件看起来是二进制格式，仅支持 .md/.txt/.json/.yaml/.docx/.pdf；图片请用「上传图片」',
+          )
         if (lower.endsWith('.md') || lower.endsWith('.markdown')) format = 'md'
         else if (lower.endsWith('.json')) format = 'json'
         else if (lower.endsWith('.yaml') || lower.endsWith('.yml')) format = 'yaml'
@@ -582,7 +594,12 @@ const dispatchFunctionalDocsSpecsRoutes = createRouter([
       const normalized = existing.normalized ?? {}
       const hasContent = Object.values(normalized).some((section) => (section?.text ?? '').trim().length > 0)
       if (!hasContent) throw new HttpError(422, '规范化结果为空：请先填写或导入章节内容再确认')
-      const item: Doc = { ...existing, normalizeStatus: 'confirmed', version: existing.version + 1, updatedAt: nowIso() }
+      const item: Doc = {
+        ...existing,
+        normalizeStatus: 'confirmed',
+        version: existing.version + 1,
+        updatedAt: nowIso(),
+      }
       await docs.put(id, item)
       await recordGenerated('docNormalize', [id], { op: 'update' })
       send(res, 200, { ok: true, item })
@@ -650,14 +667,16 @@ const dispatchFunctionalDocsSpecsRoutes = createRouter([
       if (!existing) throw new HttpError(404, `文档不存在：${id}`)
       const rawBody = (await readJson(req)) as Record<string, unknown>
       assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
-      if (typeof rawBody?.expectedUpdatedAt === 'string' && rawBody.expectedUpdatedAt.trim().length > 0 && rawBody.expectedUpdatedAt !== existing.updatedAt) {
+      if (
+        typeof rawBody?.expectedUpdatedAt === 'string' &&
+        rawBody.expectedUpdatedAt.trim().length > 0 &&
+        rawBody.expectedUpdatedAt !== existing.updatedAt
+      ) {
         throw new HttpError(409, '该资产已被他处修改，请刷新后合并处理', 'VERSION_CONFLICT')
       }
       const input = docPatch.safeParse(rawBody)
       if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
-      const contentChanged =
-        input.data.title !== undefined ||
-        input.data.content !== undefined
+      const contentChanged = input.data.title !== undefined || input.data.content !== undefined
       const item: Doc = { ...existing, ...input.data, updatedAt: nowIso() }
       await docs.put(id, item)
       await recordGenerated('docNormalize', [id], { op: 'update' })
@@ -681,7 +700,10 @@ const dispatchFunctionalDocsSpecsRoutes = createRouter([
       if (!existing) throw new HttpError(404, `文档不存在：${id}`)
       const linked = (await collect(testpoints)).filter((item) => item.docId === id)
       if (linked.length > 0) {
-        throw new HttpError(409, `文档正被测试点引用：${linked.map((item) => item.id).join('、')}，请先解除引用后再删除`)
+        throw new HttpError(
+          409,
+          `文档正被测试点引用：${linked.map((item) => item.id).join('、')}，请先解除引用后再删除`,
+        )
       }
       await docs.delete?.(id)
       send(res, 200, { ok: true, id })

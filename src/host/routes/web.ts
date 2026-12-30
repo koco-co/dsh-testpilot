@@ -39,7 +39,15 @@ import { createRouter, defineRoute } from '../core/router.js'
 import type { RouteContext } from '../core/route-context.js'
 import { collect, nextEntityId } from '../core/storage.js'
 import { describeHostError } from '../errors.js'
-import { artifactsRoot, buildControlledExploreScript, probeWritableDir, runWebCodegen, runWebScript, writeRunLog, type WebOutcome } from '../web.js'
+import {
+  artifactsRoot,
+  buildControlledExploreScript,
+  probeWritableDir,
+  runWebCodegen,
+  runWebScript,
+  writeRunLog,
+  type WebOutcome,
+} from '../web.js'
 import { redactText } from '../redact.js'
 import { emitRunEvent } from '../core/run-events.js'
 import { consumeOneTimeCredential } from '../core/credentials.js'
@@ -77,12 +85,19 @@ const makeWebAudit = (script: WebScript, networkAccessed: boolean) => ({
   networkAccessed,
 })
 
-const webAuditDetail = (script: WebScript, status: string, networkAccessed: boolean | undefined, runId: string): string => {
+const webAuditDetail = (
+  script: WebScript,
+  status: string,
+  networkAccessed: boolean | undefined,
+  runId: string,
+): string => {
   const source = [
     `脚本来源=${script.id} ${script.name}（${script.createdBy === 'ai' ? 'AI 生成' : '人工创建'}）`,
     script.sourceCaseId ? `来源用例=${script.sourceCaseId}` : '',
     script.batchId ? `来源批次=${script.batchId}` : '',
-  ].filter(Boolean).join(' ')
+  ]
+    .filter(Boolean)
+    .join(' ')
   const network = networkAccessed === undefined ? '待执行' : networkAccessed ? '是' : '否'
   return `${source} 权限模式=vm-isolated 网络访问=${network} 状态=${status} 运行=${runId}`
 }
@@ -161,10 +176,17 @@ const webRouter = createRouter([
       const existing = (await table.get(params.id)) ?? null
       if (!existing) throw new HttpError(404, `公共流程不存在：${params.id}`)
       const rawBody = (await readJson(rc.req)) as Record<string, unknown>
-      if (typeof rawBody?.expectedUpdatedAt === 'string' && rawBody.expectedUpdatedAt.trim().length > 0 && rawBody.expectedUpdatedAt !== existing.meta.updatedAt) {
+      if (
+        typeof rawBody?.expectedUpdatedAt === 'string' &&
+        rawBody.expectedUpdatedAt.trim().length > 0 &&
+        rawBody.expectedUpdatedAt !== existing.meta.updatedAt
+      ) {
         throw new HttpError(409, '该资产已被他处修改，请刷新后合并处理', 'VERSION_CONFLICT')
       }
-      assertVersionMatch({ version: (existing.meta as { version?: number }).version ?? 1 }, rawBody?.expectedVersion ?? rawBody?.version)
+      assertVersionMatch(
+        { version: (existing.meta as { version?: number }).version ?? 1 },
+        rawBody?.expectedVersion ?? rawBody?.version,
+      )
       const input = webFlowPatch.safeParse(rawBody)
       if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
       const updated: WebFlow = {
@@ -172,7 +194,11 @@ const webRouter = createRouter([
         ...(input.data.name !== undefined ? { name: input.data.name } : {}),
         ...(input.data.description !== undefined ? { description: input.data.description } : {}),
         ...(input.data.content !== undefined ? { content: input.data.content } : {}),
-        meta: { ...existing.meta, updatedAt: nowIso(), version: nextVersion({ version: (existing.meta as { version?: number }).version ?? 1 }) } as WebFlow['meta'],
+        meta: {
+          ...existing.meta,
+          updatedAt: nowIso(),
+          version: nextVersion({ version: (existing.meta as { version?: number }).version ?? 1 }),
+        } as WebFlow['meta'],
       }
       await table.put(params.id, updated)
       send(rc.res, 200, { ok: true, item: updated })
@@ -220,7 +246,10 @@ const webRouter = createRouter([
         existingCase = await casesTable.get(sourceCaseId)
         if (!existingCase) throw new HttpError(404, `来源用例不存在：${sourceCaseId}`)
         if (existingCase.webScriptId && !body.rebind) {
-          throw new HttpError(409, `用例 ${sourceCaseId} 已关联脚本 ${existingCase.webScriptId}，如需改绑请传 rebind=true`)
+          throw new HttpError(
+            409,
+            `用例 ${sourceCaseId} 已关联脚本 ${existingCase.webScriptId}，如需改绑请传 rebind=true`,
+          )
         }
       }
       if (body.status === 'confirmed') {
@@ -258,7 +287,8 @@ const webRouter = createRouter([
     guard: 'write',
     handler: async ({ rc }) => {
       const raw = (await readJson(rc.req)) as { url?: unknown; environmentId?: unknown; timeoutMs?: unknown }
-      const envId = typeof raw.environmentId === 'string' && raw.environmentId.trim() ? raw.environmentId.trim() : undefined
+      const envId =
+        typeof raw.environmentId === 'string' && raw.environmentId.trim() ? raw.environmentId.trim() : undefined
       let envBaseUrl: string | undefined
       if (envId) {
         const env = await rc.tables.environments.get(envId)
@@ -282,7 +312,13 @@ const webRouter = createRouter([
         timeoutMs: typeof raw.timeoutMs === 'number' ? raw.timeoutMs : undefined,
       })
       if (!outcome.ok) throw new HttpError(500, outcome.error ?? '启动 Playwright 录制器失败')
-      send(rc.res, 200, { ok: true, url: targetUrl, source: outcome.source, rawSource: outcome.rawSource, empty: outcome.empty })
+      send(rc.res, 200, {
+        ok: true,
+        url: targetUrl,
+        source: outcome.source,
+        rawSource: outcome.rawSource,
+        empty: outcome.empty,
+      })
     },
   }),
   defineRoute({
@@ -291,7 +327,8 @@ const webRouter = createRouter([
     guard: 'write',
     handler: async ({ rc }) => {
       const raw = (await readJson(rc.req)) as { url?: unknown; environmentId?: unknown; maxSteps?: unknown }
-      const envId = typeof raw.environmentId === 'string' && raw.environmentId.trim() ? raw.environmentId.trim() : undefined
+      const envId =
+        typeof raw.environmentId === 'string' && raw.environmentId.trim() ? raw.environmentId.trim() : undefined
       let envBaseUrl: string | undefined
       if (envId) {
         const env = await rc.tables.environments.get(envId)
@@ -308,9 +345,10 @@ const webRouter = createRouter([
         throw new HttpError(422, urlCheck.message, urlCheck.allowlistBlocked ? 'ALLOWLIST_BLOCKED' : undefined)
       }
       if (!rc.ctx.subprocess) throw new HttpError(503, '当前宿主未提供 subprocess 服务，无法启动受控巡检')
-      const maxSteps = typeof raw.maxSteps === 'number' && Number.isFinite(raw.maxSteps)
-        ? Math.min(Math.max(Math.round(raw.maxSteps), 1), 20)
-        : 10
+      const maxSteps =
+        typeof raw.maxSteps === 'number' && Number.isFinite(raw.maxSteps)
+          ? Math.min(Math.max(Math.round(raw.maxSteps), 1), 20)
+          : 10
       const runId = await nextEntityId(rc.domain, DEFAULT_PROJECT_ID, 'run')
       const startedAt = nowIso()
       const { root: artRoot } = await rc.services.resolveArtifactPaths(rc.activeProjectId)
@@ -377,7 +415,10 @@ const webRouter = createRouter([
       const item = await rc.tables.webscripts.get(params.id)
       if (!item) throw new HttpError(404, `Web 脚本不存在：${params.id}`)
       const verified = (await passedWebScriptIds(rc)).has(params.id)
-      send(rc.res, 200, { ok: true, item: { ...item, description: sanitizeUnverifiedWebDescription(item.description, verified) } })
+      send(rc.res, 200, {
+        ok: true,
+        item: { ...item, description: sanitizeUnverifiedWebDescription(item.description, verified) },
+      })
     },
   }),
   defineRoute({
@@ -395,7 +436,13 @@ const webRouter = createRouter([
         patch.description !== undefined
           ? sanitizeUnverifiedWebDescription(patch.description, verified)
           : sanitizeUnverifiedWebDescription(existing.description, verified)
-      const item: WebScript = { ...existing, ...patch, description: nextDescription, updatedAt: nowIso(), version: nextVersion(existing) }
+      const item: WebScript = {
+        ...existing,
+        ...patch,
+        description: nextDescription,
+        updatedAt: nowIso(),
+        version: nextVersion(existing),
+      }
       await rc.tables.webscripts.put(params.id, item)
       await rc.services.recordGenerated('webscript', [params.id], { op: 'update' })
       send(rc.res, 200, { ok: true, item })
@@ -475,38 +522,78 @@ const webRouter = createRouter([
           throw new HttpError(429, `当前并发执行已达上限（${MAX_ACTIVE_RUNS}），请稍后重试`)
         }
         const runId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run')
-        const webArtifactRoot = await resolveArtifactPaths(activeProjectId).then((paths) => paths.root).catch(() => artifactsRoot())
-        try { await probeWritableDir(webArtifactRoot) } catch (error) { throw new HttpError(422, toErrorMessage(error)) }
+        const webArtifactRoot = await resolveArtifactPaths(activeProjectId)
+          .then((paths) => paths.root)
+          .catch(() => artifactsRoot())
+        try {
+          await probeWritableDir(webArtifactRoot)
+        } catch (error) {
+          throw new HttpError(422, toErrorMessage(error))
+        }
         const createdAt = nowIso()
         const controller = new AbortController()
         const stub: Run = {
-          id: runId, projectId: activeProjectId, kind: 'web', artifactsDir: webArtifactRoot,
-          interfaceId: null, environmentId, sourceCaseId: script.sourceCaseId ?? null,
+          id: runId,
+          projectId: activeProjectId,
+          kind: 'web',
+          artifactsDir: webArtifactRoot,
+          interfaceId: null,
+          environmentId,
+          sourceCaseId: script.sourceCaseId ?? null,
           request: { method: 'GET', url: `web://${script.id}`, headers: {}, body: null },
-          browser: targetBrowser, ...(isTrial ? { isTrialRun: true } : {}),
-          response: null, assertions: [], extracted: {}, steps: [], artifacts: [],
-          defectId: null, analysis: null, status: 'queued', error: null,
-          heartbeatAt: createdAt, workerId: RUN_WORKER_ID, startedAt: createdAt, finishedAt: createdAt,
-          createdAt, updatedAt: createdAt, createdBy: 'human',
+          browser: targetBrowser,
+          ...(isTrial ? { isTrialRun: true } : {}),
+          response: null,
+          assertions: [],
+          extracted: {},
+          steps: [],
+          artifacts: [],
+          defectId: null,
+          analysis: null,
+          status: 'queued',
+          error: null,
+          heartbeatAt: createdAt,
+          workerId: RUN_WORKER_ID,
+          startedAt: createdAt,
+          finishedAt: createdAt,
+          createdAt,
+          updatedAt: createdAt,
+          createdBy: 'human',
         }
         await runs.put(runId, stub)
         activeRuns.set(runId, controller)
-        await writeAudit('web.execute.start', script.id, webAuditDetail(script, 'running', undefined, runId)).catch(() => undefined)
+        await writeAudit('web.execute.start', script.id, webAuditDetail(script, 'running', undefined, runId)).catch(
+          () => undefined,
+        )
         send(res, 202, { ok: true, run: stub, async: true })
         void (async () => {
           const startedAt = nowIso()
           const stopHeartbeat = startRunHeartbeat(runs, runId, activeRuns)
           try {
-            const runningRun: Run = { ...stub, status: 'running', heartbeatAt: startedAt, workerId: RUN_WORKER_ID, startedAt, updatedAt: startedAt }
+            const runningRun: Run = {
+              ...stub,
+              status: 'running',
+              heartbeatAt: startedAt,
+              workerId: RUN_WORKER_ID,
+              startedAt,
+              updatedAt: startedAt,
+            }
             await putRunIfNotTerminal(runs, runningRun)
             emitRunEvent(runId, { type: 'snapshot', run: runningRun, at: startedAt })
             const outcome = await runWebScript({
-              script: script.source, baseUrl, variables, headless: script.headless,
+              script: script.source,
+              baseUrl,
+              variables,
+              headless: script.headless,
               timeoutMs: typeof body.timeoutMs === 'number' ? body.timeoutMs : 60_000,
-              runId, spawn: ctx.subprocess!.spawn.bind(ctx.subprocess),
+              runId,
+              spawn: ctx.subprocess!.spawn.bind(ctx.subprocess),
               resolveExecutable: (command) => ctx.subprocess!.resolveExecutable(command),
-              artifactsRoot: webArtifactRoot, allowlist: wsSec.allowlist, signal: controller.signal,
-              traceMode: body.traceMode === 'on-failure' || body.traceMode === 'on-first-retry' ? body.traceMode : 'always',
+              artifactsRoot: webArtifactRoot,
+              allowlist: wsSec.allowlist,
+              signal: controller.signal,
+              traceMode:
+                body.traceMode === 'on-failure' || body.traceMode === 'on-first-retry' ? body.traceMode : 'always',
               attempt: typeof body.attempt === 'number' && body.attempt >= 0 ? Math.floor(body.attempt) : 0,
               browser: targetBrowser,
             })
@@ -517,15 +604,36 @@ const webRouter = createRouter([
               ...stub,
               steps: outcome.steps.map((step, index) => {
                 const stepError = webOutcomeError(step.error, webSecrets, 'Web 步骤执行失败，请查看失败证据与原始详情')
-                return { index, nodeId: `N${index + 1}`, name: step.name, kind: 'web' as const, status: step.status, statusCode: null, ms: step.ms, assertions: [], extracted: {}, error: stepError.error, errorDetail: stepError.errorDetail }
+                return {
+                  index,
+                  nodeId: `N${index + 1}`,
+                  name: step.name,
+                  kind: 'web' as const,
+                  status: step.status,
+                  statusCode: null,
+                  ms: step.ms,
+                  assertions: [],
+                  extracted: {},
+                  error: stepError.error,
+                  errorDetail: stepError.errorDetail,
+                }
               }),
-              artifacts: outcome.artifacts, webAudit: makeWebAudit(script, outcome.networkAccessed === true), status,
-              error: controller.signal.aborted ? '执行已取消' : described.error, errorDetail: described.errorDetail,
-              startedAt, finishedAt, updatedAt: finishedAt,
+              artifacts: outcome.artifacts,
+              webAudit: makeWebAudit(script, outcome.networkAccessed === true),
+              status,
+              error: controller.signal.aborted ? '执行已取消' : described.error,
+              errorDetail: described.errorDetail,
+              startedAt,
+              finishedAt,
+              updatedAt: finishedAt,
             }
             const persisted = await putRunIfNotTerminal(runs, finalRun)
             await webscripts.put(script.id, { ...script, lastRunId: runId, updatedAt: finishedAt })
-            await writeAudit('web.execute', script.id, webAuditDetail(script, persisted.status, persisted.webAudit?.networkAccessed, runId)).catch(() => undefined)
+            await writeAudit(
+              'web.execute',
+              script.id,
+              webAuditDetail(script, persisted.status, persisted.webAudit?.networkAccessed, runId),
+            ).catch(() => undefined)
             await writeRunLog(webArtifactRoot, runId, persisted).catch((err) => {
               const msg = toErrorMessage(err)
               console.warn(`[dsh-testpilot] writeRunLog 失败（${runId}）:`, redactText(msg, webSecrets) ?? msg)
@@ -535,12 +643,21 @@ const webRouter = createRouter([
             const finishedAt = nowIso()
             const described = webOutcomeError(controller.signal.aborted ? null : error, webSecrets, 'Web 脚本执行异常')
             const failedRun: Run = {
-              ...stub, webAudit: makeWebAudit(script, false), status: controller.signal.aborted ? 'canceled' : 'error',
-              error: controller.signal.aborted ? '执行已取消' : described.error, errorDetail: described.errorDetail,
-              heartbeatAt: finishedAt, workerId: RUN_WORKER_ID, startedAt, finishedAt, updatedAt: finishedAt,
+              ...stub,
+              webAudit: makeWebAudit(script, false),
+              status: controller.signal.aborted ? 'canceled' : 'error',
+              error: controller.signal.aborted ? '执行已取消' : described.error,
+              errorDetail: described.errorDetail,
+              heartbeatAt: finishedAt,
+              workerId: RUN_WORKER_ID,
+              startedAt,
+              finishedAt,
+              updatedAt: finishedAt,
             }
             const persisted = await putRunIfNotTerminal(runs, failedRun)
-            await writeAudit('web.execute', script.id, webAuditDetail(script, persisted.status, false, runId)).catch(() => undefined)
+            await writeAudit('web.execute', script.id, webAuditDetail(script, persisted.status, false, runId)).catch(
+              () => undefined,
+            )
             await writeRunLog(webArtifactRoot, runId, persisted).catch((err) => {
               const msg = toErrorMessage(err)
               console.warn(`[dsh-testpilot] writeRunLog 失败（${runId}）:`, redactText(msg, webSecrets) ?? msg)
@@ -555,16 +672,29 @@ const webRouter = createRouter([
       }
 
       const runId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run')
-      const webArtifactRoot = await resolveArtifactPaths(activeProjectId).then((paths) => paths.root).catch(() => artifactsRoot())
-      try { await probeWritableDir(webArtifactRoot) } catch (error) { throw new HttpError(422, toErrorMessage(error)) }
+      const webArtifactRoot = await resolveArtifactPaths(activeProjectId)
+        .then((paths) => paths.root)
+        .catch(() => artifactsRoot())
+      try {
+        await probeWritableDir(webArtifactRoot)
+      } catch (error) {
+        throw new HttpError(422, toErrorMessage(error))
+      }
       const startedAt = nowIso()
-      await writeAudit('web.execute.start', script.id, webAuditDetail(script, 'running', undefined, runId)).catch(() => undefined)
+      await writeAudit('web.execute.start', script.id, webAuditDetail(script, 'running', undefined, runId)).catch(
+        () => undefined,
+      )
       const outcome: WebOutcome = await runWebScript({
-        script: script.source, baseUrl, variables, headless: script.headless,
+        script: script.source,
+        baseUrl,
+        variables,
+        headless: script.headless,
         timeoutMs: typeof body.timeoutMs === 'number' ? body.timeoutMs : 60_000,
-        runId, spawn: ctx.subprocess.spawn.bind(ctx.subprocess),
+        runId,
+        spawn: ctx.subprocess.spawn.bind(ctx.subprocess),
         resolveExecutable: (command) => ctx.subprocess!.resolveExecutable(command),
-        artifactsRoot: webArtifactRoot, allowlist: wsSec.allowlist,
+        artifactsRoot: webArtifactRoot,
+        allowlist: wsSec.allowlist,
         traceMode: body.traceMode === 'on-failure' || body.traceMode === 'on-first-retry' ? body.traceMode : 'always',
         attempt: typeof body.attempt === 'number' && body.attempt >= 0 ? Math.floor(body.attempt) : 0,
         browser: targetBrowser,
@@ -573,22 +703,55 @@ const webRouter = createRouter([
       const webAudit = makeWebAudit(script, outcome.networkAccessed === true)
       const described = webOutcomeError(outcome.error, webSecrets)
       const run: Run = {
-        id: runId, projectId: activeProjectId, kind: 'web', artifactsDir: webArtifactRoot,
-        interfaceId: null, environmentId, sourceCaseId: script.sourceCaseId ?? null,
+        id: runId,
+        projectId: activeProjectId,
+        kind: 'web',
+        artifactsDir: webArtifactRoot,
+        interfaceId: null,
+        environmentId,
+        sourceCaseId: script.sourceCaseId ?? null,
         request: { method: 'GET', url: `web://${script.id}`, headers: {}, body: null },
-        browser: targetBrowser, ...(isTrial ? { isTrialRun: true } : {}),
-        response: null, assertions: [], extracted: {},
+        browser: targetBrowser,
+        ...(isTrial ? { isTrialRun: true } : {}),
+        response: null,
+        assertions: [],
+        extracted: {},
         steps: outcome.steps.map((step, index) => {
           const stepError = webOutcomeError(step.error, webSecrets, 'Web 步骤执行失败，请查看失败证据与原始详情')
-          return { index, nodeId: `N${index + 1}`, name: step.name, kind: 'web' as const, status: step.status, statusCode: null, ms: step.ms, assertions: [], extracted: {}, error: stepError.error, errorDetail: stepError.errorDetail }
+          return {
+            index,
+            nodeId: `N${index + 1}`,
+            name: step.name,
+            kind: 'web' as const,
+            status: step.status,
+            statusCode: null,
+            ms: step.ms,
+            assertions: [],
+            extracted: {},
+            error: stepError.error,
+            errorDetail: stepError.errorDetail,
+          }
         }),
-        artifacts: outcome.artifacts, webAudit, defectId: null, analysis: null,
-        status: outcome.status, error: described.error, errorDetail: described.errorDetail,
-        startedAt, finishedAt, createdAt: startedAt, updatedAt: finishedAt, createdBy: 'human',
+        artifacts: outcome.artifacts,
+        webAudit,
+        defectId: null,
+        analysis: null,
+        status: outcome.status,
+        error: described.error,
+        errorDetail: described.errorDetail,
+        startedAt,
+        finishedAt,
+        createdAt: startedAt,
+        updatedAt: finishedAt,
+        createdBy: 'human',
       }
       await runs.put(runId, run)
       await webscripts.put(script.id, { ...script, lastRunId: runId, updatedAt: finishedAt })
-      await writeAudit('web.execute', script.id, webAuditDetail(script, run.status, webAudit.networkAccessed, runId)).catch(() => undefined)
+      await writeAudit(
+        'web.execute',
+        script.id,
+        webAuditDetail(script, run.status, webAudit.networkAccessed, runId),
+      ).catch(() => undefined)
       if (!isTrial) await recomputeCasesForRun(rc.tableOf, run)
       await writeRunLog(webArtifactRoot, runId, { ...run, projectId: activeProjectId }).catch((err) => {
         const msg = toErrorMessage(err)
@@ -604,7 +767,9 @@ const webRouter = createRouter([
     pattern: '/tp/api/automation-batches',
     guard: 'read',
     handler: async ({ rc }) => {
-      const allBatches = (await collect(rc.tableOf<AutomationBatch>('automationbatches'))).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      const allBatches = (await collect(rc.tableOf<AutomationBatch>('automationbatches'))).sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt),
+      )
       const allScripts = await collect(rc.tables.webscripts)
       const allCases = await collect(rc.tableOf<TestCase>('cases'))
       const caseById = new Map(allCases.map((c) => [c.id, c]))
@@ -613,8 +778,14 @@ const webRouter = createRouter([
         const entries = batch.caseIds.map((cid) => {
           const tc = caseById.get(cid)
           const linkedScript = tc?.webScriptId ? scriptById.get(tc.webScriptId) : undefined
-          const isGenerated = Boolean(linkedScript && (linkedScript.batchId === batch.id || linkedScript.createdAt >= batch.createdAt))
-          const state: 'generated' | 'pending' | 'unlinked' = isGenerated ? 'generated' : batch.status === 'finished' ? 'unlinked' : 'pending'
+          const isGenerated = Boolean(
+            linkedScript && (linkedScript.batchId === batch.id || linkedScript.createdAt >= batch.createdAt),
+          )
+          const state: 'generated' | 'pending' | 'unlinked' = isGenerated
+            ? 'generated'
+            : batch.status === 'finished'
+              ? 'unlinked'
+              : 'pending'
           return { caseId: cid, title: tc?.title ?? cid, webScriptId: isGenerated ? linkedScript!.id : null, state }
         })
         return {
@@ -639,7 +810,9 @@ const webRouter = createRouter([
       const raw = (await readJson(rc.req)) as Record<string, unknown>
       const name = typeof raw?.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 120) : ''
       const docId = typeof raw?.docId === 'string' && /^DOC-\d{3,}$/.test(raw.docId) ? raw.docId : null
-      const rawIds = Array.isArray(raw?.caseIds) ? raw.caseIds.filter((x): x is string => typeof x === 'string' && /^CASE-\d{3,}$/.test(x)) : []
+      const rawIds = Array.isArray(raw?.caseIds)
+        ? raw.caseIds.filter((x): x is string => typeof x === 'string' && /^CASE-\d{3,}$/.test(x))
+        : []
       const caseIds = Array.from(new Set(rawIds))
       if (!name || caseIds.length === 0) throw new HttpError(422, '缺少批次名称或目标用例列表 caseIds')
       const casesTable = rc.tableOf<TestCase>('cases')
@@ -649,8 +822,15 @@ const webRouter = createRouter([
       const id = await nextEntityId(rc.domain, DEFAULT_PROJECT_ID, 'abatch')
       const at = nowIso()
       const item: AutomationBatch = {
-        id, projectId: rc.activeProjectId, name, docId, caseIds, status: 'active',
-        createdAt: at, updatedAt: at, createdBy: createdByOf(rc.req),
+        id,
+        projectId: rc.activeProjectId,
+        name,
+        docId,
+        caseIds,
+        status: 'active',
+        createdAt: at,
+        updatedAt: at,
+        createdBy: createdByOf(rc.req),
       }
       await rc.tableOf<AutomationBatch>('automationbatches').put(id, item)
       send(rc.res, 201, { ok: true, item })
@@ -714,9 +894,10 @@ const webRouter = createRouter([
       const raw = (await readJson(rc.req)) as { runId?: unknown; artifactPath?: unknown; thresholdPercent?: unknown }
       const runId = typeof raw.runId === 'string' ? raw.runId.trim() : ''
       const artifactPath = typeof raw.artifactPath === 'string' ? raw.artifactPath.trim() : ''
-      const thresholdPercent = typeof raw.thresholdPercent === 'number' && raw.thresholdPercent >= 0 && raw.thresholdPercent <= 100
-        ? raw.thresholdPercent
-        : 0.1
+      const thresholdPercent =
+        typeof raw.thresholdPercent === 'number' && raw.thresholdPercent >= 0 && raw.thresholdPercent <= 100
+          ? raw.thresholdPercent
+          : 0.1
       if (!runId || !artifactPath) throw new HttpError(422, '需要提供 runId 与 artifactPath')
       const { artRoot, file } = await resolveRunScreenshotFile(rc, runId, artifactPath)
       const name = basename(artifactPath)

@@ -87,9 +87,7 @@ export const BUILTIN_DYNAMIC_VARS: readonly BuiltinDynamicVarDef[] = [
   },
 ]
 
-const DYNAMIC_VAR_MAP = new Map<string, BuiltinDynamicVarDef>(
-  BUILTIN_DYNAMIC_VARS.map((item) => [item.key, item]),
-)
+const DYNAMIC_VAR_MAP = new Map<string, BuiltinDynamicVarDef>(BUILTIN_DYNAMIC_VARS.map((item) => [item.key, item]))
 
 export function evaluateDynamicVar(name: string): string | undefined {
   const def = DYNAMIC_VAR_MAP.get(name)

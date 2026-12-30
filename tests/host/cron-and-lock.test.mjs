@@ -10,7 +10,8 @@ import test from 'node:test'
 import { loadTsModule } from '../helpers/load-ts.mjs'
 
 const { cronNext } = await loadTsModule('src/host/core/cron.ts')
-const { acquireHostLock, releaseHostLock, resolveDefaultHostLockPath } = await loadTsModule('src/host/core/host-lock.ts')
+const { acquireHostLock, releaseHostLock, resolveDefaultHostLockPath } =
+  await loadTsModule('src/host/core/host-lock.ts')
 
 test('cronNext: 步长、区间、跨日与非法表达式校验', () => {
   const base = new Date(2026, 0, 15, 10, 7, 30)
@@ -60,7 +61,11 @@ test('host-lock: 环境变量优先级、冲突检测、损坏恢复与 PID 归�
     assert.equal(acquireHostLock('w1', explicitPath).conflict, null)
 
     // 模拟另一个存活宿主 PID
-    writeFileSync(explicitPath, JSON.stringify({ pid: sleeper.pid, startedAt: '2026-01-01T00:00:00Z', workerId: 'other' }), 'utf8')
+    writeFileSync(
+      explicitPath,
+      JSON.stringify({ pid: sleeper.pid, startedAt: '2026-01-01T00:00:00Z', workerId: 'other' }),
+      'utf8',
+    )
     const conflictStatus = acquireHostLock('w2', explicitPath)
     assert.equal(conflictStatus.conflict?.pid, sleeper.pid)
     assert.equal(conflictStatus.conflict?.workerId, 'other')
@@ -75,7 +80,11 @@ test('host-lock: 环境变量优先级、冲突检测、损坏恢复与 PID 归�
     releaseHostLock(explicitPath)
     assert.equal(existsSync(explicitPath), false)
   } finally {
-    try { sleeper.kill('SIGKILL') } catch { /* ignore */ }
+    try {
+      sleeper.kill('SIGKILL')
+    } catch {
+      /* ignore */
+    }
     if (prevLockEnv === undefined) delete process.env.TP_HOST_LOCK_PATH
     else process.env.TP_HOST_LOCK_PATH = prevLockEnv
     if (prevCacheEnv === undefined) delete process.env.TESTPILOT_CACHE_DIR

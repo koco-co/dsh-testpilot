@@ -9,10 +9,32 @@ import { focusField, type AppFlowItem, type AppScriptItem, type DeviceItem, type
 
 export function createAppFlowsSuitesPages(kit: ClientKit) {
   const {
-    h, useState, call, useLoad, useAutoRefresh, isRunActive, usePageMemory,
-    confirmDialog, nowText,
-    Button, Badge, RowActions, Select, Modal, PageHead, ErrorBanner,
-    Drawer, DrawerSection, Empty, StatCard, EntityRef, FilterBar, TableFrame, Pager, usePaged, runStatusLabel,
+    h,
+    useState,
+    call,
+    useLoad,
+    useAutoRefresh,
+    isRunActive,
+    usePageMemory,
+    confirmDialog,
+    nowText,
+    Button,
+    Badge,
+    RowActions,
+    Select,
+    Modal,
+    PageHead,
+    ErrorBanner,
+    Drawer,
+    DrawerSection,
+    Empty,
+    StatCard,
+    EntityRef,
+    FilterBar,
+    TableFrame,
+    Pager,
+    usePaged,
+    runStatusLabel,
   } = kit
 
   function AppFlowsPage(): JSX.Element {
@@ -29,7 +51,9 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
     const [query, setQuery] = usePageMemory('app-flows:query', '')
     const items = list.data?.items ?? []
     const kw = query.trim().toLowerCase()
-    const filteredItems = items.filter((item) => !kw || `${item.id} ${item.name} ${item.description ?? ''}`.toLowerCase().includes(kw))
+    const filteredItems = items.filter(
+      (item) => !kw || `${item.id} ${item.name} ${item.description ?? ''}`.toLowerCase().includes(kw),
+    )
     const pagedItems = usePaged(filteredItems)
     const totalChars = items.reduce((sum, item) => sum + item.content.length, 0)
 
@@ -114,7 +138,16 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '公共流程列表'), h('span', { className: 'tp-hint' }, `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 个流程`)),
+        h(
+          'div',
+          { className: 'tp-panel-head' },
+          h('h3', null, '公共流程列表'),
+          h(
+            'span',
+            { className: 'tp-hint' },
+            `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 个流程`,
+          ),
+        ),
         h(
           FilterBar,
           { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
@@ -147,7 +180,14 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                       { label: '名称', width: '24%', align: 'left', narrow: 'primary' },
                       { label: '说明', width: '24%', align: 'left', narrow: 'secondary' },
                       { label: '字符数', width: '10%', align: 'right', compact: true, narrow: 'hidden' },
-                      { label: '更新时间', width: '15%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                      {
+                        label: '更新时间',
+                        width: '15%',
+                        align: 'right',
+                        optional: true,
+                        compact: true,
+                        narrow: 'hidden',
+                      },
                       { label: '操作', width: '16%', align: 'center' },
                     ],
                   },
@@ -159,7 +199,15 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                         'tr',
                         { key: item.id },
                         h('td', { className: 'tp-mono' }, item.id),
-                        h('td', { className: 'tp-ellipsis', title: item.name }, h('button', { type: 'button', className: 'tp-row-title-btn', onClick: () => setViewing(item) }, item.name)),
+                        h(
+                          'td',
+                          { className: 'tp-ellipsis', title: item.name },
+                          h(
+                            'button',
+                            { type: 'button', className: 'tp-row-title-btn', onClick: () => setViewing(item) },
+                            item.name,
+                          ),
+                        ),
                         h('td', { className: 'tp-hint' }, item.description || '—'),
                         h('td', { className: 'tp-mono' }, String(item.content.length)),
                         h('td', { className: 'tp-hint' }, nowText(item.meta.updatedAt)),
@@ -171,7 +219,15 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                               { label: '查看', onClick: () => setViewing(item) },
                               { label: '编辑', onClick: () => startEdit(item) },
                             ],
-                            overflow: [{ label: '删除', danger: true, onClick: () => { void remove(item) } }],
+                            overflow: [
+                              {
+                                label: '删除',
+                                danger: true,
+                                onClick: () => {
+                                  void remove(item)
+                                },
+                              },
+                            ],
                           }),
                         ),
                       ),
@@ -191,24 +247,67 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                 'div',
                 { className: 'tp-row tp-flex-end tp-w-full tp-gap-2' },
                 h(Button, { onClick: () => setFormOpen(false) }, '取消'),
-                h(Button, { variant: 'primary', disabled: busy, onClick: () => { const form = document.getElementById('tp-appflow-form'); if (form instanceof HTMLFormElement) form.requestSubmit() } }, busy ? '保存中…' : editing ? '保存修改' : '创建流程'),
+                h(
+                  Button,
+                  {
+                    variant: 'primary',
+                    disabled: busy,
+                    onClick: () => {
+                      const form = document.getElementById('tp-appflow-form')
+                      if (form instanceof HTMLFormElement) form.requestSubmit()
+                    },
+                  },
+                  busy ? '保存中…' : editing ? '保存修改' : '创建流程',
+                ),
               ),
             },
             h(
               'form',
-              { id: 'tp-appflow-form', className: 'tp-form', noValidate: true, onSubmit: (event: React.FormEvent) => { void save(event) } },
-              h('label', null, '名称',
+              {
+                id: 'tp-appflow-form',
+                className: 'tp-form',
+                noValidate: true,
+                onSubmit: (event: React.FormEvent) => {
+                  void save(event)
+                },
+              },
+              h(
+                'label',
+                null,
+                '名称',
                 h('input', {
                   id: 'tp-appflow-name',
                   className: nameError ? 'tp-input-err' : undefined,
                   value: name,
-                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setName(event.target.value); if (nameError) setNameError('') },
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                    setName(event.target.value)
+                    if (nameError) setNameError('')
+                  },
                   placeholder: '例如：登录并进入首页',
                 }),
                 nameError ? h('div', { className: 'tp-field-err' }, nameError) : null,
               ),
-              h('label', null, '说明（可选）', h('input', { value: description, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDescription(event.target.value), placeholder: '这个流程覆盖什么操作' })),
-              h('label', null, '步骤内容', h('textarea', { value: content, rows: 10, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setContent(event.target.value), placeholder: '1. 打开 App\n2. 输入账号密码\n3. 点击登录\n4. 断言进入首页' })),
+              h(
+                'label',
+                null,
+                '说明（可选）',
+                h('input', {
+                  value: description,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDescription(event.target.value),
+                  placeholder: '这个流程覆盖什么操作',
+                }),
+              ),
+              h(
+                'label',
+                null,
+                '步骤内容',
+                h('textarea', {
+                  value: content,
+                  rows: 10,
+                  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setContent(event.target.value),
+                  placeholder: '1. 打开 App\n2. 输入账号密码\n3. 点击登录\n4. 断言进入首页',
+                }),
+              ),
             ),
           )
         : null,
@@ -229,12 +328,47 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                   'div',
                   { className: 'tp-drawer-foot-group' },
                   h(Button, { onClick: () => setViewing(null) }, '关闭'),
-                  h(Button, { onClick: () => { void copyText(viewing.content) } }, '复制内容'),
-                  h(Button, { variant: 'primary', onClick: () => { startEdit(viewing); setViewing(null) } }, '编辑'),
+                  h(
+                    Button,
+                    {
+                      onClick: () => {
+                        void copyText(viewing.content)
+                      },
+                    },
+                    '复制内容',
+                  ),
+                  h(
+                    Button,
+                    {
+                      variant: 'primary',
+                      onClick: () => {
+                        startEdit(viewing)
+                        setViewing(null)
+                      },
+                    },
+                    '编辑',
+                  ),
                 ),
               ),
             },
-            h(DrawerSection, { title: '步骤内容' }, h('pre', { className: 'tp-mono tp-pre-wrap tp-break-all tp-p-3 tp-m-0', style: { background: 'var(--tp-bg-layer-1)', border: '0.5px solid var(--tp-border-2)', borderRadius: 'var(--tp-radius-lg)', maxHeight: 520, overflow: 'auto' } }, viewing.content || '（空流程）')),
+            h(
+              DrawerSection,
+              { title: '步骤内容' },
+              h(
+                'pre',
+                {
+                  className: 'tp-mono tp-pre-wrap tp-break-all tp-p-3 tp-m-0',
+                  style: {
+                    background: 'var(--tp-bg-layer-1)',
+                    border: '0.5px solid var(--tp-border-2)',
+                    borderRadius: 'var(--tp-radius-lg)',
+                    maxHeight: 520,
+                    overflow: 'auto',
+                  },
+                },
+                viewing.content || '（空流程）',
+              ),
+            ),
           )
         : null,
     )
@@ -256,7 +390,10 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
     const [suiteAppiumUrl, setSuiteAppiumUrl] = useState('http://127.0.0.1:4723')
     const [suiteAppProfileId, setSuiteAppProfileId] = useState('')
     const [suiteRunBusy, setSuiteRunBusy] = useState(false)
-    const [suiteResults, setSuiteResults] = useState<{ suite: SuiteItem; results: Array<{ scriptId: string; runId: string; status: string; error: string | null }> } | null>(null)
+    const [suiteResults, setSuiteResults] = useState<{
+      suite: SuiteItem
+      results: Array<{ scriptId: string; runId: string; status: string; error: string | null }>
+    } | null>(null)
     const [name, setName] = useState('')
     const [description, setDescription] = useState('')
     const [selected, setSelected] = useState<string[]>([])
@@ -270,13 +407,19 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
     const scriptById = new Map(scriptItems.map((s) => [s.id, s.name]))
     const latestBySuite = latestAppSuiteRuns(items, runs.data?.items ?? [], batchRuns.data?.items ?? [])
     const kw = query.trim().toLowerCase()
-    const filteredItems = items.filter((item) => !kw || `${item.id} ${item.name} ${item.description ?? ''}`.toLowerCase().includes(kw))
+    const filteredItems = items.filter(
+      (item) => !kw || `${item.id} ${item.name} ${item.description ?? ''}`.toLowerCase().includes(kw),
+    )
     const pagedItems = usePaged(filteredItems)
     const referenced = new Set<string>()
     for (const suite of items) for (const scriptId of suite.appScriptIds) referenced.add(scriptId)
     useAutoRefresh(
-      (runs.data?.items ?? []).some((run) => isRunActive(run.status)) || (batchRuns.data?.items ?? []).some((batch) => isRunActive(batch.status)),
-      () => { runs.reload(); batchRuns.reload() },
+      (runs.data?.items ?? []).some((run) => isRunActive(run.status)) ||
+        (batchRuns.data?.items ?? []).some((batch) => isRunActive(batch.status)),
+      () => {
+        runs.reload()
+        batchRuns.reload()
+      },
       3000,
     )
 
@@ -344,7 +487,9 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
         })) as { run: { id: string; status: string; error: string | null } }
         setSuiteResults({
           ...suiteResults,
-          results: suiteResults.results.map((r) => (r.scriptId === scriptId ? { scriptId, runId: res.run.id, status: res.run.status, error: res.run.error } : r)),
+          results: suiteResults.results.map((r) =>
+            r.scriptId === scriptId ? { scriptId, runId: res.run.id, status: res.run.status, error: res.run.error } : r,
+          ),
         })
         runs.reload()
         batchRuns.reload()
@@ -432,7 +577,17 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
         actions: h(
           'div',
           { className: 'tp-table-actions' },
-          h(Button, { onClick: () => { suites.reload(); runs.reload(); batchRuns.reload() } }, '刷新'),
+          h(
+            Button,
+            {
+              onClick: () => {
+                suites.reload()
+                runs.reload()
+                batchRuns.reload()
+              },
+            },
+            '刷新',
+          ),
           h(Button, { variant: 'primary', onClick: openCreate }, '新建套件'),
         ),
       }),
@@ -440,13 +595,25 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
         'div',
         { className: 'tp-kpis' },
         h(StatCard, { label: '串行套件', value: String(items.length) }),
-        h(StatCard, { label: '脚本引用', value: String(items.reduce((sum, item) => sum + item.appScriptIds.length, 0)) }),
+        h(StatCard, {
+          label: '脚本引用',
+          value: String(items.reduce((sum, item) => sum + item.appScriptIds.length, 0)),
+        }),
         h(StatCard, { label: '已纳入脚本', value: String(referenced.size) }),
       ),
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '套件'), h('span', { className: 'tp-hint' }, `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 个套件`)),
+        h(
+          'div',
+          { className: 'tp-panel-head' },
+          h('h3', null, '套件'),
+          h(
+            'span',
+            { className: 'tp-hint' },
+            `${filteredItems.length}${filteredItems.length !== items.length ? `/${items.length}` : ''} 个套件`,
+          ),
+        ),
         h(
           FilterBar,
           { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
@@ -480,7 +647,14 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                       { label: '脚本数', width: '8%', align: 'right', compact: true, narrow: 'secondary' },
                       { label: '脚本', width: '20%', align: 'left', narrow: 'hidden' },
                       { label: '状态', width: '10%', align: 'center', compact: true, narrow: 'badge' },
-                      { label: '更新时间', width: '15%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                      {
+                        label: '更新时间',
+                        width: '15%',
+                        align: 'right',
+                        optional: true,
+                        compact: true,
+                        narrow: 'hidden',
+                      },
                       { label: '操作', width: '16%', align: 'center' },
                     ],
                   },
@@ -493,7 +667,15 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                         'tr',
                         { key: item.id },
                         h('td', { className: 'tp-mono' }, item.id),
-                        h('td', { className: 'tp-ellipsis', title: item.name }, h('button', { type: 'button', className: 'tp-row-title-btn', onClick: () => setViewing(item) }, item.name)),
+                        h(
+                          'td',
+                          { className: 'tp-ellipsis', title: item.name },
+                          h(
+                            'button',
+                            { type: 'button', className: 'tp-row-title-btn', onClick: () => setViewing(item) },
+                            item.name,
+                          ),
+                        ),
                         h('td', { className: 'tp-mono' }, String(item.appScriptIds.length)),
                         h(
                           'td',
@@ -503,10 +685,12 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                             : h(
                                 'div',
                                 { className: 'tp-row tp-gap-1 tp-flex-wrap' },
-                                item.appScriptIds.slice(0, 3).map((sid) =>
-                                  h(EntityRef, { key: sid, id: sid, name: scriptById.get(sid) ?? sid }),
-                                ),
-                                item.appScriptIds.length > 3 ? h('span', { className: 'tp-hint' }, `等 ${item.appScriptIds.length} 个`) : null,
+                                item.appScriptIds
+                                  .slice(0, 3)
+                                  .map((sid) => h(EntityRef, { key: sid, id: sid, name: scriptById.get(sid) ?? sid })),
+                                item.appScriptIds.length > 3
+                                  ? h('span', { className: 'tp-hint' }, `等 ${item.appScriptIds.length} 个`)
+                                  : null,
                               ),
                         ),
                         h(
@@ -520,12 +704,27 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                           { className: 'tp-table-actions' },
                           h(RowActions, {
                             direct: [
-                              { label: '执行', disabled: item.appScriptIds.length === 0, title: item.appScriptIds.length === 0 ? '该套件还没有 APP 脚本' : '串行执行套件中的 APP 脚本', onClick: () => openRunSuite(item) },
+                              {
+                                label: '执行',
+                                disabled: item.appScriptIds.length === 0,
+                                title:
+                                  item.appScriptIds.length === 0
+                                    ? '该套件还没有 APP 脚本'
+                                    : '串行执行套件中的 APP 脚本',
+                                onClick: () => openRunSuite(item),
+                              },
                               { label: '查看', onClick: () => setViewing(item) },
                             ],
                             overflow: [
                               { label: '编辑', onClick: () => startEdit(item) },
-                              { label: '删除', danger: true, disabled: busy, onClick: () => { void remove(item) } },
+                              {
+                                label: '删除',
+                                danger: true,
+                                disabled: busy,
+                                onClick: () => {
+                                  void remove(item)
+                                },
+                              },
                             ],
                           }),
                         ),
@@ -546,23 +745,56 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                 'div',
                 { className: 'tp-row tp-flex-end tp-w-full tp-gap-2' },
                 h(Button, { onClick: () => setFormOpen(false) }, '取消'),
-                h(Button, { variant: 'primary', disabled: busy, onClick: () => { const form = document.getElementById('tp-appsuite-form'); if (form instanceof HTMLFormElement) form.requestSubmit() } }, busy ? '保存中…' : editing ? '保存修改' : '创建套件'),
+                h(
+                  Button,
+                  {
+                    variant: 'primary',
+                    disabled: busy,
+                    onClick: () => {
+                      const form = document.getElementById('tp-appsuite-form')
+                      if (form instanceof HTMLFormElement) form.requestSubmit()
+                    },
+                  },
+                  busy ? '保存中…' : editing ? '保存修改' : '创建套件',
+                ),
               ),
             },
             h(
               'form',
-              { id: 'tp-appsuite-form', className: 'tp-form', noValidate: true, onSubmit: (event: React.FormEvent) => { void save(event) } },
-              h('label', null, '名称',
+              {
+                id: 'tp-appsuite-form',
+                className: 'tp-form',
+                noValidate: true,
+                onSubmit: (event: React.FormEvent) => {
+                  void save(event)
+                },
+              },
+              h(
+                'label',
+                null,
+                '名称',
                 h('input', {
                   id: 'tp-appsuite-name',
                   className: nameError ? 'tp-input-err' : undefined,
                   value: name,
-                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setName(event.target.value); if (nameError) setNameError('') },
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                    setName(event.target.value)
+                    if (nameError) setNameError('')
+                  },
                   placeholder: '例如：登录到下单单据回归',
                 }),
                 nameError ? h('div', { className: 'tp-field-err' }, nameError) : null,
               ),
-              h('label', null, '说明（可选）', h('input', { value: description, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDescription(event.target.value), placeholder: '这个套件覆盖什么回归场景' })),
+              h(
+                'label',
+                null,
+                '说明（可选）',
+                h('input', {
+                  value: description,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDescription(event.target.value),
+                  placeholder: '这个套件覆盖什么回归场景',
+                }),
+              ),
               h(
                 'div',
                 { className: 'tp-stack' },
@@ -573,7 +805,11 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                       h(
                         'label',
                         { key: script.id, className: 'tp-row tp-gap-2' },
-                        h('input', { type: 'checkbox', checked: selected.includes(script.id), onChange: () => toggle(script.id) }),
+                        h('input', {
+                          type: 'checkbox',
+                          checked: selected.includes(script.id),
+                          onChange: () => toggle(script.id),
+                        }),
                         h('span', null, `${script.id} · ${script.name}`),
                       ),
                     ),
@@ -594,18 +830,43 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                 'div',
                 { className: 'tp-row tp-flex-end tp-w-full tp-gap-2' },
                 h(Button, { onClick: () => setViewing(null) }, '关闭'),
-                h(Button, { variant: 'primary', onClick: () => { startEdit(viewing); setViewing(null) } }, '编辑'),
+                h(
+                  Button,
+                  {
+                    variant: 'primary',
+                    onClick: () => {
+                      startEdit(viewing)
+                      setViewing(null)
+                    },
+                  },
+                  '编辑',
+                ),
               ),
             },
-            h(DrawerSection, { title: '脚本顺序' },
+            h(
+              DrawerSection,
+              { title: '脚本顺序' },
               viewing.appScriptIds.length === 0
                 ? h('p', { className: 'tp-hint' }, '这个套件还没有脚本。')
-                : h('div', { className: 'tp-stack' }, viewing.appScriptIds.map((scriptId, index) => {
-                    const script = scriptItems.find((item) => item.id === scriptId)
-                    return h('div', { key: scriptId, className: 'tp-kv' }, h('span', null, `${index + 1}. ${scriptId}`), h('span', { className: 'tp-hint' }, script ? script.name : '脚本已删除'))
-                  })),
+                : h(
+                    'div',
+                    { className: 'tp-stack' },
+                    viewing.appScriptIds.map((scriptId, index) => {
+                      const script = scriptItems.find((item) => item.id === scriptId)
+                      return h(
+                        'div',
+                        { key: scriptId, className: 'tp-kv' },
+                        h('span', null, `${index + 1}. ${scriptId}`),
+                        h('span', { className: 'tp-hint' }, script ? script.name : '脚本已删除'),
+                      )
+                    }),
+                  ),
             ),
-            h('p', { className: 'tp-hint' }, '执行套件需先启动 Appium 并准备在线设备；可从列表的「执行」发起，结果会回写最近状态与逐脚本明细。'),
+            h(
+              'p',
+              { className: 'tp-hint' },
+              '执行套件需先启动 Appium 并准备在线设备；可从列表的「执行」发起，结果会回写最近状态与逐脚本明细。',
+            ),
           )
         : null,
       runningSuite
@@ -614,19 +875,46 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
             {
               title: `串行执行 ${runningSuite.id} · ${runningSuite.name}`,
               description: `将按顺序执行 ${runningSuite.appScriptIds.length} 个 APP 脚本（需先启动 Appium 与在线设备）。`,
-              onClose: () => { if (!suiteRunBusy) setRunningSuite(null) },
+              onClose: () => {
+                if (!suiteRunBusy) setRunningSuite(null)
+              },
               footer: h(
                 'div',
                 { className: 'tp-row tp-flex-end tp-w-full tp-gap-2' },
                 h(Button, { disabled: suiteRunBusy, onClick: () => setRunningSuite(null) }, '取消'),
-                h('button', { type: 'submit', form: 'tp-appsuite-run-form', className: 'tp-btn tp-btn-primary', disabled: suiteRunBusy }, suiteRunBusy ? '串行执行中…' : '开始执行'),
+                h(
+                  'button',
+                  {
+                    type: 'submit',
+                    form: 'tp-appsuite-run-form',
+                    className: 'tp-btn tp-btn-primary',
+                    disabled: suiteRunBusy,
+                  },
+                  suiteRunBusy ? '串行执行中…' : '开始执行',
+                ),
               ),
             },
             h(
               'form',
-              { id: 'tp-appsuite-run-form', className: 'tp-form', noValidate: true, onSubmit: (event: React.FormEvent) => { void executeSuite(event) } },
+              {
+                id: 'tp-appsuite-run-form',
+                className: 'tp-form',
+                noValidate: true,
+                onSubmit: (event: React.FormEvent) => {
+                  void executeSuite(event)
+                },
+              },
               error ? h(ErrorBanner, { error }) : null,
-              h('label', null, '目标设备序列号（可选）', h('input', { value: suiteDeviceId, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSuiteDeviceId(e.target.value), placeholder: '例如 emulator-5554' })),
+              h(
+                'label',
+                null,
+                '目标设备序列号（可选）',
+                h('input', {
+                  value: suiteDeviceId,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSuiteDeviceId(e.target.value),
+                  placeholder: '例如 emulator-5554',
+                }),
+              ),
               h(
                 'label',
                 null,
@@ -638,21 +926,46 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                     'aria-label': '选择套件被测应用档案',
                     onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setSuiteAppProfileId(event.target.value),
                   },
-                  h('option', { value: '' }, (appProfiles.data?.items ?? []).length > 0 ? '自动匹配（仅唯一档案时可用）' : '暂无已登记应用档案'),
-                  (appProfiles.data?.items ?? []).map((p) => h('option', { key: p.id, value: p.id }, appProfileOptionLabel(p))),
+                  h(
+                    'option',
+                    { value: '' },
+                    (appProfiles.data?.items ?? []).length > 0 ? '自动匹配（仅唯一档案时可用）' : '暂无已登记应用档案',
+                  ),
+                  (appProfiles.data?.items ?? []).map((p) =>
+                    h('option', { key: p.id, value: p.id }, appProfileOptionLabel(p)),
+                  ),
                 ),
               ),
               (appProfiles.data?.items ?? []).length === 0
-                ? h('p', { className: 'tp-hint tp-m-0' }, '尚未登记被测应用档案，请先前往「环境与模拟 → 被测应用档案」新建 dev/test 档案后再执行。')
+                ? h(
+                    'p',
+                    { className: 'tp-hint tp-m-0' },
+                    '尚未登记被测应用档案，请先前往「环境与模拟 → 被测应用档案」新建 dev/test 档案后再执行。',
+                  )
                 : null,
-              h('label', null, 'Appium 服务地址', h('input', { value: suiteAppiumUrl, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSuiteAppiumUrl(e.target.value), placeholder: 'http://127.0.0.1:4723' })),
+              h(
+                'label',
+                null,
+                'Appium 服务地址',
+                h('input', {
+                  value: suiteAppiumUrl,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSuiteAppiumUrl(e.target.value),
+                  placeholder: 'http://127.0.0.1:4723',
+                }),
+              ),
             ),
           )
         : null,
       suiteResults
         ? h(
             Drawer,
-            { title: `套件执行结果 · ${suiteResults.suite.id}`, subtitle: `共 ${suiteResults.results.length} 个脚本`, wide: true, backdropDismiss: true, onClose: () => setSuiteResults(null) },
+            {
+              title: `套件执行结果 · ${suiteResults.suite.id}`,
+              subtitle: `共 ${suiteResults.results.length} 个脚本`,
+              wide: true,
+              backdropDismiss: true,
+              onClose: () => setSuiteResults(null),
+            },
             h(
               DrawerSection,
               { title: '逐脚本结果' },
@@ -667,9 +980,23 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
                     h(
                       'div',
                       { className: 'tp-row tp-gap-2 tp-items-center' },
-                      h('span', { className: 'tp-badge ' + (r.status === 'passed' ? 'tp-badge-confirmed' : 'tp-badge-draft') }, r.status),
+                      h(
+                        'span',
+                        { className: 'tp-badge ' + (r.status === 'passed' ? 'tp-badge-confirmed' : 'tp-badge-draft') },
+                        r.status,
+                      ),
                       r.status !== 'passed'
-                        ? h(Button, { size: 'sm', disabled: suiteRunBusy, onClick: () => { void retryFailedScript(r.scriptId) } }, '重试')
+                        ? h(
+                            Button,
+                            {
+                              size: 'sm',
+                              disabled: suiteRunBusy,
+                              onClick: () => {
+                                void retryFailedScript(r.scriptId)
+                              },
+                            },
+                            '重试',
+                          )
                         : null,
                     ),
                   ),
@@ -680,7 +1007,6 @@ export function createAppFlowsSuitesPages(kit: ClientKit) {
         : null,
     )
   }
-
 
   return { AppFlowsPage, AppSuitesPage }
 }

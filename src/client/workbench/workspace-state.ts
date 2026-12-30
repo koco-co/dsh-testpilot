@@ -41,7 +41,9 @@ export function createWorkspaceState(deps: {
 
   function reconcileWorkspaceSnapshot(next: WorkspaceSnapshot): WorkspaceSnapshot {
     const visible = visibleWorkspaces(next)
-    const activeId = visible.some((item) => item.workspaceId === next.activeId) ? next.activeId : visible[0]?.workspaceId ?? ''
+    const activeId = visible.some((item) => item.workspaceId === next.activeId)
+      ? next.activeId
+      : (visible[0]?.workspaceId ?? '')
     return { ...next, activeId }
   }
 
@@ -74,7 +76,10 @@ export function createWorkspaceState(deps: {
       const data = await call('/tp/api/workspace-registry')
       if (data.initialized) {
         workspaceRegistryState = 'ready'
-        workspaceSnapshot = reconcileWorkspaceSnapshot({ ...workspaceSnapshot, registered: data.workspaceIds as string[] })
+        workspaceSnapshot = reconcileWorkspaceSnapshot({
+          ...workspaceSnapshot,
+          registered: data.workspaceIds as string[],
+        })
         notifyWorkspaceListeners()
       } else {
         workspaceRegistryState = 'uninitialized'
@@ -138,7 +143,9 @@ export function createWorkspaceState(deps: {
         baseline = data?.initialized && Array.isArray(data.workspaceIds) ? (data.workspaceIds as string[]) : []
       } catch (error) {
         console.warn('[dsh-testpilot] read workspace registry before activation failed:', error)
-        baseline = workspaceSnapshot.items.filter((item) => item.workspaceId !== workspaceId).map((item) => item.workspaceId)
+        baseline = workspaceSnapshot.items
+          .filter((item) => item.workspaceId !== workspaceId)
+          .map((item) => item.workspaceId)
       }
     }
     const registered = Array.from(new Set([...baseline, workspaceId]))
@@ -178,7 +185,10 @@ export function createWorkspaceState(deps: {
     return {
       items: visibleWorkspaces(snap),
       allItems: snap.items,
-      staleIds: snap.items.length > 0 ? (snap.registered ?? []).filter((id) => !snap.items.some((item) => item.workspaceId === id)) : [],
+      staleIds:
+        snap.items.length > 0
+          ? (snap.registered ?? []).filter((id) => !snap.items.some((item) => item.workspaceId === id))
+          : [],
       activeId: snap.activeId,
       setActiveId: setActiveWorkspaceId,
       addWorkspaces: async (ids: string[]) => {

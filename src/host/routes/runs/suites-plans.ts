@@ -12,15 +12,30 @@ import {
   type Plan,
   type Run,
   type Suite,
-} from "../../../shared/entities.js"
-import { DEFAULT_PROJECT_ID, HttpError, appProfileKeyPrefixes, assertHumanUiAction, assertVersionMatch, createdByOf, errorText, formatZodIssue, nextVersion, nowIso, optionalPaginateItems, readJson, send, unwrapSettingValue } from "../../core/http.js"
-import { verifyPlanBinding } from "../../core/credentials.js"
-import { createRouter, defineRoute } from "../../core/router.js"
-import { recomputeCasesForRun } from "../../core/traceability.js"
-import { collect, nextEntityId, normalizeScenarioSteps } from "../../core/storage.js"
-import type { RouteContext } from "../../core/route-context.js"
-import { cronNext } from "../../core/cron.js"
-import { assertConfirmedSuiteScripts, createRunAppSuiteScripts } from "./shared.js"
+} from '../../../shared/entities.js'
+import {
+  DEFAULT_PROJECT_ID,
+  HttpError,
+  appProfileKeyPrefixes,
+  assertHumanUiAction,
+  assertVersionMatch,
+  createdByOf,
+  errorText,
+  formatZodIssue,
+  nextVersion,
+  nowIso,
+  optionalPaginateItems,
+  readJson,
+  send,
+  unwrapSettingValue,
+} from '../../core/http.js'
+import { verifyPlanBinding } from '../../core/credentials.js'
+import { createRouter, defineRoute } from '../../core/router.js'
+import { recomputeCasesForRun } from '../../core/traceability.js'
+import { collect, nextEntityId, normalizeScenarioSteps } from '../../core/storage.js'
+import type { RouteContext } from '../../core/route-context.js'
+import { cronNext } from '../../core/cron.js'
+import { assertConfirmedSuiteScripts, createRunAppSuiteScripts } from './shared.js'
 
 async function assertNonProdAppSchedule(
   rc: RouteContext,
@@ -44,7 +59,9 @@ async function assertNonProdAppSchedule(
   if (trimmedProfileId) {
     let profile: AppProfile | null = null
     for (const prefix of profileKeyPrefixes) {
-      profile = unwrapSettingValue<AppProfile>(await domain.table<unknown>('settings').get(`${prefix}${trimmedProfileId}`)) ?? null
+      profile =
+        unwrapSettingValue<AppProfile>(await domain.table<unknown>('settings').get(`${prefix}${trimmedProfileId}`)) ??
+        null
       if (profile) break
     }
     if (!profile || profile.projectId !== activeProjectId) {
@@ -61,8 +78,17 @@ async function assertNonProdAppSchedule(
   }
   for await (const [k, row] of domain.table<unknown>('settings').entries()) {
     const v = unwrapSettingValue<AppProfile>(row)
-    if (profileKeyPrefixes.some((prefix) => k.startsWith(prefix)) && v && v.projectId === activeProjectId && v.envTag === 'prod') {
-      throw new HttpError(403, `L2 安全红线：工作区存在 APP 生产环境档案「${v.name}」，APP 生产环境永久禁止定时执行计划`, 'APP_PROD_SCHEDULE_FORBIDDEN')
+    if (
+      profileKeyPrefixes.some((prefix) => k.startsWith(prefix)) &&
+      v &&
+      v.projectId === activeProjectId &&
+      v.envTag === 'prod'
+    ) {
+      throw new HttpError(
+        403,
+        `L2 安全红线：工作区存在 APP 生产环境档案「${v.name}」，APP 生产环境永久禁止定时执行计划`,
+        'APP_PROD_SCHEDULE_FORBIDDEN',
+      )
     }
   }
 }
@@ -90,8 +116,12 @@ const dispatchSuitesPlansRoutes = createRouter([
     handler: async ({ rc, body }) => {
       const { req, res, activeProjectId, domain } = rc
       const { interfaces, fixtures } = rc.tables
-      const steps = await normalizeScenarioSteps(body.steps ?? [], (key) => Promise.resolve(interfaces.get(key)).then((v) => v ?? null))
-      const afterSteps = await normalizeScenarioSteps(body.afterSteps ?? [], (key) => Promise.resolve(interfaces.get(key)).then((v) => v ?? null))
+      const steps = await normalizeScenarioSteps(body.steps ?? [], (key) =>
+        Promise.resolve(interfaces.get(key)).then((v) => v ?? null),
+      )
+      const afterSteps = await normalizeScenarioSteps(body.afterSteps ?? [], (key) =>
+        Promise.resolve(interfaces.get(key)).then((v) => v ?? null),
+      )
       const at = nowIso()
       const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'fixture')
       const item: Fixture = {
@@ -129,12 +159,23 @@ const dispatchSuitesPlansRoutes = createRouter([
       const steps =
         input.data.steps === undefined
           ? current.steps
-          : await normalizeScenarioSteps(input.data.steps, (key) => Promise.resolve(interfaces.get(key)).then((v) => v ?? null))
+          : await normalizeScenarioSteps(input.data.steps, (key) =>
+              Promise.resolve(interfaces.get(key)).then((v) => v ?? null),
+            )
       const afterSteps =
         input.data.afterSteps === undefined
           ? (current.afterSteps ?? [])
-          : await normalizeScenarioSteps(input.data.afterSteps, (key) => Promise.resolve(interfaces.get(key)).then((v) => v ?? null))
-      const item: Fixture = { ...current, ...input.data, steps, afterSteps, updatedAt: nowIso(), version: nextVersion(current) }
+          : await normalizeScenarioSteps(input.data.afterSteps, (key) =>
+              Promise.resolve(interfaces.get(key)).then((v) => v ?? null),
+            )
+      const item: Fixture = {
+        ...current,
+        ...input.data,
+        steps,
+        afterSteps,
+        updatedAt: nowIso(),
+        version: nextVersion(current),
+      }
       await fixtures.put(id, item)
       send(res, 200, { ok: true, item })
     },
@@ -151,7 +192,10 @@ const dispatchSuitesPlansRoutes = createRouter([
       if (!(await fixtures.get(id))) throw new HttpError(404, `测试夹具不存在：${id}`)
       const referencing = (await collect(scenarios)).filter((scenario) => scenario.fixtureId === id)
       if (referencing.length > 0) {
-        throw new HttpError(409, `测试夹具正被节点流引用：${referencing.map((scenario) => scenario.id).join('、')}，请先解除引用后再删除`)
+        throw new HttpError(
+          409,
+          `测试夹具正被节点流引用：${referencing.map((scenario) => scenario.id).join('、')}，请先解除引用后再删除`,
+        )
       }
       await fixtures.delete?.(id)
       send(res, 200, { ok: true, id })
@@ -168,10 +212,21 @@ const dispatchSuitesPlansRoutes = createRouter([
       const { res, url } = rc
       const { suites } = rc.tables
       const kindFilter = url.searchParams.get('kind')?.trim() ?? ''
-      const kindSet = kindFilter ? new Set(kindFilter.split(',').map((s) => s.trim()).filter(Boolean)) : null
+      const kindSet = kindFilter
+        ? new Set(
+            kindFilter
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean),
+          )
+        : null
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
       const items = (await collect(suites))
-        .filter((suite) => (!kindSet || kindSet.has(suite.kind)) && (!q || `${suite.id} ${suite.name} ${suite.description ?? ''}`.toLowerCase().includes(q)))
+        .filter(
+          (suite) =>
+            (!kindSet || kindSet.has(suite.kind)) &&
+            (!q || `${suite.id} ${suite.name} ${suite.description ?? ''}`.toLowerCase().includes(q)),
+        )
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       send(res, 200, { ok: true, ...optionalPaginateItems(items, url.searchParams) })
     },
@@ -263,7 +318,10 @@ const dispatchSuitesPlansRoutes = createRouter([
       if (!current) throw new HttpError(404, `测试套件不存在：${id}`)
       const referencingPlans = (await collect(plans)).filter((plan) => plan.suiteId === id)
       if (referencingPlans.length > 0) {
-        throw new HttpError(409, `测试套件正被测试计划引用：${referencingPlans.map((plan) => plan.id).join('、')}，请先解除引用后再删除`)
+        throw new HttpError(
+          409,
+          `测试套件正被测试计划引用：${referencingPlans.map((plan) => plan.id).join('、')}，请先解除引用后再删除`,
+        )
       }
       await suites.delete?.(id)
       send(res, 200, { ok: true, id })
@@ -426,11 +484,14 @@ const dispatchSuitesPlansRoutes = createRouter([
         if (suite.webScriptIds.length === 0) throw new HttpError(422, '该测试套件还没有 Web 用例')
         const envId = body.environmentId
         const rawBrowsers = Array.isArray(body.browsers) ? body.browsers : suite.browsers
-        const validBrowsers = (Array.isArray(rawBrowsers) ? rawBrowsers : [])
-          .filter((b): b is 'chromium' | 'firefox' | 'webkit' => b === 'chromium' || b === 'firefox' || b === 'webkit')
+        const validBrowsers = (Array.isArray(rawBrowsers) ? rawBrowsers : []).filter(
+          (b): b is 'chromium' | 'firefox' | 'webkit' => b === 'chromium' || b === 'firefox' || b === 'webkit',
+        )
         const browsers: Array<'chromium' | 'firefox' | 'webkit'> =
           validBrowsers.length > 0 ? Array.from(new Set(validBrowsers)) : ['chromium']
-        const matrixTargets = browsers.flatMap((browser) => suite.webScriptIds.map((scriptId) => `${browser}::${scriptId}`))
+        const matrixTargets = browsers.flatMap((browser) =>
+          suite.webScriptIds.map((scriptId) => `${browser}::${scriptId}`),
+        )
         const { batchRun, results } = await executeWithRetry(matrixTargets, async (targetKey) => {
           const [browser, scriptId] = targetKey.split('::') as ['chromium' | 'firefox' | 'webkit', string]
           const list = await runSuiteWebScriptsShared([scriptId], envId, variables, timeoutMs, suite.projectId, {
@@ -533,7 +594,11 @@ const dispatchSuitesPlansRoutes = createRouter([
         await assertNonProdAppSchedule(rc, item.suiteId, item.environmentId, item.appProfileId)
         const auth = await verifyPlanBinding(domain, tableOf, activeProjectId, item)
         if (!auth.ok) {
-          throw new HttpError(403, auth.reason, item.authCredentialId ? 'L2_CREDENTIAL_INVALID' : 'L2_CREDENTIAL_REQUIRED')
+          throw new HttpError(
+            403,
+            auth.reason,
+            item.authCredentialId ? 'L2_CREDENTIAL_INVALID' : 'L2_CREDENTIAL_REQUIRED',
+          )
         }
       }
       await plans.put(id, item)
@@ -584,7 +649,11 @@ const dispatchSuitesPlansRoutes = createRouter([
           const pausedPlan: Plan = { ...item, enabled: false, paused: true, lastError: auth.reason }
           await plans.put(id, pausedPlan)
           clearPlanTimer(id)
-          throw new HttpError(403, auth.reason, item.authCredentialId ? 'L2_CREDENTIAL_INVALID' : 'L2_CREDENTIAL_REQUIRED')
+          throw new HttpError(
+            403,
+            auth.reason,
+            item.authCredentialId ? 'L2_CREDENTIAL_INVALID' : 'L2_CREDENTIAL_REQUIRED',
+          )
         }
         item.paused = false
         item.lastError = null
@@ -658,7 +727,7 @@ const dispatchSuitesPlansRoutes = createRouter([
       if (suite.kind === 'app') {
         if (suite.appScriptIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有 APP 脚本')
         results = await runAppSuiteScripts(suite, {
-          deviceId: typeof body.deviceId === 'string' ? body.deviceId : plan.deviceId ?? undefined,
+          deviceId: typeof body.deviceId === 'string' ? body.deviceId : (plan.deviceId ?? undefined),
           appiumUrl: typeof body.appiumUrl === 'string' ? body.appiumUrl : undefined,
           appProfileId: typeof body.appProfileId === 'string' ? body.appProfileId : undefined,
           credentialId: typeof body.credentialId === 'string' ? body.credentialId : undefined,

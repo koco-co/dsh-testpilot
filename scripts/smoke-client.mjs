@@ -161,7 +161,10 @@ assert(
 )
 assert(mains.length === 1, `expected 1 main registration, got ${mains.length}`)
 assert(sidebars.length === 1, `expected 1 sidebar registration, got ${sidebars.length}`)
-assert(settingsSections.length === 0 && settingsIcons.length === 0, 'settings must no longer register into DSH settings.section slots')
+assert(
+  settingsSections.length === 0 && settingsIcons.length === 0,
+  'settings must no longer register into DSH settings.section slots',
+)
 assert(mains[0].meta.key === 'tp-workbench', `main key mismatch: ${mains[0].meta.key}`)
 assert(typeof mains[0].component === 'function', 'main:tp-workbench must have a component')
 
@@ -177,9 +180,15 @@ assert(typeof entry.component === 'function', 'sidebar entry must have an icon c
 assert(dictionaries && dictionaries.zh && dictionaries.en, 'locale dictionaries missing zh/en')
 const zhKeys = Object.keys(dictionaries.zh).sort()
 const enKeys = Object.keys(dictionaries.en).sort()
-assert(JSON.stringify(zhKeys) === JSON.stringify(enKeys), `zh/en dictionary keys mismatch: zh=${zhKeys.length} en=${enKeys.length}`)
+assert(
+  JSON.stringify(zhKeys) === JSON.stringify(enKeys),
+  `zh/en dictionary keys mismatch: zh=${zhKeys.length} en=${enKeys.length}`,
+)
 for (const [key, value] of Object.entries(EXPECTED_ZH)) {
-  assert(dictionaries.zh[key] === value, `zh dictionary missing ${key}=${JSON.stringify(value)} (got ${JSON.stringify(dictionaries.zh[key])})`)
+  assert(
+    dictionaries.zh[key] === value,
+    `zh dictionary missing ${key}=${JSON.stringify(value)} (got ${JSON.stringify(dictionaries.zh[key])})`,
+  )
   assert(typeof dictionaries.en[key] === 'string' && dictionaries.en[key].length > 0, `en dictionary missing ${key}`)
 }
 for (const [key, value] of Object.entries(dictionaries.zh)) {
@@ -234,21 +243,39 @@ assert(!mainHtml.includes('tp-subnav-eyebrow'), 'subnav must not render mixed EN
 assert(!mainHtml.includes('<select'), 'workbench render must not contain native <select> elements')
 // 测试工作区切换器：清单尚未加载时展示引导文案，且下拉默认收起、不渲染添加弹窗；顶部标签带可收起的文字标签。
 assert(mainHtml.includes('tp-workspace-select'), 'workbench must render the workspace switcher')
-assert(mainHtml.includes('请添加工作区'), 'workspace switcher must prompt to add a workspace when no registered workspace is loaded')
+assert(
+  mainHtml.includes('请添加工作区'),
+  'workspace switcher must prompt to add a workspace when no registered workspace is loaded',
+)
 assert(!mainHtml.includes('添加测试工作区'), 'add-workspace modal must be closed by default')
 assert(!mainHtml.includes('tp-ws-stale'), 'stale workspace rows must not render while the menu is closed')
-assert(mainHtml.includes('tp-topnav-label'), 'top module tabs must wrap labels so they can collapse to icons on narrow screens')
-
+assert(
+  mainHtml.includes('tp-topnav-label'),
+  'top module tabs must wrap labels so they can collapse to icons on narrow screens',
+)
 
 // 默认激活页是「概览」：其它模块的子页不该被同时渲染（面板常驻但只渲染 active 页）。
 const MUST_EXCLUDE = ['公共流程与状态', '设备管理', '压测场景', '数据库连接', '缺陷列表']
 for (const unexpected of MUST_EXCLUDE) {
-  assert(!mainHtml.includes(unexpected), `default workbench render should not include hidden content ${JSON.stringify(unexpected)}`)
+  assert(
+    !mainHtml.includes(unexpected),
+    `default workbench render should not include hidden content ${JSON.stringify(unexpected)}`,
+  )
 }
 assert(!mainHtml.includes('undefined'), 'workbench render leaked undefined values')
 assert(!mainHtml.includes('这个页面还没有实现'), 'default workbench page must be implemented (快速开始)')
 // 快速开始与概览快捷入口
-for (const expected of ['新手指引', '辅助分析（可选）', '整理需求', '更多', '经验沉淀', '查看测试点', '待澄清事项', '测试设计进度', '功能模块进度']) {
+for (const expected of [
+  '新手指引',
+  '辅助分析（可选）',
+  '整理需求',
+  '更多',
+  '经验沉淀',
+  '查看测试点',
+  '待澄清事项',
+  '测试设计进度',
+  '功能模块进度',
+]) {
   assert(mainHtml.includes(expected), 'project overview is missing quick action ' + JSON.stringify(expected))
 }
 assert(!mainHtml.includes('QA'), 'workbench render must not contain the old QA term')
@@ -256,11 +283,16 @@ assert(!mainHtml.includes('QA'), 'workbench render must not contain the old QA t
 // 顶部菜单顺序：功能测试 → 接口自动化 → Web → APP → 性能 → 数据库（缺陷管理默认下线；设置已迁入 DSH 系统设置「TestPilot」）。
 const TOP_ORDER = ['功能测试', '接口自动化', 'Web 自动化', 'APP 自动化', '性能测试', '数据库配置']
 const positions = TOP_ORDER.map((label) => mainHtml.indexOf(label))
-assert(positions.every((value, index) => value >= 0 && (index === 0 || value > positions[index - 1])), `top menu order mismatch: ${JSON.stringify(positions)}`)
+assert(
+  positions.every((value, index) => value >= 0 && (index === 0 || value > positions[index - 1])),
+  `top menu order mismatch: ${JSON.stringify(positions)}`,
+)
 
 // 系统设置「TestPilot」树状开关必须在产物里。
 const clientBundle = await readFile(new URL('../dist/client/client.js', import.meta.url), 'utf8')
-const clientBundleText = clientBundle.replace(/\\u([0-9a-fA-F]{4})/g, (_all, hex) => String.fromCharCode(Number.parseInt(hex, 16)))
+const clientBundleText = clientBundle.replace(/\\u([0-9a-fA-F]{4})/g, (_all, hex) =>
+  String.fromCharCode(Number.parseInt(hex, 16)),
+)
 for (const expected of [
   'tp-tree-card',
   '上传样例用例',
@@ -376,11 +408,34 @@ for (const expected of [
 for (const expected of ['源码版本', '相对其父提交的 diff', '分析范围：']) {
   assert(clientBundleText.includes(expected), `#30 source version selection UI is missing ${JSON.stringify(expected)}`)
 }
-assert(!clientBundleText.includes('会基于当前分支最近一次提交的 diff'), '#30 business analysis still claims to analyze the branch latest commit')
+assert(
+  !clientBundleText.includes('会基于当前分支最近一次提交的 diff'),
+  '#30 business analysis still claims to analyze the branch latest commit',
+)
 
 // 「测试用例」页（api:cases 节点流）不是默认激活子页，SSR 到不了；
 // 改为断言构建产物确实带节点流页面关键文案（esbuild 会把非 ASCII 转成 \\uXXXX）。
-for (const expected of ['新建节点流', '用例库（', '全部验证状态', '节点流用例', '批量确认', '批量评审通过', '仅导出选中', '导出当前筛选 CSV', '导出当前筛选 JSON', '共 ', '暂无节点流', '执行结果', '提取变量', '历史执行', '数据行', '请求体覆盖', '支持 {{变量}} 替换', '载入接口请求体', '清空覆盖']) {
+for (const expected of [
+  '新建节点流',
+  '用例库（',
+  '全部验证状态',
+  '节点流用例',
+  '批量确认',
+  '批量评审通过',
+  '仅导出选中',
+  '导出当前筛选 CSV',
+  '导出当前筛选 JSON',
+  '共 ',
+  '暂无节点流',
+  '执行结果',
+  '提取变量',
+  '历史执行',
+  '数据行',
+  '请求体覆盖',
+  '支持 {{变量}} 替换',
+  '载入接口请求体',
+  '清空覆盖',
+]) {
   assert(clientBundleText.includes(expected), `api-cases node flow page is missing ${JSON.stringify(expected)}`)
 }
 
@@ -410,7 +465,16 @@ for (const expected of [
 }
 
 // 接口详情抽屉支持把调试请求体保存为接口定义（供批量运行与节点流复用）。
-for (const expected of ['保存为接口请求体', '删除接口', '错误码', '格式化 JSON', '请求体不是合法 JSON', '接口字段：', '缺少必填字段', '应为 ']) {
+for (const expected of [
+  '保存为接口请求体',
+  '删除接口',
+  '错误码',
+  '格式化 JSON',
+  '请求体不是合法 JSON',
+  '接口字段：',
+  '缺少必填字段',
+  '应为 ',
+]) {
   assert(clientBundleText.includes(expected), 'interface body editor is missing ' + JSON.stringify(expected))
 }
 
@@ -504,7 +568,21 @@ for (const expected of ['导入需求文档', '识别类型', '确认导入', '�
 }
 
 // 数据库配置（PostgreSQL / MySQL / SQLite 只读客户端）页面与文案。
-for (const expected of ['新建数据库连接', '数据库文件路径', 'PostgreSQL', 'MySQL', 'SQLite', '测试连接', '表结构', 'SQL 查询', '运行查询', 'AI 生成查询 SQL', '另存为公共 SQL', '绑定参数', '公共 SQL']) {
+for (const expected of [
+  '新建数据库连接',
+  '数据库文件路径',
+  'PostgreSQL',
+  'MySQL',
+  'SQLite',
+  '测试连接',
+  '表结构',
+  'SQL 查询',
+  '运行查询',
+  'AI 生成查询 SQL',
+  '另存为公共 SQL',
+  '绑定参数',
+  '公共 SQL',
+]) {
   assert(clientBundleText.includes(expected), `db UI is missing ${JSON.stringify(expected)}`)
 }
 assert(!clientBundleText.includes('window.confirm('), 'client bundle must not call native window.confirm')
@@ -540,10 +618,36 @@ for (const expected of ['公共流程与状态', '新建公共流程', '暂无�
 }
 
 // v1.6：性能测试模块（概览/压测场景/压测记录）。
-for (const expected of ['新建压测场景', '开始压测', '压测结果', '压测记录', '执行引擎', '分位延迟', '逐秒吞吐', 'SLA 判定', 'Prometheus 兼容', '压测数据集', '新建数据集', 'CSV 导入', '压测计划', '新建压测计划', '立即执行', '新建采集器', '运行查询', '保存为面板']) {
+for (const expected of [
+  '新建压测场景',
+  '开始压测',
+  '压测结果',
+  '压测记录',
+  '执行引擎',
+  '分位延迟',
+  '逐秒吞吐',
+  'SLA 判定',
+  'Prometheus 兼容',
+  '压测数据集',
+  '新建数据集',
+  'CSV 导入',
+  '压测计划',
+  '新建压测计划',
+  '立即执行',
+  '新建采集器',
+  '运行查询',
+  '保存为面板',
+]) {
   assert(clientBundleText.includes(expected), `perf UI is missing ${JSON.stringify(expected)}`)
 }
-for (const [pageId, expected] of [['overview', '快速开始'], ['scenarios', '新建场景'], ['records', '压测记录'], ['datasets', '压测数据集'], ['plans', '压测计划'], ['collectors', '服务器数据采集']]) {
+for (const [pageId, expected] of [
+  ['overview', '快速开始'],
+  ['scenarios', '新建场景'],
+  ['records', '压测记录'],
+  ['datasets', '压测数据集'],
+  ['plans', '压测计划'],
+  ['collectors', '服务器数据采集'],
+]) {
   const html = renderToStaticMarkup(
     React.createElement(mains[0].component, {
       initialView: { moduleId: 'perf', pageId, settings: { modules: { perf: true }, submenus: {} } },
@@ -554,10 +658,26 @@ for (const [pageId, expected] of [['overview', '快速开始'], ['scenarios', '�
 }
 
 // APP 自动化（设备管理/自动化用例）。
-for (const expected of ['设备管理', '刷新设备', '登记设备', '已登记设备', '检查执行环境', '可用设备', '占用中', '待授权', '登记为资产', '真机投屏', '新建脚本', '自动化用例']) {
+for (const expected of [
+  '设备管理',
+  '刷新设备',
+  '登记设备',
+  '已登记设备',
+  '检查执行环境',
+  '可用设备',
+  '占用中',
+  '待授权',
+  '登记为资产',
+  '真机投屏',
+  '新建脚本',
+  '自动化用例',
+]) {
   assert(clientBundleText.includes(expected), `app UI is missing ${JSON.stringify(expected)}`)
 }
-for (const [pageId, expected] of [['devices', '设备管理'], ['cases', '新建脚本']]) {
+for (const [pageId, expected] of [
+  ['devices', '设备管理'],
+  ['cases', '新建脚本'],
+]) {
   const html = renderToStaticMarkup(
     React.createElement(mains[0].component, {
       initialView: { moduleId: 'app', pageId, settings: { modules: { app: true }, submenus: {} } },
@@ -587,7 +707,26 @@ for (const [pageId, expected] of [
 }
 
 // APP 环境与模拟（#108）：Android 工具链探测与 SDK 一键引导安装。
-for (const expected of ['运行环境能力', '安装运行环境', '安装指引', '检测结果', '/tp/api/android/toolchain', '/tp/api/android/sdk/bootstrap', '/tp/api/android/images', '/tp/api/android/avds', '/tp/api/android/device-profiles', '/tp/api/android/sessions', '/tp/api/android/screen', '/tp/api/android/input', '/tp/api/android/screenshot', 'adb 截图轮询预览', '人工操作', '逐步证据', '截屏留证', '设备实时画面']) {
+for (const expected of [
+  '运行环境能力',
+  '安装运行环境',
+  '安装指引',
+  '检测结果',
+  '/tp/api/android/toolchain',
+  '/tp/api/android/sdk/bootstrap',
+  '/tp/api/android/images',
+  '/tp/api/android/avds',
+  '/tp/api/android/device-profiles',
+  '/tp/api/android/sessions',
+  '/tp/api/android/screen',
+  '/tp/api/android/input',
+  '/tp/api/android/screenshot',
+  'adb 截图轮询预览',
+  '人工操作',
+  '逐步证据',
+  '截屏留证',
+  '设备实时画面',
+]) {
   assert(clientBundleText.includes(expected), `app toolchain UI is missing ${JSON.stringify(expected)}`)
 }
 const envSimulatorHtml = renderToStaticMarkup(
@@ -595,7 +734,19 @@ const envSimulatorHtml = renderToStaticMarkup(
     initialView: { moduleId: 'app', pageId: 'env-simulator', settings: { modules: { app: true }, submenus: {} } },
   }),
 )
-for (const expected of ['环境与模拟', '运行环境能力', '安装运行环境', '安装指引', '模拟器运行会话', 'Android 系统镜像', '可下载', '已安装', '虚拟设备', '新建虚拟设备', 'Android Studio']) {
+for (const expected of [
+  '环境与模拟',
+  '运行环境能力',
+  '安装运行环境',
+  '安装指引',
+  '模拟器运行会话',
+  'Android 系统镜像',
+  '可下载',
+  '已安装',
+  '虚拟设备',
+  '新建虚拟设备',
+  'Android Studio',
+]) {
   assert(envSimulatorHtml.includes(expected), `app:env-simulator render is missing ${JSON.stringify(expected)}`)
 }
 assert(!envSimulatorHtml.includes('这个页面还没有实现'), 'app:env-simulator 不应再是占位页')
@@ -632,20 +783,11 @@ assert(!webCasesHtml.includes('undefined'), 'web:cases leaked undefined values')
 
 // web:report「测试报告」：KPI、面板标题与列表加载态（SSR 不跑 effects）。
 const webReportHtml = renderView('report')
-for (const expected of [
-  '测试报告',
-  '通过率',
-  '运行总数',
-  '失败与错误',
-  '最近执行',
-  'Web 运行记录',
-  '加载中…',
-]) {
+for (const expected of ['测试报告', '通过率', '运行总数', '失败与错误', '最近执行', 'Web 运行记录', '加载中…']) {
   assert(webReportHtml.includes(expected), `web:report render is missing ${JSON.stringify(expected)}`)
 }
 assert(!webReportHtml.includes('这个页面还没有实现'), 'web:report must render a real page, not the placeholder')
 assert(!webReportHtml.includes('undefined'), 'web:report leaked undefined values')
-
 
 // Web 模块概览/环境/覆盖率/推迟页（v1.2.2）。
 const webOverviewHtml = renderView('overview')
@@ -699,7 +841,10 @@ for (const expected of [
 
 // ── 运行中心：后台执行 / 轮询 / 取消 / 状态筛选 ────────────────────────────
 // 6 种运行状态文案与徽标配色统一由 __tpTest.statusMeta 导出，UI 各处禁止硬编码。
-assert(client.__tpTest && typeof client.__tpTest.statusMeta === 'function', 'client.__tpTest.statusMeta export is missing')
+assert(
+  client.__tpTest && typeof client.__tpTest.statusMeta === 'function',
+  'client.__tpTest.statusMeta export is missing',
+)
 assert(typeof client.__tpTest.runStatusLabel === 'function', 'client.__tpTest.runStatusLabel export is missing')
 const RUN_STATUS_EXPECT = {
   queued: '排队中',
@@ -721,38 +866,112 @@ const badgeClasses = new Set()
 for (const [status, label] of Object.entries(RUN_STATUS_EXPECT)) {
   const meta = client.__tpTest.statusMeta(status)
   assert(meta && typeof meta === 'object', `statusMeta(${status}) must return an object`)
-  assert(meta.label === label, `statusMeta(${status}).label expected ${JSON.stringify(label)}, got ${JSON.stringify(meta.label)}`)
-  assert(meta.className === `tp-badge ${RUN_STATUS_CLASS_EXPECT[status]}`, `statusMeta(${status}).className mismatch: ${JSON.stringify(meta.className)}`)
-  assert(client.__tpTest.runStatusLabel(status) === label, `runStatusLabel(${status}) expected ${JSON.stringify(label)}, got ${JSON.stringify(client.__tpTest.runStatusLabel(status))}`)
+  assert(
+    meta.label === label,
+    `statusMeta(${status}).label expected ${JSON.stringify(label)}, got ${JSON.stringify(meta.label)}`,
+  )
+  assert(
+    meta.className === `tp-badge ${RUN_STATUS_CLASS_EXPECT[status]}`,
+    `statusMeta(${status}).className mismatch: ${JSON.stringify(meta.className)}`,
+  )
+  assert(
+    client.__tpTest.runStatusLabel(status) === label,
+    `runStatusLabel(${status}) expected ${JSON.stringify(label)}, got ${JSON.stringify(client.__tpTest.runStatusLabel(status))}`,
+  )
   badgeClasses.add(meta.className)
 }
 // 通过 / 失败 / 错误 / 已取消 / 执行中 / 排队中 → 绿 / 红 / 红 / 灰 / 蓝 / 灰蓝，共 5 个不同徽标样式。
-assert(badgeClasses.size === 5, `six statuses should share 5 badge styles (failed/error share red), got ${badgeClasses.size}: ${JSON.stringify([...badgeClasses])}`)
+assert(
+  badgeClasses.size === 5,
+  `six statuses should share 5 badge styles (failed/error share red), got ${badgeClasses.size}: ${JSON.stringify([...badgeClasses])}`,
+)
 
 // 「测试报告」页（api:reports）SSR：状态筛选下拉与后台执行入口必须直接可见。
-const renderInitialView = (initialView) => renderToStaticMarkup(React.createElement(mains[0].component, { initialView }))
+const renderInitialView = (initialView) =>
+  renderToStaticMarkup(React.createElement(mains[0].component, { initialView }))
 // 接口测试概览（api:overview）：新增「执行进度 / 环境表现」两块面板。
 const apiOverviewHtml = renderInitialView({ moduleId: 'api', pageId: 'overview' })
-for (const expected of ['接口数量', '自动化用例', '执行次数', '执行通过率', '导入接口文档', '配置测试环境', '分析接口依赖', '生成测试用例', '查看结果报告', '全部测试环境', '执行进度', '环境表现', '最近测试活动']) {
+for (const expected of [
+  '接口数量',
+  '自动化用例',
+  '执行次数',
+  '执行通过率',
+  '导入接口文档',
+  '配置测试环境',
+  '分析接口依赖',
+  '生成测试用例',
+  '查看结果报告',
+  '全部测试环境',
+  '执行进度',
+  '环境表现',
+  '最近测试活动',
+]) {
   assert(apiOverviewHtml.includes(expected), `api:overview render is missing ${JSON.stringify(expected)}`)
 }
-assert(clientBundleText.includes('.tp-env-table { table-layout: fixed; }'), '#44 environment table should use the bounded fixed column layout')
-assert(clientBundleText.includes('.tp-env-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }'), '#44 environment name should ellipsize inside its column')
-assert(clientBundleText.includes('className: "tp-env-name", title: stat.name'), '#44 truncated environment name should expose its full value via title tooltip')
+assert(
+  clientBundleText.includes('.tp-env-table { table-layout: fixed; }'),
+  '#44 environment table should use the bounded fixed column layout',
+)
+assert(
+  clientBundleText.includes(
+    '.tp-env-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
+  ),
+  '#44 environment name should ellipsize inside its column',
+)
+assert(
+  clientBundleText.includes('className: "tp-env-name", title: stat.name'),
+  '#44 truncated environment name should expose its full value via title tooltip',
+)
 // #231：接口概览环境表与项目数据表都走统一分页器，不再只展示前 6 行或整表展开。
-assert(!apiOverviewHtml.includes('查看全部'), '#231 API overview should not use the old show-all control for environment rows')
-assert(clientBundleText.includes('pagedEnvStats.items.map'), '#231 API overview should render the paged environment slice')
-assert(clientBundleText.includes('h(Pager, { page: pagedEnvStats.page, total: envStats.length, onPage: pagedEnvStats.setPage })'), '#231 API overview should render the shared Pager for environment rows')
+assert(
+  !apiOverviewHtml.includes('查看全部'),
+  '#231 API overview should not use the old show-all control for environment rows',
+)
+assert(
+  clientBundleText.includes('pagedEnvStats.items.map'),
+  '#231 API overview should render the paged environment slice',
+)
+assert(
+  clientBundleText.includes(
+    'h(Pager, { page: pagedEnvStats.page, total: envStats.length, onPage: pagedEnvStats.setPage })',
+  ),
+  '#231 API overview should render the shared Pager for environment rows',
+)
 assert(clientBundleText.includes('pagedTableNames.items.map'), '#231 project data should render the paged table slice')
-assert(clientBundleText.includes('h(Pager, { page: pagedTableNames.page, total: visibleTableNames.length, onPage: pagedTableNames.setPage })'), '#231 project data should render the shared Pager for tables')
-assert(!clientBundleText.includes('展开数据表清单'), '#231 project data should no longer hide its table list behind an expand control')
-const apiInterfacesBundle = clientBundleText.slice(clientBundleText.indexOf('tableId: "api-interfaces"'), clientBundleText.indexOf('tableId: "api-interfaces"') + 1200)
-assert(apiInterfacesBundle.includes('className: "tp-table tp-table-fixed tp-table-cols-fixed"'), '#46 interface table should use explicit fixed column widths')
-assert(apiInterfacesBundle.includes('{ label: "操作", width: "28%", align: "center" }'), '#46 interface actions column should reserve room for direct actions')
-assert(clientBundleText.includes('{ key: "run", label: runningId === item.id ? "运行中…" : "运行全部用例", disabled: runningId === item.id'), '#46 run-all must stay a direct row action instead of moving into the more menu')
+assert(
+  /h\(\s*Pager,\s*\{\s*page:\s*pagedTableNames\.page,\s*total:\s*visibleTableNames\.length,\s*onPage:\s*pagedTableNames\.setPage,?\s*\}\s*\)/.test(
+    clientBundleText,
+  ),
+  '#231 project data should render the shared Pager for tables',
+)
+assert(
+  !clientBundleText.includes('展开数据表清单'),
+  '#231 project data should no longer hide its table list behind an expand control',
+)
+const apiInterfacesBundle = clientBundleText.slice(
+  clientBundleText.indexOf('tableId: "api-interfaces"'),
+  clientBundleText.indexOf('tableId: "api-interfaces"') + 1200,
+)
+assert(
+  apiInterfacesBundle.includes('className: "tp-table tp-table-fixed tp-table-cols-fixed"'),
+  '#46 interface table should use explicit fixed column widths',
+)
+assert(
+  apiInterfacesBundle.includes('{ label: "操作", width: "28%", align: "center" }'),
+  '#46 interface actions column should reserve room for direct actions',
+)
+assert(
+  /\{\s*key:\s*"run",\s*label:\s*runningId === item\.id \? "运行中…" : "运行全部用例",\s*disabled:\s*runningId === item\.id/.test(
+    clientBundleText,
+  ),
+  '#46 run-all must stay a direct row action instead of moving into the more menu',
+)
 // #185：窄屏列表的两行卡片由显式角色 + 断行规则控制；接口页首次加载/失败不能先闪错误空态。
 const apiInterfacesLoadingHtml = renderInitialView({ moduleId: 'api', pageId: 'interfaces' })
-assert(apiInterfacesLoadingHtml.includes('正在加载接口列表…'), '#185 interface page should show a dedicated skeleton before its first load')
+assert(
+  apiInterfacesLoadingHtml.includes('正在加载接口列表…'),
+  '#185 interface page should show a dedicated skeleton before its first load',
+)
 assert(!apiInterfacesLoadingHtml.includes('暂无接口'), '#185 interface loading state must not flash the empty state')
 for (const selector of [
   'td[data-tp-narrow="primary"] { order: -2; flex: 1 1 120px !important;',
@@ -765,20 +984,28 @@ for (const selector of [
 assert(clientBundleText.includes('接口列表加载失败'), '#185 interface page should expose a dedicated error state')
 assert(clientBundleText.includes('请检查网络或宿主状态后重试。'), '#185 interface load error should give a retry hint')
 // #133：原始错误与中文主文案分层，批量结果和抽屉/页面错误均可展开详情。
-assert(clientBundleText.includes('className: "tp-error-detail"'), '#133 error detail disclosure should be rendered by ErrorBanner')
+assert(
+  clientBundleText.includes('className: "tp-error-detail"'),
+  '#133 error detail disclosure should be rendered by ErrorBanner',
+)
 assert(clientBundleText.includes('tp-error-detail-text'), '#133 error detail should expose raw text')
-assert(clientBundleText.includes('if (typeof data?.detail === "string"'), '#133 client call should carry server detail onto Error')
+assert(
+  clientBundleText.includes('if (typeof data?.detail === "string"'),
+  '#133 client call should carry server detail onto Error',
+)
 // #217：采集器 Modal 与压测场景 Drawer 的提交错误必须由各自表单内的 ErrorBanner 展示。
 const collectorFormStart = clientBundleText.indexOf('id: "tp-perf-collector-form"')
 assert(collectorFormStart >= 0, '#217 collector form is missing')
+const errorBannerRe =
+  /formError\s*\?\s*h\(\s*ErrorBanner,\s*\{\s*error:\s*formError,\s*detail:\s*formErrorDetail,?\s*\}\s*\)\s*:\s*null/
 assert(
-  clientBundleText.slice(collectorFormStart, collectorFormStart + 260).includes('formError ? h(ErrorBanner, { error: formError, detail: formErrorDetail }) : null'),
+  errorBannerRe.test(clientBundleText.slice(collectorFormStart, collectorFormStart + 500)),
   '#217 collector modal should render its submission error inside the form',
 )
 const perfFormStart = clientBundleText.indexOf('id: "tp-perf-form"')
 assert(perfFormStart >= 0, '#217 perf scenario form is missing')
 assert(
-  clientBundleText.slice(perfFormStart, perfFormStart + 260).includes('formError ? h(ErrorBanner, { error: formError, detail: formErrorDetail }) : null'),
+  errorBannerRe.test(clientBundleText.slice(perfFormStart, perfFormStart + 500)),
   '#217 perf scenario drawer should render its submission error inside the form',
 )
 assert(!apiOverviewHtml.includes('undefined'), 'api:overview leaked undefined values')
@@ -794,10 +1021,30 @@ const pageCases = [
   ['testsuite', 'testpoints', ['测试点', '新建测试点', '全部模块', '全部分类', '全部优先级', '只看待更新']],
   ['testsuite', 'cases', ['用例总数', 'AI 生成用例', '新建用例', '全部功能模块', '全部评审结论', '只看待更新']],
   ['testsuite', 'clarifications', ['待澄清事项', '新建待澄清', '全部模块', '全部状态']],
-  ['testsuite', 'settings-data', ['项目设置与数据', '数据与备份', 'AI 写入批次', '导出备份 JSON', '恢复备份', '确认口令', '备份 JSON', '审计日志', '恢复方式', '覆盖当前工作区（保留当前安全配置）', '导入到新建空白工作区（重置安全配置）']],
+  [
+    'testsuite',
+    'settings-data',
+    [
+      '项目设置与数据',
+      '数据与备份',
+      'AI 写入批次',
+      '导出备份 JSON',
+      '恢复备份',
+      '确认口令',
+      '备份 JSON',
+      '审计日志',
+      '恢复方式',
+      '覆盖当前工作区（保留当前安全配置）',
+      '导入到新建空白工作区（重置安全配置）',
+    ],
+  ],
   ['testsuite', 'experience', ['经验沉淀', '新建经验']],
   ['testsuite', 'case-specs', ['当前规范', '版本历史与对比', '新建规范']],
-  ['testsuite', 'traceability', ['追溯矩阵', '模块矩阵', '用例追溯', '覆盖审计', '需求覆盖率', '缺测试设计模块', '用例关联测试点']],
+  [
+    'testsuite',
+    'traceability',
+    ['追溯矩阵', '模块矩阵', '用例追溯', '覆盖审计', '需求覆盖率', '缺测试设计模块', '用例关联测试点'],
+  ],
   ['testsuite', 'change-impact', ['变更影响', '回归清单与批次', '仓库与基线', '分析变更影响', '可能受影响的模块']],
 ]
 for (const [moduleId, pageId, expectedList] of pageCases) {
@@ -810,15 +1057,7 @@ for (const [moduleId, pageId, expectedList] of pageCases) {
 }
 
 const apiReportsHtml = renderInitialView({ moduleId: 'api', pageId: 'reports' })
-for (const expected of [
-  '测试报告',
-  '运行记录',
-  '全部状态',
-  '后台执行',
-  '取消',
-  '刷新',
-  '接口调试',
-]) {
+for (const expected of ['测试报告', '运行记录', '全部状态', '后台执行', '取消', '刷新', '接口调试']) {
   assert(apiReportsHtml.includes(expected), `api:reports render is missing ${JSON.stringify(expected)}`)
 }
 for (const expected of ['排队中', '执行中', '通过', '失败', '错误', '已取消']) {
@@ -830,7 +1069,10 @@ assert(!apiReportsHtml.includes('这个页面还没有实现'), 'api:reports mus
 const tableHtml = renderInitialView({ moduleId: 'api', pageId: 'reports' })
 const renderedTableCount = (tableHtml.match(/<table/g) || []).length
 const renderedFrameCount = (tableHtml.match(/class="tp-table-frame/g) || []).length
-assert(renderedFrameCount === renderedTableCount, `every tp-table must be wrapped by tp-table-frame (frames=${renderedFrameCount}, tables=${renderedTableCount})`)
+assert(
+  renderedFrameCount === renderedTableCount,
+  `every tp-table must be wrapped by tp-table-frame (frames=${renderedFrameCount}, tables=${renderedTableCount})`,
+)
 assert(clientBundleText.includes('tp-table-scroll'), 'tables must stay inside tp-table-scroll')
 assert(!tableHtml.includes('tp-table-cols-toggle'), 'table fold toggle must not render before layout measurement')
 
@@ -877,9 +1119,7 @@ assert(
   'mobile defect list must give the title a full-width first row',
 )
 assert(
-  clientBundleText.includes(
-    `${mobileDefectTitle} tbody > tr::after { display: none; }`,
-  ),
+  clientBundleText.includes(`${mobileDefectTitle} tbody > tr::after { display: none; }`),
   'mobile defect list must keep its #244 title + status + actions layout without the generic row break',
 )
 assert(
@@ -917,7 +1157,11 @@ assert(
 )
 
 // 「缺陷管理 → 缺陷列表」（defect:defects）SSR：指标、筛选、列表区、空态必须直接可见。
-const defectHtml = renderInitialView({ moduleId: 'defect', pageId: 'defects', settings: { modules: { defect: true }, submenus: {} } })
+const defectHtml = renderInitialView({
+  moduleId: 'defect',
+  pageId: 'defects',
+  settings: { modules: { defect: true }, submenus: {} },
+})
 for (const expected of [
   '缺陷管理',
   '缺陷列表',
@@ -943,15 +1187,26 @@ for (const expected of [
 ]) {
   assert(defectHtml.includes(expected), `defect:defects render is missing ${JSON.stringify(expected)}`)
 }
-assert(!defectHtml.includes('这个页面还没有实现'), 'defect:defects must render the real DefectPage, not the placeholder')
+assert(
+  !defectHtml.includes('这个页面还没有实现'),
+  'defect:defects must render the real DefectPage, not the placeholder',
+)
 assert(!defectHtml.includes('undefined'), 'defect:defects leaked undefined values')
 // #76：缺陷列表的视图切换、搜索与三个筛选在同一工具栏，导出/新建在主操作组且顺序稳定。
 assert(defectHtml.includes('tp-defect-toolbar'), 'defect toolbar must use the shared single-row toolbar wrapper')
-const defectToolbarOrder = ['列表视图', '搜索缺陷', '状态筛选', '严重级筛选', '按指派人筛选', '导出 Markdown', '新建缺陷'].map(
-  (text) => defectHtml.indexOf(text),
-)
+const defectToolbarOrder = [
+  '列表视图',
+  '搜索缺陷',
+  '状态筛选',
+  '严重级筛选',
+  '按指派人筛选',
+  '导出 Markdown',
+  '新建缺陷',
+].map((text) => defectHtml.indexOf(text))
 assert(
-  defectToolbarOrder.every((index, position) => index > 0 && (position === 0 || index > defectToolbarOrder[position - 1])),
+  defectToolbarOrder.every(
+    (index, position) => index > 0 && (position === 0 || index > defectToolbarOrder[position - 1]),
+  ),
   'defect toolbar must keep view switch, search, filters, then export/create in order',
 )
 assert(!apiReportsHtml.includes('undefined'), 'api:reports leaked undefined values')
@@ -1036,7 +1291,10 @@ for (const expected of [
 ]) {
   assert(clientBundleText.includes(expected), `run-center async/cancel UI is missing ${JSON.stringify(expected)}`)
 }
-assert(!clientBundleText.includes('tp-ai-pill'), 'removed topbar AI copilot pill class should not appear in client bundle')
+assert(
+  !clientBundleText.includes('tp-ai-pill'),
+  'removed topbar AI copilot pill class should not appear in client bundle',
+)
 assert(!mainHtml.includes('AI 副驾'), 'removed topbar AI copilot button should not render in main shell')
 for (const expected of ['tp-error-card', 'unhandledrejection', '/tp/api/client-errors', '当前页面渲染遇到异常']) {
   assert(clientBundleText.includes(expected), `error-boundary feature missing ${JSON.stringify(expected)}`)
@@ -1050,7 +1308,9 @@ const utilsBundle = await build({
   format: 'esm',
   platform: 'node',
 })
-const { formatPercent, formatDate } = await import(`data:text/javascript;base64,${Buffer.from(utilsBundle.outputFiles[0].text).toString('base64')}`)
+const { formatPercent, formatDate } = await import(
+  `data:text/javascript;base64,${Buffer.from(utilsBundle.outputFiles[0].text).toString('base64')}`
+)
 assert(formatPercent(5 / 9) === '55.6%', `formatPercent(5/9) should be 55.6%, got ${formatPercent(5 / 9)}`)
 assert(formatPercent(1 / 1) === '100.0%', `formatPercent(1/1) should be 100.0%, got ${formatPercent(1 / 1)}`)
 assert(formatPercent(0 / 0) === '—', `formatPercent(0/0) should be —, got ${formatPercent(0 / 0)}`)
@@ -1058,10 +1318,22 @@ assert(formatPercent(0) === '0.0%', `formatPercent(0) should be 0.0%, got ${form
 assert(formatPercent(5 / 9, 2) === '55.56%', `formatPercent(5/9, 2) should be 55.56%`)
 const dateForFormat = new Date(2026, 11, 4, 15, 21, 32).toISOString()
 assert(formatDate(dateForFormat) === '2026/12/04', `#61 date should be YYYY/MM/DD, got ${formatDate(dateForFormat)}`)
-assert(formatDate(dateForFormat, { withTime: true }) === '2026/12/04 15:21', '#61 default date-time should omit seconds')
-assert(formatDate(dateForFormat, { withTime: true, withSeconds: true }) === '2026/12/04 15:21:32', '#61 audit/log date-time should include zero-padded seconds')
-assert(formatDate('2026-12-04', { withTime: true, withSeconds: true }) === '2026/12/04', '#61 date-only values must not gain a fake time')
-assert(formatDate('not-a-date', { withTime: true }) === 'not-a-date', '#61 invalid date values must be returned unchanged')
+assert(
+  formatDate(dateForFormat, { withTime: true }) === '2026/12/04 15:21',
+  '#61 default date-time should omit seconds',
+)
+assert(
+  formatDate(dateForFormat, { withTime: true, withSeconds: true }) === '2026/12/04 15:21:32',
+  '#61 audit/log date-time should include zero-padded seconds',
+)
+assert(
+  formatDate('2026-12-04', { withTime: true, withSeconds: true }) === '2026/12/04',
+  '#61 date-only values must not gain a fake time',
+)
+assert(
+  formatDate('not-a-date', { withTime: true }) === 'not-a-date',
+  '#61 invalid date values must be returned unchanged',
+)
 assert(clientBundleText.includes('withSeconds: true'), '#61 audit and AI-write log timestamps should request seconds')
 
 // #86：表格列显示偏好按 tableId/表头签名隔离，旧键随 reset 清理，且不误删无关键。
@@ -1072,34 +1344,57 @@ const columnPrefBundle = await build({
   format: 'esm',
   platform: 'node',
 })
-const { COLUMN_PREF_PREFIX, columnPreferenceKey, readColumnPref, writeColumnPref, resetColumnPrefs } =
-  await import(`data:text/javascript;base64,${Buffer.from(columnPrefBundle.outputFiles[0].text).toString('base64')}`)
+const { COLUMN_PREF_PREFIX, columnPreferenceKey, readColumnPref, writeColumnPref, resetColumnPrefs } = await import(
+  `data:text/javascript;base64,${Buffer.from(columnPrefBundle.outputFiles[0].text).toString('base64')}`
+)
 const columnPrefStore = new Map([
   ['dsh-testpilot:table-cols-all:v1:legacy-header', '1'],
   ['unrelated-setting', 'keep-me'],
 ])
 globalThis.window.localStorage = {
-  get length() { return columnPrefStore.size },
-  key(index) { return [...columnPrefStore.keys()][index] ?? null },
-  getItem(key) { return columnPrefStore.has(key) ? columnPrefStore.get(key) : null },
-  setItem(key, value) { columnPrefStore.set(key, String(value)) },
-  removeItem(key) { columnPrefStore.delete(key) },
+  get length() {
+    return columnPrefStore.size
+  },
+  key(index) {
+    return [...columnPrefStore.keys()][index] ?? null
+  },
+  getItem(key) {
+    return columnPrefStore.has(key) ? columnPrefStore.get(key) : null
+  },
+  setItem(key, value) {
+    columnPrefStore.set(key, String(value))
+  },
+  removeItem(key) {
+    columnPrefStore.delete(key)
+  },
 }
 const sameHeaders = ['编号', '名称', '状态']
 const tablePrefA = columnPreferenceKey('cases:main', sameHeaders)
 const tablePrefB = columnPreferenceKey('cases:secondary', sameHeaders)
-assert(tablePrefA === 'id:cases:main' && tablePrefB === 'id:cases:secondary', '#86 tableId should isolate same-header tables')
+assert(
+  tablePrefA === 'id:cases:main' && tablePrefB === 'id:cases:secondary',
+  '#86 tableId should isolate same-header tables',
+)
 assert(tablePrefA !== tablePrefB, '#86 same-page tables must not share a preference key')
 const signaturePrefA = columnPreferenceKey(undefined, sameHeaders)
 const signaturePrefB = columnPreferenceKey(undefined, [...sameHeaders, '备注'])
-assert(signaturePrefA.startsWith('sig:') && signaturePrefA !== signaturePrefB, '#86 changed headers should expire old signature preference')
+assert(
+  signaturePrefA.startsWith('sig:') && signaturePrefA !== signaturePrefB,
+  '#86 changed headers should expire old signature preference',
+)
 assert(COLUMN_PREF_PREFIX === 'dsh-testpilot:table-cols-all:v2:', '#86 preference prefix must carry its version')
 writeColumnPref(tablePrefA, true)
 writeColumnPref(tablePrefB, false)
-assert(readColumnPref(tablePrefA) === true && readColumnPref(tablePrefB) === false, '#86 preference round-trip should preserve per-table state')
+assert(
+  readColumnPref(tablePrefA) === true && readColumnPref(tablePrefB) === false,
+  '#86 preference round-trip should preserve per-table state',
+)
 assert(readColumnPref('missing') === null, '#86 absent preference should use defaults')
 assert(resetColumnPrefs() === 3, '#86 reset should clear both v2 entries and the legacy preference')
-assert(readColumnPref(tablePrefA) === null && readColumnPref(tablePrefB) === null, '#86 reset should restore default visibility for every table')
+assert(
+  readColumnPref(tablePrefA) === null && readColumnPref(tablePrefB) === null,
+  '#86 reset should restore default visibility for every table',
+)
 assert(columnPrefStore.get('unrelated-setting') === 'keep-me', '#86 reset must not remove unrelated localStorage keys')
 
 // #112：字段级覆盖文案的单源纯函数（无团队规范、空覆盖、部分覆盖、全量覆盖及重复键去重）。
@@ -1110,20 +1405,43 @@ const coverageBundle = await build({
   format: 'esm',
   platform: 'node',
 })
-const { caseSpecCoverageLabel } = await import(`data:text/javascript;base64,${Buffer.from(coverageBundle.outputFiles[0].text).toString('base64')}`)
-assert(caseSpecCoverageLabel({ caseSpecCoveredFields: ['title'] }) === '全部按内置规范', '无团队规范时应按全部内置规范显示')
-assert(caseSpecCoverageLabel({ caseSpecId: 'CSPEC-001', caseSpecCoveredFields: [] }) === '全部按内置规范', '团队规范空覆盖数组应按全部内置规范显示')
+const { caseSpecCoverageLabel } = await import(
+  `data:text/javascript;base64,${Buffer.from(coverageBundle.outputFiles[0].text).toString('base64')}`
+)
 assert(
-  caseSpecCoverageLabel({ caseSpecId: 'CSPEC-001', caseSpecCoveredFields: ['cleanup', 'title', 'expected'] }) === '标题、预期结果、清理步骤（其余 7 项按内置规范）',
+  caseSpecCoverageLabel({ caseSpecCoveredFields: ['title'] }) === '全部按内置规范',
+  '无团队规范时应按全部内置规范显示',
+)
+assert(
+  caseSpecCoverageLabel({ caseSpecId: 'CSPEC-001', caseSpecCoveredFields: [] }) === '全部按内置规范',
+  '团队规范空覆盖数组应按全部内置规范显示',
+)
+assert(
+  caseSpecCoverageLabel({ caseSpecId: 'CSPEC-001', caseSpecCoveredFields: ['cleanup', 'title', 'expected'] }) ===
+    '标题、预期结果、清理步骤（其余 7 项按内置规范）',
   '部分覆盖时应按规范字段顺序显示中文名与剩余内置字段数量',
 )
 assert(
-  caseSpecCoverageLabel({ caseSpecId: 'CSPEC-001', caseSpecCoveredFields: ['title', 'title'] }) === '标题（其余 9 项按内置规范）',
+  caseSpecCoverageLabel({ caseSpecId: 'CSPEC-001', caseSpecCoveredFields: ['title', 'title'] }) ===
+    '标题（其余 9 项按内置规范）',
   '覆盖字段重复键不应多算已覆盖字段数量',
 )
 assert(
-  caseSpecCoverageLabel({ caseSpecId: 'CSPEC-001', caseSpecCoveredFields: ['title', 'precondition', 'steps', 'expected', 'priority', 'tags', 'module', 'dataSetup', 'cleanup', 'forbidden'] }) ===
-    '标题、前置条件、操作步骤、预期结果、优先级、标签、模块归属、数据构造、清理步骤、禁止模式',
+  caseSpecCoverageLabel({
+    caseSpecId: 'CSPEC-001',
+    caseSpecCoveredFields: [
+      'title',
+      'precondition',
+      'steps',
+      'expected',
+      'priority',
+      'tags',
+      'module',
+      'dataSetup',
+      'cleanup',
+      'forbidden',
+    ],
+  }) === '标题、前置条件、操作步骤、预期结果、优先级、标签、模块归属、数据构造、清理步骤、禁止模式',
   '全量覆盖时不应附加内置兜底提示',
 )
 assert(
@@ -1163,7 +1481,9 @@ const suiteStatusBundle = await build({
   format: 'esm',
   platform: 'node',
 })
-const { latestAppSuiteRuns } = await import(`data:text/javascript;base64,${Buffer.from(suiteStatusBundle.outputFiles[0].text).toString('base64')}`)
+const { latestAppSuiteRuns } = await import(
+  `data:text/javascript;base64,${Buffer.from(suiteStatusBundle.outputFiles[0].text).toString('base64')}`
+)
 const statusSuites = [
   { id: 'SUITE-012', appScriptIds: ['APP-008'] },
   { id: 'SUITE-NEVER', appScriptIds: ['APP-999'] },
@@ -1171,21 +1491,49 @@ const statusSuites = [
 const statusRuns = [
   { id: 'RUN-OLD', status: 'failed', startedAt: '2026-12-20T01:00:00.000Z', request: { url: 'app://APP-008' } },
   { id: 'RUN-LATEST', status: 'passed', startedAt: '2026-12-21T01:00:00.000Z', request: { url: 'app://APP-008' } },
-  { id: 'RUN-OTHER-SCRIPT', status: 'failed', startedAt: '2026-12-21T02:00:00.000Z', request: { url: 'app://APP-0080' } },
-  { id: 'RUN-OTHER-KIND', status: 'failed', startedAt: '2026-12-21T03:00:00.000Z', request: { url: 'https://example.com/APP-008' } },
+  {
+    id: 'RUN-OTHER-SCRIPT',
+    status: 'failed',
+    startedAt: '2026-12-21T02:00:00.000Z',
+    request: { url: 'app://APP-0080' },
+  },
+  {
+    id: 'RUN-OTHER-KIND',
+    status: 'failed',
+    startedAt: '2026-12-21T03:00:00.000Z',
+    request: { url: 'https://example.com/APP-008' },
+  },
 ]
 const legacyStatus = latestAppSuiteRuns(statusSuites, statusRuns, [])
-assert(legacyStatus.get('SUITE-012')?.id === 'RUN-LATEST' && legacyStatus.get('SUITE-012')?.status === 'passed', '#198 历史套件运行应按成员脚本精确回退取最新 RUN')
+assert(
+  legacyStatus.get('SUITE-012')?.id === 'RUN-LATEST' && legacyStatus.get('SUITE-012')?.status === 'passed',
+  '#198 历史套件运行应按成员脚本精确回退取最新 RUN',
+)
 assert(legacyStatus.get('SUITE-012')?.source === 'run', '#198 回退结果应标记为 run 来源')
 assert(!legacyStatus.has('SUITE-NEVER'), '#198 没有真实运行记录的套件不应伪造状态')
-const parentBatch = { id: 'BRUN-LATEST', kind: 'suite', scope: 'app', suiteId: 'SUITE-012', status: 'failed', createdAt: '2026-12-21T04:00:00.000Z' }
-const batchStatus = latestAppSuiteRuns(statusSuites, statusRuns, [parentBatch, { ...parentBatch, id: 'BRUN-WEB', kind: 'regression' }])
-assert(batchStatus.get('SUITE-012')?.id === 'BRUN-LATEST' && batchStatus.get('SUITE-012')?.status === 'failed', '#198 有 APP 父批次时应优先采用批次真实状态')
+const parentBatch = {
+  id: 'BRUN-LATEST',
+  kind: 'suite',
+  scope: 'app',
+  suiteId: 'SUITE-012',
+  status: 'failed',
+  createdAt: '2026-12-21T04:00:00.000Z',
+}
+const batchStatus = latestAppSuiteRuns(statusSuites, statusRuns, [
+  parentBatch,
+  { ...parentBatch, id: 'BRUN-WEB', kind: 'regression' },
+])
+assert(
+  batchStatus.get('SUITE-012')?.id === 'BRUN-LATEST' && batchStatus.get('SUITE-012')?.status === 'failed',
+  '#198 有 APP 父批次时应优先采用批次真实状态',
+)
 assert(batchStatus.get('SUITE-012')?.source === 'batch', '#198 父批次结果应标记为 batch 来源')
 const wrongScope = latestAppSuiteRuns(statusSuites, statusRuns, [{ ...parentBatch, id: 'BRUN-WEB', scope: 'web' }])
 assert(wrongScope.get('SUITE-012')?.id === 'RUN-LATEST', '#198 非 APP 批次不能污染 APP 套件状态')
 assert(
-  clientBundleText.includes('latestAppSuiteRuns(') && clientBundleText.includes('尚无 APP 运行记录') && clientBundleText.includes('未执行'),
+  clientBundleText.includes('latestAppSuiteRuns(') &&
+    clientBundleText.includes('尚无 APP 运行记录') &&
+    clientBundleText.includes('未执行'),
   '#198 APP 串行套件页应接入真实运行状态并保留未执行文案',
 )
 // #256：模拟器启动后直接进入设备工作台，必须自动派生当前模拟器与可操作画面序列号，无需手动重选。
@@ -1196,7 +1544,9 @@ const workbenchSelectionBundle = await build({
   format: 'esm',
   platform: 'node',
 })
-const { resolveWorkbenchSelection } = await import(`data:text/javascript;base64,${Buffer.from(workbenchSelectionBundle.outputFiles[0].text).toString('base64')}`)
+const { resolveWorkbenchSelection } = await import(
+  `data:text/javascript;base64,${Buffer.from(workbenchSelectionBundle.outputFiles[0].text).toString('base64')}`
+)
 const emulatorBooting = { name: 'Booting_Phone', serial: 'emulator-5556', state: 'booting' }
 const emulatorOnline = { name: 'Small_Phone', serial: 'emulator-5554', state: 'online' }
 const autoSelected = resolveWorkbenchSelection([], [emulatorBooting, emulatorOnline], null, null)
@@ -1252,12 +1602,18 @@ assert(
   '#426 无序列号设备、带序列号在线 Android 设备与运行中模拟器共存时，应优先选中带序列号设备',
 )
 // #62：列表页大小不再提供 100 条/页；分页表要把过滤后的总行数（含表头）写入 aria-rowcount。
-assert(clientBundleText.includes('PAGE_SIZE_OPTIONS = [10, 20, 50]'), '#62 page-size options should stop at 50 rows per page')
-assert(!clientBundleText.includes('PAGE_SIZE_OPTIONS = [10, 20, 50, 100]'), '#62 must not keep the 100-row page size option')
+assert(
+  clientBundleText.includes('PAGE_SIZE_OPTIONS = [10, 20, 50]'),
+  '#62 page-size options should stop at 50 rows per page',
+)
+assert(
+  !clientBundleText.includes('PAGE_SIZE_OPTIONS = [10, 20, 50, 100]'),
+  '#62 must not keep the 100-row page size option',
+)
 assert(
   clientBundleText.includes('table.setAttribute("data-tp-rowcount", "pager")') &&
-  clientBundleText.includes('table.getAttribute("data-tp-rowcount") !== "pager"') &&
-  clientBundleText.includes('table.setAttribute("aria-rowcount", rowCount)'),
+    clientBundleText.includes('table.getAttribute("data-tp-rowcount") !== "pager"') &&
+    clientBundleText.includes('table.setAttribute("aria-rowcount", rowCount)'),
   '#62 pager-owned tables should expose filtered total rows as aria-rowcount without being overwritten by the live DOM-row counter',
 )
 
@@ -1267,7 +1623,8 @@ assert(
   dataSectionSource.includes('const confirmed = await confirmDialog(') &&
     dataSectionSource.includes('Authorization/Cookie/token/password') &&
     dataSectionSource.includes('不能直接用于带鉴权的导入或回放') &&
-    dataSectionSource.indexOf('await confirmDialog(') < dataSectionSource.indexOf("call('/tp/api/assets/export?format=yaml')") &&
+    dataSectionSource.indexOf('await confirmDialog(') <
+      dataSectionSource.indexOf("call('/tp/api/assets/export?format=yaml')") &&
     dataSectionSource.includes('if (!confirmed) return'),
   '#234 asset export must ask for confirmation and explain sensitive-field masking and replay impact before downloading',
 )
@@ -1289,11 +1646,11 @@ assert(
   '#80 drawer review workflow should live in the header ActionMenu',
 )
 assert(
-  functionalModulesSource.includes(
-      "className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: p.busy, onClick: () => { void p.removeCase(detail) } }, '删除'",
-    ) &&
-    functionalModulesSource.includes(
-      "className: 'tp-btn tp-btn-sm tp-btn-primary', onClick: () => p.openEdit(detail) }, '编辑'",
+  /className:\s*'tp-btn tp-btn-sm tp-btn-danger',\s*disabled:\s*p\.busy,\s*onClick:\s*\(\)\s*=>\s*\{\s*void p\.removeCase\(detail\)\s*\},?\s*\},\s*'删除'/.test(
+    functionalModulesSource,
+  ) &&
+    /className:\s*'tp-btn tp-btn-sm tp-btn-primary',\s*onClick:\s*\(\)\s*=>\s*p\.openEdit\(detail\),?\s*\},\s*'编辑'/.test(
+      functionalModulesSource,
     ),
   '#80 drawer footer should keep only danger-outline delete and primary edit',
 )
@@ -1314,38 +1671,96 @@ const { dbConnectionUnavailableReason, groupDbConnectionOptions } = await import
   `data:text/javascript;base64,${Buffer.from(databaseOptionsBundle.outputFiles[0].text).toString('base64')}`
 )
 const groupedDbOptions = groupDbConnectionOptions([
-  { id: 'DB-1', name: '生产报表', kind: 'postgresql', envTag: 'prod', path: '', host: 'db.prod', port: 5432, username: 'reader', database: 'report' },
-  { id: 'DB-2', name: '缺路径 SQLite', kind: 'sqlite', envTag: 'dev', path: '', host: '', port: null, username: '', database: '' },
-  { id: 'DB-3', name: '缺主机 MySQL', kind: 'mysql', envTag: 'test', path: '', host: '', port: 3306, username: 'qa', database: 'demo' },
-  { id: 'DB-4', name: '本地样本', kind: 'sqlite', envTag: 'dev', path: '/tmp/demo.sqlite', host: '', port: null, username: '', database: '' },
+  {
+    id: 'DB-1',
+    name: '生产报表',
+    kind: 'postgresql',
+    envTag: 'prod',
+    path: '',
+    host: 'db.prod',
+    port: 5432,
+    username: 'reader',
+    database: 'report',
+  },
+  {
+    id: 'DB-2',
+    name: '缺路径 SQLite',
+    kind: 'sqlite',
+    envTag: 'dev',
+    path: '',
+    host: '',
+    port: null,
+    username: '',
+    database: '',
+  },
+  {
+    id: 'DB-3',
+    name: '缺主机 MySQL',
+    kind: 'mysql',
+    envTag: 'test',
+    path: '',
+    host: '',
+    port: 3306,
+    username: 'qa',
+    database: 'demo',
+  },
+  {
+    id: 'DB-4',
+    name: '本地样本',
+    kind: 'sqlite',
+    envTag: 'dev',
+    path: '/tmp/demo.sqlite',
+    host: '',
+    port: null,
+    username: '',
+    database: '',
+  },
 ])
 assert(
   groupedDbOptions.map((group) => group.label).join(',') === 'PostgreSQL,MySQL,SQLite' &&
     groupedDbOptions.find((group) => group.kind === 'postgresql')?.items[0]?.disabled === true &&
-    groupedDbOptions.find((group) => group.kind === 'postgresql')?.items[0]?.reason?.includes('生产标签连接禁止 AI 读取') &&
+    groupedDbOptions
+      .find((group) => group.kind === 'postgresql')
+      ?.items[0]?.reason?.includes('生产标签连接禁止 AI 读取') &&
     groupedDbOptions.find((group) => group.kind === 'mysql')?.items[0]?.reason?.includes('缺少主机地址') &&
     groupedDbOptions.find((group) => group.kind === 'sqlite')?.items[0]?.disabled === true &&
     groupedDbOptions.find((group) => group.kind === 'sqlite')?.items[1]?.disabled === false &&
-    dbConnectionUnavailableReason({ id: 'DB-5', name: '缺用户', kind: 'postgresql', envTag: 'dev', path: '', host: 'localhost', port: 5432, username: '', database: 'db' })?.includes('缺少用户名'),
+    dbConnectionUnavailableReason({
+      id: 'DB-5',
+      name: '缺用户',
+      kind: 'postgresql',
+      envTag: 'dev',
+      path: '',
+      host: 'localhost',
+      port: 5432,
+      username: '',
+      database: 'db',
+    })?.includes('缺少用户名'),
   '#81 database options must group by engine and expose disabled reasons for prod/incomplete/sqlite-without-path connections',
 )
-const interfacesFormSource = await readFile(new URL('../src/client/modules/api/interfaces-form.ts', import.meta.url), 'utf8')
+const interfacesFormSource = await readFile(
+  new URL('../src/client/modules/api/interfaces-form.ts', import.meta.url),
+  'utf8',
+)
 assert(
   interfacesFormSource.includes('groupDbConnectionOptions(dbItems)') &&
-    interfacesFormSource.includes("'aria-label': '项目数据库', searchable: true") &&
-    interfacesFormSource.includes("h(\n                'optgroup',") &&
+    /'aria-label':\s*'项目数据库',\s*searchable:\s*true/.test(interfacesFormSource) &&
+    /h\(\s*'optgroup',/.test(interfacesFormSource) &&
     interfacesFormSource.includes('title: item.reason') &&
     clientBundleText.includes('tp-select-group') &&
-    uiPrimitivesSource.includes('position: \'fixed\'') &&
+    uiPrimitivesSource.includes("position: 'fixed'") &&
     uiPrimitivesSource.includes('menuPosition') &&
     uiPrimitivesSource.includes("window.addEventListener('scroll', onScrollOrResize, true)"),
   '#81 database select must render grouped/searchable options, explain disabled items, and escape clipped modal bodies',
 )
 
 // #164：性能对比支持任选两次运行、标识跨场景对照，并绘制逐秒曲线。
-const perfRecordsOverviewSource = await readFile(new URL('../src/client/modules/perf/records-overview.ts', import.meta.url), 'utf8')
+const perfRecordsOverviewSource = await readFile(
+  new URL('../src/client/modules/perf/records-overview.ts', import.meta.url),
+  'utf8',
+)
 assert(
-  perfRecordsOverviewSource.includes('makePerfCompareSeriesChart(h: ClientKit[\'h\'])') &&
+  perfRecordsOverviewSource.includes("makePerfCompareSeriesChart(h: ClientKit['h'])") &&
     perfRecordsOverviewSource.includes("'aria-label': '当前运行'") &&
     perfRecordsOverviewSource.includes("'aria-label': '基线运行'") &&
     perfRecordsOverviewSource.includes('两次运行来自不同场景') &&
@@ -1423,10 +1838,18 @@ assert(
     clientBundleText.includes('history.replaceState') &&
     !clientBundleText.includes('history.back') &&
     clientSource.includes('createHashEntityHook(React)') &&
-    (await readFile(new URL('../src/client/modules/runs.ts', import.meta.url), 'utf8')).includes("useHashEntity('api', 'reports')") &&
-    (await readFile(new URL('../src/client/modules/api/interfaces.ts', import.meta.url), 'utf8')).includes("kit.useHashEntity('api', 'interfaces')") &&
-    (await readFile(new URL('../src/client/modules/scenario.ts', import.meta.url), 'utf8')).includes("kit.useHashEntity('api', 'cases')") &&
-    (await readFile(new URL('../src/client/modules/defect.ts', import.meta.url), 'utf8')).includes("kit.useHashEntity('defect', 'defects')"),
+    (await readFile(new URL('../src/client/modules/runs.ts', import.meta.url), 'utf8')).includes(
+      "useHashEntity('api', 'reports')",
+    ) &&
+    (await readFile(new URL('../src/client/modules/api/interfaces.ts', import.meta.url), 'utf8')).includes(
+      "kit.useHashEntity('api', 'interfaces')",
+    ) &&
+    (await readFile(new URL('../src/client/modules/scenario.ts', import.meta.url), 'utf8')).includes(
+      "kit.useHashEntity('api', 'cases')",
+    ) &&
+    (await readFile(new URL('../src/client/modules/defect.ts', import.meta.url), 'utf8')).includes(
+      "kit.useHashEntity('defect', 'defects')",
+    ),
   '#175 workbench should sync history and wire all four asset detail drawers to hash entities',
 )
 
@@ -1513,7 +1936,9 @@ const envAcBundle = await build({
   format: 'esm',
   platform: 'node',
 })
-const envAcMod = await import(`data:text/javascript;base64,${Buffer.from(envAcBundle.outputFiles[0].text).toString('base64')}`)
+const envAcMod = await import(
+  `data:text/javascript;base64,${Buffer.from(envAcBundle.outputFiles[0].text).toString('base64')}`
+)
 const acSuggestions = envAcMod.collectEnvVarSuggestions(
   {
     id: 'ENV-1',
@@ -1536,11 +1961,17 @@ assert(
   '#366 collectEnvVarSuggestions should merge env & custom vars, mask secrets, and append built-in dynamic vars',
 )
 const hit = envAcMod.findVarTokenMatch('Bearer {{api_', 13)
-assert(hit && hit.start === 7 && hit.end === 13 && hit.query === 'api_', '#366 findVarTokenMatch should locate active {{ token')
+assert(
+  hit && hit.start === 7 && hit.end === 13 && hit.query === 'api_',
+  '#366 findVarTokenMatch should locate active {{ token',
+)
 const filtered = envAcMod.filterVarSuggestions(acSuggestions, 'api')
 assert(filtered.length === 1 && filtered[0].key === 'api_token', '#366 filterVarSuggestions should match prefix')
 const applied = envAcMod.applyVarSuggestion('Bearer {{api_}}', hit, 'api_token')
-assert(applied.value === 'Bearer {{api_token}}' && applied.cursor === 20, '#366 applyVarSuggestion should not duplicate closing braces')
+assert(
+  applied.value === 'Bearer {{api_token}}' && applied.cursor === 20,
+  '#366 applyVarSuggestion should not duplicate closing braces',
+)
 
 // #369：提取变量候选池与引用变量解析预览单测
 const acWithExtracts = envAcMod.collectEnvVarSuggestions(
@@ -1574,9 +2005,17 @@ assert(
 
 // #432：内置动态变量 {{$uuid}} / {{$timestamp}} 等自动补全与解析预览单测
 const dynHit = envAcMod.findVarTokenMatch('{"traceId":"{{$uu', 17)
-assert(dynHit && dynHit.start === 12 && dynHit.end === 17 && dynHit.query === '$uu', '#432 findVarTokenMatch should match $ dynamic var prefix')
+assert(
+  dynHit && dynHit.start === 12 && dynHit.end === 17 && dynHit.query === '$uu',
+  '#432 findVarTokenMatch should match $ dynamic var prefix',
+)
 const dynFiltered = envAcMod.filterVarSuggestions(acSuggestions, '$')
-assert(dynFiltered.length === 8 && dynFiltered.some((x) => x.key === '$uuid') && dynFiltered.some((x) => x.key === '$randomEmail'), '#432 filterVarSuggestions($) should return all 8 built-in dynamic vars')
+assert(
+  dynFiltered.length === 8 &&
+    dynFiltered.some((x) => x.key === '$uuid') &&
+    dynFiltered.some((x) => x.key === '$randomEmail'),
+  '#432 filterVarSuggestions($) should return all 8 built-in dynamic vars',
+)
 const dynResolved = envAcMod.resolveReferencedVars('{{$uuid}} {{$timestamp}} {{$unknown_dyn}}', acSuggestions)
 assert(
   dynResolved.length === 3 &&
@@ -1660,7 +2099,9 @@ const jsonPickerBundle = await build({
   format: 'esm',
   platform: 'node',
 })
-const jsonPickerMod = await import(`data:text/javascript;base64,${Buffer.from(jsonPickerBundle.outputFiles[0].text).toString('base64')}`)
+const jsonPickerMod = await import(
+  `data:text/javascript;base64,${Buffer.from(jsonPickerBundle.outputFiles[0].text).toString('base64')}`
+)
 const sampleLeaves = jsonPickerMod.extractJsonLeaves(
   JSON.stringify({ code: 0, data: { users: [{ id: 101, name: 'alice', email: 'a@example.com' }] } }),
 )
@@ -1758,8 +2199,14 @@ for (const m of modulesSection.matchAll(/(?:subtitleKey|titleKey|labelKey):\s*'(
 
 console.log('client smoke ok')
 console.log(`module id: ${captured.id}`)
-console.log(`slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`)
-console.log(`sidebar entries: ${sidebars.map((slot) => `${slot.meta.id}@${slot.meta.order}=${slot.meta.label()}`).join(' | ')}`)
+console.log(
+  `slots (${registeredSlots.length}): ${registeredSlots.map((slot) => (slot.meta.name === 'main' ? `main:${slot.meta.key}` : `sidebar:${slot.meta.id}`)).join(', ')}`,
+)
+console.log(
+  `sidebar entries: ${sidebars.map((slot) => `${slot.meta.id}@${slot.meta.order}=${slot.meta.label()}`).join(' | ')}`,
+)
 console.log(`assertions: ${assertionCount}`)
 console.log(`rendered bytes: main=${mainHtml.length} icon=${iconMarkup.length} apiReports=${apiReportsHtml.length}`)
-console.log(`rendered web pages: cases=${webCasesHtml.length} reports=${webReportHtml.length} overview=${webOverviewHtml.length}`)
+console.log(
+  `rendered web pages: cases=${webCasesHtml.length} reports=${webReportHtml.length} overview=${webOverviewHtml.length}`,
+)

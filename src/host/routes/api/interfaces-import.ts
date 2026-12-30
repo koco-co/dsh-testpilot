@@ -16,25 +16,37 @@ import {
   type Run,
   type Scenario,
   type TestCase,
-} from "../../../shared/entities.js"
-import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, createdByOf, formatZodIssue, nextVersion, nowIso, paginateItems, readJson, send, sortItems } from "../../core/http.js"
-import { markDeletedAssetReferences } from "../../core/references.js"
-import { createRouter, defineRoute } from "../../core/router.js"
-import { resolveMockResponse } from "../../mock.js"
-import { collect, nextEntityId } from "../../core/storage.js"
-import type { RouteContext } from "../../core/route-context.js"
-import { createHash, randomBytes, randomUUID } from "node:crypto"
-import { mkdir, readFile, writeFile } from "node:fs/promises"
-import { tmpdir } from "node:os"
-import { basename, join } from "node:path"
-import { buildDependencyGraph } from "../../dependency.js"
-import { parseNewmanReport } from "../../newman.js"
-import { parseOpenApi } from "../../openapi.js"
-import { isPostmanCollection, parsePostmanCollection } from "../../postman.js"
-import { parseCurlImport } from "../../curl.js"
-import { isCurlCommand } from "../../../shared/curl.js"
-import { artifactsRoot, prepareArtifactDir } from "../../web.js"
-import { toErrorMessage } from "../../../shared/utils.js"
+} from '../../../shared/entities.js'
+import {
+  DEFAULT_PROJECT_ID,
+  HttpError,
+  assertVersionMatch,
+  createdByOf,
+  formatZodIssue,
+  nextVersion,
+  nowIso,
+  paginateItems,
+  readJson,
+  send,
+  sortItems,
+} from '../../core/http.js'
+import { markDeletedAssetReferences } from '../../core/references.js'
+import { createRouter, defineRoute } from '../../core/router.js'
+import { resolveMockResponse } from '../../mock.js'
+import { collect, nextEntityId } from '../../core/storage.js'
+import type { RouteContext } from '../../core/route-context.js'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
+import { buildDependencyGraph } from '../../dependency.js'
+import { parseNewmanReport } from '../../newman.js'
+import { parseOpenApi } from '../../openapi.js'
+import { isPostmanCollection, parsePostmanCollection } from '../../postman.js'
+import { parseCurlImport } from '../../curl.js'
+import { isCurlCommand } from '../../../shared/curl.js'
+import { artifactsRoot, prepareArtifactDir } from '../../web.js'
+import { toErrorMessage } from '../../../shared/utils.js'
 
 const dispatchApiInterfaceRoutes = createRouter([
   /* ---------- M2：接口 ---------- */
@@ -52,9 +64,18 @@ const dispatchApiInterfaceRoutes = createRouter([
       const q = url.searchParams.get('q')?.trim().toLowerCase() ?? ''
       const filtered = sortItems(
         (await collect(interfaces))
-          .filter((item) => (!moduleFilter || item.module === moduleFilter) && (!statusFilter || item.status === statusFilter))
+          .filter(
+            (item) =>
+              (!moduleFilter || item.module === moduleFilter) && (!statusFilter || item.status === statusFilter),
+          )
           .filter((item) => !methodFilter || item.method === methodFilter)
-          .filter((item) => !q || item.id.toLowerCase().includes(q) || item.name.toLowerCase().includes(q) || item.path.toLowerCase().includes(q)),
+          .filter(
+            (item) =>
+              !q ||
+              item.id.toLowerCase().includes(q) ||
+              item.name.toLowerCase().includes(q) ||
+              item.path.toLowerCase().includes(q),
+          ),
         url.searchParams,
         ['id', 'name', 'method', 'path', 'module', 'status', 'updatedAt'],
         'updatedAt',
@@ -81,7 +102,10 @@ const dispatchApiInterfaceRoutes = createRouter([
       if (!rawName) throw new HttpError(422, '缺少文件名 fileName')
       if (typeof body.content !== 'string') throw new HttpError(422, '缺少文件内容 content')
       const encoding = body.encoding === 'base64' ? 'base64' : 'utf8'
-      const safeName = basename(rawName).replace(/[^a-zA-Z0-9._\-\u4e00-\u9fa5]/g, '_').slice(0, 120) || 'document.txt'
+      const safeName =
+        basename(rawName)
+          .replace(/[^a-zA-Z0-9._\-\u4e00-\u9fa5]/g, '_')
+          .slice(0, 120) || 'document.txt'
       // #122：上传原件与运行产物同根，落在 <产物根>/uploads/，可随工作区一起归档；
       // 目录不可写或越界时回退系统临时目录，保证上传不中断。
       const uploadRoot = await resolveArtifactPaths(activeProjectId)
@@ -179,15 +203,20 @@ const dispatchApiInterfaceRoutes = createRouter([
       const contractSources = tableOf<ContractSource>('contractsources')
       const snapshotsTable = tableOf<InterfaceContractSnapshot>('interfacecontractsnapshots')
       const sessionsTable = tableOf<ContractImportSession>('contractimportsessions')
-      const reqSourceId = typeof rawBody.sourceId === 'string' && /^CSRC-\d{3,}$/.test(rawBody.sourceId) ? rawBody.sourceId : undefined
+      const reqSourceId =
+        typeof rawBody.sourceId === 'string' && /^CSRC-\d{3,}$/.test(rawBody.sourceId) ? rawBody.sourceId : undefined
       const existingSource = reqSourceId
         ? await contractSources.get(reqSourceId)
-        : (await collect(contractSources)).find((s) => (fileName && s.fileName === fileName) || s.name === (parsed.title || fileName))
+        : (await collect(contractSources)).find(
+            (s) => (fileName && s.fileName === fileName) || s.name === (parsed.title || fileName),
+          )
 
       const existing = await collect(interfaces)
       const existingByKey = new Map<string, Interface>(existing.map((item) => [`${item.method} ${item.path}`, item]))
       const allSnaps = await collect(snapshotsTable)
-      const snapByApiId = new Map(allSnaps.filter((s) => !existingSource || s.sourceId === existingSource.id).map((s) => [s.interfaceId, s]))
+      const snapByApiId = new Map(
+        allSnaps.filter((s) => !existingSource || s.sourceId === existingSource.id).map((s) => [s.interfaceId, s]),
+      )
 
       const DIFF_FIELDS = ['name', 'summary', 'params', 'body', 'headers', 'responseFields', 'errorCodes'] as const
       const computeSnapshotFields = (item: Partial<Interface>) => ({
@@ -262,10 +291,10 @@ const dispatchApiInterfaceRoutes = createRouter([
           hash: definitionHash,
           unchanged: Boolean(
             existingSource &&
-              existingSource.hash === definitionHash &&
-              addedPreview.length === 0 &&
-              updatedPreview.length === 0 &&
-              removedPreview.length === 0,
+            existingSource.hash === definitionHash &&
+            addedPreview.length === 0 &&
+            updatedPreview.length === 0 &&
+            removedPreview.length === 0,
           ),
           added: addedPreview,
           updated: updatedPreview,
@@ -301,7 +330,9 @@ const dispatchApiInterfaceRoutes = createRouter([
             sourceId,
             definitionHash,
             lastImportedAt: atImport,
-            ...(updatedIds.has(duplicate.id) && (affectedCases.length > 0 || affectedScenarios.length > 0) ? { reviewRequired: true } : {}),
+            ...(updatedIds.has(duplicate.id) && (affectedCases.length > 0 || affectedScenarios.length > 0)
+              ? { reviewRequired: true }
+              : {}),
           }
           if (selectedFieldSet) {
             const previewEntry = updatedPreview.find((u) => u.interfaceId === duplicate.id)
@@ -322,7 +353,8 @@ const dispatchApiInterfaceRoutes = createRouter([
             const fillParams = duplicate.params.length === 0 && item.params.length > 0
             const fillResponseFields = duplicate.responseFields.length === 0 && item.responseFields.length > 0
             const fillBody = duplicate.body.trim() === '' && (item.body ?? '').trim() !== ''
-            const fillHeaders = Object.keys(duplicate.headers).length === 0 && Object.keys(item.headers ?? {}).length > 0
+            const fillHeaders =
+              Object.keys(duplicate.headers).length === 0 && Object.keys(item.headers ?? {}).length > 0
             const fillDocSource = duplicate.docSource === null && item.docSource !== undefined
             const fillResponseExamples =
               duplicate.responseExamples.length === 0 && (item.responseExamples ?? []).length > 0
@@ -333,15 +365,34 @@ const dispatchApiInterfaceRoutes = createRouter([
             const fillFormData = duplicate.formData.length === 0 && (item.formData ?? []).length > 0
             const incomingErrorCodes = item.errorCodes ?? []
             const syncErrorCodes =
-              incomingErrorCodes.length > 0 && JSON.stringify(duplicate.errorCodes ?? []) !== JSON.stringify(incomingErrorCodes)
-            if (fillParams || fillResponseFields || fillBody || fillHeaders || fillDocSource || fillResponseExamples || fillContentType || fillFormData || syncErrorCodes) {
+              incomingErrorCodes.length > 0 &&
+              JSON.stringify(duplicate.errorCodes ?? []) !== JSON.stringify(incomingErrorCodes)
+            if (
+              fillParams ||
+              fillResponseFields ||
+              fillBody ||
+              fillHeaders ||
+              fillDocSource ||
+              fillResponseExamples ||
+              fillContentType ||
+              fillFormData ||
+              syncErrorCodes
+            ) {
               const next: Interface = {
                 ...duplicate,
                 params: fillParams ? item.params : duplicate.params,
                 responseFields: fillResponseFields ? item.responseFields : duplicate.responseFields,
                 body: fillBody ? (item.body as string) : duplicate.body,
                 headers: fillHeaders ? (item.headers as Record<string, string>) : duplicate.headers,
-                docSource: fillDocSource ? ({ title: parsed.title || fileName || duplicate.name, ...(item.docSource ?? {}), sourceId, definitionHash, lastImportedAt: atImport }) : nextDocSource,
+                docSource: fillDocSource
+                  ? {
+                      title: parsed.title || fileName || duplicate.name,
+                      ...(item.docSource ?? {}),
+                      sourceId,
+                      definitionHash,
+                      lastImportedAt: atImport,
+                    }
+                  : nextDocSource,
                 responseExamples: fillResponseExamples
                   ? (item.responseExamples as string[])
                   : duplicate.responseExamples,
@@ -385,7 +436,12 @@ const dispatchApiInterfaceRoutes = createRouter([
           extracts: [],
           params: item.params,
           responseFields: item.responseFields,
-          docSource: { ...(item.docSource ?? { title: parsed.title || fileName || item.name }), sourceId, definitionHash, lastImportedAt: at },
+          docSource: {
+            ...(item.docSource ?? { title: parsed.title || fileName || item.name }),
+            sourceId,
+            definitionHash,
+            lastImportedAt: at,
+          },
           responseExamples: item.responseExamples ?? [],
           errorCodes: item.errorCodes ?? [],
           contentType: item.contentType ?? 'application/json',
@@ -415,7 +471,8 @@ const dispatchApiInterfaceRoutes = createRouter([
       await contractSources.put(sourceId, {
         id: sourceId,
         projectId: activeProjectId,
-        name: (typeof rawBody.sourceName === 'string' && rawBody.sourceName.trim()) || parsed.title || fileName || sourceId,
+        name:
+          (typeof rawBody.sourceName === 'string' && rawBody.sourceName.trim()) || parsed.title || fileName || sourceId,
         kind: 'openapi',
         fileName,
         version: parsed.version ?? '',
@@ -605,7 +662,10 @@ const dispatchApiInterfaceRoutes = createRouter([
       // #124：先查引用再删，避免用例与节点流指向不存在的接口；不做级联删除。
       const referencingCases = (await collect(cases)).filter((item) => item.interfaceId === id)
       if (referencingCases.length > 0) {
-        const preview = referencingCases.slice(0, 3).map((item) => item.id).join('、')
+        const preview = referencingCases
+          .slice(0, 3)
+          .map((item) => item.id)
+          .join('、')
         throw new HttpError(
           409,
           `该接口还有 ${referencingCases.length} 条用例引用（${preview}${referencingCases.length > 3 ? ' 等' : ''}），请先删除或改绑这些用例，再删除接口。`,
@@ -615,7 +675,10 @@ const dispatchApiInterfaceRoutes = createRouter([
         (item.steps ?? []).some((step) => step.interfaceId === id),
       )
       if (referencingScenarios.length > 0) {
-        const preview = referencingScenarios.slice(0, 3).map((item) => item.id).join('、')
+        const preview = referencingScenarios
+          .slice(0, 3)
+          .map((item) => item.id)
+          .join('、')
         throw new HttpError(
           409,
           `该接口还被 ${referencingScenarios.length} 个节点流引用（${preview}${referencingScenarios.length > 3 ? ' 等' : ''}），请先调整节点流步骤，再删除接口。`,
@@ -666,11 +729,15 @@ const dispatchApiInterfaceRoutes = createRouter([
       if (!rawEnv) throw new HttpError(404, `环境不存在：${body.environmentId}`)
       if (!domain) throw new HttpError(503, '测试资产存储尚未就绪，请稍后重试')
       const env = await resolveEnvironment(rawEnv)
-      const generated = await generateCasesForInterface(iface, {
-        count: body.count,
-        focus: body.focus,
-        caseSpecId: body.caseSpecId,
-      }, activeProjectId)
+      const generated = await generateCasesForInterface(
+        iface,
+        {
+          count: body.count,
+          focus: body.focus,
+          caseSpecId: body.caseSpecId,
+        },
+        activeProjectId,
+      )
       const scenarioTable = store.table<Scenario>('scenarios')
       const scenarioId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'scenario')
       const at = nowIso()
@@ -698,10 +765,15 @@ const dispatchApiInterfaceRoutes = createRouter([
         createdBy: 'ai',
       }
       await scenarioTable.put(scenarioId, scenario)
-      const { run, result } = await executeScenarioAndRecord(scenario, env, {
-        variables: body.variables,
-        timeoutMs: body.timeoutMs,
-      }, activeProjectId)
+      const { run, result } = await executeScenarioAndRecord(
+        scenario,
+        env,
+        {
+          variables: body.variables,
+          timeoutMs: body.timeoutMs,
+        },
+        activeProjectId,
+      )
       send(res, 201, {
         ok: true,
         ...generated,
@@ -809,7 +881,9 @@ const dispatchApiInterfaceRoutes = createRouter([
           environmentId: null,
           dataRow: null,
           request: {
-            method: ((['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const).includes(item.method as never)
+            method: ((['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const).includes(
+              item.method as never,
+            )
               ? item.method
               : 'GET') as Run['request']['method'],
             url: item.url,

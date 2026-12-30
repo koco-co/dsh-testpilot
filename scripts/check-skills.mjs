@@ -12,7 +12,12 @@ function findConstInitializer(sourceText, fileName, constName) {
   const sf = ts.createSourceFile(fileName, sourceText, ts.ScriptTarget.Latest, true)
   let found = null
   const visit = (node) => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === constName && node.initializer) {
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.name.text === constName &&
+      node.initializer
+    ) {
       found = node.initializer
     }
     ts.forEachChild(node, visit)
@@ -127,7 +132,11 @@ const getStringProp = (obj, propName) => {
 }
 const getArrayProp = (obj, propName) => {
   for (const prop of obj.properties) {
-    if (ts.isPropertyAssignment(prop) && propKeyName(prop.name) === propName && ts.isArrayLiteralExpression(prop.initializer)) {
+    if (
+      ts.isPropertyAssignment(prop) &&
+      propKeyName(prop.name) === propName &&
+      ts.isArrayLiteralExpression(prop.initializer)
+    ) {
       return prop.initializer
     }
   }
@@ -170,9 +179,15 @@ const REQUIRED_FIELDS = [
 const SKILL_POSITIVE_FORBIDDEN_CODE = {
   'app-automation': [
     { pattern: /\bdriver\.sendKeys\s*\(/, reason: 'app-runner 无 driver.sendKeys，请改用 driver.setValue' },
-    { pattern: /\bdriver\.isDisplayed\s*\(/, reason: 'app-runner 顶层无 driver.isDisplayed，请改用 driver.$(sel).isDisplayed()' },
+    {
+      pattern: /\bdriver\.isDisplayed\s*\(/,
+      reason: 'app-runner 顶层无 driver.isDisplayed，请改用 driver.$(sel).isDisplayed()',
+    },
     { pattern: /\bdriver\.getCurrentPackage\s*\(/, reason: 'app-runner 未透传 driver.getCurrentPackage' },
-    { pattern: /'\{\{[a-zA-Z0-9_]+\}\}'|"\{\{[a-zA-Z0-9_]+\}\}"/, reason: 'APP 脚本中应从 variables.<key> 读取变量，而非模板字符串字面量' },
+    {
+      pattern: /'\{\{[a-zA-Z0-9_]+\}\}'|"\{\{[a-zA-Z0-9_]+\}\}"/,
+      reason: 'APP 脚本中应从 variables.<key> 读取变量，而非模板字符串字面量',
+    },
   ],
   'web-automation': [
     { pattern: /\bassert\.ok\s*\(/, reason: 'web-runner 的 assert 为纯函数 assert(cond, msg)，不支持 assert.ok' },
@@ -252,7 +267,12 @@ if (!fs.existsSync(boundaryMatrixPath)) {
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line.startsWith('|') && line.endsWith('|'))
-    .map((line) => line.slice(1, -1).split('|').map((cell) => cell.trim()))
+    .map((line) =>
+      line
+        .slice(1, -1)
+        .split('|')
+        .map((cell) => cell.trim()),
+    )
   const cleanCell = (cell) => cell.replace(/`/g, '').trim()
   const headerIndex = tableRows.findIndex((row) => cleanCell(row[0]) === '当前命中 \\ 相邻技能')
   if (headerIndex < 0) {
@@ -285,7 +305,8 @@ if (!fs.existsSync(boundaryMatrixPath)) {
         if (i === selfIndex) {
           if (!cell.startsWith('—')) fail(boundaryMatrixFile, `技能 ${rowName} 对角格应标记「— 本技能」`)
         } else {
-          if (cell.length < 4 || cell === '—') fail(boundaryMatrixFile, `技能 ${rowName} → ${entries[i]} 边界为空，需写明归属或移交条件`)
+          if (cell.length < 4 || cell === '—')
+            fail(boundaryMatrixFile, `技能 ${rowName} → ${entries[i]} 边界为空，需写明归属或移交条件`)
         }
       })
     }

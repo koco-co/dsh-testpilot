@@ -16,23 +16,41 @@ import {
   type Run,
   type TestCase,
 } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, appProfileKeyPrefix, appProfileKeyPrefixes, assertHumanUiAction, assertVersionMatch, createdByOf, formatZodIssue, getGlobalSecurityLimits, hasValidUiNonce, isAiOrCliRequest, nextVersion, nowIso, optionalPaginateItems, readJson, send, unwrapSettingValue } from "../core/http.js"
-import { consumeOneTimeCredential } from "../core/credentials.js"
-import { recomputeCasesForRun } from "../core/traceability.js"
-import { assertCanDeleteAutomationAsset, markDeletedAssetReferences } from "../core/references.js"
-import { createRouter, defineRoute } from "../core/router.js"
-import { nextEntityId } from "../core/storage.js"
-import type { RouteContext } from "../core/route-context.js"
-import { execFileSync } from "node:child_process"
-import { join } from "node:path"
-import { AndroidToolchainError, type AndroidToolchainPreferencesInput } from "../android/toolchain.js"
-import { AndroidImagesError } from "../android/images.js"
-import { AndroidAvdsError } from "../android/avds.js"
-import { AndroidSessionsError } from "../android/sessions.js"
-import { AndroidRemoteError, type AndroidInput, type AndroidKeyName } from "../android/remote.js"
-import { dumpAndroidUiTree } from "../android/ui-tree.js"
-import { AndroidAppsError } from "../android/apps.js"
-import { execTextCommand } from "../android/exec.js"
+import {
+  DEFAULT_PROJECT_ID,
+  HttpError,
+  appProfileKeyPrefix,
+  appProfileKeyPrefixes,
+  assertHumanUiAction,
+  assertVersionMatch,
+  createdByOf,
+  formatZodIssue,
+  getGlobalSecurityLimits,
+  hasValidUiNonce,
+  isAiOrCliRequest,
+  nextVersion,
+  nowIso,
+  optionalPaginateItems,
+  readJson,
+  send,
+  unwrapSettingValue,
+} from '../core/http.js'
+import { consumeOneTimeCredential } from '../core/credentials.js'
+import { recomputeCasesForRun } from '../core/traceability.js'
+import { assertCanDeleteAutomationAsset, markDeletedAssetReferences } from '../core/references.js'
+import { createRouter, defineRoute } from '../core/router.js'
+import { nextEntityId } from '../core/storage.js'
+import type { RouteContext } from '../core/route-context.js'
+import { execFileSync } from 'node:child_process'
+import { join } from 'node:path'
+import { AndroidToolchainError, type AndroidToolchainPreferencesInput } from '../android/toolchain.js'
+import { AndroidImagesError } from '../android/images.js'
+import { AndroidAvdsError } from '../android/avds.js'
+import { AndroidSessionsError } from '../android/sessions.js'
+import { AndroidRemoteError, type AndroidInput, type AndroidKeyName } from '../android/remote.js'
+import { dumpAndroidUiTree } from '../android/ui-tree.js'
+import { AndroidAppsError } from '../android/apps.js'
+import { execTextCommand } from '../android/exec.js'
 import {
   getAppiumStatus,
   probeAppiumUrl,
@@ -40,8 +58,8 @@ import {
   startAppiumInstall,
   startAppiumServer,
   stopAppiumServer,
-} from "../android/appium.js"
-import { probeWritableDir } from "../web.js"
+} from '../android/appium.js'
+import { probeWritableDir } from '../web.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
 const withAndroidToolchain = async <T>(work: () => Promise<T>): Promise<T> => {
@@ -135,9 +153,13 @@ const dispatchAppRoutes = createRouter([
     guard: 'write',
     handler: async ({ rc }) => {
       const body = (await readJson(rc.req).catch(() => ({}))) as { port?: unknown }
-      const port = typeof body.port === 'number' && body.port >= 1024 && body.port <= 65535 ? Math.floor(body.port) : 4723
+      const port =
+        typeof body.port === 'number' && body.port >= 1024 && body.port <= 65535 ? Math.floor(body.port) : 4723
       try {
-        const tc = await rc.services.getAndroidToolchain().probe().catch(() => null)
+        const tc = await rc.services
+          .getAndroidToolchain()
+          .probe()
+          .catch(() => null)
         const status = await startAppiumServer(port, undefined, tc?.sdk?.root ?? null)
         send(rc.res, 200, { ok: true, status })
       } catch (err) {
@@ -177,7 +199,8 @@ const dispatchAppRoutes = createRouter([
       const input: AndroidToolchainPreferencesInput = {}
       if (body && typeof body === 'object') {
         if ('javaPath' in body) {
-          if (body.javaPath !== null && typeof body.javaPath !== 'string') throw new HttpError(422, 'javaPath 必须是字符串或 null')
+          if (body.javaPath !== null && typeof body.javaPath !== 'string')
+            throw new HttpError(422, 'javaPath 必须是字符串或 null')
           input.javaPath = body.javaPath as string | null
         }
         if ('androidSdkRoot' in body) {
@@ -424,7 +447,11 @@ const dispatchAppRoutes = createRouter([
       const action = body.action
       let input: AndroidInput
       if (action === 'tap') {
-        input = { action, x: typeof body.x === 'number' ? body.x : Number.NaN, y: typeof body.y === 'number' ? body.y : Number.NaN }
+        input = {
+          action,
+          x: typeof body.x === 'number' ? body.x : Number.NaN,
+          y: typeof body.y === 'number' ? body.y : Number.NaN,
+        }
       } else if (action === 'swipe') {
         input = {
           action,
@@ -441,7 +468,8 @@ const dispatchAppRoutes = createRouter([
       } else if (action === 'rotate') {
         input = {
           action,
-          orientation: body.orientation === 'portrait' || body.orientation === 'landscape' ? body.orientation : undefined,
+          orientation:
+            body.orientation === 'portrait' || body.orientation === 'landscape' ? body.orientation : undefined,
         }
       } else {
         throw new HttpError(422, '不支持的输入操作，仅支持 tap / swipe / text / key / rotate。')
@@ -462,7 +490,9 @@ const dispatchAppRoutes = createRouter([
       if (!serial) throw new HttpError(422, '缺少设备序列号 serial。')
       const { root } = await rc.services.resolveArtifactPaths(rc.activeProjectId)
       const screenshotDir = await probeWritableDir(join(root, 'android', 'screenshots'))
-      const screenshot = await withAndroidToolchain(() => rc.services.getAndroidRemote().screenshot(serial, { screenshotDir }))
+      const screenshot = await withAndroidToolchain(() =>
+        rc.services.getAndroidRemote().screenshot(serial, { screenshotDir }),
+      )
       send(rc.res, 200, { ok: true, screenshot })
     },
   }),
@@ -484,12 +514,16 @@ const dispatchAppRoutes = createRouter([
       const base64 = typeof body.base64 === 'string' ? body.base64 : ''
 
       if (urlStr) {
-        const job = await withAndroidToolchain(() => rc.services.getAndroidApps().installFromUrl({ serial, url: urlStr }))
+        const job = await withAndroidToolchain(() =>
+          rc.services.getAndroidApps().installFromUrl({ serial, url: urlStr }),
+        )
         send(rc.res, 202, { ok: true, job })
         return
       }
       if (base64 && fileName) {
-        const result = await withAndroidToolchain(() => rc.services.getAndroidApps().installUpload({ serial, fileName, base64 }))
+        const result = await withAndroidToolchain(() =>
+          rc.services.getAndroidApps().installUpload({ serial, fileName, base64 }),
+        )
         send(rc.res, 200, { ok: true, result })
         return
       }
@@ -552,7 +586,9 @@ const dispatchAppRoutes = createRouter([
     guard: 'read',
     handler: async ({ rc }) => {
       const q = (rc.url.searchParams.get('q') ?? '').trim().toLowerCase()
-      const items = (await listDevices(rc)).filter((d) => !q || `${d.id} ${d.name} ${d.serial ?? ''} ${d.note ?? ''}`.toLowerCase().includes(q))
+      const items = (await listDevices(rc)).filter(
+        (d) => !q || `${d.id} ${d.name} ${d.serial ?? ''} ${d.note ?? ''}`.toLowerCase().includes(q),
+      )
       send(rc.res, 200, { ok: true, ...optionalPaginateItems(items, rc.url.searchParams) })
     },
   }),
@@ -605,7 +641,11 @@ const dispatchAppRoutes = createRouter([
             // 只对已授权在线的设备补系统版本/分辨率/前台应用；每条命令独立超时，失败留空。
             const probe = (args: string[]): string => {
               try {
-                return execFileSync(adbPath as string, ['-s', serial, 'shell', ...args], { encoding: 'utf8', timeout: 1_500, env: adbEnv }).trim()
+                return execFileSync(adbPath as string, ['-s', serial, 'shell', ...args], {
+                  encoding: 'utf8',
+                  timeout: 1_500,
+                  env: adbEnv,
+                }).trim()
               } catch {
                 return ''
               }
@@ -622,9 +662,12 @@ const dispatchAppRoutes = createRouter([
               model: modelMatch?.[1] ?? '',
               os: osProp ? 'Android ' + osProp : '',
               resolution: sizeMatch ? sizeMatch[1] + '×' + sizeMatch[2] : '',
-              activeTask: focusMatch ? focusMatch[1]?.trim().slice(0, 120) ?? '' : '',
+              activeTask: focusMatch ? (focusMatch[1]?.trim().slice(0, 120) ?? '') : '',
               // 模拟器 serial 形如 emulator-5554；无线真机为 IP:port，其余视为 USB 真机（#111）。
-              source: serial.startsWith('emulator-') || /^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(serial) ? 'emulator' : 'physical',
+              source:
+                serial.startsWith('emulator-') || /^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(serial)
+                  ? 'emulator'
+                  : 'physical',
             })
           }
         } catch (error) {
@@ -637,7 +680,11 @@ const dispatchAppRoutes = createRouter([
         if (!hit) continue
         const nextStatus = hit.state === 'device' ? 'online' : hit.state === 'unauthorized' ? 'unauthorized' : 'offline'
         if (device.status === nextStatus) continue
-        await tableOf<DeviceRecord>('devices').put(device.id, { ...device, status: nextStatus, meta: { ...device.meta, updatedAt: nowIso() } })
+        await tableOf<DeviceRecord>('devices').put(device.id, {
+          ...device,
+          status: nextStatus,
+          meta: { ...device.meta, updatedAt: nowIso() },
+        })
       }
       send(res, 200, {
         ok: true,
@@ -731,7 +778,9 @@ const dispatchAppRoutes = createRouter([
       const q = (rc.url.searchParams.get('q') ?? '').trim().toLowerCase()
       const status = (rc.url.searchParams.get('status') ?? '').trim()
       const items = (await listAppScripts(rc)).filter(
-        (s) => (!status || s.status === status) && (!q || `${s.id} ${s.name} ${s.description ?? ''} ${s.sourceCaseId ?? ''}`.toLowerCase().includes(q)),
+        (s) =>
+          (!status || s.status === status) &&
+          (!q || `${s.id} ${s.name} ${s.description ?? ''} ${s.sourceCaseId ?? ''}`.toLowerCase().includes(q)),
       )
       send(rc.res, 200, { ok: true, ...optionalPaginateItems(items, rc.url.searchParams) })
     },
@@ -751,7 +800,10 @@ const dispatchAppRoutes = createRouter([
         existingCase = (await cases.get(sourceCaseId)) ?? null
         if (!existingCase) throw new HttpError(404, `来源功能用例不存在：${sourceCaseId}`)
         if (existingCase.appScriptId && !body.rebind) {
-          throw new HttpError(409, `用例 ${sourceCaseId} 已关联 APP 脚本 ${existingCase.appScriptId}，如需改绑请传 rebind=true`)
+          throw new HttpError(
+            409,
+            `用例 ${sourceCaseId} 已关联 APP 脚本 ${existingCase.appScriptId}，如需改绑请传 rebind=true`,
+          )
         }
       }
       if (body.status === 'confirmed') {
@@ -833,7 +885,12 @@ const dispatchAppRoutes = createRouter([
         const profiles: AppProfile[] = []
         for await (const [k, row] of store.table<unknown>('settings').entries()) {
           const v = unwrapSettingValue<AppProfile>(row)
-          if (profileKeyPrefixes.some((prefix) => k.startsWith(prefix)) && v && v.projectId === activeProjectId && !profiles.some((p) => p.id === v.id)) {
+          if (
+            profileKeyPrefixes.some((prefix) => k.startsWith(prefix)) &&
+            v &&
+            v.projectId === activeProjectId &&
+            !profiles.some((p) => p.id === v.id)
+          ) {
             profiles.push(v)
           }
         }
@@ -877,7 +934,8 @@ const dispatchAppRoutes = createRouter([
           )
         }
       }
-      const appiumUrl = typeof body.appiumUrl === 'string' && body.appiumUrl.trim() ? body.appiumUrl.trim() : 'http://127.0.0.1:4723'
+      const appiumUrl =
+        typeof body.appiumUrl === 'string' && body.appiumUrl.trim() ? body.appiumUrl.trim() : 'http://127.0.0.1:4723'
       const probe = await probeAppiumUrl(appiumUrl)
       if (!probe.reachable) {
         throw new HttpError(
@@ -892,7 +950,10 @@ const dispatchAppRoutes = createRouter([
         if (registered) {
           const serial = registered.serial.trim()
           if (!serial) {
-            throw new HttpError(422, `设备 ${registered.id}（${registered.name}）尚未配置序列号，请先在「设备管理」补全 serial。`)
+            throw new HttpError(
+              422,
+              `设备 ${registered.id}（${registered.name}）尚未配置序列号，请先在「设备管理」补全 serial。`,
+            )
           }
           deviceId = serial
         } else if (/^DEV-\d+$/i.test(deviceId)) {
@@ -927,10 +988,14 @@ const dispatchAppRoutes = createRouter([
       const { root: appArtifactRoot } = await resolveArtifactPaths(activeProjectId)
       const variables =
         body.variables && typeof body.variables === 'object' && !Array.isArray(body.variables)
-          ? Object.fromEntries(Object.entries(body.variables as Record<string, unknown>).map(([k, v]) => [k, String(v ?? '')]))
+          ? Object.fromEntries(
+              Object.entries(body.variables as Record<string, unknown>).map(([k, v]) => [k, String(v ?? '')]),
+            )
           : {}
-      const appPackage = typeof body.appPackage === 'string' && body.appPackage.trim() ? body.appPackage.trim() : undefined
-      const appActivity = typeof body.appActivity === 'string' && body.appActivity.trim() ? body.appActivity.trim() : undefined
+      const appPackage =
+        typeof body.appPackage === 'string' && body.appPackage.trim() ? body.appPackage.trim() : undefined
+      const appActivity =
+        typeof body.appActivity === 'string' && body.appActivity.trim() ? body.appActivity.trim() : undefined
 
       const outcome = await runAppScriptProcess({
         script: existing.source,
@@ -1001,7 +1066,9 @@ const dispatchAppRoutes = createRouter([
       await runs.put(runId, finalRun)
       await table.put(existing.id, { ...existing, lastRunId: runId, meta: { ...existing.meta, updatedAt: finishedAt } })
       if (!isTrial) await recomputeCasesForRun(tableOf, finalRun)
-      await writeAudit('app.execute', existing.id, `设备=${deviceId} 状态=${finalRun.status} 运行=${runId}`).catch(() => undefined)
+      await writeAudit('app.execute', existing.id, `设备=${deviceId} 状态=${finalRun.status} 运行=${runId}`).catch(
+        () => undefined,
+      )
       send(res, 200, { ok: true, run: finalRun })
     },
   }),
@@ -1144,7 +1211,13 @@ const dispatchAppRoutes = createRouter([
       const items: AppProfile[] = []
       for await (const [k, row] of settingsTbl.entries()) {
         const v = unwrapSettingValue<AppProfile>(row)
-        if (profileKeyPrefixes.some((prefix) => k.startsWith(prefix)) && v && typeof v === 'object' && !items.some((item) => item.id === v.id)) items.push(v)
+        if (
+          profileKeyPrefixes.some((prefix) => k.startsWith(prefix)) &&
+          v &&
+          typeof v === 'object' &&
+          !items.some((item) => item.id === v.id)
+        )
+          items.push(v)
       }
       items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       send(rc.res, 200, { ok: true, items })
@@ -1200,7 +1273,13 @@ const dispatchAppRoutes = createRouter([
       }
       if (!existing) throw new HttpError(404, `应用档案不存在：${profileId}`)
       const raw = (await readJson(rc.req)) as Record<string, unknown>
-      const parsed = appProfileSchema.safeParse({ ...existing, ...raw, id: profileId, projectId: rc.activeProjectId, updatedAt: nowIso() })
+      const parsed = appProfileSchema.safeParse({
+        ...existing,
+        ...raw,
+        id: profileId,
+        projectId: rc.activeProjectId,
+        updatedAt: nowIso(),
+      })
       if (!parsed.success) throw new HttpError(422, formatZodIssue(parsed.error.issues, '应用档案参数不合法'))
       const key = `${appProfileKeyPrefix(rc.activeProjectId)}${profileId}`
       await settingsTbl.put(key, { key, value: parsed.data })
@@ -1287,7 +1366,15 @@ const dispatchAppRoutes = createRouter([
             warning: toErrorMessage(error),
             capturedAt,
             nodes: [
-              { class: 'android.widget.FrameLayout', resourceId: 'android:id/content', text: '', contentDesc: '', clickable: false, depth: 0, index: 0 },
+              {
+                class: 'android.widget.FrameLayout',
+                resourceId: 'android:id/content',
+                text: '',
+                contentDesc: '',
+                clickable: false,
+                depth: 0,
+                index: 0,
+              },
             ],
           })
           return
@@ -1298,10 +1385,20 @@ const dispatchAppRoutes = createRouter([
         deviceId: devId,
         serial,
         source: 'fallback',
-        warning: !adbPath ? '未检测到可用的 adb（请先在「环境与模拟」安装 Android SDK 工具链）' : '该设备未配置序列号（serial），已返回基础占位节点',
+        warning: !adbPath
+          ? '未检测到可用的 adb（请先在「环境与模拟」安装 Android SDK 工具链）'
+          : '该设备未配置序列号（serial），已返回基础占位节点',
         capturedAt,
         nodes: [
-          { class: 'android.widget.FrameLayout', resourceId: 'android:id/content', text: '', contentDesc: '', clickable: false, depth: 0, index: 0 },
+          {
+            class: 'android.widget.FrameLayout',
+            resourceId: 'android:id/content',
+            text: '',
+            contentDesc: '',
+            clickable: false,
+            depth: 0,
+            index: 0,
+          },
         ],
       })
     },
@@ -1335,15 +1432,22 @@ const dispatchAppRoutes = createRouter([
     pattern: '/tp/api/android/ports',
     guard: 'write',
     handler: async ({ rc }) => {
-      const raw = (await readJson(rc.req)) as { serial?: unknown; direction?: unknown; localPort?: unknown; remotePort?: unknown }
+      const raw = (await readJson(rc.req)) as {
+        serial?: unknown
+        direction?: unknown
+        localPort?: unknown
+        remotePort?: unknown
+      }
       const serial = typeof raw.serial === 'string' ? raw.serial.trim() : ''
       const direction = raw.direction === 'forward' ? 'forward' : raw.direction === 'reverse' ? 'reverse' : ''
       const localPort = Number(raw.localPort)
       const remotePort = Number(raw.remotePort)
       if (!serial || !PORT_SERIAL_RE.test(serial)) throw new HttpError(422, '请提供合法的设备序列号 serial')
       if (!direction) throw new HttpError(422, '转发方向必须为 reverse 或 forward')
-      if (!Number.isInteger(localPort) || localPort < 1 || localPort > 65535) throw new HttpError(422, '宿主机端口需为 1–65535 整数')
-      if (!Number.isInteger(remotePort) || remotePort < 1 || remotePort > 65535) throw new HttpError(422, '设备端口需为 1–65535 整数')
+      if (!Number.isInteger(localPort) || localPort < 1 || localPort > 65535)
+        throw new HttpError(422, '宿主机端口需为 1–65535 整数')
+      if (!Number.isInteger(remotePort) || remotePort < 1 || remotePort > 65535)
+        throw new HttpError(422, '设备端口需为 1–65535 整数')
       const adbPath = await resolveAdb(rc)
       if (!adbPath) throw new HttpError(503, '未检测到可用 adb，请先安装 Android SDK 工具链')
       const args =
@@ -1352,7 +1456,10 @@ const dispatchAppRoutes = createRouter([
           : ['-s', serial, 'forward', `tcp:${localPort}`, `tcp:${remotePort}`]
       const addRes = await execTextCommand(adbPath, args, { timeoutMs: 5_000 })
       if (addRes.code !== 0) {
-        throw new HttpError(500, `执行 adb ${direction} 失败：${(addRes.stderr || addRes.stdout || `exit=${addRes.code}`).trim()}`)
+        throw new HttpError(
+          500,
+          `执行 adb ${direction} 失败：${(addRes.stderr || addRes.stdout || `exit=${addRes.code}`).trim()}`,
+        )
       }
       await rc.services.writeAudit('android.port.add', serial, `${direction} host=${localPort} device=${remotePort}`)
       send(rc.res, 200, { ok: true, serial, direction, localPort, remotePort })
@@ -1364,7 +1471,11 @@ const dispatchAppRoutes = createRouter([
     pattern: '/tp/api/android/ports',
     guard: 'write',
     handler: async ({ rc }) => {
-      const raw = (await readJson(rc.req).catch(() => ({}))) as { serial?: unknown; direction?: unknown; spec?: unknown }
+      const raw = (await readJson(rc.req).catch(() => ({}))) as {
+        serial?: unknown
+        direction?: unknown
+        spec?: unknown
+      }
       const serial = typeof raw.serial === 'string' ? raw.serial.trim() : ''
       const direction = raw.direction === 'forward' ? 'forward' : raw.direction === 'reverse' ? 'reverse' : ''
       const spec = typeof raw.spec === 'string' ? raw.spec.trim() : ''
@@ -1376,7 +1487,10 @@ const dispatchAppRoutes = createRouter([
       const args = spec ? ['-s', serial, direction, '--remove', spec] : ['-s', serial, direction, '--remove-all']
       const rmRes = await execTextCommand(adbPath, args, { timeoutMs: 5_000 })
       if (rmRes.code !== 0) {
-        throw new HttpError(500, `移除 adb ${direction} 规则失败：${(rmRes.stderr || rmRes.stdout || `exit=${rmRes.code}`).trim()}`)
+        throw new HttpError(
+          500,
+          `移除 adb ${direction} 规则失败：${(rmRes.stderr || rmRes.stdout || `exit=${rmRes.code}`).trim()}`,
+        )
       }
       await rc.services.writeAudit('android.port.remove', serial, `${direction} ${spec || 'all'}`)
       send(rc.res, 200, { ok: true, serial, direction, removed: spec || 'all' })

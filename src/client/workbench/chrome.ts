@@ -30,15 +30,28 @@ export function resolveApkDragOverlay(dt: DataTransfer | null): ApkDragOverlaySt
     }
   } else if (dt?.items && dt.items.length > 0) {
     const item = dt.items[0]
-    if (item.kind === 'file' && item.type && item.type !== 'application/vnd.android.package-archive' && item.type !== 'application/octet-stream') {
+    if (
+      item.kind === 'file' &&
+      item.type &&
+      item.type !== 'application/vnd.android.package-archive' &&
+      item.type !== 'application/octet-stream'
+    ) {
       return { title: '仅支持 .apk', desc: '当前拖入的文件类型不受支持，松手不会发起安装。', reject: true }
     }
   }
   const selected = window.__tpSelectedAndroidDevice
   if (selected?.label) {
-    return { title: `松手安装到 ${selected.label}`, desc: '将自动切换到「环境与模拟」并执行 adb install -r。', reject: false }
+    return {
+      title: `松手安装到 ${selected.label}`,
+      desc: '将自动切换到「环境与模拟」并执行 adb install -r。',
+      reject: false,
+    }
   }
-  return { title: '请先选择目标设备', desc: '当前未连接或未选择可用设备，请先在「环境与模拟」启动模拟器或连接真机。', reject: true }
+  return {
+    title: '请先选择目标设备',
+    desc: '当前未连接或未选择可用设备，请先在「环境与模拟」启动模拟器或连接真机。',
+    reject: true,
+  }
 }
 
 async function fileToBase64(file: File): Promise<string> {
@@ -491,8 +504,21 @@ export function renderWorkbenchSubnav(p: WorkbenchSubnavProps): JSX.Element {
               h('span', null, groupTitle),
               h(
                 'svg',
-                { className: 'tp-subnav-title-chevron', width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
-                h('path', { d: 'M4.5 6.5L8 10L11.5 6.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+                {
+                  className: 'tp-subnav-title-chevron',
+                  width: 13,
+                  height: 13,
+                  viewBox: '0 0 16 16',
+                  fill: 'none',
+                  'aria-hidden': 'true',
+                },
+                h('path', {
+                  d: 'M4.5 6.5L8 10L11.5 6.5',
+                  stroke: 'currentColor',
+                  strokeWidth: 1.5,
+                  strokeLinecap: 'round',
+                  strokeLinejoin: 'round',
+                }),
               ),
             )
           : null,

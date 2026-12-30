@@ -30,8 +30,10 @@ const MIN_CONTRAST = 4.5
 const MIN_PRIMARY_EXEMPT_CONTRAST = 2.0
 const HOST_ALIGNED_PRIMARY_EXEMPTION = 'Claude 宿主 --dsw-alias-button-primary-fill (#d97757 + 白字 3.12:1，仅限主按钮)'
 const DISABLED_SELECTOR = 'button:disabled, [aria-disabled="true"]'
-const PRIMARY_SELECTOR = 'button.tp-btn-primary:not(:disabled):not([aria-disabled="true"]), button.tp-pager-btn-active:not(:disabled)'
-const NON_BUTTON_TEXT_SELECTOR = 'button.tp-link, .tp-qs-box-toggle, .tp-qs-aux-link, .tp-tab-active, .tp-seg-item-active, .tp-empty-title, .tp-empty-desc'
+const PRIMARY_SELECTOR =
+  'button.tp-btn-primary:not(:disabled):not([aria-disabled="true"]), button.tp-pager-btn-active:not(:disabled)'
+const NON_BUTTON_TEXT_SELECTOR =
+  'button.tp-link, .tp-qs-box-toggle, .tp-qs-aux-link, .tp-tab-active, .tp-seg-item-active, .tp-empty-title, .tp-empty-desc'
 
 function resolveToken() {
   const explicit = getArg('token', process.env.TP_AUDIT_TOKEN || '')
@@ -62,12 +64,24 @@ function percent(ratio) {
 async function enterTestPilot() {
   await sleep(3500)
   for (let attempt = 0; attempt < 8; attempt += 1) {
-    if (await page.locator('.tp-topnav').isVisible().catch(() => false)) return true
+    if (
+      await page
+        .locator('.tp-topnav')
+        .isVisible()
+        .catch(() => false)
+    )
+      return true
     const direct = page.locator('button').filter({ hasText: 'TestPilot' }).first()
     if ((await direct.count()) > 0 && (await direct.isVisible().catch(() => false))) {
       await direct.click({ timeout: 5000 }).catch(() => {})
       await sleep(1200)
-      if (await page.locator('.tp-topnav').isVisible().catch(() => false)) return true
+      if (
+        await page
+          .locator('.tp-topnav')
+          .isVisible()
+          .catch(() => false)
+      )
+        return true
     }
     const more = page.locator('button').filter({ hasText: /^更多/ }).first()
     if ((await more.count()) > 0 && (await more.isVisible().catch(() => false))) {
@@ -76,7 +90,13 @@ async function enterTestPilot() {
       const item = page.getByText('TestPilot', { exact: true }).last()
       if ((await item.count()) > 0) await item.click({ timeout: 5000 }).catch(() => {})
       await sleep(1400)
-      if (await page.locator('.tp-topnav').isVisible().catch(() => false)) return true
+      if (
+        await page
+          .locator('.tp-topnav')
+          .isVisible()
+          .catch(() => false)
+      )
+        return true
     }
     await sleep(500)
   }
@@ -96,12 +116,18 @@ async function measure(scopeSelector, selector) {
         if (!value || value === 'transparent') return { r: 0, g: 0, b: 0, a: 0 }
         let m = value.match(/^rgba?\((.+)\)$/)
         if (m) {
-          const parts = m[1].split(/[\s,/]+/).filter(Boolean).map(Number)
+          const parts = m[1]
+            .split(/[\s,/]+/)
+            .filter(Boolean)
+            .map(Number)
           return { r: parts[0], g: parts[1], b: parts[2], a: parts[3] ?? 1 }
         }
         m = value.match(/^color\(\s*srgb\s+(.+)\)$/)
         if (m) {
-          const parts = m[1].split(/[\s/]+/).filter(Boolean).map(Number)
+          const parts = m[1]
+            .split(/[\s/]+/)
+            .filter(Boolean)
+            .map(Number)
           return { r: parts[0] * 255, g: parts[1] * 255, b: parts[2] * 255, a: parts[3] ?? 1 }
         }
         return { r: 0, g: 0, b: 0, a: 0 }
@@ -232,7 +258,10 @@ try {
   const failedDisabled = disabledControls.filter((r) => r.ratio < MIN_CONTRAST)
   if (failedDisabled.length) {
     console.error('禁用控件对比度不足：')
-    for (const r of failedDisabled) console.error(`  ${r.route} | ${r.text} | ${r.color} / ${r.effectiveBg} | ${percent(r.ratio)} | opacity=${r.opacity}`)
+    for (const r of failedDisabled)
+      console.error(
+        `  ${r.route} | ${r.text} | ${r.color} / ${r.effectiveBg} | ${percent(r.ratio)} | opacity=${r.opacity}`,
+      )
   }
   assert(failedDisabled.length === 0, `有 ${failedDisabled.length} 个禁用控件对比度低于 ${MIN_CONTRAST}:1`)
 
@@ -245,16 +274,25 @@ try {
   const failedActive = activePrimaries.filter((r) => r.ratio < MIN_PRIMARY_EXEMPT_CONTRAST)
   if (failedActive.length) {
     console.error('可用主按钮对比度低于宿主豁免兜底值：')
-    for (const r of failedActive) console.error(`  ${r.route} | ${r.text} | ${r.color} / ${r.effectiveBg} | ${percent(r.ratio)} | opacity=${r.opacity}`)
+    for (const r of failedActive)
+      console.error(
+        `  ${r.route} | ${r.text} | ${r.color} / ${r.effectiveBg} | ${percent(r.ratio)} | opacity=${r.opacity}`,
+      )
   }
-  assert(failedActive.length === 0, `有 ${failedActive.length} 个可用主按钮对比度低于兜底阈值 ${MIN_PRIMARY_EXEMPT_CONTRAST}:1`)
+  assert(
+    failedActive.length === 0,
+    `有 ${failedActive.length} 个可用主按钮对比度低于兜底阈值 ${MIN_PRIMARY_EXEMPT_CONTRAST}:1`,
+  )
   assert(activePrimaries.length > 0, '没有测到可用主按钮')
   const exemptPrimaries = activePrimaries.filter((r) => r.ratio < MIN_CONTRAST)
 
   const failedNonBtn = nonButtonTexts.filter((r) => r.ratio < MIN_CONTRAST)
   if (failedNonBtn.length) {
     console.error('非按钮强调文字/空态文案对比度不足：')
-    for (const r of failedNonBtn) console.error(`  ${r.route} | ${r.text} | ${r.color} / ${r.effectiveBg} | ${percent(r.ratio)} | opacity=${r.opacity}`)
+    for (const r of failedNonBtn)
+      console.error(
+        `  ${r.route} | ${r.text} | ${r.color} / ${r.effectiveBg} | ${percent(r.ratio)} | opacity=${r.opacity}`,
+      )
   }
   assert(failedNonBtn.length === 0, `有 ${failedNonBtn.length} 个非按钮强调文字/空态文案对比度低于 ${MIN_CONTRAST}:1`)
 
@@ -266,10 +304,16 @@ try {
   assert(selectedConnection.startsWith('数据库 '), 'SQL 查询没有可用的数据库连接，无法进入另存为弹窗')
   await page.locator('textarea.tp-sql-textarea').fill('SELECT 1')
   await page.waitForFunction(() => {
-    const button = [...document.querySelectorAll('.tp-content button')].find((b) => b.textContent.trim() === '另存为公共 SQL')
+    const button = [...document.querySelectorAll('.tp-content button')].find(
+      (b) => b.textContent.trim() === '另存为公共 SQL',
+    )
     return Boolean(button && !button.disabled)
   })
-  await page.locator('.tp-content button').filter({ hasText: /^另存为公共 SQL$/ }).first().click()
+  await page
+    .locator('.tp-content button')
+    .filter({ hasText: /^另存为公共 SQL$/ })
+    .first()
+    .click()
   const modal = page.locator('.tp-modal')
   await modal.waitFor({ state: 'visible', timeout: 5000 })
   // 弹窗入场上浮/淡入 140ms；等动画结束再读 computed opacity，避免把过渡帧当最终配色。
@@ -278,7 +322,13 @@ try {
   const save = modalDisabled.find((r) => r.text === '保存')
   assert(Boolean(save), '另存为公共 SQL 弹窗内未找到禁用的「保存」按钮')
   assert(save.ratio >= MIN_CONTRAST, `弹窗禁用「保存」对比度不足：${percent(save.ratio)}`)
-  assert((await modal.locator('button').filter({ hasText: /^保存$/ }).isDisabled()), '空名称时保存按钮应为禁用态')
+  assert(
+    await modal
+      .locator('button')
+      .filter({ hasText: /^保存$/ })
+      .isDisabled(),
+    '空名称时保存按钮应为禁用态',
+  )
   await page.screenshot({ path: path.join(SHOT_DIR, 'issue-225-contrast.png') })
   await modal.getByRole('button', { name: '取消', exact: true }).click()
   await modal.waitFor({ state: 'hidden', timeout: 5000 })
@@ -290,38 +340,49 @@ try {
   await primary.waitFor({ state: 'visible', timeout: 8000 })
   await primary.scrollIntoViewIfNeeded()
   const normal = (await measure('.tp-content', PRIMARY_SELECTOR))[0]
-  assert(normal && normal.ratio >= MIN_PRIMARY_EXEMPT_CONTRAST, `主按钮普通态对比度低于兜底阈值：${normal ? percent(normal.ratio) : '未测得'}`)
+  assert(
+    normal && normal.ratio >= MIN_PRIMARY_EXEMPT_CONTRAST,
+    `主按钮普通态对比度低于兜底阈值：${normal ? percent(normal.ratio) : '未测得'}`,
+  )
   await primary.hover()
   await sleep(300)
-  const hovered = (await measure('.tp-content', PRIMARY_SELECTOR)).find((r) => r.text === normal.text) || (await measure('.tp-content', PRIMARY_SELECTOR))[0]
-  assert(hovered && hovered.ratio >= MIN_PRIMARY_EXEMPT_CONTRAST, `主按钮悬停态对比度低于兜底阈值：${hovered ? percent(hovered.ratio) : '未测得'}`)
+  const hovered =
+    (await measure('.tp-content', PRIMARY_SELECTOR)).find((r) => r.text === normal.text) ||
+    (await measure('.tp-content', PRIMARY_SELECTOR))[0]
+  assert(
+    hovered && hovered.ratio >= MIN_PRIMARY_EXEMPT_CONTRAST,
+    `主按钮悬停态对比度低于兜底阈值：${hovered ? percent(hovered.ratio) : '未测得'}`,
+  )
   // 多主题矩阵快扫：覆盖 dsh-claude-style 全部色卡（claude / deepseek / parchment / forest / dusk / rose）及原生 host × 浅/深色。
   const MATRIX_PALETTES = ['claude', 'deepseek', 'parchment', 'forest', 'dusk', 'rose', 'host']
   const matrixFailures = []
   for (const pal of MATRIX_PALETTES) {
     for (const dark of [false, true]) {
-      await page.evaluate(({ pal, dark }) => {
-        if (pal === 'host') {
-          document.documentElement.setAttribute('data-dsh-claude-palette', 'host')
-          document.body.setAttribute('data-dsh-claude-palette', 'host')
-          document.documentElement.removeAttribute('data-dsh-claude-palette-card')
-          document.body.removeAttribute('data-dsh-claude-palette-card')
-        } else {
-          document.documentElement.setAttribute('data-dsh-claude-palette', 'claude')
-          document.body.setAttribute('data-dsh-claude-palette', 'claude')
-          document.documentElement.setAttribute('data-dsh-claude-palette-card', pal)
-          document.body.setAttribute('data-dsh-claude-palette-card', pal)
-        }
-        if (dark) {
-          document.documentElement.setAttribute('data-ds-dark-theme', '')
-          document.body.setAttribute('data-ds-dark-theme', '')
-          document.documentElement.style.colorScheme = 'dark'
-        } else {
-          document.documentElement.removeAttribute('data-ds-dark-theme')
-          document.body.removeAttribute('data-ds-dark-theme')
-          document.documentElement.style.colorScheme = 'light'
-        }
-      }, { pal, dark })
+      await page.evaluate(
+        ({ pal, dark }) => {
+          if (pal === 'host') {
+            document.documentElement.setAttribute('data-dsh-claude-palette', 'host')
+            document.body.setAttribute('data-dsh-claude-palette', 'host')
+            document.documentElement.removeAttribute('data-dsh-claude-palette-card')
+            document.body.removeAttribute('data-dsh-claude-palette-card')
+          } else {
+            document.documentElement.setAttribute('data-dsh-claude-palette', 'claude')
+            document.body.setAttribute('data-dsh-claude-palette', 'claude')
+            document.documentElement.setAttribute('data-dsh-claude-palette-card', pal)
+            document.body.setAttribute('data-dsh-claude-palette-card', pal)
+          }
+          if (dark) {
+            document.documentElement.setAttribute('data-ds-dark-theme', '')
+            document.body.setAttribute('data-ds-dark-theme', '')
+            document.documentElement.style.colorScheme = 'dark'
+          } else {
+            document.documentElement.removeAttribute('data-ds-dark-theme')
+            document.body.removeAttribute('data-ds-dark-theme')
+            document.documentElement.style.colorScheme = 'light'
+          }
+        },
+        { pal, dark },
+      )
       await sleep(220)
       const label = `${pal}/${dark ? 'dark' : 'light'}`
       const mBody = await measure('.tp-content', '.tp-panel-head h3, .tp-table td, .tp-hint')
@@ -329,7 +390,12 @@ try {
       const mDisabled = await measure('.tp-content', DISABLED_SELECTOR)
       const mNonBtn = await measure('.tp-content', NON_BUTTON_TEXT_SELECTOR)
       const mPrimary = await measure('.tp-content', PRIMARY_SELECTOR)
-      for (const [k, rows] of [['body', mBody], ['status', mStatus], ['disabled', mDisabled], ['nonBtn', mNonBtn]]) {
+      for (const [k, rows] of [
+        ['body', mBody],
+        ['status', mStatus],
+        ['disabled', mDisabled],
+        ['nonBtn', mNonBtn],
+      ]) {
         const bad = rows.filter((r) => r.ratio < MIN_CONTRAST)
         if (bad.length) matrixFailures.push(`${label} ${k}: ${bad[0].text} (${percent(bad[0].ratio)})`)
       }
@@ -352,7 +418,9 @@ try {
   )
   console.log(`  豁免记录：${HOST_ALIGNED_PRIMARY_EXEMPTION}`)
   console.log(`  #225 接口自动化→测试报告禁用主按钮「执行」：${percent(apiReportDisabled.ratio)}`)
-  console.log(`  #225 另存为公共 SQL 禁用「保存」：${percent(save.ratio)}；可用主按钮普通 ${percent(normal.ratio)} / hover ${percent(hovered.ratio)}`)
+  console.log(
+    `  #225 另存为公共 SQL 禁用「保存」：${percent(save.ratio)}；可用主按钮普通 ${percent(normal.ratio)} / hover ${percent(hovered.ratio)}`,
+  )
 } finally {
   await browser.close()
 }

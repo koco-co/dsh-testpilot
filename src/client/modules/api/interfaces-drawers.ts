@@ -26,7 +26,16 @@ export interface BatchResultItem {
   ms: number
   error?: string | null
   errorDetail?: string | null
-  steps: Array<{ name: string; method?: string; kind?: string; statusCode?: number | null; status: string; ms: number; error?: string | null; errorDetail?: string | null }>
+  steps: Array<{
+    name: string
+    method?: string
+    kind?: string
+    statusCode?: number | null
+    status: string
+    ms: number
+    error?: string | null
+    errorDetail?: string | null
+  }>
 }
 
 export interface ContractPreviewUpdatedItem {
@@ -45,7 +54,12 @@ export interface ContractPreviewState {
 }
 
 export interface InterfacesOverlaysProps {
-  GenerateCasesDrawer: (props: { target: 'interface' | 'scenario'; targetId: string; targetName: string; onClose: () => void }) => JSX.Element
+  GenerateCasesDrawer: (props: {
+    target: 'interface' | 'scenario'
+    targetId: string
+    targetName: string
+    onClose: () => void
+  }) => JSX.Element
   InterfaceDrawer: (props: {
     apiId: string
     refreshKey?: number
@@ -101,7 +115,9 @@ export interface InterfacesOverlaysProps {
   selectedDiffFields: Record<string, boolean>
   setBatchFilter: (v: 'all' | 'passed' | 'failed') => void
   setBatchProgress: React.Dispatch<React.SetStateAction<BatchProgressState | null>>
-  setBatchResult: React.Dispatch<React.SetStateAction<{ api: ApiItem; envName: string; items: BatchResultItem[] } | null>>
+  setBatchResult: React.Dispatch<
+    React.SetStateAction<{ api: ApiItem; envName: string; items: BatchResultItem[] } | null>
+  >
   setContent: (v: string) => void
   setCreateOpen: (v: boolean) => void
   setDetailId: (v: string | null) => void
@@ -135,18 +151,7 @@ export interface InterfacesOverlaysProps {
 }
 
 export function createInterfacesOverlays(kit: ClientKit) {
-  const {
-    React,
-    h,
-    nowText,
-    Badge,
-    Button,
-    Drawer,
-    Empty,
-    ErrorBanner,
-    Modal,
-    navigateWorkbench,
-  } = kit
+  const { React, h, nowText, Badge, Button, Drawer, Empty, ErrorBanner, Modal, navigateWorkbench } = kit
 
   function renderInterfacesOverlays(p: InterfacesOverlaysProps): JSX.Element {
     const {
@@ -216,105 +221,167 @@ export function createInterfacesOverlays(kit: ClientKit) {
     return h(
       React.Fragment,
       null,
-        historyOpen
-          ? h(
-              Drawer,
-              {
-                title: '导入历史',
-                subtitle: '按工作区隔离，仅展示当前工作区的导入记录。',
-                backdropDismiss: true,
-                onClose: () => setHistoryOpen(false),
-              },
-              historyError ? h(ErrorBanner, { error: historyError }) : null,
-              historyLoading
-                ? h('div', { className: 'tp-hint' }, '正在读取导入记录…')
-                : (historyItems ?? []).length === 0
-                  ? h(Empty, { text: '暂无导入记录', hint: '通过「导入接口」导入 OpenAPI / Postman 文档后，每次导入摘要将留存此处。' })
-                  : h(
-                      'div',
-                      { className: 'tp-stack tp-gap-3' },
-                      (historyItems ?? []).map((item) =>
-                        h(summary.SummaryRow, {
-                          key: item.id,
-                          title: `${item.title || '未命名文档'}${item.version ? ` ${item.version}` : ''}`,
-                          meta: `${nowText(item.createdAt)} · ${item.source === 'postman' ? 'Postman' : 'OpenAPI'}${item.fileName ? ` · ${item.fileName}` : ''}${item.createdBy === 'ai' ? ' · AI 触发' : ''}`,
-                          metrics: [
-                            { label: '新增', value: item.imported },
-                            { label: '补全', value: item.enriched },
-                            { label: '已存在', value: item.skippedExisting },
-                            { label: '跳过', value: item.skipped },
-                          ],
-                          extra: h(
-                            'div',
-                            { className: 'tp-flex-row tp-flex-end' },
-                            h('button', { className: 'tp-btn tp-btn-sm', onClick: () => { setImportSummary(item); setHistoryOpen(false) } }, '在页面上查看'),
-                            h('button', { className: 'tp-btn tp-btn-sm tp-btn-danger', onClick: () => { void removeImportRecord(item) } }, '删除'),
-                          ),
-                        }),
-                      ),
-                    ),
-            )
-          : null,
-        showImport
-          ? h(
-              Modal,
-              {
-                title: '导入接口文档',
-                description: `资料和任务说明将发送到当前工作区的测试模式对话。`,
-                wide: true,
-                onClose: () => setShowImport(false),
-                footer: h(
-                  'div',
-                  { className: 'tp-flex-between tp-w-full' },
-                  importTab !== 'url' && uploadPath.trim().length > 0 && /\.(json|ya?ml)$/i.test(uploadPath.trim())
-                    ? h(
-                        'div',
-                        { className: 'tp-flex-row tp-gap-1' },
-                        h(Button, { disabled: busy || uploading, onClick: () => { void previewImportDiff() } }, '预览差异'),
-                        h(Button, { disabled: busy || uploading, onClick: () => { void doImport(undefined, Boolean(contractPreview)) } }, contractPreview ? '应用勾选变更' : '直接解析 OpenAPI'),
-                      )
-                    : h('span', null),
-                  h(
+      historyOpen
+        ? h(
+            Drawer,
+            {
+              title: '导入历史',
+              subtitle: '按工作区隔离，仅展示当前工作区的导入记录。',
+              backdropDismiss: true,
+              onClose: () => setHistoryOpen(false),
+            },
+            historyError ? h(ErrorBanner, { error: historyError }) : null,
+            historyLoading
+              ? h('div', { className: 'tp-hint' }, '正在读取导入记录…')
+              : (historyItems ?? []).length === 0
+                ? h(Empty, {
+                    text: '暂无导入记录',
+                    hint: '通过「导入接口」导入 OpenAPI / Postman 文档后，每次导入摘要将留存此处。',
+                  })
+                : h(
                     'div',
-                    { className: 'tp-row' },
-                    h(Button, { onClick: () => setShowImport(false) }, '取消'),
-                    h(Button, { variant: 'primary', disabled: busy || uploading, onClick: () => { void importViaAi() } }, busy ? '准备中…' : '解析并进入 AI 对话 →'),
+                    { className: 'tp-stack tp-gap-3' },
+                    (historyItems ?? []).map((item) =>
+                      h(summary.SummaryRow, {
+                        key: item.id,
+                        title: `${item.title || '未命名文档'}${item.version ? ` ${item.version}` : ''}`,
+                        meta: `${nowText(item.createdAt)} · ${item.source === 'postman' ? 'Postman' : 'OpenAPI'}${item.fileName ? ` · ${item.fileName}` : ''}${item.createdBy === 'ai' ? ' · AI 触发' : ''}`,
+                        metrics: [
+                          { label: '新增', value: item.imported },
+                          { label: '补全', value: item.enriched },
+                          { label: '已存在', value: item.skippedExisting },
+                          { label: '跳过', value: item.skipped },
+                        ],
+                        extra: h(
+                          'div',
+                          { className: 'tp-flex-row tp-flex-end' },
+                          h(
+                            'button',
+                            {
+                              className: 'tp-btn tp-btn-sm',
+                              onClick: () => {
+                                setImportSummary(item)
+                                setHistoryOpen(false)
+                              },
+                            },
+                            '在页面上查看',
+                          ),
+                          h(
+                            'button',
+                            {
+                              className: 'tp-btn tp-btn-sm tp-btn-danger',
+                              onClick: () => {
+                                void removeImportRecord(item)
+                              },
+                            },
+                            '删除',
+                          ),
+                        ),
+                      }),
+                    ),
                   ),
-                ),
-              },
-              h(
+          )
+        : null,
+      showImport
+        ? h(
+            Modal,
+            {
+              title: '导入接口文档',
+              description: `资料和任务说明将发送到当前工作区的测试模式对话。`,
+              wide: true,
+              onClose: () => setShowImport(false),
+              footer: h(
                 'div',
-                { className: 'tp-stack tp-gap-3' },
-                contractPreview
+                { className: 'tp-flex-between tp-w-full' },
+                importTab !== 'url' && uploadPath.trim().length > 0 && /\.(json|ya?ml)$/i.test(uploadPath.trim())
                   ? h(
                       'div',
-                      { className: 'tp-drawer-section' },
-                      h('h4', null, contractPreview.unchanged ? '契约差异预览（无差异）' : `契约差异预览：新增 ${contractPreview.added?.length ?? 0} · 变更 ${contractPreview.updated?.length ?? 0} · 移除 ${contractPreview.removed?.length ?? 0}`),
-                      contractPreview.affectedCases?.length || contractPreview.affectedScenarios?.length
-                        ? h(
+                      { className: 'tp-flex-row tp-gap-1' },
+                      h(
+                        Button,
+                        {
+                          disabled: busy || uploading,
+                          onClick: () => {
+                            void previewImportDiff()
+                          },
+                        },
+                        '预览差异',
+                      ),
+                      h(
+                        Button,
+                        {
+                          disabled: busy || uploading,
+                          onClick: () => {
+                            void doImport(undefined, Boolean(contractPreview))
+                          },
+                        },
+                        contractPreview ? '应用勾选变更' : '直接解析 OpenAPI',
+                      ),
+                    )
+                  : h('span', null),
+                h(
+                  'div',
+                  { className: 'tp-row' },
+                  h(Button, { onClick: () => setShowImport(false) }, '取消'),
+                  h(
+                    Button,
+                    {
+                      variant: 'primary',
+                      disabled: busy || uploading,
+                      onClick: () => {
+                        void importViaAi()
+                      },
+                    },
+                    busy ? '准备中…' : '解析并进入 AI 对话 →',
+                  ),
+                ),
+              ),
+            },
+            h(
+              'div',
+              { className: 'tp-stack tp-gap-3' },
+              contractPreview
+                ? h(
+                    'div',
+                    { className: 'tp-drawer-section' },
+                    h(
+                      'h4',
+                      null,
+                      contractPreview.unchanged
+                        ? '契约差异预览（无差异）'
+                        : `契约差异预览：新增 ${contractPreview.added?.length ?? 0} · 变更 ${contractPreview.updated?.length ?? 0} · 移除 ${contractPreview.removed?.length ?? 0}`,
+                    ),
+                    contractPreview.affectedCases?.length || contractPreview.affectedScenarios?.length
+                      ? h(
+                          'div',
+                          { className: 'tp-stack tp-gap-1 tp-mt-2' },
+                          h(
                             'div',
-                            { className: 'tp-stack tp-gap-1 tp-mt-2' },
-                            h('div', { className: 'tp-hint' }, `受影响资产：${contractPreview.affectedCases?.length ?? 0} 条用例、${contractPreview.affectedScenarios?.length ?? 0} 个节点流`),
-                            h(
-                              'div',
-                              { className: 'tp-flex-row tp-gap-1 tp-flex-wrap' },
-                              contractPreview.affectedCases?.length
-                                ? h(
-                                    'button',
-                                    {
-                                      type: 'button',
-                                      className: 'tp-btn tp-btn-sm',
-                                      'data-testid': 'contract-preview-jump-cases',
-                                      onClick: () => {
-                                        setShowImport(false)
-                                        navigateWorkbench('testsuite', 'cases')
-                                      },
+                            { className: 'tp-hint' },
+                            `受影响资产：${contractPreview.affectedCases?.length ?? 0} 条用例、${contractPreview.affectedScenarios?.length ?? 0} 个节点流`,
+                          ),
+                          h(
+                            'div',
+                            { className: 'tp-flex-row tp-gap-1 tp-flex-wrap' },
+                            contractPreview.affectedCases?.length
+                              ? h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'tp-btn tp-btn-sm',
+                                    'data-testid': 'contract-preview-jump-cases',
+                                    onClick: () => {
+                                      setShowImport(false)
+                                      navigateWorkbench('testsuite', 'cases')
                                     },
-                                    `查看受影响用例（${contractPreview.affectedCases.length}）→`,
-                                  )
-                                : null,
-                              contractPreview.affectedScenarios?.length
-                                ? (contractPreview.affectedScenarios as Array<{ id: string; name?: string }>).slice(0, 5).map((sc) =>
+                                  },
+                                  `查看受影响用例（${contractPreview.affectedCases.length}）→`,
+                                )
+                              : null,
+                            contractPreview.affectedScenarios?.length
+                              ? (contractPreview.affectedScenarios as Array<{ id: string; name?: string }>)
+                                  .slice(0, 5)
+                                  .map((sc) =>
                                     h(
                                       'button',
                                       {
@@ -334,89 +401,160 @@ export function createInterfacesOverlays(kit: ClientKit) {
                                       `跳转节点流 ${sc.id}${sc.name ? `（${sc.name}）` : ''} →`,
                                     ),
                                   )
-                                : null,
-                              contractPreview.affectedScenarios?.length || contractPreview.affectedCases?.length
-                                ? h(
-                                    'button',
-                                    {
-                                      type: 'button',
-                                      className: 'tp-btn tp-btn-sm',
-                                      'data-testid': 'contract-preview-ai-heal',
-                                      onClick: () => {
-                                        setShowImport(false)
-                                        void launchContractRepairAi(
-                                          contractPreview.affectedScenarios ?? [],
-                                          contractPreview.affectedCases ?? [],
-                                          contractPreview.updated ?? [],
-                                        )
-                                      },
+                              : null,
+                            contractPreview.affectedScenarios?.length || contractPreview.affectedCases?.length
+                              ? h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'tp-btn tp-btn-sm',
+                                    'data-testid': 'contract-preview-ai-heal',
+                                    onClick: () => {
+                                      setShowImport(false)
+                                      void launchContractRepairAi(
+                                        contractPreview.affectedScenarios ?? [],
+                                        contractPreview.affectedCases ?? [],
+                                        contractPreview.updated ?? [],
+                                      )
                                     },
-                                    '一键交 AI 修复草稿',
-                                  )
-                                : null,
+                                  },
+                                  '一键交 AI 修复草稿',
+                                )
+                              : null,
+                          ),
+                        )
+                      : null,
+                    (contractPreview.updated ?? []).map((u) =>
+                      h(
+                        'div',
+                        { key: u.interfaceId, className: 'tp-stack tp-mt-2' },
+                        h('div', { className: 'tp-mono' }, `${u.interfaceId} · ${u.key}`),
+                        (u.changes ?? []).map((ch) => {
+                          const key = `${u.interfaceId}:${ch.field}`
+                          return h(
+                            'label',
+                            { key, className: 'tp-flex-row tp-gap-1 tp-cursor-pointer' },
+                            h('input', {
+                              type: 'checkbox',
+                              checked: Boolean(selectedDiffFields[key]),
+                              onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                                setSelectedDiffFields((prev) => ({ ...prev, [key]: e.target.checked })),
+                            }),
+                            h(
+                              'span',
+                              { className: 'tp-hint' },
+                              `${ch.field}${ch.conflict ? '（与手工修改冲突）' : ''}`,
                             ),
                           )
-                        : null,
-                      (contractPreview.updated ?? []).map((u) =>
-                        h(
-                          'div',
-                          { key: u.interfaceId, className: 'tp-stack tp-mt-2' },
-                          h('div', { className: 'tp-mono' }, `${u.interfaceId} · ${u.key}`),
-                          (u.changes ?? []).map((ch) => {
-                            const key = `${u.interfaceId}:${ch.field}`
-                            return h(
-                              'label',
-                              { key, className: 'tp-flex-row tp-gap-1 tp-cursor-pointer' },
-                              h('input', {
-                                type: 'checkbox',
-                                checked: Boolean(selectedDiffFields[key]),
-                                onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                                  setSelectedDiffFields((prev) => ({ ...prev, [key]: e.target.checked })),
-                              }),
-                              h('span', { className: 'tp-hint' }, `${ch.field}${ch.conflict ? '（与手工修改冲突）' : ''}`),
-                            )
-                          }),
-                        ),
-                      ),
-                    )
-                  : null,
-                h(
-                  'div',
-                  { className: 'tp-tabs', role: 'tablist' },
-                  h('button', { type: 'button', role: 'tab', 'aria-selected': importTab === 'file', className: `tp-tab${importTab === 'file' ? ' tp-tab-active' : ''}`, onClick: () => { setImportTab('file'); setImportUrlError('') } }, '本地文件'),
-                  h('button', { type: 'button', role: 'tab', 'aria-selected': importTab === 'paste', className: `tp-tab${importTab === 'paste' ? ' tp-tab-active' : ''}`, onClick: () => { setImportTab('paste'); setImportUrlError(''); setImportFileError('') } }, '粘贴 cURL / 文档'),
-                  h('button', { type: 'button', role: 'tab', 'aria-selected': importTab === 'url', className: `tp-tab${importTab === 'url' ? ' tp-tab-active' : ''}`, onClick: () => { setImportTab('url'); setImportFileError('') } }, '在线地址'),
-                ),
-                importTab === 'paste'
-                  ? h(
-                      'div',
-                      { className: 'tp-stack tp-gap-3' },
-                      h(
-                        'div',
-                        { className: 'tp-field' },
-                        h('label', null, '粘贴 cURL 命令或 OpenAPI / Postman 内容'),
-                        h('textarea', {
-                          className: 'tp-input tp-textarea tp-mono',
-                          style: { minHeight: 150 },
-                          value: content,
-                          onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => {
-                            setContent(event.target.value)
-                            if (importFileError) setImportFileError('')
-                          },
-                          placeholder: "curl -X POST 'https://api.example.com/v1/orders' -H 'Authorization: Bearer xxx' -d '{\"sku\":\"A1\"}'",
-                          'aria-label': '粘贴 cURL 或接口文档内容',
                         }),
-                        importFileError ? h('div', { className: 'tp-field-err' }, importFileError) : null,
-                        h('div', { className: 'tp-hint' }, '支持单条或多条 cURL 命令（自动脱敏 Authorization / Cookie / API-Key），以及 OpenAPI / Postman JSON/YAML；点击「直接导入」即可快速入库。'),
                       ),
+                    ),
+                  )
+                : null,
+              h(
+                'div',
+                { className: 'tp-tabs', role: 'tablist' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'tab',
+                    'aria-selected': importTab === 'file',
+                    className: `tp-tab${importTab === 'file' ? ' tp-tab-active' : ''}`,
+                    onClick: () => {
+                      setImportTab('file')
+                      setImportUrlError('')
+                    },
+                  },
+                  '本地文件',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'tab',
+                    'aria-selected': importTab === 'paste',
+                    className: `tp-tab${importTab === 'paste' ? ' tp-tab-active' : ''}`,
+                    onClick: () => {
+                      setImportTab('paste')
+                      setImportUrlError('')
+                      setImportFileError('')
+                    },
+                  },
+                  '粘贴 cURL / 文档',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'tab',
+                    'aria-selected': importTab === 'url',
+                    className: `tp-tab${importTab === 'url' ? ' tp-tab-active' : ''}`,
+                    onClick: () => {
+                      setImportTab('url')
+                      setImportFileError('')
+                    },
+                  },
+                  '在线地址',
+                ),
+              ),
+              importTab === 'paste'
+                ? h(
+                    'div',
+                    { className: 'tp-stack tp-gap-3' },
+                    h(
+                      'div',
+                      { className: 'tp-field' },
+                      h('label', null, '粘贴 cURL 命令或 OpenAPI / Postman 内容'),
+                      h('textarea', {
+                        className: 'tp-input tp-textarea tp-mono',
+                        style: { minHeight: 150 },
+                        value: content,
+                        onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => {
+                          setContent(event.target.value)
+                          if (importFileError) setImportFileError('')
+                        },
+                        placeholder:
+                          "curl -X POST 'https://api.example.com/v1/orders' -H 'Authorization: Bearer xxx' -d '{\"sku\":\"A1\"}'",
+                        'aria-label': '粘贴 cURL 或接口文档内容',
+                      }),
+                      importFileError ? h('div', { className: 'tp-field-err' }, importFileError) : null,
                       h(
                         'div',
-                        { className: 'tp-flex-row tp-flex-end tp-gap-2' },
-                        h('button', { type: 'button', className: 'tp-btn', disabled: busy || !content.trim(), onClick: () => { void previewImportDiff() } }, '预览变更'),
-                        h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy || !content.trim(), onClick: () => { void doImport() } }, busy ? '导入中…' : '直接导入'),
+                        { className: 'tp-hint' },
+                        '支持单条或多条 cURL 命令（自动脱敏 Authorization / Cookie / API-Key），以及 OpenAPI / Postman JSON/YAML；点击「直接导入」即可快速入库。',
                       ),
-                    )
-                  : importTab === 'url'
+                    ),
+                    h(
+                      'div',
+                      { className: 'tp-flex-row tp-flex-end tp-gap-2' },
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tp-btn',
+                          disabled: busy || !content.trim(),
+                          onClick: () => {
+                            void previewImportDiff()
+                          },
+                        },
+                        '预览变更',
+                      ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tp-btn tp-btn-primary',
+                          disabled: busy || !content.trim(),
+                          onClick: () => {
+                            void doImport()
+                          },
+                        },
+                        busy ? '导入中…' : '直接导入',
+                      ),
+                    ),
+                  )
+                : importTab === 'url'
                   ? h(
                       'div',
                       { className: 'tp-field' },
@@ -425,13 +563,20 @@ export function createInterfacesOverlays(kit: ClientKit) {
                         id: 'tp-import-url-input',
                         className: `tp-input${importUrlError ? ' tp-input-err' : ''}`,
                         value: importUrl,
-                        onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setImportUrl(event.target.value); if (importUrlError) setImportUrlError('') },
+                        onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                          setImportUrl(event.target.value)
+                          if (importUrlError) setImportUrlError('')
+                        },
                         placeholder: 'https://example.com/openapi.json',
                         'aria-label': '在线接口文档地址',
                       }),
                       importUrlError
                         ? h('div', { className: 'tp-field-err' }, importUrlError)
-                        : h('div', { className: 'tp-hint' }, '可以填写文档分享页、Swagger UI 或原始 JSON / YAML 地址。'),
+                        : h(
+                            'div',
+                            { className: 'tp-hint' },
+                            '可以填写文档分享页、Swagger UI 或原始 JSON / YAML 地址。',
+                          ),
                     )
                   : h(
                       'div',
@@ -457,7 +602,11 @@ export function createInterfacesOverlays(kit: ClientKit) {
                           h(
                             'div',
                             { className: 'tp-min-w-0' },
-                            h('div', { className: 'tp-fw-500' }, fileName || '支持 JSON、YAML、Markdown、文本、Word、PDF'),
+                            h(
+                              'div',
+                              { className: 'tp-fw-500' },
+                              fileName || '支持 JSON、YAML、Markdown、文本、Word、PDF',
+                            ),
                             h(
                               'div',
                               { className: 'tp-hint' },
@@ -502,27 +651,35 @@ export function createInterfacesOverlays(kit: ClientKit) {
                         importFileError ? h('div', { className: 'tp-field-err' }, importFileError) : null,
                       ),
                     ),
-                h(
-                  'div',
-                  { className: 'tp-field' },
-                  h('label', null, '▾ 发给 AI 的任务说明'),
-                  h('textarea', {
-                    className: 'tp-input tp-textarea',
-                    style: { minHeight: 148 },
-                    value: importAiPrompt,
-                    onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setImportAiPrompt(event.target.value),
-                  }),
-                ),
+              h(
+                'div',
+                { className: 'tp-field' },
+                h('label', null, '▾ 发给 AI 的任务说明'),
+                h('textarea', {
+                  className: 'tp-input tp-textarea',
+                  style: { minHeight: 148 },
+                  value: importAiPrompt,
+                  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setImportAiPrompt(event.target.value),
+                }),
               ),
-            )
-          : null,
+            ),
+          )
+        : null,
       detailId && (list.data === null || items.some((item) => item.id === detailId))
         ? (() => {
             const idx = filtered.findIndex((item) => item.id === detailId)
             return h(InterfaceDrawer, {
               apiId: detailId,
               refreshKey: detailVersion,
-              nav: idx >= 0 ? { index: idx, total: filtered.length, onPrev: () => setDetailId(filtered[idx - 1].id), onNext: () => setDetailId(filtered[idx + 1].id) } : undefined,
+              nav:
+                idx >= 0
+                  ? {
+                      index: idx,
+                      total: filtered.length,
+                      onPrev: () => setDetailId(filtered[idx - 1].id),
+                      onNext: () => setDetailId(filtered[idx + 1].id),
+                    }
+                  : undefined,
               onClose: () => setDetailId(null),
               onChanged: () => list.reload(),
               onEdit: (target: ApiItem) => setEditingItem(target),
@@ -559,7 +716,11 @@ export function createInterfacesOverlays(kit: ClientKit) {
               footer: h(
                 'div',
                 { className: 'tp-flex-row tp-flex-end' },
-                h(Button, { onClick: () => setBatchProgress((prev) => (prev ? { ...prev, hidden: true } : null)) }, '后台运行'),
+                h(
+                  Button,
+                  { onClick: () => setBatchProgress((prev) => (prev ? { ...prev, hidden: true } : null)) },
+                  '后台运行',
+                ),
               ),
             },
             h(
@@ -571,7 +732,12 @@ export function createInterfacesOverlays(kit: ClientKit) {
                 { className: 'tp-progress', style: { height: 8 } },
                 h('div', {
                   className: 'tp-progress-fill',
-                  style: { width: `${Math.round((batchProgress.completed / Math.max(1, batchProgress.total)) * 100)}%`, height: '100%', borderRadius: 'var(--tp-radius-pill)', transition: 'width .2s ease' },
+                  style: {
+                    width: `${Math.round((batchProgress.completed / Math.max(1, batchProgress.total)) * 100)}%`,
+                    height: '100%',
+                    borderRadius: 'var(--tp-radius-pill)',
+                    transition: 'width .2s ease',
+                  },
                 }),
               ),
               h('div', { className: 'tp-hint' }, `正在执行用例：${batchProgress.currentTitle}`),
@@ -583,7 +749,8 @@ export function createInterfacesOverlays(kit: ClientKit) {
             const allItems = batchResult.items
             const passedItems = allItems.filter((r) => r.status === 'passed')
             const failedItems = allItems.filter((r) => r.status !== 'passed')
-            const shownItems = batchFilter === 'passed' ? passedItems : batchFilter === 'failed' ? failedItems : allItems
+            const shownItems =
+              batchFilter === 'passed' ? passedItems : batchFilter === 'failed' ? failedItems : allItems
             const allExpanded = shownItems.length > 0 && shownItems.every((r) => expandedCaseIds[r.id])
             return h(
               Modal,
@@ -607,9 +774,39 @@ export function createInterfacesOverlays(kit: ClientKit) {
                   h(
                     'div',
                     { className: 'tp-tabs', role: 'tablist' },
-                    h('button', { type: 'button', role: 'tab', 'aria-selected': batchFilter === 'all', className: `tp-tab${batchFilter === 'all' ? ' tp-tab-active' : ''}`, onClick: () => setBatchFilter('all') }, `全部用例 ${allItems.length}`),
-                    h('button', { type: 'button', role: 'tab', 'aria-selected': batchFilter === 'passed', className: `tp-tab${batchFilter === 'passed' ? ' tp-tab-active' : ''}`, onClick: () => setBatchFilter('passed') }, `通过 ${passedItems.length}`),
-                    h('button', { type: 'button', role: 'tab', 'aria-selected': batchFilter === 'failed', className: `tp-tab${batchFilter === 'failed' ? ' tp-tab-active' : ''}`, onClick: () => setBatchFilter('failed') }, `失败 ${failedItems.length}`),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        role: 'tab',
+                        'aria-selected': batchFilter === 'all',
+                        className: `tp-tab${batchFilter === 'all' ? ' tp-tab-active' : ''}`,
+                        onClick: () => setBatchFilter('all'),
+                      },
+                      `全部用例 ${allItems.length}`,
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        role: 'tab',
+                        'aria-selected': batchFilter === 'passed',
+                        className: `tp-tab${batchFilter === 'passed' ? ' tp-tab-active' : ''}`,
+                        onClick: () => setBatchFilter('passed'),
+                      },
+                      `通过 ${passedItems.length}`,
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        role: 'tab',
+                        'aria-selected': batchFilter === 'failed',
+                        className: `tp-tab${batchFilter === 'failed' ? ' tp-tab-active' : ''}`,
+                        onClick: () => setBatchFilter('failed'),
+                      },
+                      `失败 ${failedItems.length}`,
+                    ),
                   ),
                   h(
                     'button',
@@ -645,20 +842,28 @@ export function createInterfacesOverlays(kit: ClientKit) {
                           {
                             type: 'button',
                             onClick: () => setExpandedCaseIds((prev) => ({ ...prev, [res.id]: !prev[res.id] })),
-                            className: 'tp-flex-between tp-w-full tp-gap-2 tp-cursor-pointer tp-text-left', style: { border: 0, background: 'transparent', padding: '12px 14px', font: 'inherit' },
+                            className: 'tp-flex-between tp-w-full tp-gap-2 tp-cursor-pointer tp-text-left',
+                            style: { border: 0, background: 'transparent', padding: '12px 14px', font: 'inherit' },
                           },
-                          h(
-                            'span',
-                            { className: 'tp-fw-500' },
-                            `${isOpen ? '▾ ' : '▸ '}${res.title}`,
-                          ),
+                          h('span', { className: 'tp-fw-500' }, `${isOpen ? '▾ ' : '▸ '}${res.title}`),
                           h(Badge, { status: res.status }),
                         ),
                         isOpen
                           ? h(
                               'div',
-                              { className: 'tp-flex-col', style: { padding: '0 14px 12px', borderTop: '.5px solid var(--tp-border-1)', paddingTop: 10 } },
-                              h('div', { className: 'tp-hint tp-text-sm' }, `${res.runId} · 开始时间 ${nowText(res.startedAt)} · 耗时 ${(res.ms / 1000).toFixed(2)} 秒`),
+                              {
+                                className: 'tp-flex-col',
+                                style: {
+                                  padding: '0 14px 12px',
+                                  borderTop: '.5px solid var(--tp-border-1)',
+                                  paddingTop: 10,
+                                },
+                              },
+                              h(
+                                'div',
+                                { className: 'tp-hint tp-text-sm' },
+                                `${res.runId} · 开始时间 ${nowText(res.startedAt)} · 耗时 ${(res.ms / 1000).toFixed(2)} 秒`,
+                              ),
                               res.error ? h(ErrorBanner, { error: res.error, detail: res.errorDetail }) : null,
                               res.steps.length > 0
                                 ? h(
@@ -669,17 +874,34 @@ export function createInterfacesOverlays(kit: ClientKit) {
                                         'div',
                                         {
                                           key: sIdx,
-                                          className: 'tp-flex-between tp-gap-2 tp-px-3 tp-py-2 tp-text-sm', style: { borderRadius: 'var(--tp-radius-md)', background: 'var(--tp-bg-base)', border: '.5px solid var(--tp-border-1)' },
+                                          className: 'tp-flex-between tp-gap-2 tp-px-3 tp-py-2 tp-text-sm',
+                                          style: {
+                                            borderRadius: 'var(--tp-radius-md)',
+                                            background: 'var(--tp-bg-base)',
+                                            border: '.5px solid var(--tp-border-1)',
+                                          },
                                         },
                                         h(
                                           'div',
                                           { className: 'tp-flex-row tp-min-w-0' },
                                           h('span', { className: 'tp-mono' }, `#${sIdx + 1}`),
-                                          st.method ? h('span', { className: `tp-method tp-method-${st.method.toLowerCase()}` }, st.method) : null,
+                                          st.method
+                                            ? h(
+                                                'span',
+                                                { className: `tp-method tp-method-${st.method.toLowerCase()}` },
+                                                st.method,
+                                              )
+                                            : null,
                                           h('span', { className: 'tp-fw-500' }, st.name),
-                                          st.statusCode !== null && st.statusCode !== undefined ? h('span', { className: 'tp-mono' }, String(st.statusCode)) : null,
+                                          st.statusCode !== null && st.statusCode !== undefined
+                                            ? h('span', { className: 'tp-mono' }, String(st.statusCode))
+                                            : null,
                                         ),
-                                        h('span', { className: 'tp-hint tp-shrink-0' }, `${(st.ms / 1000).toFixed(2)} 秒`),
+                                        h(
+                                          'span',
+                                          { className: 'tp-hint tp-shrink-0' },
+                                          `${(st.ms / 1000).toFixed(2)} 秒`,
+                                        ),
                                       ),
                                     ),
                                   )
@@ -702,7 +924,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
               list.reload()
             },
           })
-        : null
+        : null,
     )
   }
 

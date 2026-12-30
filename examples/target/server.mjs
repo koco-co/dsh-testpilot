@@ -110,7 +110,9 @@ const server = createServer(async (req, res) => {
     if (route === 'GET /api/products') return json(res, 200, { items: products })
 
     if (route.startsWith('GET /api/products/')) {
-      const product = products.find((item) => item.product_id === decodeURIComponent(route.slice('GET /api/products/'.length)))
+      const product = products.find(
+        (item) => item.product_id === decodeURIComponent(route.slice('GET /api/products/'.length)),
+      )
       if (!product) return json(res, 404, { code: 'NOT_FOUND', message: '商品不存在' })
       return json(res, 200, product)
     }
@@ -119,7 +121,11 @@ const server = createServer(async (req, res) => {
       if (!authorized(req)) return json(res, 401, { code: 'UNAUTHORIZED', message: '缺少或无效的令牌' })
       const body = await readBody(req)
       if (!body || !body.product_id) return json(res, 422, { code: 'BAD_BODY', message: '缺少 product_id' })
-      return json(res, 200, { cart_item_id: `CART-${Math.random().toString(36).slice(2, 8)}`, product_id: body.product_id, quantity: Number(body.quantity ?? 1) })
+      return json(res, 200, {
+        cart_item_id: `CART-${Math.random().toString(36).slice(2, 8)}`,
+        product_id: body.product_id,
+        quantity: Number(body.quantity ?? 1),
+      })
     }
 
     if (route === 'POST /api/orders') {
@@ -127,8 +133,14 @@ const server = createServer(async (req, res) => {
       const body = await readBody(req)
       if (!body || !body.product_id) return json(res, 422, { code: 'BAD_BODY', message: '缺少 product_id' })
       const product = products.find((item) => item.product_id === String(body.product_id))
-      if (!product) return json(res, 404, { code: 'PRODUCT_NOT_FOUND', message: `商品不存在：${String(body.product_id)}` })
-      const order = { order_no: `MUSEN-${Date.now()}`, status: 'CREATED', total: product.price * Number(body.quantity ?? 1), product_id: product.product_id }
+      if (!product)
+        return json(res, 404, { code: 'PRODUCT_NOT_FOUND', message: `商品不存在：${String(body.product_id)}` })
+      const order = {
+        order_no: `MUSEN-${Date.now()}`,
+        status: 'CREATED',
+        total: product.price * Number(body.quantity ?? 1),
+        product_id: product.product_id,
+      }
       orders.push(order)
       return json(res, 200, { order_id: order.order_no, product_id: body.product_id, status: order.status })
     }
@@ -208,8 +220,14 @@ const server = createServer(async (req, res) => {
     if (route === 'POST /api/reviews') {
       if (!authorized(req)) return json(res, 401, { code: 'UNAUTHORIZED', message: '缺少或无效的令牌' })
       const body = await readBody(req)
-      if (!body || !body.product_id || body.rating === undefined) return json(res, 422, { code: 'BAD_BODY', message: '缺少 product_id 或 rating' })
-      const review = { review_id: `REV-${String(reviews.length + 1).padStart(3, '0')}`, product_id: String(body.product_id), rating: Number(body.rating), content: String(body.content ?? '') }
+      if (!body || !body.product_id || body.rating === undefined)
+        return json(res, 422, { code: 'BAD_BODY', message: '缺少 product_id 或 rating' })
+      const review = {
+        review_id: `REV-${String(reviews.length + 1).padStart(3, '0')}`,
+        product_id: String(body.product_id),
+        rating: Number(body.rating),
+        content: String(body.content ?? ''),
+      }
       reviews.push(review)
       return json(res, 200, { review_id: review.review_id, product_id: review.product_id })
     }
@@ -234,15 +252,16 @@ const server = createServer(async (req, res) => {
       const step = Math.max(1, Number(url.searchParams.get('step') ?? 60) || 60)
       const count = route.endsWith('query_range') ? Math.min(120, Math.max(1, Math.floor((end - start) / step) + 1)) : 1
       const key = expr.toLowerCase()
-      const profile = key.includes('network') || key.includes('node_')
-        ? { base: 40, amp: 12, name: 'node_network_receive_bytes_total' }
-        : key.includes('mysql')
-          ? { base: 12, amp: 5, name: 'mysql_global_status_threads_connected' }
-          : key.includes('redis')
-            ? { base: 900, amp: 120, name: 'redis_commands_processed_total' }
-            : key.includes('up')
-              ? { base: 1, amp: 0, name: 'up' }
-              : { base: 100, amp: 20, name: 'custom_metric' }
+      const profile =
+        key.includes('network') || key.includes('node_')
+          ? { base: 40, amp: 12, name: 'node_network_receive_bytes_total' }
+          : key.includes('mysql')
+            ? { base: 12, amp: 5, name: 'mysql_global_status_threads_connected' }
+            : key.includes('redis')
+              ? { base: 900, amp: 120, name: 'redis_commands_processed_total' }
+              : key.includes('up')
+                ? { base: 1, amp: 0, name: 'up' }
+                : { base: 100, amp: 20, name: 'custom_metric' }
       const seriesCount = profile.amp === 0 ? 1 : 2
       const result = Array.from({ length: seriesCount }, (_, seriesIndex) => {
         const instance = seriesIndex === 0 ? 'A-host' : 'B-host'
@@ -253,7 +272,10 @@ const server = createServer(async (req, res) => {
         })
         return { metric: { __name__: profile.name, instance, job: 'muser-lab' }, values }
       })
-      return json(res, 200, { status: 'success', data: { resultType: route.endsWith('query_range') ? 'matrix' : 'vector', result } })
+      return json(res, 200, {
+        status: 'success',
+        data: { resultType: route.endsWith('query_range') ? 'matrix' : 'vector', result },
+      })
     }
     return json(res, 404, { code: 'NOT_FOUND', message: `无此路由：${route}` })
   } catch (error) {

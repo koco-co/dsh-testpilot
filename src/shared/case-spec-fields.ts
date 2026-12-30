@@ -1,7 +1,18 @@
 /** 团队用例规范字段键与字段级覆盖文案（host / client 共用纯函数，不依赖 zod）。 */
 
 /** 规范覆盖的 10 个核心字段（标题、前置条件、操作步骤、预期结果、优先级、标签、模块归属、数据构造、清理步骤、禁止模式）。 */
-export const CASE_SPEC_FIELD_KEYS = ['title', 'precondition', 'steps', 'expected', 'priority', 'tags', 'module', 'dataSetup', 'cleanup', 'forbidden'] as const
+export const CASE_SPEC_FIELD_KEYS = [
+  'title',
+  'precondition',
+  'steps',
+  'expected',
+  'priority',
+  'tags',
+  'module',
+  'dataSetup',
+  'cleanup',
+  'forbidden',
+] as const
 
 export type CaseSpecFieldKey = (typeof CASE_SPEC_FIELD_KEYS)[number]
 

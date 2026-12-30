@@ -147,7 +147,7 @@ export function createDbQueryPage(kit: ClientKit) {
     const [saveDescription, setSaveDescription] = useState('')
     const [saving, setSaving] = useState(false)
     const items = connections.data?.items ?? []
-    const selectedId = items.some((item) => item.id === connectionId) ? connectionId : items[0]?.id ?? ''
+    const selectedId = items.some((item) => item.id === connectionId) ? connectionId : (items[0]?.id ?? '')
     const activeConn = items.find((i) => i.id === selectedId) ?? null
     const columns = result && result.rows.length > 0 ? Object.keys(result.rows[0]) : []
     const pagedRows = usePaged(result?.rows ?? [])
@@ -194,7 +194,9 @@ export function createDbQueryPage(kit: ClientKit) {
         .finally(() => {
           if (alive) setSidebarLoading(false)
         })
-      return () => { alive = false }
+      return () => {
+        alive = false
+      }
     }, [selectedId, sidebarReload])
 
     const toggleExpandTable = async (row: DbTableRow): Promise<void> => {
@@ -207,7 +209,9 @@ export function createDbQueryPage(kit: ClientKit) {
       if (!selectedId || tableColumnsMap[key]) return
       try {
         const qs = row.schema ? `?schema=${encodeURIComponent(row.schema)}` : ''
-        const detail = (await call(`/tp/api/db/connections/${selectedId}/tables/${encodeURIComponent(row.name)}${qs}`)) as {
+        const detail = (await call(
+          `/tp/api/db/connections/${selectedId}/tables/${encodeURIComponent(row.name)}${qs}`,
+        )) as {
           columns?: Array<{ name: string; type?: string }>
         }
         setTableColumnsMap((prev) => ({ ...prev, [key]: Array.isArray(detail?.columns) ? detail.columns : [] }))
@@ -244,7 +248,9 @@ export function createDbQueryPage(kit: ClientKit) {
           const s = v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)
           return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
         }
-        content = [columns.map(esc).join(','), ...result.rows.map((r) => columns.map((c) => esc(r[c])).join(','))].join('\n')
+        content = [columns.map(esc).join(','), ...result.rows.map((r) => columns.map((c) => esc(r[c])).join(','))].join(
+          '\n',
+        )
       }
       const blob = new Blob([content], { type: mime })
       const url = URL.createObjectURL(blob)
@@ -287,7 +293,11 @@ export function createDbQueryPage(kit: ClientKit) {
     }
 
     function buildCompletionCandidates(): SqlCompletionCandidate[] {
-      const candidates: SqlCompletionCandidate[] = SQL_COMPLETION_KEYWORDS.map((keyword) => ({ label: keyword, insert: keyword, kind: 'keyword' }))
+      const candidates: SqlCompletionCandidate[] = SQL_COMPLETION_KEYWORDS.map((keyword) => ({
+        label: keyword,
+        insert: keyword,
+        kind: 'keyword',
+      }))
       const cached = tableCacheRef.current
       if (cached && cached.connectionId === selectedId) {
         for (const row of cached.rows) {
@@ -317,7 +327,13 @@ export function createDbQueryPage(kit: ClientKit) {
             const candidates = buildCompletionCandidates()
             const matches = filterCompletionCandidates(candidates, prev.query)
             if (matches.length === 0) return null
-            return { ...prev, candidates, matches, loadingTables: false, index: Math.min(prev.index, matches.length - 1) }
+            return {
+              ...prev,
+              candidates,
+              matches,
+              loadingTables: false,
+              index: Math.min(prev.index, matches.length - 1),
+            }
           })
         })
         .catch(() => {
@@ -347,7 +363,12 @@ export function createDbQueryPage(kit: ClientKit) {
       if (spaceBelow >= 140 || spaceBelow >= spaceAbove) {
         return { top: rect.bottom + gap, left, width, maxHeight: Math.max(120, Math.min(260, spaceBelow)) }
       }
-      return { bottom: viewportHeight - rect.top + gap, left, width, maxHeight: Math.max(120, Math.min(260, spaceAbove)) }
+      return {
+        bottom: viewportHeight - rect.top + gap,
+        left,
+        width,
+        maxHeight: Math.max(120, Math.min(260, spaceAbove)),
+      }
     }
 
     function openCompletion(element: HTMLTextAreaElement): void {
@@ -364,7 +385,16 @@ export function createDbQueryPage(kit: ClientKit) {
         return
       }
       setSelectionRange({ start: caret, end: caret })
-      setCompletion({ candidates, matches, index: 0, start: range.start, end: range.end, query, loadingTables, position: measureCompletionPosition(element) })
+      setCompletion({
+        candidates,
+        matches,
+        index: 0,
+        start: range.start,
+        end: range.end,
+        query,
+        loadingTables,
+        position: measureCompletionPosition(element),
+      })
     }
 
     function syncCompletionAfterInput(value: string, caret: number): void {
@@ -374,7 +404,8 @@ export function createDbQueryPage(kit: ClientKit) {
         const query = value.slice(range.start, caret)
         if (!query) return null
         const matches = filterCompletionCandidates(prev.candidates, query)
-        if (matches.length === 0) return prev.loadingTables ? { ...prev, start: range.start, end: range.end, query, matches } : null
+        if (matches.length === 0)
+          return prev.loadingTables ? { ...prev, start: range.start, end: range.end, query, matches } : null
         return { ...prev, start: range.start, end: range.end, query, matches, index: 0 }
       })
     }
@@ -416,8 +447,8 @@ export function createDbQueryPage(kit: ClientKit) {
     /** 选区非空时只执行选中片段；否则执行全文（保持既有单条只读校验与参数绑定）。 */
     function runFromEditor(element?: HTMLTextAreaElement | null): void {
       const node = element ?? textareaRef.current
-      const start = node ? node.selectionStart ?? 0 : selectionRange.start
-      const end = node ? node.selectionEnd ?? 0 : selectionRange.end
+      const start = node ? (node.selectionStart ?? 0) : selectionRange.start
+      const end = node ? (node.selectionEnd ?? 0) : selectionRange.end
       const value = node ? node.value : sql
       const from = Math.min(start, value.length)
       const to = Math.min(Math.max(end, from), value.length)
@@ -467,7 +498,8 @@ export function createDbQueryPage(kit: ClientKit) {
           setCompletion(null)
           return
         }
-        const plainConfirm = !event.metaKey && !event.ctrlKey && !event.altKey && (event.key === 'Enter' || event.key === 'Tab')
+        const plainConfirm =
+          !event.metaKey && !event.ctrlKey && !event.altKey && (event.key === 'Enter' || event.key === 'Tab')
         if (plainConfirm) {
           const candidate = completion.matches[completion.index] ?? completion.matches[0]
           if (candidate) {
@@ -534,7 +566,12 @@ export function createDbQueryPage(kit: ClientKit) {
       throw new Error('绑定参数必须是 JSON 数组或对象')
     }
 
-    async function run(overrides?: { connectionId?: string; sql?: string; paramsText?: string; notice?: string }): Promise<void> {
+    async function run(overrides?: {
+      connectionId?: string
+      sql?: string
+      paramsText?: string
+      notice?: string
+    }): Promise<void> {
       const runConnectionId = overrides?.connectionId ?? selectedId
       const runSql = (overrides?.sql ?? sql).trim()
       const runParamsText = overrides?.paramsText ?? paramsText
@@ -561,7 +598,12 @@ export function createDbQueryPage(kit: ClientKit) {
         const finalSql = parsedParams.named ? bindSqlParams(runSql, parsedParams.named) : runSql
         const data = await call('/tp/api/db/query', {
           method: 'POST',
-          body: JSON.stringify({ connectionId: runConnectionId, sql: finalSql, params: parsedParams.positional, limit: 200 }),
+          body: JSON.stringify({
+            connectionId: runConnectionId,
+            sql: finalSql,
+            params: parsedParams.positional,
+            limit: 200,
+          }),
         })
         setResult(data as SqlQueryResult)
       } catch (err) {
@@ -579,7 +621,8 @@ export function createDbQueryPage(kit: ClientKit) {
       setSqlError('')
       setCompletion(null)
       setSelectionRange({ start: 0, end: 0 })
-      if (snippet.connectionId && items.some((item) => item.id === snippet.connectionId)) setConnectionId(snippet.connectionId)
+      if (snippet.connectionId && items.some((item) => item.id === snippet.connectionId))
+        setConnectionId(snippet.connectionId)
       setParamsText(sqlParamNames(snippet.sql).length > 0 ? '{}' : '[]')
       setResult(null)
       setError(null)
@@ -618,7 +661,8 @@ export function createDbQueryPage(kit: ClientKit) {
     usePageAction<{ sql?: string; connectionId?: string; autoRun?: boolean }>('db:query-sql', (payload) => {
       const nextSql = payload?.sql ?? ''
       if (!nextSql) return
-      const nextConnectionId = payload?.connectionId && items.some((item) => item.id === payload.connectionId) ? payload.connectionId : ''
+      const nextConnectionId =
+        payload?.connectionId && items.some((item) => item.id === payload.connectionId) ? payload.connectionId : ''
       setSql(nextSql)
       setCompletion(null)
       setSelectionRange({ start: 0, end: 0 })
@@ -645,8 +689,8 @@ export function createDbQueryPage(kit: ClientKit) {
       // 仅在待自动执行请求或连接列表就绪时触发一次，避免 run 回调变更导致重复执行
     }, [pendingAutoRun, connections.data])
 
-    const filteredSidebarTables = sidebarTables.filter((row) =>
-      !tableFilter.trim() || row.name.toLowerCase().includes(tableFilter.trim().toLowerCase()),
+    const filteredSidebarTables = sidebarTables.filter(
+      (row) => !tableFilter.trim() || row.name.toLowerCase().includes(tableFilter.trim().toLowerCase()),
     )
 
     return h(
@@ -701,7 +745,11 @@ export function createDbQueryPage(kit: ClientKit) {
                   : sidebarError
                     ? h(
                         'div',
-                        { className: 'tp-error tp-text-sm tp-break-word', role: 'alert', style: { padding: '6px 8px' } },
+                        {
+                          className: 'tp-error tp-text-sm tp-break-word',
+                          role: 'alert',
+                          style: { padding: '6px 8px' },
+                        },
                         h('div', null, `数据表读取失败：${sidebarError}`),
                         h(
                           'button',
@@ -715,75 +763,92 @@ export function createDbQueryPage(kit: ClientKit) {
                         ),
                       )
                     : filteredSidebarTables.length === 0
-                      ? h('div', { className: 'tp-hint tp-m-0', style: { padding: '6px 4px' } }, selectedId ? '暂无匹配数据表' : '请先选择数据库连接')
+                      ? h(
+                          'div',
+                          { className: 'tp-hint tp-m-0', style: { padding: '6px 4px' } },
+                          selectedId ? '暂无匹配数据表' : '请先选择数据库连接',
+                        )
                       : h(
-                        'div',
-                        { className: 'tp-sql-tree-list' },
-                        filteredSidebarTables.map((row) => {
-                          const key = `${row.schema ?? ''}.${row.name}`
-                          const isOpen = expandedTable === key
-                          const cols = tableColumnsMap[key]
-                          return h(
-                            'div',
-                            { key },
-                            h(
+                          'div',
+                          { className: 'tp-sql-tree-list' },
+                          filteredSidebarTables.map((row) => {
+                            const key = `${row.schema ?? ''}.${row.name}`
+                            const isOpen = expandedTable === key
+                            const cols = tableColumnsMap[key]
+                            return h(
                               'div',
-                              { className: 'tp-flex-row tp-gap-1' },
+                              { key },
                               h(
-                                'button',
-                                {
-                                  type: 'button',
-                                  className: `tp-sql-tree-item${isOpen ? ' is-open' : ''}`,
-                                  onClick: () => { void toggleExpandTable(row) },
-                                  title: `${row.schema ? `${row.schema}.` : ''}${row.name}`,
-                                },
-                                h('span', { className: 'tp-sql-tree-name' }, `${isOpen ? '▾ ' : '▸ '}${row.name}`),
-                              ),
-                              h(
-                                'button',
-                                {
-                                  type: 'button',
-                                  className: 'tp-btn tp-btn-sm tp-text-sm tp-shrink-0',
-                                  style: { padding: '2px 6px' },
-                                  title: `填入 SELECT * FROM ${sqlTableInsertText(row)} LIMIT 20`,
-                                  onClick: () => {
-                                    setSql(`SELECT * FROM ${sqlTableInsertText(row)} LIMIT 20`)
-                                    setSqlError('')
+                                'div',
+                                { className: 'tp-flex-row tp-gap-1' },
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: `tp-sql-tree-item${isOpen ? ' is-open' : ''}`,
+                                    onClick: () => {
+                                      void toggleExpandTable(row)
+                                    },
+                                    title: `${row.schema ? `${row.schema}.` : ''}${row.name}`,
                                   },
-                                },
-                                '查前20',
+                                  h('span', { className: 'tp-sql-tree-name' }, `${isOpen ? '▾ ' : '▸ '}${row.name}`),
+                                ),
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'tp-btn tp-btn-sm tp-text-sm tp-shrink-0',
+                                    style: { padding: '2px 6px' },
+                                    title: `填入 SELECT * FROM ${sqlTableInsertText(row)} LIMIT 20`,
+                                    onClick: () => {
+                                      setSql(`SELECT * FROM ${sqlTableInsertText(row)} LIMIT 20`)
+                                      setSqlError('')
+                                    },
+                                  },
+                                  '查前20',
+                                ),
                               ),
-                            ),
-                            isOpen
-                              ? h(
-                                  'div',
-                                  { className: 'tp-sql-tree-cols' },
-                                  !cols
-                                    ? h('span', { className: 'tp-hint tp-m-0 tp-text-sm' }, '加载列…')
-                                    : cols.length === 0
-                                      ? h('span', { className: 'tp-hint tp-m-0 tp-text-sm' }, '无列信息')
-                                      : cols.map((col) =>
-                                          h(
-                                            'button',
-                                            {
-                                              key: col.name,
-                                              type: 'button',
-                                              className: 'tp-sql-tree-col',
-                                              title: `点击插入字段 ${col.name}`,
-                                              onClick: () => insertAtCursor(sqlIdentifierText(col.name, activeConn?.kind)),
-                                            },
-                                            h('span', { className: 'tp-sql-tree-name' }, col.name),
-                                            col.type ? h('span', { className: 'tp-text-sm tp-shrink-0', style: { opacity: 0.6 } }, col.type) : null,
+                              isOpen
+                                ? h(
+                                    'div',
+                                    { className: 'tp-sql-tree-cols' },
+                                    !cols
+                                      ? h('span', { className: 'tp-hint tp-m-0 tp-text-sm' }, '加载列…')
+                                      : cols.length === 0
+                                        ? h('span', { className: 'tp-hint tp-m-0 tp-text-sm' }, '无列信息')
+                                        : cols.map((col) =>
+                                            h(
+                                              'button',
+                                              {
+                                                key: col.name,
+                                                type: 'button',
+                                                className: 'tp-sql-tree-col',
+                                                title: `点击插入字段 ${col.name}`,
+                                                onClick: () =>
+                                                  insertAtCursor(sqlIdentifierText(col.name, activeConn?.kind)),
+                                              },
+                                              h('span', { className: 'tp-sql-tree-name' }, col.name),
+                                              col.type
+                                                ? h(
+                                                    'span',
+                                                    { className: 'tp-text-sm tp-shrink-0', style: { opacity: 0.6 } },
+                                                    col.type,
+                                                  )
+                                                : null,
+                                            ),
                                           ),
-                                        ),
-                                )
-                              : null,
-                          )
-                        }),
-                      ),
+                                  )
+                                : null,
+                            )
+                          }),
+                        ),
               )
             : (snippets.data?.items ?? []).length === 0
-              ? h('div', { className: 'tp-hint tp-m-0', style: { padding: '6px 4px' } }, '暂无公共 SQL，可在右侧保存常用查询。')
+              ? h(
+                  'div',
+                  { className: 'tp-hint tp-m-0', style: { padding: '6px 4px' } },
+                  '暂无公共 SQL，可在右侧保存常用查询。',
+                )
               : h(
                   'div',
                   { className: 'tp-sql-tree-list' },
@@ -805,222 +870,274 @@ export function createDbQueryPage(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-sql-main' },
-      h(
-        'div',
-        { className: 'tp-panel tp-p-4 tp-flex-col tp-gap-3' },
-        h(
-          'div',
-          { className: 'tp-flex-row tp-flex-wrap tp-gap-2' },
-          h(
-            Select,
-            {
-              value: selectedId,
-              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setConnectionId(event.target.value),
-              'aria-label': '选择数据库',
-            },
-            items.length > 0
-              ? items.map((item) => h('option', { key: item.id, value: item.id }, `数据库 ${item.name}`))
-              : h('option', { value: '' }, '暂无数据库连接'),
-          ),
-          h(
-            Select,
-            {
-              value: '',
-              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => loadSnippet(event.target.value),
-              'aria-label': '从公共 SQL 载入',
-            },
-            h('option', { value: '' }, '载入公共 SQL…'),
-            (snippets.data?.items ?? []).map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${item.name}`)),
-          ),
-          h(
-            Button,
-            {
-              disabled: sql.trim() === '' || selectedId === '',
-              onClick: () => { setError(null); setSaveOpen(true) },
-            },
-            '另存为公共 SQL',
-          ),
-          h(
-            Button,
-            {
-              onClick: () => {
-                setError(null)
-                void startTestModeAiTask(
-                  buildDbSqlAiTask(activeConn ? { id: activeConn.id, name: activeConn.name } : null, sql),
-                ).catch((err: unknown) => setError(toErrorMessage(err)))
-              },
-            },
-            'AI 生成查询 SQL',
-          ),
           h(
             'div',
-            { className: 'tp-flex-row tp-ml-auto' },
-            h(Button, {
-              variant: 'primary',
-              disabled: busy,
-              title: selectedCharCount > 0 ? '仅执行选中的 SQL 片段' : '执行编辑区全部 SQL',
-              onClick: () => { void runFromEditor() },
-            }, busy ? '运行中…' : '运行查询'),
-          ),
-        ),
-        h(
-          'div',
-          { className: 'tp-field' },
-          h('label', null, 'SQL', h(InfoTip, { text: '仅支持单条 SELECT / WITH / EXPLAIN / PRAGMA 只读语句，最多返回 200 行。' })),
-          h(
-            'div',
-            { className: `tp-sql-editor-wrap${sqlError ? ' tp-input-err' : ''}` },
-            h('div', { className: 'tp-sql-gutter', 'aria-hidden': 'true' }, Array.from({ length: lineCount }, (_, i) => String(i + 1)).join('\n')),
-            h('textarea', {
-              ref: textareaRef,
-              className: 'tp-sql-textarea',
-              value: sql,
-              onChange: handleSqlChange,
-              onKeyDown: handleSqlKeyDown,
-              onSelect: (event: React.SyntheticEvent<HTMLTextAreaElement>) => syncSelection(event.currentTarget),
-              onClick: (event: React.MouseEvent<HTMLTextAreaElement>) => syncSelection(event.currentTarget),
-              onKeyUp: (event: React.KeyboardEvent<HTMLTextAreaElement>) => syncSelection(event.currentTarget),
-              onBlur: () => setCompletion(null),
-              placeholder: 'SELECT * FROM payment ORDER BY id DESC LIMIT 20',
-              'aria-autocomplete': 'list',
-              'aria-expanded': completion ? 'true' : 'false',
-              'aria-controls': completion ? 'tp-sql-completion' : undefined,
-            }),
-          ),
-          completion
-            ? h(
-                'div',
-                {
-                  id: 'tp-sql-completion',
-                  ref: completionListRef,
-                  className: 'tp-sql-completion',
-                  role: 'listbox',
-                  'aria-label': 'SQL 补全候选',
-                  style: {
-                    left: `${completion.position.left}px`,
-                    top: completion.position.top !== undefined ? `${completion.position.top}px` : undefined,
-                    bottom: completion.position.bottom !== undefined ? `${completion.position.bottom}px` : undefined,
-                    width: `${completion.position.width}px`,
-                    maxHeight: `${completion.position.maxHeight}px`,
-                  },
-                },
-                completion.loadingTables && completion.matches.length === 0
-                  ? h('div', { className: 'tp-text-sm tp-text-muted tp-px-3 tp-py-2' }, '正在加载当前连接的表名…')
-                  : null,
-                completion.matches.map((item, index) =>
-                  h(
-                    'button',
-                    {
-                      key: `${item.kind}:${item.label}:${index}`,
-                      type: 'button',
-                      role: 'option',
-                      'aria-selected': index === completion.index ? 'true' : 'false',
-                      'data-completion-index': index,
-                      tabIndex: -1,
-                      /* 保持 textarea 焦点：按下时阻止默认聚焦，采用后由 applyCompletion 统一回焦。 */
-                      onMouseDown: (event: React.MouseEvent<HTMLButtonElement>) => event.preventDefault(),
-                      onMouseEnter: () => setCompletion((prev) => (prev && prev.index !== index ? { ...prev, index } : prev)),
-                      onClick: () => applyCompletion(item),
-                      className: index === completion.index ? 'tp-sql-completion-item tp-sql-completion-item-active' : 'tp-sql-completion-item',
-                    },
-                    h(
-                      'span',
-                      { className: 'tp-mono', style: { whiteSpace: 'pre', color: 'var(--tp-text-primary)' } },
-                      item.label,
-                    ),
-                    h('span', { className: 'tp-text-xs tp-text-muted tp-shrink-0' }, item.kind === 'table' ? '表' : '关键字'),
-                  ),
-                ),
-                h(
-                  'div',
-                  { role: 'presentation', className: 'tp-sql-completion-foot' },
-                  '↑↓ 选择 · Enter/Tab 采用 · Esc 关闭',
-                ),
-              )
-            : null,
-          sqlError
-            ? h('div', { className: 'tp-field-err' }, sqlError)
-            : h(
-                'div',
-                { className: 'tp-hint' },
-                selectedCharCount > 0
-                  ? `已选中 ${selectedCharCount} 个字符：点击「运行查询」或按 Cmd/Ctrl+Enter 仅执行选中片段。`
-                  : 'Ctrl+空格 显示补全（↑/↓ 选择，Enter/Tab 采用，Esc 关闭）；选中文字后可只执行选中片段。',
-              ),
-        ),
-        h(
-          'div',
-          { className: 'tp-field' },
-          h('label', null, '绑定参数'),
-          h('input', {
-            className: `tp-input${paramError ? ' tp-input-err' : ''}`,
-            value: paramsText,
-            onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setParamsText(event.target.value); setParamError('') },
-            placeholder: '[] 或 {"status":"PAID"}',
-          }),
-          paramError
-            ? h('div', { className: 'tp-field-err' }, paramError)
-            : h('div', { className: 'tp-hint' }, '只读查询，支持 [] 或 {{name}} 参数。', h(InfoTip, { text: '位置参数传 JSON 数组 []；命名参数 {{name}} 传 JSON 对象，如 {"status":"PAID"}。' })),
-        ),
-      ),
-      result
-        ? h(
-            'div',
-            { className: 'tp-panel' },
+            { className: 'tp-panel tp-p-4 tp-flex-col tp-gap-3' },
             h(
               'div',
-              { className: 'tp-panel-head' },
-              h('h3', null, '查询结果'),
+              { className: 'tp-flex-row tp-flex-wrap tp-gap-2' },
+              h(
+                Select,
+                {
+                  value: selectedId,
+                  onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setConnectionId(event.target.value),
+                  'aria-label': '选择数据库',
+                },
+                items.length > 0
+                  ? items.map((item) => h('option', { key: item.id, value: item.id }, `数据库 ${item.name}`))
+                  : h('option', { value: '' }, '暂无数据库连接'),
+              ),
+              h(
+                Select,
+                {
+                  value: '',
+                  onChange: (event: React.ChangeEvent<HTMLSelectElement>) => loadSnippet(event.target.value),
+                  'aria-label': '从公共 SQL 载入',
+                },
+                h('option', { value: '' }, '载入公共 SQL…'),
+                (snippets.data?.items ?? []).map((item) =>
+                  h('option', { key: item.id, value: item.id }, `${item.id} · ${item.name}`),
+                ),
+              ),
+              h(
+                Button,
+                {
+                  disabled: sql.trim() === '' || selectedId === '',
+                  onClick: () => {
+                    setError(null)
+                    setSaveOpen(true)
+                  },
+                },
+                '另存为公共 SQL',
+              ),
+              h(
+                Button,
+                {
+                  onClick: () => {
+                    setError(null)
+                    void startTestModeAiTask(
+                      buildDbSqlAiTask(activeConn ? { id: activeConn.id, name: activeConn.name } : null, sql),
+                    ).catch((err: unknown) => setError(toErrorMessage(err)))
+                  },
+                },
+                'AI 生成查询 SQL',
+              ),
               h(
                 'div',
-                { className: 'tp-flex-row tp-flex-wrap tp-gap-2' },
+                { className: 'tp-flex-row tp-ml-auto' },
                 h(
-                  'span',
-                  { className: 'tp-hint tp-m-0' },
-                  result.rowCount > result.rows.length
-                    ? `返回 ${result.rows.length} 行（共 ${result.rowCount} 行，仅展示前 ${result.rows.length} 行） · ${result.ms}ms`
-                    : `返回 ${result.rowCount} 行 · ${result.ms}ms`,
+                  Button,
+                  {
+                    variant: 'primary',
+                    disabled: busy,
+                    title: selectedCharCount > 0 ? '仅执行选中的 SQL 片段' : '执行编辑区全部 SQL',
+                    onClick: () => {
+                      void runFromEditor()
+                    },
+                  },
+                  busy ? '运行中…' : '运行查询',
                 ),
-                result.rows.length > 0
-                  ? h(ActionMenu, {
-                      label: '导出',
-                      size: 'sm',
-                      items: [
-                        { key: 'csv', label: '导出 CSV', onClick: () => downloadQueryResult('csv') },
-                        { key: 'json', label: '导出 JSON', onClick: () => downloadQueryResult('json') },
-                      ],
-                    })
-                  : null,
               ),
             ),
-            result.rows.length === 0
-              ? h(Empty, { text: '查询没有返回数据' })
-              : h(
-                  React.Fragment,
-                  null,
-                  h(
-                    TableFrame,
-                    {
-                      className: 'tp-table tp-db-result-table',
-                      tableId: 'db-query-results',
-                      narrowMode: 'table',
-                      columns: columns.map((column) => ({ label: column, align: 'left' as const })),
-                    },
-                    h('tbody', null, pagedRows.items.map((row, index) => h('tr', { key: index }, columns.map((column) => {
-                      const val = renderDbValue(row[column])
-                      return h('td', { key: column, className: 'tp-mono', title: val }, val)
-                    })))),
-                  ),
-                  h(Pager, { page: pagedRows.page, total: result.rows.length, onPage: pagedRows.setPage }),
+            h(
+              'div',
+              { className: 'tp-field' },
+              h(
+                'label',
+                null,
+                'SQL',
+                h(InfoTip, { text: '仅支持单条 SELECT / WITH / EXPLAIN / PRAGMA 只读语句，最多返回 200 行。' }),
+              ),
+              h(
+                'div',
+                { className: `tp-sql-editor-wrap${sqlError ? ' tp-input-err' : ''}` },
+                h(
+                  'div',
+                  { className: 'tp-sql-gutter', 'aria-hidden': 'true' },
+                  Array.from({ length: lineCount }, (_, i) => String(i + 1)).join('\n'),
                 ),
-          )
-        : h(
-            'div',
-            { className: 'tp-panel tp-p-4' },
-            error
-              ? h(ErrorBanner, { error, detail: errorDetail })
-              : h(Empty, { text: '暂无查询结果', hint: '点击左侧数据表的「查前20」，或输入只读 SQL 后按 Cmd/Ctrl+Enter 执行。' }),
+                h('textarea', {
+                  ref: textareaRef,
+                  className: 'tp-sql-textarea',
+                  value: sql,
+                  onChange: handleSqlChange,
+                  onKeyDown: handleSqlKeyDown,
+                  onSelect: (event: React.SyntheticEvent<HTMLTextAreaElement>) => syncSelection(event.currentTarget),
+                  onClick: (event: React.MouseEvent<HTMLTextAreaElement>) => syncSelection(event.currentTarget),
+                  onKeyUp: (event: React.KeyboardEvent<HTMLTextAreaElement>) => syncSelection(event.currentTarget),
+                  onBlur: () => setCompletion(null),
+                  placeholder: 'SELECT * FROM payment ORDER BY id DESC LIMIT 20',
+                  'aria-autocomplete': 'list',
+                  'aria-expanded': completion ? 'true' : 'false',
+                  'aria-controls': completion ? 'tp-sql-completion' : undefined,
+                }),
+              ),
+              completion
+                ? h(
+                    'div',
+                    {
+                      id: 'tp-sql-completion',
+                      ref: completionListRef,
+                      className: 'tp-sql-completion',
+                      role: 'listbox',
+                      'aria-label': 'SQL 补全候选',
+                      style: {
+                        left: `${completion.position.left}px`,
+                        top: completion.position.top !== undefined ? `${completion.position.top}px` : undefined,
+                        bottom:
+                          completion.position.bottom !== undefined ? `${completion.position.bottom}px` : undefined,
+                        width: `${completion.position.width}px`,
+                        maxHeight: `${completion.position.maxHeight}px`,
+                      },
+                    },
+                    completion.loadingTables && completion.matches.length === 0
+                      ? h('div', { className: 'tp-text-sm tp-text-muted tp-px-3 tp-py-2' }, '正在加载当前连接的表名…')
+                      : null,
+                    completion.matches.map((item, index) =>
+                      h(
+                        'button',
+                        {
+                          key: `${item.kind}:${item.label}:${index}`,
+                          type: 'button',
+                          role: 'option',
+                          'aria-selected': index === completion.index ? 'true' : 'false',
+                          'data-completion-index': index,
+                          tabIndex: -1,
+                          /* 保持 textarea 焦点：按下时阻止默认聚焦，采用后由 applyCompletion 统一回焦。 */
+                          onMouseDown: (event: React.MouseEvent<HTMLButtonElement>) => event.preventDefault(),
+                          onMouseEnter: () =>
+                            setCompletion((prev) => (prev && prev.index !== index ? { ...prev, index } : prev)),
+                          onClick: () => applyCompletion(item),
+                          className:
+                            index === completion.index
+                              ? 'tp-sql-completion-item tp-sql-completion-item-active'
+                              : 'tp-sql-completion-item',
+                        },
+                        h(
+                          'span',
+                          { className: 'tp-mono', style: { whiteSpace: 'pre', color: 'var(--tp-text-primary)' } },
+                          item.label,
+                        ),
+                        h(
+                          'span',
+                          { className: 'tp-text-xs tp-text-muted tp-shrink-0' },
+                          item.kind === 'table' ? '表' : '关键字',
+                        ),
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { role: 'presentation', className: 'tp-sql-completion-foot' },
+                      '↑↓ 选择 · Enter/Tab 采用 · Esc 关闭',
+                    ),
+                  )
+                : null,
+              sqlError
+                ? h('div', { className: 'tp-field-err' }, sqlError)
+                : h(
+                    'div',
+                    { className: 'tp-hint' },
+                    selectedCharCount > 0
+                      ? `已选中 ${selectedCharCount} 个字符：点击「运行查询」或按 Cmd/Ctrl+Enter 仅执行选中片段。`
+                      : 'Ctrl+空格 显示补全（↑/↓ 选择，Enter/Tab 采用，Esc 关闭）；选中文字后可只执行选中片段。',
+                  ),
+            ),
+            h(
+              'div',
+              { className: 'tp-field' },
+              h('label', null, '绑定参数'),
+              h('input', {
+                className: `tp-input${paramError ? ' tp-input-err' : ''}`,
+                value: paramsText,
+                onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                  setParamsText(event.target.value)
+                  setParamError('')
+                },
+                placeholder: '[] 或 {"status":"PAID"}',
+              }),
+              paramError
+                ? h('div', { className: 'tp-field-err' }, paramError)
+                : h(
+                    'div',
+                    { className: 'tp-hint' },
+                    '只读查询，支持 [] 或 {{name}} 参数。',
+                    h(InfoTip, {
+                      text: '位置参数传 JSON 数组 []；命名参数 {{name}} 传 JSON 对象，如 {"status":"PAID"}。',
+                    }),
+                  ),
+            ),
           ),
+          result
+            ? h(
+                'div',
+                { className: 'tp-panel' },
+                h(
+                  'div',
+                  { className: 'tp-panel-head' },
+                  h('h3', null, '查询结果'),
+                  h(
+                    'div',
+                    { className: 'tp-flex-row tp-flex-wrap tp-gap-2' },
+                    h(
+                      'span',
+                      { className: 'tp-hint tp-m-0' },
+                      result.rowCount > result.rows.length
+                        ? `返回 ${result.rows.length} 行（共 ${result.rowCount} 行，仅展示前 ${result.rows.length} 行） · ${result.ms}ms`
+                        : `返回 ${result.rowCount} 行 · ${result.ms}ms`,
+                    ),
+                    result.rows.length > 0
+                      ? h(ActionMenu, {
+                          label: '导出',
+                          size: 'sm',
+                          items: [
+                            { key: 'csv', label: '导出 CSV', onClick: () => downloadQueryResult('csv') },
+                            { key: 'json', label: '导出 JSON', onClick: () => downloadQueryResult('json') },
+                          ],
+                        })
+                      : null,
+                  ),
+                ),
+                result.rows.length === 0
+                  ? h(Empty, { text: '查询没有返回数据' })
+                  : h(
+                      React.Fragment,
+                      null,
+                      h(
+                        TableFrame,
+                        {
+                          className: 'tp-table tp-db-result-table',
+                          tableId: 'db-query-results',
+                          narrowMode: 'table',
+                          columns: columns.map((column) => ({ label: column, align: 'left' as const })),
+                        },
+                        h(
+                          'tbody',
+                          null,
+                          pagedRows.items.map((row, index) =>
+                            h(
+                              'tr',
+                              { key: index },
+                              columns.map((column) => {
+                                const val = renderDbValue(row[column])
+                                return h('td', { key: column, className: 'tp-mono', title: val }, val)
+                              }),
+                            ),
+                          ),
+                        ),
+                      ),
+                      h(Pager, { page: pagedRows.page, total: result.rows.length, onPage: pagedRows.setPage }),
+                    ),
+              )
+            : h(
+                'div',
+                { className: 'tp-panel tp-p-4' },
+                error
+                  ? h(ErrorBanner, { error, detail: errorDetail })
+                  : h(Empty, {
+                      text: '暂无查询结果',
+                      hint: '点击左侧数据表的「查前20」，或输入只读 SQL 后按 Cmd/Ctrl+Enter 执行。',
+                    }),
+              ),
         ),
       ),
       saveOpen
@@ -1036,7 +1153,13 @@ export function createDbQueryPage(kit: ClientKit) {
                 h(Button, { onClick: () => setSaveOpen(false) }, '取消'),
                 h(
                   Button,
-                  { variant: 'primary', disabled: saving || saveName.trim() === '', onClick: () => { void saveSnippet() } },
+                  {
+                    variant: 'primary',
+                    disabled: saving || saveName.trim() === '',
+                    onClick: () => {
+                      void saveSnippet()
+                    },
+                  },
                   saving ? '保存中…' : '保存',
                 ),
               ),
@@ -1044,25 +1167,36 @@ export function createDbQueryPage(kit: ClientKit) {
             h(
               'div',
               { className: 'tp-form' },
-              h(Field, { label: '名称' }, h('input', {
-                className: 'tp-input',
-                value: saveName,
-                placeholder: '例如：近 7 天订单数',
-                onChange: (event: React.ChangeEvent<HTMLInputElement>) => setSaveName(event.target.value),
-              })),
-              h(Field, { label: '说明（可选）' }, h('input', {
-                className: 'tp-input',
-                value: saveDescription,
-                placeholder: '这个 SQL 用来验证什么？',
-                onChange: (event: React.ChangeEvent<HTMLInputElement>) => setSaveDescription(event.target.value),
-              })),
-              h('div', { className: 'tp-hint' }, `将保存到当前连接：${activeConn ? `${activeConn.name}（${activeConn.id}）` : (selectedId || '未选择')}`),
+              h(
+                Field,
+                { label: '名称' },
+                h('input', {
+                  className: 'tp-input',
+                  value: saveName,
+                  placeholder: '例如：近 7 天订单数',
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setSaveName(event.target.value),
+                }),
+              ),
+              h(
+                Field,
+                { label: '说明（可选）' },
+                h('input', {
+                  className: 'tp-input',
+                  value: saveDescription,
+                  placeholder: '这个 SQL 用来验证什么？',
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setSaveDescription(event.target.value),
+                }),
+              ),
+              h(
+                'div',
+                { className: 'tp-hint' },
+                `将保存到当前连接：${activeConn ? `${activeConn.name}（${activeConn.id}）` : selectedId || '未选择'}`,
+              ),
             ),
           )
         : null,
     )
   }
-
 
   return { DbQueryPage }
 }

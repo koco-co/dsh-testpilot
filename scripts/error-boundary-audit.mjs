@@ -58,7 +58,10 @@ function assert(condition, message) {
 
 fs.mkdirSync(SHOT_DIR, { recursive: true })
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
-const context = await browser.newContext({ viewport: { width: 1600, height: 944 }, permissions: ['clipboard-read', 'clipboard-write'] })
+const context = await browser.newContext({
+  viewport: { width: 1600, height: 944 },
+  permissions: ['clipboard-read', 'clipboard-write'],
+})
 const page = await context.newPage()
 const pageErrors = []
 const consoleErrors = []
@@ -121,7 +124,9 @@ async function waitForHealthyContent(scope) {
   await page.waitForFunction(
     () => {
       const content = document.querySelector('.tp-content')
-      return Boolean(content && !content.querySelector('.tp-error-card') && (content.textContent || '').trim().length > 30)
+      return Boolean(
+        content && !content.querySelector('.tp-error-card') && (content.textContent || '').trim().length > 30,
+      )
     },
     undefined,
     { timeout: 8000 },
@@ -156,7 +161,9 @@ try {
       await page.evaluate((id) => window.sessionStorage.setItem('tp-crash', id), module.id)
       await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {})
       assert(await enterTestPilot(), '重载后未能打开默认模块入口')
-      await page.evaluate(() => { window.__tpErrorBoundaryProbe = 'alive-in-same-document' })
+      await page.evaluate(() => {
+        window.__tpErrorBoundaryProbe = 'alive-in-same-document'
+      })
     } else {
       await page.evaluate((id) => {
         window.__tpErrorBoundaryProbe = 'alive-in-same-document'
@@ -168,7 +175,10 @@ try {
     const info = await checkCrashCard(module.label)
     assert((await page.locator('.tp-topnav-item').count()) === 7, `${module.label}: 错误后顶部模块入口应完整保留`)
     assert(await page.locator('.tp-subnav').first().isVisible(), `${module.label}: 错误后左侧导航应保留`)
-    assert(await page.evaluate(() => window.__tpErrorBoundaryProbe) === 'alive-in-same-document', '错误应发生在当前文档内')
+    assert(
+      (await page.evaluate(() => window.__tpErrorBoundaryProbe)) === 'alive-in-same-document',
+      '错误应发生在当前文档内',
+    )
     if (module.id === 'testsuite') {
       await page.screenshot({ path: path.join(SHOT_DIR, 'issue-178-module-error.png') })
     }
@@ -183,8 +193,14 @@ try {
     // 重试：移除注入标记、当前页面重新挂载，window 标记保持不变证明未整页刷新。
     await page.locator(ERROR_CARD).getByRole('button', { name: '重试', exact: true }).click()
     await page.locator(ERROR_CARD).waitFor({ state: 'detached', timeout: 5000 })
-    assert(await page.evaluate(() => window.sessionStorage.getItem('tp-crash')) === null, '重试后应清除 tp-crash 注入标记')
-    assert(await page.evaluate(() => window.__tpErrorBoundaryProbe) === 'alive-in-same-document', '重试不应触发整页刷新')
+    assert(
+      (await page.evaluate(() => window.sessionStorage.getItem('tp-crash'))) === null,
+      '重试后应清除 tp-crash 注入标记',
+    )
+    assert(
+      (await page.evaluate(() => window.__tpErrorBoundaryProbe)) === 'alive-in-same-document',
+      '重试不应触发整页刷新',
+    )
     await waitForHealthyContent(`${module.label} 重试`)
 
     // 已清理/已标记 cleared，再次切换并返回目标模块应正常显示。
@@ -197,10 +213,17 @@ try {
   // 真实详情抽屉：先正常进入缺陷列表，注入仅命中 Drawer，而不是入口页。
   await gotoTestPilot()
   await clickTop('缺陷管理')
-  await page.locator('.tp-content-title').filter({ hasText: '缺陷列表' }).waitFor({ state: 'visible', timeout: 8000 }).catch(async () => {
-    await page.locator('.tp-subnav-item').filter({ hasText: '缺陷列表' }).first().click()
-    await page.locator('.tp-content-title').filter({ hasText: '缺陷列表' }).waitFor({ state: 'visible', timeout: 8000 })
-  })
+  await page
+    .locator('.tp-content-title')
+    .filter({ hasText: '缺陷列表' })
+    .waitFor({ state: 'visible', timeout: 8000 })
+    .catch(async () => {
+      await page.locator('.tp-subnav-item').filter({ hasText: '缺陷列表' }).first().click()
+      await page
+        .locator('.tp-content-title')
+        .filter({ hasText: '缺陷列表' })
+        .waitFor({ state: 'visible', timeout: 8000 })
+    })
   const firstRow = page.locator('table.tp-table tbody tr').first()
   await firstRow.waitFor({ state: 'visible', timeout: 10000 })
   await page.evaluate(() => {
@@ -213,8 +236,11 @@ try {
   assert((await page.locator('.tp-drawer').count()) === 0, '抽屉错误应由错误卡替代，不能留下半渲染抽屉')
   await page.locator(ERROR_CARD).getByRole('button', { name: '重试', exact: true }).click()
   await page.locator(ERROR_CARD).waitFor({ state: 'detached', timeout: 5000 })
-  assert(await page.evaluate(() => window.sessionStorage.getItem('tp-crash')) === null, '抽屉重试后应清除注入标记')
-  assert(await page.evaluate(() => window.__tpErrorBoundaryProbe) === 'alive-in-same-document', '抽屉重试不应整页刷新')
+  assert((await page.evaluate(() => window.sessionStorage.getItem('tp-crash'))) === null, '抽屉重试后应清除注入标记')
+  assert(
+    (await page.evaluate(() => window.__tpErrorBoundaryProbe)) === 'alive-in-same-document',
+    '抽屉重试不应整页刷新',
+  )
   await page.locator('table.tp-table tbody tr').first().waitFor({ state: 'visible', timeout: 8000 })
   // #175：抽屉实体已进入 hash；重试重新挂载后会按 URL 自动恢复同一个真实抽屉。
   // 若无恢复（例如兼容旧状态路径），再点击真实行按钮。两种方式都必须能打开，随后用 Esc 关闭。
@@ -228,10 +254,16 @@ try {
   console.log(`  ✓ drawer/详情抽屉: ${drawerInfo.code}，降级、重试后正常打开真实抽屉通过`)
 
   assert(pageErrors.length === 0, `未预期页面异常: ${pageErrors.join(' | ')}`)
-  const injectedErrors = consoleErrors.filter((text) => /Simulated (page|detail drawer) crash|The above error occurred|react\.dev\/errors\/error-boundaries/.test(text))
-  const unexpectedConsole = filterExternalHostConsoleErrors(consoleErrors.filter((text) => !injectedErrors.includes(text)))
+  const injectedErrors = consoleErrors.filter((text) =>
+    /Simulated (page|detail drawer) crash|The above error occurred|react\.dev\/errors\/error-boundaries/.test(text),
+  )
+  const unexpectedConsole = filterExternalHostConsoleErrors(
+    consoleErrors.filter((text) => !injectedErrors.includes(text)),
+  )
   assert(unexpectedConsole.length === 0, `未预期控制台错误: ${unexpectedConsole.join(' | ')}`)
-  console.log(`✓ #178 错误边界自动注入回归通过：7 个模块入口 + 1 个详情抽屉；唯一错误码 ${seenCodes.size} 个，浏览器异常 0`)
+  console.log(
+    `✓ #178 错误边界自动注入回归通过：7 个模块入口 + 1 个详情抽屉；唯一错误码 ${seenCodes.size} 个，浏览器异常 0`,
+  )
 } finally {
   await browser.close()
 }

@@ -7,20 +7,34 @@ import {
   type Run,
   type WebScript,
   TRIAGE_CONCLUSION,
-} from "../../../shared/entities.js"
-import { DEFAULT_PROJECT_ID, HttpError, getGlobalSecurityLimits, nextVersion, nowIso, paginateItems, readJson, send, sortItems } from "../../core/http.js"
-import { assertCanDeleteRun, collectExemptRunIds } from "../../core/references.js"
-import { createRouter, defineRoute } from "../../core/router.js"
-import { recomputeCasesForRun } from "../../core/traceability.js"
-import { collect, nextEntityId } from "../../core/storage.js"
-import type { RouteContext } from "../../core/route-context.js"
-import { rm } from "node:fs/promises"
-import { basename, dirname, resolve } from "node:path"
-import { sanitizeRun } from "../../redact.js"
-import { buildDefectDraftFromRun, buildRunReport, buildRunsReport, renderReportPdf } from "../../core/reports.js"
-import { emitRunEvent, subscribeRunEvents, type RunStreamEvent } from "../../core/run-events.js"
-import { toErrorMessage } from "../../../shared/utils.js"
-import { computeReleaseReadiness, renderReleaseReadinessHtml, renderReleaseReadinessMarkdown } from "../../release-readiness.js"
+} from '../../../shared/entities.js'
+import {
+  DEFAULT_PROJECT_ID,
+  HttpError,
+  getGlobalSecurityLimits,
+  nextVersion,
+  nowIso,
+  paginateItems,
+  readJson,
+  send,
+  sortItems,
+} from '../../core/http.js'
+import { assertCanDeleteRun, collectExemptRunIds } from '../../core/references.js'
+import { createRouter, defineRoute } from '../../core/router.js'
+import { recomputeCasesForRun } from '../../core/traceability.js'
+import { collect, nextEntityId } from '../../core/storage.js'
+import type { RouteContext } from '../../core/route-context.js'
+import { rm } from 'node:fs/promises'
+import { basename, dirname, resolve } from 'node:path'
+import { sanitizeRun } from '../../redact.js'
+import { buildDefectDraftFromRun, buildRunReport, buildRunsReport, renderReportPdf } from '../../core/reports.js'
+import { emitRunEvent, subscribeRunEvents, type RunStreamEvent } from '../../core/run-events.js'
+import { toErrorMessage } from '../../../shared/utils.js'
+import {
+  computeReleaseReadiness,
+  renderReleaseReadinessHtml,
+  renderReleaseReadinessMarkdown,
+} from '../../release-readiness.js'
 
 const RUN_ID_RE = /^RUN-\d{3,}$/
 
@@ -110,9 +124,23 @@ const dispatchRunExecutionRoutes = createRouter([
       const { res, url } = rc
       const { runs } = rc.tables
       const kindParam = url.searchParams.get('kind')?.trim() ?? ''
-      const kindSet = kindParam ? new Set(kindParam.split(',').map((s) => s.trim()).filter(Boolean)) : null
+      const kindSet = kindParam
+        ? new Set(
+            kindParam
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean),
+          )
+        : null
       const excludeParam = url.searchParams.get('excludeKind')?.trim() ?? ''
-      const excludeSet = excludeParam ? new Set(excludeParam.split(',').map((s) => s.trim()).filter(Boolean)) : null
+      const excludeSet = excludeParam
+        ? new Set(
+            excludeParam
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean),
+          )
+        : null
       const status = url.searchParams.get('status')
       const caseId = url.searchParams.get('caseId')?.trim() ?? ''
       const q = url.searchParams.get('q')?.trim().toLowerCase() ?? ''
@@ -232,7 +260,11 @@ const dispatchRunExecutionRoutes = createRouter([
           continue
         }
         if (isExempt) keptExempt += 1
-        if ((r.finishedAt || r.createdAt) < artCutoff && r.artifacts.length > 0 && !(r as Run & { artifactsExpired?: boolean }).artifactsExpired) {
+        if (
+          (r.finishedAt || r.createdAt) < artCutoff &&
+          r.artifacts.length > 0 &&
+          !(r as Run & { artifactsExpired?: boolean }).artifactsExpired
+        ) {
           const info = await describeRunArtifacts(activeProjectId, r.id, r.artifactsDir)
           if (info.exists) await rm(resolve(info.dir), { recursive: true, force: true }).catch(() => undefined)
           await runs.put(r.id, {
@@ -368,7 +400,13 @@ const dispatchRunExecutionRoutes = createRouter([
         throw new HttpError(422, `运行已结束（${item.status}），无法取消`)
       }
       const controller = activeRuns.get(id)
-      const canceled: Run = { ...item, status: 'canceled', error: '执行已取消', finishedAt: nowIso(), updatedAt: nowIso() }
+      const canceled: Run = {
+        ...item,
+        status: 'canceled',
+        error: '执行已取消',
+        finishedAt: nowIso(),
+        updatedAt: nowIso(),
+      }
       await runs.put(id, canceled)
       emitRunEvent(id, { type: 'done', run: sanitizeRun(canceled), at: nowIso() })
       if (controller) {
@@ -437,7 +475,9 @@ const dispatchRunExecutionRoutes = createRouter([
     guard: 'read',
     handler: async ({ rc }) => {
       const { res, url, tableOf } = rc
-      const allItems = (await collect(tableOf<BatchRun>('batchruns'))).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      const allItems = (await collect(tableOf<BatchRun>('batchruns'))).sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt),
+      )
       const milestoneFilter = (url.searchParams.get('milestone') ?? '').trim()
       const items = milestoneFilter
         ? allItems.filter((item) => (item.milestone ?? '').trim() === milestoneFilter)
@@ -490,7 +530,8 @@ const dispatchRunExecutionRoutes = createRouter([
           canceled: m.canceled,
           interrupted: m.interrupted,
           passRate: m.total > 0 ? Math.round((m.passed / m.total) * 1000) / 10 : 0,
-          readiness: (m.failed > 0 || m.interrupted > 0 ? 'blocked' : m.running > 0 ? 'in_progress' : 'ready') as 'ready' | 'blocked' | 'in_progress',
+          readiness: (m.failed > 0 || m.interrupted > 0 ? 'blocked' : m.running > 0 ? 'in_progress' : 'ready') as
+            'ready' | 'blocked' | 'in_progress',
           latestAt: m.latestAt,
         }))
         .sort((a, b) => b.latestAt.localeCompare(a.latestAt))
@@ -561,8 +602,14 @@ const dispatchRunExecutionRoutes = createRouter([
     guard: 'write',
     handler: async ({ rc }) => {
       const { req, res, activeProjectId, tableOf } = rc
-      const body = (await readJson(req)) as { kind?: BatchRun['kind']; scope?: string; childRunIds?: string[]; milestone?: unknown }
-      const milestone = typeof body.milestone === 'string' && body.milestone.trim() ? body.milestone.trim().slice(0, 80) : null
+      const body = (await readJson(req)) as {
+        kind?: BatchRun['kind']
+        scope?: string
+        childRunIds?: string[]
+        milestone?: unknown
+      }
+      const milestone =
+        typeof body.milestone === 'string' && body.milestone.trim() ? body.milestone.trim().slice(0, 80) : null
       const at = nowIso()
       const batch: BatchRun = {
         id: `BRUN-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
@@ -595,7 +642,8 @@ const dispatchRunExecutionRoutes = createRouter([
       if (!run) throw new HttpError(404, `运行记录不存在：${id}`)
       const body = (await readJson(req)) as { conclusion?: unknown; note?: string }
       const parsed = TRIAGE_CONCLUSION.safeParse(body?.conclusion)
-      if (!parsed.success) throw new HttpError(422, '归因结论必须是 unassigned / env_or_flaky / script_or_contract / real_defect')
+      if (!parsed.success)
+        throw new HttpError(422, '归因结论必须是 unassigned / env_or_flaky / script_or_contract / real_defect')
       const at = nowIso()
       const updated: Run = {
         ...run,
@@ -606,7 +654,11 @@ const dispatchRunExecutionRoutes = createRouter([
         updatedAt: at,
       }
       await runs.put(id, updated)
-      await writeAudit('run.triage.override', id, `conclusion=${parsed.data}${updated.triageNote ? ` note=${updated.triageNote}` : ''}`)
+      await writeAudit(
+        'run.triage.override',
+        id,
+        `conclusion=${parsed.data}${updated.triageNote ? ` note=${updated.triageNote}` : ''}`,
+      )
       const recomputedCases = await recomputeCasesForRun(tableOf, updated)
       send(res, 200, { ok: true, item: updated, recomputedCases })
     },
@@ -629,15 +681,19 @@ const dispatchRunExecutionRoutes = createRouter([
       }
       const nextAttempt = (ext.selfHealAttempts ?? 0) + 1
       if (nextAttempt > limits.selfHealMaxRetries) {
-        throw new HttpError(422, `已达到单次故障自愈上限（${limits.selfHealMaxRetries} 次），已丢弃失败副本，请转人工排查`, 'SELF_HEAL_LIMIT_REACHED')
+        throw new HttpError(
+          422,
+          `已达到单次故障自愈上限（${limits.selfHealMaxRetries} 次），已丢弃失败副本，请转人工排查`,
+          'SELF_HEAL_LIMIT_REACHED',
+        )
       }
       const body = (await readJson(req).catch(() => ({}))) as {
         patchedSource?: string
-        healInput?: import("../../../shared/self-heal-engine.js").SelfHealInput
+        healInput?: import('../../../shared/self-heal-engine.js').SelfHealInput
       }
-      let healResult: import("../../../shared/self-heal-engine.js").SelfHealResult | null = null
+      let healResult: import('../../../shared/self-heal-engine.js').SelfHealResult | null = null
       if (body?.healInput && typeof body.healInput === 'object') {
-        const { healFailureCandidate } = await import("../../../shared/self-heal-engine.js")
+        const { healFailureCandidate } = await import('../../../shared/self-heal-engine.js')
         healResult = healFailureCandidate(body.healInput)
       }
       const at = nowIso()
@@ -663,7 +719,13 @@ const dispatchRunExecutionRoutes = createRouter([
       }
       await runs.put(verifyRunId, verifyRun)
       await runs.put(id, { ...run, selfHealAttempts: nextAttempt, updatedAt: at })
-      send(res, 201, { ok: true, attempt: nextAttempt, maxRetries: limits.selfHealMaxRetries, verifyRun, ...(healResult ? { healResult } : {}) })
+      send(res, 201, {
+        ok: true,
+        attempt: nextAttempt,
+        maxRetries: limits.selfHealMaxRetries,
+        verifyRun,
+        ...(healResult ? { healResult } : {}),
+      })
     },
   }),
 
@@ -682,9 +744,15 @@ const dispatchRunExecutionRoutes = createRouter([
       if (!verifyRun) throw new HttpError(404, `自愈验证运行不存在：${verifyRunId}`)
       const at = nowIso()
       const vExt = verifyRun as Run & { selfHealPatchedSource?: string }
-      let prevSnapshot: { assetKind: 'web' | 'app' | 'scenario'; assetId: string; previousVersion: number; previousSource?: string; previousUpdatedAt: string } | null = null
+      let prevSnapshot: {
+        assetKind: 'web' | 'app' | 'scenario'
+        assetId: string
+        previousVersion: number
+        previousSource?: string
+        previousUpdatedAt: string
+      } | null = null
       const webIdMatch = /^web:\/\/([^/?#]+)/.exec(verifyRun.request?.url ?? '')
-      const appId = verifyRun.app?.scriptId ?? (/^app:\/\/([^/?#]+)/.exec(verifyRun.request?.url ?? '')?.[1] ?? null)
+      const appId = verifyRun.app?.scriptId ?? /^app:\/\/([^/?#]+)/.exec(verifyRun.request?.url ?? '')?.[1] ?? null
       if (webIdMatch?.[1]) {
         const wsTable = tableOf<WebScript>('webscripts')
         const ws = await wsTable.get(webIdMatch[1])
@@ -697,7 +765,12 @@ const dispatchRunExecutionRoutes = createRouter([
             previousUpdatedAt: ws.updatedAt,
           }
           if (vExt.selfHealPatchedSource) {
-            await wsTable.put(ws.id, { ...ws, source: vExt.selfHealPatchedSource, updatedAt: at, version: nextVersion(ws) })
+            await wsTable.put(ws.id, {
+              ...ws,
+              source: vExt.selfHealPatchedSource,
+              updatedAt: at,
+              version: nextVersion(ws),
+            })
           }
         }
       } else if (appId) {
@@ -725,7 +798,11 @@ const dispatchRunExecutionRoutes = createRouter([
         updatedAt: at,
       } as Run
       await runs.put(verifyRunId, formalRun)
-      await writeAudit('run.self_heal.apply', verifyRunId, `L2 确认自愈新版本生效，转为首条自愈验证正式运行${prevSnapshot ? `（已留存 ${prevSnapshot.assetId} 旧版快照 v${prevSnapshot.previousVersion}）` : ''}`)
+      await writeAudit(
+        'run.self_heal.apply',
+        verifyRunId,
+        `L2 确认自愈新版本生效，转为首条自愈验证正式运行${prevSnapshot ? `（已留存 ${prevSnapshot.assetId} 旧版快照 v${prevSnapshot.previousVersion}）` : ''}`,
+      )
       const recomputedCases = await recomputeCasesForRun(tableOf, formalRun)
       send(res, 200, { ok: true, item: formalRun, recomputedCases })
     },
@@ -747,7 +824,13 @@ const dispatchRunExecutionRoutes = createRouter([
       const ext = run as Run & {
         selfHealVerified?: boolean
         selfHealRolledBack?: boolean
-        selfHealPrevSnapshot?: { assetKind: 'web' | 'app' | 'scenario'; assetId: string; previousVersion: number; previousSource?: string; previousUpdatedAt: string } | null
+        selfHealPrevSnapshot?: {
+          assetKind: 'web' | 'app' | 'scenario'
+          assetId: string
+          previousVersion: number
+          previousSource?: string
+          previousUpdatedAt: string
+        } | null
       }
       if (!ext.selfHealVerified) {
         throw new HttpError(422, '仅「自愈验证」生效的运行记录支持一键回退旧版')
@@ -782,7 +865,11 @@ const dispatchRunExecutionRoutes = createRouter([
         updatedAt: at,
       } as Run
       await runs.put(runId, updatedRun)
-      await writeAudit('run.self_heal.rollback', runId, `一键回退自愈旧版${restoredAssetId ? `（已恢复 ${restoredAssetId}）` : ''}`)
+      await writeAudit(
+        'run.self_heal.rollback',
+        runId,
+        `一键回退自愈旧版${restoredAssetId ? `（已恢复 ${restoredAssetId}）` : ''}`,
+      )
       const recomputedCases = await recomputeCasesForRun(tableOf, updatedRun)
       send(res, 200, { ok: true, item: updatedRun, restoredAssetId, recomputedCases })
     },
@@ -802,12 +889,19 @@ const dispatchRunExecutionRoutes = createRouter([
       const item = sanitizeRun(rawItem)
       const requested = (url.searchParams.get('format') ?? 'md').toLowerCase()
       const linked = item.defectId ? ((await defects.get(item.defectId)) ?? null) : null
-      const webScript = item.kind === 'web' ? ((await webscripts.get(item.request.url.replace(/^web:\/\//, ''))) ?? null) : null
+      const webScript =
+        item.kind === 'web' ? ((await webscripts.get(item.request.url.replace(/^web:\/\//, ''))) ?? null) : null
       if (requested === 'pdf') {
         const html = buildRunReport(item, linked, 'html', webScript).content
         try {
           const pdf = await renderReportPdf(html)
-          send(res, 200, { ok: true, format: 'pdf', filename: `${item.id}.pdf`, contentType: 'application/pdf', contentBase64: pdf.toString('base64') })
+          send(res, 200, {
+            ok: true,
+            format: 'pdf',
+            filename: `${item.id}.pdf`,
+            contentType: 'application/pdf',
+            contentBase64: pdf.toString('base64'),
+          })
         } catch (error) {
           throw new HttpError(502, `PDF 渲染失败：${toErrorMessage(error)}`)
         }

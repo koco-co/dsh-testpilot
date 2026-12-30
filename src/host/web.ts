@@ -94,7 +94,8 @@ export async function prepareArtifactDir(root: string, ...segments: string[]): P
   if (target !== base && !target.startsWith(base + sep)) throw new Error(`产物目录越界：${target} 不在 ${base} 之内`)
   await mkdir(target, { recursive: true, mode: 0o700 })
   const [realBase, realTarget] = await Promise.all([realpath(base), realpath(target)])
-  if (realTarget !== realBase && !realTarget.startsWith(realBase + sep)) throw new Error(`产物目录越界：${realTarget} 不在 ${realBase} 之内`)
+  if (realTarget !== realBase && !realTarget.startsWith(realBase + sep))
+    throw new Error(`产物目录越界：${realTarget} 不在 ${realBase} 之内`)
   return realTarget
 }
 
@@ -246,7 +247,15 @@ export async function runWebScript(options: RunWebOptions): Promise<WebOutcome> 
     })
     const outcome = await handle.done
     if (options.signal?.aborted) {
-      return { status: 'canceled', steps: [], error: '执行已取消', artifacts: [], durationMs: Date.now() - startedAt, browser: 'unknown', networkAccessed: false }
+      return {
+        status: 'canceled',
+        steps: [],
+        error: '执行已取消',
+        artifacts: [],
+        durationMs: Date.now() - startedAt,
+        browser: 'unknown',
+        networkAccessed: false,
+      }
     }
     const resultPath = join(jobDir, 'result.json')
 
@@ -379,7 +388,16 @@ export async function runWebCodegen(
     await mkdir(jobDir, { recursive: true, mode: 0o700 })
     const handle = spawn({
       signal: controller.signal,
-      argv: [nodeExecutable, cliPath, 'codegen', '--channel=chrome', '--target=javascript', '--output', outPath, options.url],
+      argv: [
+        nodeExecutable,
+        cliPath,
+        'codegen',
+        '--channel=chrome',
+        '--target=javascript',
+        '--output',
+        outPath,
+        options.url,
+      ],
       cwd: pluginRoot(),
       stdio: {
         stdin: 'ignore',

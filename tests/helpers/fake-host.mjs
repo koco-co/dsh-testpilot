@@ -83,7 +83,11 @@ export async function ensureDemoTarget() {
   return {
     owned: true,
     async stop() {
-      try { proc.kill() } catch { /* ignore */ }
+      try {
+        proc.kill()
+      } catch {
+        /* ignore */
+      }
     },
   }
 }
@@ -99,11 +103,21 @@ export async function startFakeHost(options = {}) {
     if (!tables.has(name)) tables.set(name, new Map())
     const map = tables.get(name)
     return {
-      get size() { return map.size },
-      get(k) { return map.get(k) },
-      entries() { return map.entries() },
-      async put(k, v) { map.set(k, v) },
-      async delete(k) { map.delete(k) },
+      get size() {
+        return map.size
+      },
+      get(k) {
+        return map.get(k)
+      },
+      entries() {
+        return map.entries()
+      },
+      async put(k, v) {
+        map.set(k, v)
+      },
+      async delete(k) {
+        map.delete(k)
+      },
     }
   }
 
@@ -119,16 +133,32 @@ export async function startFakeHost(options = {}) {
         return () => {}
       },
     },
-    storageDomain: { async open() { return domain } },
+    storageDomain: {
+      async open() {
+        return domain
+      },
+    },
     credentials: {
-      async resolve(ref) { return credentials.has(ref) ? { value: credentials.get(ref) } : undefined },
-      async describe(ref) { return { configured: credentials.has(ref), masked: credentials.has(ref) ? '***' : null } },
-      async set(ref, value) { credentials.set(ref, value) },
-      async unset(ref) { credentials.delete(ref) },
+      async resolve(ref) {
+        return credentials.has(ref) ? { value: credentials.get(ref) } : undefined
+      },
+      async describe(ref) {
+        return { configured: credentials.has(ref), masked: credentials.has(ref) ? '***' : null }
+      },
+      async set(ref, value) {
+        credentials.set(ref, value)
+      },
+      async unset(ref) {
+        credentials.delete(ref)
+      },
     },
     workspaceRegistry: {
-      async list() { return [...workspaces.values()] },
-      async get(id) { return workspaces.get(id) },
+      async list() {
+        return [...workspaces.values()]
+      },
+      async get(id) {
+        return workspaces.get(id)
+      },
       async resolveByPath(p) {
         for (const ws of workspaces.values()) {
           if (ws.path === p) return ws
@@ -189,7 +219,11 @@ export async function startFakeHost(options = {}) {
     async close() {
       server.close()
       for (const d of disposers) {
-        try { d() } catch { /* ignore */ }
+        try {
+          d()
+        } catch {
+          /* ignore */
+        }
       }
       env.restore()
     },

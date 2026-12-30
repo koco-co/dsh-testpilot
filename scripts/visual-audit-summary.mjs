@@ -40,8 +40,7 @@ export function formatVisualAuditSummary(auditReport, visualReport, options = {}
     const widths = Array.isArray(auditReport.widths) ? auditReport.widths.join(', ') : '-'
     const totalPages = auditReport.totalChecks ?? auditReport.pages?.length ?? auditReport.results?.length ?? '-'
     const failedCount =
-      auditReport.failedCount ??
-      (Array.isArray(auditReport.failures) ? auditReport.failures.length : 0)
+      auditReport.failedCount ?? (Array.isArray(auditReport.failures) ? auditReport.failures.length : 0)
     lines.push(`- 窄屏布局巡检：视口 \`${widths}\`，检查项 \`${totalPages}\`，失败 \`${failedCount}\``)
   } else {
     lines.push('- 窄屏布局巡检：未提供 `ci-report.json`')
@@ -105,7 +104,12 @@ export function formatVisualAuditSummary(auditReport, visualReport, options = {}
 
   const missing = items.filter((item) => item.status === 'missing')
   if (missing.length > 0) {
-    lines.push(`> 缺失基线页面（${missing.length}）：${missing.slice(0, 10).map((i) => `\`${i.file}\``).join('、')}${missing.length > 10 ? ' 等' : ''}`)
+    lines.push(
+      `> 缺失基线页面（${missing.length}）：${missing
+        .slice(0, 10)
+        .map((i) => `\`${i.file}\``)
+        .join('、')}${missing.length > 10 ? ' 等' : ''}`,
+    )
     lines.push('')
   }
 

@@ -1,9 +1,9 @@
 /** Web 自动化：业务流程片段与测试套件页面。 */
-import type React from "react"
-import type { ClientKit } from "../../kit.js"
-import { copyText } from "../../ui/clipboard.js"
-import { toErrorMessage } from "../../../shared/utils.js"
-import { WEB_BROWSER_LABELS, type SuiteItem, type WebBrowserKind, type WebFlowItem, type WebScript } from "./types.js"
+import type React from 'react'
+import type { ClientKit } from '../../kit.js'
+import { copyText } from '../../ui/clipboard.js'
+import { toErrorMessage } from '../../../shared/utils.js'
+import { WEB_BROWSER_LABELS, type SuiteItem, type WebBrowserKind, type WebFlowItem, type WebScript } from './types.js'
 
 export function createWebFlowsSuitesSection(kit: ClientKit) {
   const {
@@ -131,7 +131,12 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, `公共流程列表（${items.length}）`, h(InfoTip, { text: '沉淀可复用的登录、准备数据与清理步骤，支持一键复制供脚本引用。' })),
+          h(
+            'h3',
+            null,
+            `公共流程列表（${items.length}）`,
+            h(InfoTip, { text: '沉淀可复用的登录、准备数据与清理步骤，支持一键复制供脚本引用。' }),
+          ),
           h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: startCreate }, '新建公共流程'),
         ),
         h(
@@ -175,7 +180,11 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
                       h(
                         'td',
                         null,
-                        h('button', { type: 'button', className: 'tp-row-title-btn', onClick: () => startEdit(flow) }, flow.name),
+                        h(
+                          'button',
+                          { type: 'button', className: 'tp-row-title-btn', onClick: () => startEdit(flow) },
+                          flow.name,
+                        ),
                       ),
                       h('td', { className: 'tp-hint' }, flow.description || '—'),
                       h('td', null, String(flow.content.length)),
@@ -186,9 +195,22 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
                         h(RowActions, {
                           direct: [
                             { label: '编辑', onClick: () => startEdit(flow) },
-                            { label: '复制', onClick: () => { void copy(flow) } },
+                            {
+                              label: '复制',
+                              onClick: () => {
+                                void copy(flow)
+                              },
+                            },
                           ],
-                          overflow: [{ label: '删除', danger: true, onClick: () => { void remove(flow) } }],
+                          overflow: [
+                            {
+                              label: '删除',
+                              danger: true,
+                              onClick: () => {
+                                void remove(flow)
+                              },
+                            },
+                          ],
                         }),
                       ),
                     ),
@@ -208,21 +230,64 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
               footer: h(
                 'div',
                 { className: 'tp-drawer-foot-split' },
-                h('span', { className: 'tp-hint' }, editingId && editContent !== content ? '内容已修改' : `共 ${content.length} 字符`),
+                h(
+                  'span',
+                  { className: 'tp-hint' },
+                  editingId && editContent !== content ? '内容已修改' : `共 ${content.length} 字符`,
+                ),
                 h(
                   'div',
                   { className: 'tp-drawer-foot-group' },
                   h('button', { type: 'button', className: 'tp-btn', onClick: () => setOpen(false) }, '取消'),
-                  h('button', { type: 'submit', form: 'tp-webflow-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存'),
+                  h(
+                    'button',
+                    { type: 'submit', form: 'tp-webflow-form', className: 'tp-btn tp-btn-primary', disabled: busy },
+                    busy ? '保存中…' : '保存',
+                  ),
                 ),
               ),
             },
             h(
               'form',
-              { id: 'tp-webflow-form', className: 'tp-stack', onSubmit: (event: React.FormEvent) => { void save(event) } },
-              h(Field, { label: '名称' }, h('input', { className: 'tp-input', value: name, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setName(event.target.value), placeholder: '例如 登录准备数据', required: true })),
-              h(Field, { label: '说明（可选）' }, h('input', { className: 'tp-input', value: description, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDescription(event.target.value) })),
-              h(Field, { label: '步骤内容' }, h('textarea', { className: 'tp-textarea', style: { minHeight: 220 }, value: content, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setContent(event.target.value), placeholder: '1. 打开 /login\n2. 输入 demo / demo123\n3. 等待跳转到 /', required: true })),
+              {
+                id: 'tp-webflow-form',
+                className: 'tp-stack',
+                onSubmit: (event: React.FormEvent) => {
+                  void save(event)
+                },
+              },
+              h(
+                Field,
+                { label: '名称' },
+                h('input', {
+                  className: 'tp-input',
+                  value: name,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setName(event.target.value),
+                  placeholder: '例如 登录准备数据',
+                  required: true,
+                }),
+              ),
+              h(
+                Field,
+                { label: '说明（可选）' },
+                h('input', {
+                  className: 'tp-input',
+                  value: description,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDescription(event.target.value),
+                }),
+              ),
+              h(
+                Field,
+                { label: '步骤内容' },
+                h('textarea', {
+                  className: 'tp-textarea',
+                  style: { minHeight: 220 },
+                  value: content,
+                  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setContent(event.target.value),
+                  placeholder: '1. 打开 /login\n2. 输入 demo / demo123\n3. 等待跳转到 /',
+                  required: true,
+                }),
+              ),
             ),
           )
         : null,
@@ -252,7 +317,9 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
     const scriptById = new Map(scriptItems.map((s) => [s.id, s]))
     const envItems = environments.data?.items ?? []
     const kw = query.trim().toLowerCase()
-    const filtered = items.filter((item) => !kw || `${item.id} ${item.name} ${item.description}`.toLowerCase().includes(kw))
+    const filtered = items.filter(
+      (item) => !kw || `${item.id} ${item.name} ${item.description}`.toLowerCase().includes(kw),
+    )
     const paged = usePaged(filtered)
     const toggleScript = (id: string): void => {
       setSelected((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]))
@@ -305,7 +372,8 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
       setError(null)
       try {
         if (editingId) {
-          const currentSuite = (list.data?.items ?? []).find((s) => s.id === editingId) as (SuiteItem & { version?: number }) | undefined
+          const currentSuite = (list.data?.items ?? []).find((s) => s.id === editingId) as
+            (SuiteItem & { version?: number }) | undefined
           await call(`/tp/api/suites/${editingId}`, {
             method: 'PATCH',
             body: JSON.stringify({
@@ -320,7 +388,13 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
         } else {
           await call('/tp/api/suites', {
             method: 'POST',
-            body: JSON.stringify({ name: name.trim(), description: description.trim(), kind: 'web', webScriptIds: selected, browsers }),
+            body: JSON.stringify({
+              name: name.trim(),
+              description: description.trim(),
+              kind: 'web',
+              webScriptIds: selected,
+              browsers,
+            }),
           })
           setMessage('测试套件已创建')
         }
@@ -358,11 +432,16 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
       setError(null)
       setMessage(null)
       try {
-        const res: { results: Array<{ scriptId: string; runId: string; status: string }> } = await call(`/tp/api/suites/${item.id}/run`, {
-          method: 'POST',
-          body: JSON.stringify({ environmentId }),
-        })
-        setMessage(`已执行 ${res.results.length} 个 Web 用例：${res.results.map((entry) => `${entry.runId}(${entry.status})`).join('、')}`)
+        const res: { results: Array<{ scriptId: string; runId: string; status: string }> } = await call(
+          `/tp/api/suites/${item.id}/run`,
+          {
+            method: 'POST',
+            body: JSON.stringify({ environmentId }),
+          },
+        )
+        setMessage(
+          `已执行 ${res.results.length} 个 Web 用例：${res.results.map((entry) => `${entry.runId}(${entry.status})`).join('、')}`,
+        )
         await list.reload()
       } catch (err) {
         setError(toErrorMessage(err))
@@ -377,11 +456,27 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-toolbar' },
-        h('div', { className: 'tp-toolbar-info' }, h('strong', null, `测试套件（${filtered.length}${filtered.length !== items.length ? `/${items.length}` : ''}）`), h('span', { className: 'tp-hint' }, '把多个 Web 自动化用例组合起来按顺序批量执行；每个用例落一条运行记录')),
+        h(
+          'div',
+          { className: 'tp-toolbar-info' },
+          h(
+            'strong',
+            null,
+            `测试套件（${filtered.length}${filtered.length !== items.length ? `/${items.length}` : ''}）`,
+          ),
+          h('span', { className: 'tp-hint' }, '把多个 Web 自动化用例组合起来按顺序批量执行；每个用例落一条运行记录'),
+        ),
         h(
           'div',
           { className: 'tp-toolbar-actions' },
-          h(Select, { className: 'tp-select', value: runEnv, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setRunEnv(e.target.value), 'aria-label': '批量执行环境' },
+          h(
+            Select,
+            {
+              className: 'tp-select',
+              value: runEnv,
+              onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setRunEnv(e.target.value),
+              'aria-label': '批量执行环境',
+            },
             h('option', { value: '' }, envItems.length > 0 ? '选择执行环境' : '无可用环境'),
             ...envItems.map((env) => h('option', { key: env.id, value: env.id }, `${env.id} · ${env.name}`)),
           ),
@@ -420,49 +515,77 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
                   { label: '操作', width: '15%', align: 'center' },
                 ],
               },
-              h('tbody', null,
-                paged.items.map((item) => h('tr', { key: item.id },
-                  h('td', { className: 'tp-mono' }, item.id),
-                  h('td', null, item.name),
+              h(
+                'tbody',
+                null,
+                paged.items.map((item) =>
                   h(
-                    'td',
-                    null,
+                    'tr',
+                    { key: item.id },
+                    h('td', { className: 'tp-mono' }, item.id),
+                    h('td', null, item.name),
                     h(
-                      'div',
-                      { className: 'tp-row tp-gap-1 tp-flex-wrap' },
-                      (item.browsers && item.browsers.length > 0 ? item.browsers : (['chromium'] as WebBrowserKind[])).map((b) =>
-                        h('span', { key: b, className: 'tp-pill tp-pill-gray' }, WEB_BROWSER_LABELS[b] ?? b),
+                      'td',
+                      null,
+                      h(
+                        'div',
+                        { className: 'tp-row tp-gap-1 tp-flex-wrap' },
+                        (item.browsers && item.browsers.length > 0
+                          ? item.browsers
+                          : (['chromium'] as WebBrowserKind[])
+                        ).map((b) =>
+                          h('span', { key: b, className: 'tp-pill tp-pill-gray' }, WEB_BROWSER_LABELS[b] ?? b),
+                        ),
                       ),
                     ),
-                  ),
-                  h('td', { className: 'tp-mono' }, item.webScriptIds.length),
-                  h(
-                    'td',
-                    null,
-                    item.webScriptIds.length === 0
-                      ? '—'
-                      : h(
-                          'div',
-                          { className: 'tp-row tp-gap-1 tp-flex-wrap' },
-                          item.webScriptIds.slice(0, 3).map((sid) =>
-                            h(EntityRef, { key: sid, id: sid, name: scriptById.get(sid)?.name ?? sid }),
+                    h('td', { className: 'tp-mono' }, item.webScriptIds.length),
+                    h(
+                      'td',
+                      null,
+                      item.webScriptIds.length === 0
+                        ? '—'
+                        : h(
+                            'div',
+                            { className: 'tp-row tp-gap-1 tp-flex-wrap' },
+                            item.webScriptIds
+                              .slice(0, 3)
+                              .map((sid) =>
+                                h(EntityRef, { key: sid, id: sid, name: scriptById.get(sid)?.name ?? sid }),
+                              ),
+                            item.webScriptIds.length > 3
+                              ? h('span', { className: 'tp-hint' }, `等 ${item.webScriptIds.length} 个`)
+                              : null,
                           ),
-                          item.webScriptIds.length > 3 ? h('span', { className: 'tp-hint' }, `等 ${item.webScriptIds.length} 个`) : null,
-                        ),
+                    ),
+                    h('td', { className: 'tp-mono' }, nowText(item.updatedAt)),
+                    h(
+                      'td',
+                      { className: 'tp-table-actions' },
+                      h(RowActions, {
+                        direct: [
+                          {
+                            label: '批量执行',
+                            disabled: busy,
+                            onClick: () => {
+                              void runSuite(item)
+                            },
+                          },
+                          { label: '编辑', onClick: () => startEdit(item) },
+                        ],
+                        overflow: [
+                          {
+                            label: '删除',
+                            danger: true,
+                            disabled: busy,
+                            onClick: () => {
+                              void removeSuite(item)
+                            },
+                          },
+                        ],
+                      }),
+                    ),
                   ),
-                  h('td', { className: 'tp-mono' }, nowText(item.updatedAt)),
-                  h(
-                    'td',
-                    { className: 'tp-table-actions' },
-                    h(RowActions, {
-                      direct: [
-                        { label: '批量执行', disabled: busy, onClick: () => { void runSuite(item) } },
-                        { label: '编辑', onClick: () => startEdit(item) },
-                      ],
-                      overflow: [{ label: '删除', danger: true, disabled: busy, onClick: () => { void removeSuite(item) } }],
-                    }),
-                  ),
-                )),
+                ),
               ),
             ),
       h(Pager, { page: paged.page, total: filtered.length, onPage: paged.setPage }),
@@ -480,7 +603,11 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
                   'div',
                   { className: 'tp-drawer-foot-group' },
                   h('button', { type: 'button', className: 'tp-btn', onClick: closeForm }, '取消'),
-                  h('button', { type: 'submit', form: 'tp-websuite-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : editingId ? '保存修改' : '保存'),
+                  h(
+                    'button',
+                    { type: 'submit', form: 'tp-websuite-form', className: 'tp-btn tp-btn-primary', disabled: busy },
+                    busy ? '保存中…' : editingId ? '保存修改' : '保存',
+                  ),
                 ),
               ),
             },
@@ -490,10 +617,23 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
               h(
                 Field,
                 { label: '名称' },
-                h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), className: 'tp-input' + (formErrs.name ? ' tp-input-err' : '') }),
+                h('input', {
+                  value: name,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value),
+                  className: 'tp-input' + (formErrs.name ? ' tp-input-err' : ''),
+                }),
                 formErrs.name ? h('div', { className: 'tp-field-err' }, formErrs.name) : null,
               ),
-              h(Field, { label: '说明' }, h('textarea', { value: description, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value), className: 'tp-textarea', rows: 3 })),
+              h(
+                Field,
+                { label: '说明' },
+                h('textarea', {
+                  value: description,
+                  onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value),
+                  className: 'tp-textarea',
+                  rows: 3,
+                }),
+              ),
               h(
                 Field,
                 { label: '浏览器兼容性矩阵（至少选 1 项）' },
@@ -513,16 +653,32 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
                     ),
                   ),
                 ),
-                h('div', { className: 'tp-hint' }, '多选时将按浏览器 × 用例矩阵依次执行；使用 Firefox/WebKit 需本机已执行 npx playwright install。'),
+                h(
+                  'div',
+                  { className: 'tp-hint' },
+                  '多选时将按浏览器 × 用例矩阵依次执行；使用 Firefox/WebKit 需本机已执行 npx playwright install。',
+                ),
               ),
-              h(Field, { label: '选择用例（按顺序执行）' },
+              h(
+                Field,
+                { label: '选择用例（按顺序执行）' },
                 scriptItems.length === 0
                   ? h('p', { className: 'tp-hint' }, '还没有 Web 自动化用例，请先到「自动化用例」新建。')
-                  : h('div', { className: 'tp-check-list' },
-                      scriptItems.map((script) => h('label', { key: script.id, className: 'tp-check-item' },
-                        h('input', { type: 'checkbox', checked: selected.includes(script.id), onChange: () => toggleScript(script.id) }),
-                        h('span', null, `${script.id} · ${script.name}`),
-                      )),
+                  : h(
+                      'div',
+                      { className: 'tp-check-list' },
+                      scriptItems.map((script) =>
+                        h(
+                          'label',
+                          { key: script.id, className: 'tp-check-item' },
+                          h('input', {
+                            type: 'checkbox',
+                            checked: selected.includes(script.id),
+                            onChange: () => toggleScript(script.id),
+                          }),
+                          h('span', null, `${script.id} · ${script.name}`),
+                        ),
+                      ),
                     ),
                 formErrs.selected ? h('div', { className: 'tp-field-err' }, formErrs.selected) : null,
               ),

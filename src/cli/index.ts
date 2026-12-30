@@ -16,7 +16,18 @@ interface ParsedArgs {
   params: Array<[string, string]>
 }
 
-const BOOL_FLAGS = new Set(['help', 'h', 'pretty', 'stdin', 'detect', 'async', 'dry-run', 'fail-on-error', 'fail-on-blocked', 'open'])
+const BOOL_FLAGS = new Set([
+  'help',
+  'h',
+  'pretty',
+  'stdin',
+  'detect',
+  'async',
+  'dry-run',
+  'fail-on-error',
+  'fail-on-blocked',
+  'open',
+])
 
 function parseArgs(argv: string[]): ParsedArgs {
   const args: string[] = []
@@ -304,7 +315,12 @@ function buildJunitXml(suiteName: string, payload: unknown): string {
         classname: cls,
         timeSec: Math.max(0, ms) / 1000,
         failed: status !== 'passed',
-        message: typeof item.error === 'string' && item.error ? item.error : status !== 'passed' ? `status=${status}` : undefined,
+        message:
+          typeof item.error === 'string' && item.error
+            ? item.error
+            : status !== 'passed'
+              ? `status=${status}`
+              : undefined,
       })
     }
   } else {
@@ -361,7 +377,9 @@ function buildJunitXml(suiteName: string, payload: unknown): string {
         '    </testcase>',
       )
     } else {
-      lines.push(`    <testcase classname="${escapeXml(c.classname)}" name="${escapeXml(c.name)}" time="${c.timeSec.toFixed(3)}"/>`)
+      lines.push(
+        `    <testcase classname="${escapeXml(c.classname)}" name="${escapeXml(c.name)}" time="${c.timeSec.toFixed(3)}"/>`,
+      )
     }
   }
   lines.push('  </testsuite>', '</testsuites>', '')
@@ -706,7 +724,8 @@ async function main(): Promise<void> {
       const targetId = flags.id
       const direct = await requestRaw('GET', `${base}/${encodeURIComponent(targetId)}`)
       if (direct.ok) {
-        const directObj = direct.data && typeof direct.data === 'object' ? (direct.data as Record<string, unknown>) : null
+        const directObj =
+          direct.data && typeof direct.data === 'object' ? (direct.data as Record<string, unknown>) : null
         // 少数路由（如 /tp/api/audit-logs/:id）会匹配前缀并返回 { items: [...] } 列表，此处按 ID 精确提取单条
         if (directObj && !('item' in directObj) && Array.isArray(directObj.items)) {
           const hit = directObj.items.find(
@@ -764,7 +783,8 @@ async function main(): Promise<void> {
             token,
           )
         }
-        const payload = listRes.data && typeof listRes.data === 'object' ? (listRes.data as Record<string, unknown>) : {}
+        const payload =
+          listRes.data && typeof listRes.data === 'object' ? (listRes.data as Record<string, unknown>) : {}
         const items = Array.isArray(payload.items) ? payload.items : Array.isArray(listRes.data) ? listRes.data : []
         const hit = items.find(
           (row) => row && typeof row === 'object' && String((row as Record<string, unknown>).id ?? '') === targetId,
@@ -899,7 +919,12 @@ async function main(): Promise<void> {
       let body: Record<string, unknown>
       try {
         const parsed = JSON.parse(raw) as unknown
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && ('content' in parsed || 'filePath' in parsed)) {
+        if (
+          parsed &&
+          typeof parsed === 'object' &&
+          !Array.isArray(parsed) &&
+          ('content' in parsed || 'filePath' in parsed)
+        ) {
           body = { mode, ...(parsed as Record<string, unknown>) }
         } else {
           body = { content: raw, mode }
@@ -950,7 +975,8 @@ async function main(): Promise<void> {
       }
       failJson({
         code: 'MISSING_TARGET',
-        error: '用法：tp cases generate (--interface <API-001> | --scenario <SCN-001>) [--env <envId>] [--data|--stdin]',
+        error:
+          '用法：tp cases generate (--interface <API-001> | --scenario <SCN-001>) [--env <envId>] [--data|--stdin]',
       })
     }
     failJson({ code: 'UNKNOWN_SUBCOMMAND', error: `未知 cases 子命令：${sub ?? ''}`, hint: '支持：generate' })
@@ -972,7 +998,11 @@ async function main(): Promise<void> {
       return
     }
     if (sub === 'scenario') {
-      if (!targetId) failJson({ code: 'MISSING_ID', error: '用法：tp run scenario <scenarioId> [--env <envId>] [--async] [--fail-on-error] [--junit <path>]' })
+      if (!targetId)
+        failJson({
+          code: 'MISSING_ID',
+          error: '用法：tp run scenario <scenarioId> [--env <envId>] [--async] [--fail-on-error] [--junit <path>]',
+        })
       const body: Record<string, unknown> = {}
       if (flags.env) body.environmentId = flags.env
       if (flags.async === 'true') body.async = true
@@ -981,7 +1011,12 @@ async function main(): Promise<void> {
       return
     }
     if (sub === 'web') {
-      if (!targetId) failJson({ code: 'MISSING_ID', error: '用法：tp run web <scriptId> [--env <envId>] [--browser chromium|firefox|webkit] [--async] [--fail-on-error] [--junit <path>]' })
+      if (!targetId)
+        failJson({
+          code: 'MISSING_ID',
+          error:
+            '用法：tp run web <scriptId> [--env <envId>] [--browser chromium|firefox|webkit] [--async] [--fail-on-error] [--junit <path>]',
+        })
       const body: Record<string, unknown> = {}
       if (flags.env) body.environmentId = flags.env
       if (flags.browser) body.browser = flags.browser.trim().toLowerCase()
@@ -991,7 +1026,12 @@ async function main(): Promise<void> {
       return
     }
     if (sub === 'app') {
-      if (!targetId) failJson({ code: 'MISSING_ID', error: '用法：tp run app <scriptId> [--device <devId>] [--app-profile <id>] [--fail-on-error] [--junit <path>]' })
+      if (!targetId)
+        failJson({
+          code: 'MISSING_ID',
+          error:
+            '用法：tp run app <scriptId> [--device <devId>] [--app-profile <id>] [--fail-on-error] [--junit <path>]',
+        })
       const body: Record<string, unknown> = {}
       if (flags.device) body.deviceId = flags.device
       if (flags['app-profile']) body.appProfileId = flags['app-profile']
@@ -1000,13 +1040,21 @@ async function main(): Promise<void> {
       return
     }
     if (sub === 'suite') {
-      if (!targetId) failJson({ code: 'MISSING_ID', error: '用法：tp run suite <suiteId> [--env <envId>] [--vars <json>] [--browsers chromium,firefox,webkit] [--device <devId>] [--app-profile <id>] [--fail-on-error] [--junit <path>]' })
+      if (!targetId)
+        failJson({
+          code: 'MISSING_ID',
+          error:
+            '用法：tp run suite <suiteId> [--env <envId>] [--vars <json>] [--browsers chromium,firefox,webkit] [--device <devId>] [--app-profile <id>] [--fail-on-error] [--junit <path>]',
+        })
       const body: Record<string, unknown> = {}
       if (flags.env) body.environmentId = flags.env
       const vars = parseOptionalJson(flags.vars, '--vars')
       if (vars && typeof vars === 'object') body.variables = vars
       if (flags.browsers) {
-        const list = flags.browsers.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
+        const list = flags.browsers
+          .split(',')
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean)
         if (list.length > 0) body.browsers = Array.from(new Set(list))
       }
       if (flags.device) body.deviceId = flags.device
@@ -1042,7 +1090,11 @@ async function main(): Promise<void> {
     }
     if (sub === 'sql') {
       const connId = args[2] ?? flags.connection ?? flags.id
-      if (!connId) failJson({ code: 'MISSING_ID', error: '用法：tp db sql <connId> (--sql <text>|--file|--stdin) [--params <json>] [--limit <n>]' })
+      if (!connId)
+        failJson({
+          code: 'MISSING_ID',
+          error: '用法：tp db sql <connId> (--sql <text>|--file|--stdin) [--params <json>] [--limit <n>]',
+        })
       const sql = readRawInput(flags, 'sql').trim()
       if (!sql) failJson({ code: 'EMPTY_SQL', error: 'SQL 语句为空' })
       const body: Record<string, unknown> = { connectionId: connId, sql }
@@ -1058,8 +1110,19 @@ async function main(): Promise<void> {
     }
     if (sub === 'field-mappings') {
       const connId = args[2] ?? flags.id ?? flags.connection
-      if (!connId) failJson({ code: 'MISSING_ID', error: '用法：tp db field-mappings <connId> (--data <json> | --file <path> | --stdin)' })
-      printJson(await request('POST', `/tp/api/db/connections/${encodeURIComponent(connId)}/field-mappings/draft`, readJsonInput(flags)), flags)
+      if (!connId)
+        failJson({
+          code: 'MISSING_ID',
+          error: '用法：tp db field-mappings <connId> (--data <json> | --file <path> | --stdin)',
+        })
+      printJson(
+        await request(
+          'POST',
+          `/tp/api/db/connections/${encodeURIComponent(connId)}/field-mappings/draft`,
+          readJsonInput(flags),
+        ),
+        flags,
+      )
       return
     }
     failJson({
@@ -1095,7 +1158,10 @@ async function main(): Promise<void> {
       const id = args[2] ?? flags.id
       const to = flags.to ?? flags.status
       if (!id || !to) {
-        failJson({ code: 'MISSING_ARGS', error: '用法：tp defect status <defectId> --to <status> [--assignee <name>] [--note <text>]' })
+        failJson({
+          code: 'MISSING_ARGS',
+          error: '用法：tp defect status <defectId> --to <status> [--assignee <name>] [--note <text>]',
+        })
       }
       const body: Record<string, unknown> = { status: to }
       if (flags.assignee !== undefined) body.assignee = flags.assignee
@@ -1111,7 +1177,10 @@ async function main(): Promise<void> {
     if (sub === 'sync') {
       const id = args[2] ?? flags.id
       if (!id) {
-        failJson({ code: 'MISSING_ARGS', error: '用法：tp defect sync <defectId> [--repo owner/repo] [--mode auto|push|pull]' })
+        failJson({
+          code: 'MISSING_ARGS',
+          error: '用法：tp defect sync <defectId> [--repo owner/repo] [--mode auto|push|pull]',
+        })
       }
       const body: Record<string, unknown> = {}
       if (flags.repo) body.repo = flags.repo
@@ -1119,7 +1188,11 @@ async function main(): Promise<void> {
       printJson(await request('POST', `/tp/api/defects/${encodeURIComponent(id)}/sync-github`, body), flags)
       return
     }
-    failJson({ code: 'UNKNOWN_SUBCOMMAND', error: `未知 defect 子命令：${sub ?? ''}`, hint: '支持：list, status, dedup, sync' })
+    failJson({
+      code: 'UNKNOWN_SUBCOMMAND',
+      error: `未知 defect 子命令：${sub ?? ''}`,
+      hint: '支持：list, status, dedup, sync',
+    })
   }
 
   /* ---------------- 里程碑发版质量门禁 ---------------- */
@@ -1134,13 +1207,19 @@ async function main(): Promise<void> {
         report?: { decision?: string; milestone?: string | null; reasons?: string[] }
       }
       if (flags.markdown) {
-        const mdRes = (await request('GET', `/tp/api/release-readiness?format=markdown&envelope=1${ms ? `&milestone=${encodeURIComponent(ms)}` : ''}`)) as { content?: string }
+        const mdRes = (await request(
+          'GET',
+          `/tp/api/release-readiness?format=markdown&envelope=1${ms ? `&milestone=${encodeURIComponent(ms)}` : ''}`,
+        )) as { content?: string }
         const outPath = resolve(flags.markdown)
         mkdirSync(dirname(outPath), { recursive: true })
         writeFileSync(outPath, String(mdRes?.content ?? ''), 'utf8')
       }
       if (flags.html) {
-        const htmlRes = (await request('GET', `/tp/api/release-readiness?format=html&envelope=1${ms ? `&milestone=${encodeURIComponent(ms)}` : ''}`)) as { content?: string }
+        const htmlRes = (await request(
+          'GET',
+          `/tp/api/release-readiness?format=html&envelope=1${ms ? `&milestone=${encodeURIComponent(ms)}` : ''}`,
+        )) as { content?: string }
         const outPath = resolve(flags.html)
         mkdirSync(dirname(outPath), { recursive: true })
         writeFileSync(outPath, String(htmlRes?.content ?? ''), 'utf8')
@@ -1196,7 +1275,7 @@ async function main(): Promise<void> {
   }
 
   if (cmd === 'audit' || cmd === 'audit-list') {
-    const sub = cmd === 'audit-list' ? 'list' : args[1] ?? 'list'
+    const sub = cmd === 'audit-list' ? 'list' : (args[1] ?? 'list')
     if (sub === 'list') {
       const qs = buildQueryString(flags, params)
       printJson(await request('GET', `/tp/api/audit-logs${qs}`), flags)

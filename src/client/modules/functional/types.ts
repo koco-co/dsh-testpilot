@@ -38,7 +38,6 @@ export interface OverviewData {
   [key: string]: any
 }
 
-
 export interface ClarificationItem {
   id: string
   moduleId?: string | null
@@ -57,14 +56,12 @@ export interface ClarificationItem {
   [key: string]: any
 }
 
-
 export interface GitCommitItem {
   hash: string
   date: string
   author: string
   subject: string
 }
-
 
 export interface SourceOverviewItem {
   available?: boolean
@@ -80,7 +77,6 @@ export interface SourceOverviewItem {
   range?: string
 }
 
-
 export interface ExperienceItem {
   id: string
   title: string
@@ -89,7 +85,6 @@ export interface ExperienceItem {
   citeCount?: number
   meta: { createdAt: string; updatedAt: string; createdBy?: string }
 }
-
 
 export interface RunRecord extends BaseRunRecord {
   [key: string]: any

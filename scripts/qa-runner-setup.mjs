@@ -59,9 +59,7 @@ function main() {
       try {
         const parsed = JSON.parse(rList.out)
         runners = Array.isArray(parsed.runners) ? parsed.runners : []
-        dshQaRunners = runners.filter(
-          (r) => Array.isArray(r.labels) && r.labels.some((l) => l && l.name === 'dsh-qa'),
-        )
+        dshQaRunners = runners.filter((r) => Array.isArray(r.labels) && r.labels.some((l) => l && l.name === 'dsh-qa'))
       } catch (err) {
         runnerQueryError = err instanceof Error ? err.message : String(err)
       }
@@ -89,8 +87,10 @@ function main() {
 
   let recommendedPhase = 'register_runner'
   if (onlineQaRunners.length > 0 && !narrowAuditEnabled) recommendedPhase = 'init_baseline_and_observe'
-  else if (onlineQaRunners.length > 0 && narrowAuditEnabled && !visualEnforceEnabled) recommendedPhase = 'promote_to_enforce'
-  else if (onlineQaRunners.length > 0 && narrowAuditEnabled && visualEnforceEnabled) recommendedPhase = 'active_enforced'
+  else if (onlineQaRunners.length > 0 && narrowAuditEnabled && !visualEnforceEnabled)
+    recommendedPhase = 'promote_to_enforce'
+  else if (onlineQaRunners.length > 0 && narrowAuditEnabled && visualEnforceEnabled)
+    recommendedPhase = 'active_enforced'
 
   const summary = {
     repo: opts.repo,
@@ -118,7 +118,9 @@ function main() {
   }
 
   console.log(`TestPilot QA Runner 预检 (${opts.repo})`)
-  console.log(`- 本机工具链: node=${tools.node.version} | pnpm=${tools.pnpm.version || '缺失'} | dsh=${tools.dsh.path || '缺失'} | gh=${tools.gh.version || '缺失'}`)
+  console.log(
+    `- 本机工具链: node=${tools.node.version} | pnpm=${tools.pnpm.version || '缺失'} | dsh=${tools.dsh.path || '缺失'} | gh=${tools.gh.version || '缺失'}`,
+  )
   console.log(
     `- 仓库 Runner: 总计 ${runners.length} 台 | dsh-qa 标签 ${dshQaRunners.length} 台（在线 ${onlineQaRunners.length} 台）${runnerQueryError ? ` [查询异常: ${runnerQueryError}]` : ''}`,
   )

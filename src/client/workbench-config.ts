@@ -152,7 +152,16 @@ export const submenuVisible = (settings: WorkspaceSettingsData, moduleId: string
   settings.submenus[submenuKey(moduleId, pageId)] !== false
 
 /** 已通过用户验收、页头不再展示「实验性」标签的模块（全站 7 大业务模块及设置页已全部验收转正）。 */
-export const STABLE_MODULES: ReadonlySet<string> = new Set(['testsuite', 'api', 'web', 'app', 'perf', 'db', 'defect', 'settings'])
+export const STABLE_MODULES: ReadonlySet<string> = new Set([
+  'testsuite',
+  'api',
+  'web',
+  'app',
+  'perf',
+  'db',
+  'defect',
+  'settings',
+])
 
 export const MODULES: WorkbenchModuleDef[] = [
   {
@@ -172,12 +181,24 @@ export const MODULES: WorkbenchModuleDef[] = [
         eyebrow: 'DESIGN',
         titleKey: 'groupTestsuiteDesign',
         items: [
-          { id: 'function-modules', labelKey: 'pageTestsuiteFunctionModules', subtitleKey: 'pageTestsuiteFunctionModulesSub' },
-          { id: 'business-rules', labelKey: 'pageTestsuiteBusinessRules', subtitleKey: 'pageTestsuiteBusinessRulesSub' },
+          {
+            id: 'function-modules',
+            labelKey: 'pageTestsuiteFunctionModules',
+            subtitleKey: 'pageTestsuiteFunctionModulesSub',
+          },
+          {
+            id: 'business-rules',
+            labelKey: 'pageTestsuiteBusinessRules',
+            subtitleKey: 'pageTestsuiteBusinessRulesSub',
+          },
           { id: 'testpoints', labelKey: 'pageTestsuiteTestpoints', subtitleKey: 'pageTestsuiteTestpointsSub' },
           { id: 'case-specs', labelKey: 'pageTestsuiteCaseSpecs', subtitleKey: 'pageTestsuiteCaseSpecsSub' },
           { id: 'cases', labelKey: 'pageTestsuiteCases', subtitleKey: 'pageTestsuiteCasesSub' },
-          { id: 'clarifications', labelKey: 'pageTestsuiteClarifications', subtitleKey: 'pageTestsuiteClarificationsSub' },
+          {
+            id: 'clarifications',
+            labelKey: 'pageTestsuiteClarifications',
+            subtitleKey: 'pageTestsuiteClarificationsSub',
+          },
         ],
       },
       {
@@ -264,8 +285,18 @@ export const MODULES: WorkbenchModuleDef[] = [
         items: [
           { id: 'quickstart', labelKey: 'pageAppQuickstart', subtitleKey: 'pageAppQuickstartSub', ownHead: true },
           { id: 'devices', labelKey: 'pageAppDevices', subtitleKey: 'pageAppDevicesSub' },
-          { id: 'device-workbench', labelKey: 'pageAppDeviceWorkbench', subtitleKey: 'pageAppDeviceWorkbenchSub', ownHead: true },
-          { id: 'env-simulator', labelKey: 'pageAppEnvSimulator', subtitleKey: 'pageAppEnvSimulatorSub', ownHead: true },
+          {
+            id: 'device-workbench',
+            labelKey: 'pageAppDeviceWorkbench',
+            subtitleKey: 'pageAppDeviceWorkbenchSub',
+            ownHead: true,
+          },
+          {
+            id: 'env-simulator',
+            labelKey: 'pageAppEnvSimulator',
+            subtitleKey: 'pageAppEnvSimulatorSub',
+            ownHead: true,
+          },
         ],
       },
       {
@@ -274,7 +305,12 @@ export const MODULES: WorkbenchModuleDef[] = [
         items: [
           { id: 'cases', labelKey: 'pageAppCases', subtitleKey: 'pageAppCasesSub' },
           { id: 'flows', labelKey: 'pageAppFlows', subtitleKey: 'pageAppFlowsSub', ownHead: true },
-          { id: 'serial-suites', labelKey: 'pageAppSerialSuites', subtitleKey: 'pageAppSerialSuitesSub', ownHead: true },
+          {
+            id: 'serial-suites',
+            labelKey: 'pageAppSerialSuites',
+            subtitleKey: 'pageAppSerialSuitesSub',
+            ownHead: true,
+          },
           { id: 'plans', labelKey: 'pageApiPlans', subtitleKey: 'pageAppPlansSub' },
           { id: 'reports', labelKey: 'pageAppReports', subtitleKey: 'pageAppReportsSub', ownHead: true },
         ],

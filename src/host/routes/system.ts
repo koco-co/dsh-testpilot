@@ -163,9 +163,15 @@ export async function handleSystemRoutes(
 
   if (path === '/tp/api/bootstrap') {
     if (!isLoopback(req)) throw new HttpError(403, '仅允许本机访问')
-    const secFetchSite = String(req.headers['sec-fetch-site'] ?? '').trim().toLowerCase()
-    const secFetchMode = String(req.headers['sec-fetch-mode'] ?? '').trim().toLowerCase()
-    const hostHeader = String(req.headers.host ?? '').trim().toLowerCase()
+    const secFetchSite = String(req.headers['sec-fetch-site'] ?? '')
+      .trim()
+      .toLowerCase()
+    const secFetchMode = String(req.headers['sec-fetch-mode'] ?? '')
+      .trim()
+      .toLowerCase()
+    const hostHeader = String(req.headers.host ?? '')
+      .trim()
+      .toLowerCase()
     const matchesLoopbackOrigin = (raw: string | undefined): boolean => {
       const value = String(raw ?? '').trim()
       if (!value) return false

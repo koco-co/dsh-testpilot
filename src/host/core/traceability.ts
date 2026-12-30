@@ -1,14 +1,6 @@
 /** 跨模块一对多关联、上游变更逐层传播与最新正式结果聚合回流（PRD 3.3）。 */
 
-import type {
-  AppScript,
-  BusinessRule,
-  Run,
-  Scenario,
-  TestCase,
-  TestPoint,
-  WebScript,
-} from '../../shared/entities.js'
+import type { AppScript, BusinessRule, Run, Scenario, TestCase, TestPoint, WebScript } from '../../shared/entities.js'
 import { nowIso } from './http.js'
 import { collect, type KvTable } from './storage.js'
 
@@ -58,7 +50,8 @@ export async function computeCaseAggregatedStatus(
 
   const confirmedScripts: LinkedScriptSummary[] = []
   for (const id of scnIds) {
-    const s = scenarios.find((item) => item.id === id) as (Scenario & { status?: string; syncStatus?: string }) | undefined
+    const s = scenarios.find((item) => item.id === id) as
+      (Scenario & { status?: string; syncStatus?: string }) | undefined
     if (!s || (s.status as string) === 'draft' || (s.status as string) === 'deprecated') continue
     const r = latestFormalRunFor('scenario', id)
     confirmedScripts.push({
@@ -126,7 +119,10 @@ export async function computeCaseAggregatedStatus(
 }
 
 /** 需求修订确认后逐层传播「待更新」标记至业务规则、测试点与功能用例。 */
-export async function propagateDocUpdate(tableOf: TableOfFn, docId: string): Promise<{ rules: number; testPoints: number; cases: number }> {
+export async function propagateDocUpdate(
+  tableOf: TableOfFn,
+  docId: string,
+): Promise<{ rules: number; testPoints: number; cases: number }> {
   const at = nowIso()
   const rulesTbl = tableOf<BusinessRule>('businessrules')
   const tpsTbl = tableOf<TestPoint>('testpoints')

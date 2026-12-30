@@ -5,10 +5,7 @@ import type React from 'react'
 import type { ClientKit } from '../kit.js'
 import { createDbSchemaPage } from './db-schema.js'
 import { createDbQueryPage } from './db-query.js'
-import {
-  type DbConnectionItem,
-  type DbEnvItem,
-} from './db-shared.js'
+import { type DbConnectionItem, type DbEnvItem } from './db-shared.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
 export type { DbConnectionItem }
@@ -63,7 +60,9 @@ export function createDbModule(kit: ClientKit) {
     const [query, setQuery] = useState('')
     const [kindFilter, setKindFilter] = useState('all')
     const [envFilter, setEnvFilter] = useState('')
-    const [testState, setTestState] = useState<{ ok: true; count: number; detail: string } | { ok: false; message: string } | null>(null)
+    const [testState, setTestState] = useState<
+      { ok: true; count: number; detail: string } | { ok: false; message: string } | null
+    >(null)
 
     const envItems = envs.data?.items ?? []
     const envNameMap = new Map(envItems.map((e) => [e.id, e.name]))
@@ -74,7 +73,9 @@ export function createDbModule(kit: ClientKit) {
       if (envFilter && (item.environmentId ?? '') !== envFilter) return false
       const keyword = query.trim().toLowerCase()
       if (!keyword) return true
-      return `${item.id} ${item.name} ${item.host ?? ''} ${item.database ?? ''} ${item.path ?? ''} ${item.note ?? ''}`.toLowerCase().includes(keyword)
+      return `${item.id} ${item.name} ${item.host ?? ''} ${item.database ?? ''} ${item.path ?? ''} ${item.note ?? ''}`
+        .toLowerCase()
+        .includes(keyword)
     })
     const pagedItems = usePaged(items)
 
@@ -122,7 +123,20 @@ export function createDbModule(kit: ClientKit) {
       setShowPassword(false)
       setDatabase(nextDb)
       setNote(nextNote)
-      setInitialConnSnapshot(JSON.stringify({ kind: itemKind, environmentId: nextEnv, name: item.name, dbPath: nextPath, host: nextHost, port: nextPort, username: nextUser, password: '', database: nextDb, note: nextNote }))
+      setInitialConnSnapshot(
+        JSON.stringify({
+          kind: itemKind,
+          environmentId: nextEnv,
+          name: item.name,
+          dbPath: nextPath,
+          host: nextHost,
+          port: nextPort,
+          username: nextUser,
+          password: '',
+          database: nextDb,
+          note: nextNote,
+        }),
+      )
       setFieldErrors({})
       setTestState(null)
       setError(null)
@@ -138,7 +152,8 @@ export function createDbModule(kit: ClientKit) {
       } else {
         if (!host.trim()) errs.host = '请填写主机地址'
         const portNum = Number(port)
-        if (!port.trim() || !Number.isInteger(portNum) || portNum < 1 || portNum > 65535) errs.port = '端口需为 1~65535 的整数'
+        if (!port.trim() || !Number.isInteger(portNum) || portNum < 1 || portNum > 65535)
+          errs.port = '端口需为 1~65535 的整数'
         if (!username.trim()) errs.username = '请填写用户名'
         if (!database.trim()) errs.database = '请填写库名'
       }
@@ -211,7 +226,9 @@ export function createDbModule(kit: ClientKit) {
     }
 
     const remove = async (item: DbConnectionItem): Promise<void> => {
-      const ok = await confirmDialog(`确认删除数据库连接「${item.name}」吗？删除后关联的凭据也会同步清理。`, { title: '删除数据库连接' })
+      const ok = await confirmDialog(`确认删除数据库连接「${item.name}」吗？删除后关联的凭据也会同步清理。`, {
+        title: '删除数据库连接',
+      })
       if (!ok) return
       try {
         await call('/tp/api/db/connections/' + item.id, { method: 'DELETE' })
@@ -227,7 +244,7 @@ export function createDbModule(kit: ClientKit) {
       if ((item.kind ?? 'sqlite') === 'sqlite') return item.path || '—'
       return `${item.host || ''}:${item.port ?? ''} / ${item.database || ''}`
     }
-    const activeEnvLabel = environmentId ? envNameMap.get(environmentId) ?? environmentId : '默认环境'
+    const activeEnvLabel = environmentId ? (envNameMap.get(environmentId) ?? environmentId) : '默认环境'
 
     return h(
       'div',
@@ -240,18 +257,34 @@ export function createDbModule(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, '连接列表', h(InfoTip, { text: '支持 PostgreSQL / MySQL / SQLite 只读访问，远程密码仅存 DSH 凭据。' })),
+          h(
+            'h3',
+            null,
+            '连接列表',
+            h(InfoTip, { text: '支持 PostgreSQL / MySQL / SQLite 只读访问，远程密码仅存 DSH 凭据。' }),
+          ),
           h(
             'div',
             { className: 'tp-toolbar-actions' },
-            h('span', { className: 'tp-hint' }, `${items.length}${items.length !== allItems.length ? `/${allItems.length}` : ''} 个连接`),
+            h(
+              'span',
+              { className: 'tp-hint' },
+              `${items.length}${items.length !== allItems.length ? `/${allItems.length}` : ''} 个连接`,
+            ),
             h(Button, { onClick: () => list.reload() }, '刷新'),
             h(Button, { variant: 'primary', onClick: openCreate }, '新建连接'),
           ),
         ),
         h(
           FilterBar,
-          { activeCount: [query, kindFilter !== 'all' ? kindFilter : '', envFilter].filter(Boolean).length, onReset: () => { setQuery(''); setKindFilter('all'); setEnvFilter('') } },
+          {
+            activeCount: [query, kindFilter !== 'all' ? kindFilter : '', envFilter].filter(Boolean).length,
+            onReset: () => {
+              setQuery('')
+              setKindFilter('all')
+              setEnvFilter('')
+            },
+          },
           h('input', {
             className: 'tp-input',
             placeholder: '搜索连接别名、主机或库名',
@@ -291,7 +324,10 @@ export function createDbModule(kit: ClientKit) {
           : items.length === 0
             ? h(Empty, {
                 text: allItems.length === 0 ? '暂无数据库连接' : '暂无匹配的数据库连接',
-                hint: allItems.length === 0 ? '点击右上角「新建连接」，按测试环境配置 MySQL / PostgreSQL / SQLite 连接。' : '换个关键词或清除类型筛选试试。',
+                hint:
+                  allItems.length === 0
+                    ? '点击右上角「新建连接」，按测试环境配置 MySQL / PostgreSQL / SQLite 连接。'
+                    : '换个关键词或清除类型筛选试试。',
               })
             : h(
                 TableFrame,
@@ -315,19 +351,43 @@ export function createDbModule(kit: ClientKit) {
                       'tr',
                       { key: item.id },
                       h('td', { className: 'tp-col-title' }, h(EntityRef, { id: item.id, name: item.name })),
-                      h('td', { className: 'tp-nowrap' }, h('span', { className: 'tp-badge tp-badge-confirmed' }, kindLabel(item.kind))),
-                      h('td', { className: 'tp-ellipsis' }, item.environmentId ? envNameMap.get(item.environmentId) ?? item.environmentId : '默认环境'),
-                      h('td', { className: 'tp-mono tp-ellipsis', title: connectionSummary(item) }, connectionSummary(item)),
+                      h(
+                        'td',
+                        { className: 'tp-nowrap' },
+                        h('span', { className: 'tp-badge tp-badge-confirmed' }, kindLabel(item.kind)),
+                      ),
+                      h(
+                        'td',
+                        { className: 'tp-ellipsis' },
+                        item.environmentId ? (envNameMap.get(item.environmentId) ?? item.environmentId) : '默认环境',
+                      ),
+                      h(
+                        'td',
+                        { className: 'tp-mono tp-ellipsis', title: connectionSummary(item) },
+                        connectionSummary(item),
+                      ),
                       h('td', { className: 'tp-ellipsis' }, item.note || '—'),
                       h(
                         'td',
                         { className: 'tp-table-actions' },
                         h(RowActions, {
                           direct: [
-                            { label: '表结构', onClick: () => requestPageAction('db', 'schema', 'db:open-schema', { connectionId: item.id }) },
+                            {
+                              label: '表结构',
+                              onClick: () =>
+                                requestPageAction('db', 'schema', 'db:open-schema', { connectionId: item.id }),
+                            },
                             { label: '编辑', onClick: () => openEdit(item) },
                           ],
-                          overflow: [{ label: '删除', danger: true, onClick: () => { void remove(item) } }],
+                          overflow: [
+                            {
+                              label: '删除',
+                              danger: true,
+                              onClick: () => {
+                                void remove(item)
+                              },
+                            },
+                          ],
                         }),
                       ),
                     ),
@@ -345,18 +405,60 @@ export function createDbModule(kit: ClientKit) {
               wide: true,
               dirty:
                 modalMode === 'edit' && initialConnSnapshot !== null
-                  ? JSON.stringify({ kind, environmentId, name, dbPath, host, port, username, password, database, note }) !== initialConnSnapshot
+                  ? JSON.stringify({
+                      kind,
+                      environmentId,
+                      name,
+                      dbPath,
+                      host,
+                      port,
+                      username,
+                      password,
+                      database,
+                      note,
+                    }) !== initialConnSnapshot
                   : Boolean(name.trim() || host.trim() || database.trim() || note.trim() || password),
-              onClose: () => { setModalMode(null); setEditingId(null) },
+              onClose: () => {
+                setModalMode(null)
+                setEditingId(null)
+              },
               footer: h(
                 'div',
                 { className: 'tp-drawer-foot-split' },
-                h(Button, { disabled: busy, onClick: () => { void testConnection() } }, busy ? '测试中…' : '测试连接'),
+                h(
+                  Button,
+                  {
+                    disabled: busy,
+                    onClick: () => {
+                      void testConnection()
+                    },
+                  },
+                  busy ? '测试中…' : '测试连接',
+                ),
                 h(
                   'div',
                   { className: 'tp-drawer-foot-group' },
-                  h(Button, { onClick: () => { setModalMode(null); setEditingId(null) } }, '取消'),
-                  h(Button, { variant: 'primary', disabled: busy, onClick: () => { void save() } }, busy ? '保存中…' : '保存连接'),
+                  h(
+                    Button,
+                    {
+                      onClick: () => {
+                        setModalMode(null)
+                        setEditingId(null)
+                      },
+                    },
+                    '取消',
+                  ),
+                  h(
+                    Button,
+                    {
+                      variant: 'primary',
+                      disabled: busy,
+                      onClick: () => {
+                        void save()
+                      },
+                    },
+                    busy ? '保存中…' : '保存连接',
+                  ),
                 ),
               ),
             },
@@ -403,7 +505,10 @@ export function createDbModule(kit: ClientKit) {
                   h('input', {
                     className: `tp-input${fieldErrors.name ? ' tp-input-err' : ''}`,
                     value: name,
-                    onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setName(event.target.value); setFieldErrors((p) => ({ ...p, name: '' })) },
+                    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                      setName(event.target.value)
+                      setFieldErrors((p) => ({ ...p, name: '' }))
+                    },
                     placeholder: '例如 shop',
                   }),
                   fieldErrors.name ? h('div', { className: 'tp-field-err' }, fieldErrors.name) : null,
@@ -414,7 +519,11 @@ export function createDbModule(kit: ClientKit) {
                   h('label', null, '所属测试环境'),
                   h(
                     Select,
-                    { value: environmentId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvironmentId(event.target.value), 'aria-label': '所属测试环境' },
+                    {
+                      value: environmentId,
+                      onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvironmentId(event.target.value),
+                      'aria-label': '所属测试环境',
+                    },
                     h('option', { value: '' }, '默认环境'),
                     envItems.map((env) => h('option', { key: env.id, value: env.id }, env.name)),
                   ),
@@ -428,7 +537,11 @@ export function createDbModule(kit: ClientKit) {
                     h('input', {
                       className: `tp-input${fieldErrors.path ? ' tp-input-err' : ''}`,
                       value: dbPath,
-                      onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setDbPath(event.target.value); setFieldErrors((p) => ({ ...p, path: '' })); setTestState(null) },
+                      onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                        setDbPath(event.target.value)
+                        setFieldErrors((p) => ({ ...p, path: '' }))
+                        setTestState(null)
+                      },
                       placeholder: '例如 examples/target/demo.sqlite',
                     }),
                     fieldErrors.path ? h('div', { className: 'tp-field-err' }, fieldErrors.path) : null,
@@ -446,7 +559,11 @@ export function createDbModule(kit: ClientKit) {
                         h('input', {
                           className: `tp-input${fieldErrors.host ? ' tp-input-err' : ''}`,
                           value: host,
-                          onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setHost(event.target.value); setFieldErrors((p) => ({ ...p, host: '' })); setTestState(null) },
+                          onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                            setHost(event.target.value)
+                            setFieldErrors((p) => ({ ...p, host: '' }))
+                            setTestState(null)
+                          },
                           placeholder: '例如 127.0.0.1 或 shop.example.com',
                         }),
                         fieldErrors.host ? h('div', { className: 'tp-field-err' }, fieldErrors.host) : null,
@@ -458,7 +575,11 @@ export function createDbModule(kit: ClientKit) {
                         h('input', {
                           className: `tp-input${fieldErrors.port ? ' tp-input-err' : ''}`,
                           value: port,
-                          onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setPort(event.target.value); setFieldErrors((p) => ({ ...p, port: '' })); setTestState(null) },
+                          onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                            setPort(event.target.value)
+                            setFieldErrors((p) => ({ ...p, port: '' }))
+                            setTestState(null)
+                          },
                           placeholder: kind === 'postgresql' ? '5432' : '3306',
                         }),
                         fieldErrors.port ? h('div', { className: 'tp-field-err' }, fieldErrors.port) : null,
@@ -474,7 +595,11 @@ export function createDbModule(kit: ClientKit) {
                         h('input', {
                           className: `tp-input${fieldErrors.username ? ' tp-input-err' : ''}`,
                           value: username,
-                          onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setUsername(event.target.value); setFieldErrors((p) => ({ ...p, username: '' })); setTestState(null) },
+                          onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                            setUsername(event.target.value)
+                            setFieldErrors((p) => ({ ...p, username: '' }))
+                            setTestState(null)
+                          },
                           placeholder: '只读账号用户名',
                         }),
                         fieldErrors.username ? h('div', { className: 'tp-field-err' }, fieldErrors.username) : null,
@@ -495,7 +620,11 @@ export function createDbModule(kit: ClientKit) {
                           }),
                           h(
                             'button',
-                            { type: 'button', className: 'tp-db-pass-toggle', onClick: () => setShowPassword((v) => !v) },
+                            {
+                              type: 'button',
+                              className: 'tp-db-pass-toggle',
+                              onClick: () => setShowPassword((v) => !v),
+                            },
                             showPassword ? '隐藏' : '显示',
                           ),
                         ),
@@ -508,7 +637,11 @@ export function createDbModule(kit: ClientKit) {
                       h('input', {
                         className: `tp-input${fieldErrors.database ? ' tp-input-err' : ''}`,
                         value: database,
-                        onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setDatabase(event.target.value); setFieldErrors((p) => ({ ...p, database: '' })); setTestState(null) },
+                        onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                          setDatabase(event.target.value)
+                          setFieldErrors((p) => ({ ...p, database: '' }))
+                          setTestState(null)
+                        },
                         placeholder: '例如 shopedu',
                       }),
                       fieldErrors.database ? h('div', { className: 'tp-field-err' }, fieldErrors.database) : null,
@@ -518,11 +651,20 @@ export function createDbModule(kit: ClientKit) {
                 'div',
                 { className: 'tp-field' },
                 h('label', null, '备注（可选）'),
-                h('input', { className: 'tp-input', value: note, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setNote(event.target.value), placeholder: '用途说明，例如订单与库存校验库' }),
+                h('input', {
+                  className: 'tp-input',
+                  value: note,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setNote(event.target.value),
+                  placeholder: '用途说明，例如订单与库存校验库',
+                }),
               ),
               testState
                 ? testState.ok
-                  ? h('div', { className: 'tp-success' }, `连接成功（${testState.detail}），共读取到 ${testState.count} 张表`)
+                  ? h(
+                      'div',
+                      { className: 'tp-success' },
+                      `连接成功（${testState.detail}），共读取到 ${testState.count} 张表`,
+                    )
                   : h(ErrorBanner, { error: testState.message })
                 : null,
             ),
@@ -530,7 +672,6 @@ export function createDbModule(kit: ClientKit) {
         : null,
     )
   }
-
 
   return {
     DbConnectionsPage,

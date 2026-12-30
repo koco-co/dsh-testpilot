@@ -162,7 +162,13 @@ try {
   await api(`/tp/api/android/avds/${tmpRenamed}`, { method: 'DELETE' }).catch(() => {})
   const createdAvd = await api('/tp/api/android/avds', {
     method: 'POST',
-    body: JSON.stringify({ name: tmpName, imageId: installedImg.id, deviceProfile: 'small_phone', ramMb: 2048, diskGb: 4 }),
+    body: JSON.stringify({
+      name: tmpName,
+      imageId: installedImg.id,
+      deviceProfile: 'small_phone',
+      ramMb: 2048,
+      diskGb: 4,
+    }),
   })
   assert.equal(createdAvd.status, 201, `创建临时 AVD 失败: ${JSON.stringify(createdAvd.data)}`)
   cleanup.tempAvds.push(tmpName)
@@ -198,7 +204,9 @@ try {
 
   const detectRes = await api('/tp/api/devices/detect')
   assert.equal(detectRes.status, 200)
-  const detected = (detectRes.data.devices || detectRes.data.detected || []).some((d) => d.serial === serial || d.udid === serial)
+  const detected = (detectRes.data.devices || detectRes.data.detected || []).some(
+    (d) => d.serial === serial || d.udid === serial,
+  )
   assert(detected, `设备发现列表未包含 ${serial}: ${JSON.stringify(detectRes.data)}`)
   console.log(`✓ #111/#148 无窗口 AVD ${targetAvd} 上线成功 (serial=${serial}, job=${startJob.status})`)
 
@@ -216,7 +224,12 @@ try {
   assert.equal(streamCap.status, 200)
 
   for (const inputPayload of [
-    { serial, action: 'tap', x: Math.round(screen1.data.screen.width / 2), y: Math.round(screen1.data.screen.height / 2) },
+    {
+      serial,
+      action: 'tap',
+      x: Math.round(screen1.data.screen.width / 2),
+      y: Math.round(screen1.data.screen.height / 2),
+    },
     { serial, action: 'swipe', x1: 200, y1: 600, x2: 200, y2: 300, durationMs: 250 },
     { serial, action: 'text', text: 'testpilot' },
     { serial, action: 'key', key: 'volume_up' },
@@ -235,7 +248,9 @@ try {
   const shot = await api('/tp/api/android/screenshot', { method: 'POST', body: JSON.stringify({ serial }) })
   assert.equal(shot.status, 200, `留证截屏失败: ${JSON.stringify(shot.data)}`)
   assert(shot.data.screenshot?.path || shot.data.screenshot?.url, `留证截屏缺少路径: ${JSON.stringify(shot.data)}`)
-  console.log(`✓ #43/#149 画面 ${screen1.data.screen.width}×${screen1.data.screen.height}、触控/文本/音量±/退格/导航键/旋转与留证截屏通过`)
+  console.log(
+    `✓ #43/#149 画面 ${screen1.data.screen.width}×${screen1.data.screen.height}、触控/文本/音量±/退格/导航键/旋转与留证截屏通过`,
+  )
 
   // ── 4. 本地与 >1 MB Base64 APK 安装、异常拦截与 HTTPS 任务取消（#147） ──────
   const instLocal = await api('/tp/api/android/apps/install', {
@@ -273,7 +288,9 @@ try {
     body: '{}',
   })
   assert.equal(cancelRes.status, 200, `取消 HTTPS URL 下载任务失败: ${JSON.stringify(cancelRes.data)}`)
-  console.log(`✓ #147 本地安装(${instLocal.data.result?.packageName || 'ok'})、Base64 上传(${Math.round(apkBytes.length / 1024)}KB)、4xx/422 拦截与任务取消通过`)
+  console.log(
+    `✓ #147 本地安装(${instLocal.data.result?.packageName || 'ok'})、Base64 上传(${Math.round(apkBytes.length / 1024)}KB)、4xx/422 拦截与任务取消通过`,
+  )
 
   // ── 5. Chrome UI 工作台手机框画面 + 录制导出用例（#34 / #148 / #186） ──────
   if (!SKIP_UI) {
@@ -324,11 +341,20 @@ try {
     await exportModal.waitFor({ state: 'visible', timeout: 10_000 })
     const exportedName = `SMOKE_186_${Date.now()}`
     await exportModal.locator('input').first().fill(exportedName)
-    await exportModal.locator('button', { hasText: /导出|创建|保存/ }).last().click()
+    await exportModal
+      .locator('button', { hasText: /导出|创建|保存/ })
+      .last()
+      .click()
     await exportModal.waitFor({ state: 'hidden', timeout: 10_000 })
-    await page.locator('button', { hasText: /前往自动化用例（APP-/ }).first().waitFor({ state: 'visible', timeout: 10_000 })
+    await page
+      .locator('button', { hasText: /前往自动化用例（APP-/ })
+      .first()
+      .waitFor({ state: 'visible', timeout: 10_000 })
 
-    const scriptsAfter = await api('/tp/api/appscripts', uiWorkspaceId ? { headers: { 'x-tp-workspace': uiWorkspaceId } } : {})
+    const scriptsAfter = await api(
+      '/tp/api/appscripts',
+      uiWorkspaceId ? { headers: { 'x-tp-workspace': uiWorkspaceId } } : {},
+    )
     const exported = (scriptsAfter.data.items || []).find((s) => s.name === exportedName)
     assert(exported, `#186 未在 /tp/api/appscripts 找到导出用例 ${exportedName}`)
     cleanup.tempScriptIds.push({ id: exported.id, ws: uiWorkspaceId })
@@ -386,7 +412,10 @@ try {
         env: 'test',
       }),
     })
-    assert(profRes.ok, `创建测试应用档案失败（如使用 --skip-ui 请先在界面登记 1 个 dev/test 应用档案）: ${JSON.stringify(profRes.data)}`)
+    assert(
+      profRes.ok,
+      `创建测试应用档案失败（如使用 --skip-ui 请先在界面登记 1 个 dev/test 应用档案）: ${JSON.stringify(profRes.data)}`,
+    )
     appProfileId = profRes.data.item?.id || profRes.data.profile?.id
     cleanup.tempProfileId = appProfileId
   }
@@ -414,7 +443,10 @@ try {
   console.log('✓ #193 Appium 服务停止成功')
 
   // ── 7. 停止 AVD 并验证无残留（#111） ───────────────────────────────────────
-  const stopRes = await api(`/tp/api/android/avds/${encodeURIComponent(targetAvd)}/stop`, { method: 'POST', body: '{}' })
+  const stopRes = await api(`/tp/api/android/avds/${encodeURIComponent(targetAvd)}/stop`, {
+    method: 'POST',
+    body: '{}',
+  })
   assert.equal(stopRes.status, 200, `停止 AVD 失败: ${JSON.stringify(stopRes.data)}`)
   cleanup.avdStarted = null
   await new Promise((resolve) => setTimeout(resolve, 2000))
@@ -431,7 +463,9 @@ try {
   }
   if (cleanup.tempProfileId) {
     const headers = uiAuthHeaders()
-    await api(`/tp/api/app/profiles/${encodeURIComponent(cleanup.tempProfileId)}`, { method: 'DELETE', headers }).catch(() => {})
+    await api(`/tp/api/app/profiles/${encodeURIComponent(cleanup.tempProfileId)}`, { method: 'DELETE', headers }).catch(
+      () => {},
+    )
   }
   if (cleanup.tempDeviceId) {
     await api(`/tp/api/devices/${encodeURIComponent(cleanup.tempDeviceId)}`, { method: 'DELETE' }).catch(() => {})
@@ -440,7 +474,10 @@ try {
     await api('/tp/api/app/appium/stop', { method: 'POST', body: '{}' }).catch(() => {})
   }
   if (cleanup.avdStarted) {
-    await api(`/tp/api/android/avds/${encodeURIComponent(cleanup.avdStarted)}/stop`, { method: 'POST', body: '{}' }).catch(() => {})
+    await api(`/tp/api/android/avds/${encodeURIComponent(cleanup.avdStarted)}/stop`, {
+      method: 'POST',
+      body: '{}',
+    }).catch(() => {})
   }
   for (const avd of cleanup.tempAvds) {
     await api(`/tp/api/android/avds/${encodeURIComponent(avd)}`, { method: 'DELETE' }).catch(() => {})

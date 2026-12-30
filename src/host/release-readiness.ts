@@ -76,9 +76,7 @@ export function computeReleaseReadiness(input: {
   const milestone = input.milestone?.trim() || null
   const generatedAt = input.generatedAt ?? new Date().toISOString()
 
-  const batches = milestone
-    ? input.batchRuns.filter((b) => (b.milestone ?? '').trim() === milestone)
-    : input.batchRuns
+  const batches = milestone ? input.batchRuns.filter((b) => (b.milestone ?? '').trim() === milestone) : input.batchRuns
   let regTotal = 0
   let regPassed = 0
   let regFailed = 0
@@ -97,7 +95,10 @@ export function computeReleaseReadiness(input: {
   const apiRuns = formalRuns.filter((r) => r.kind === 'interface' || r.kind === 'scenario')
   const webRuns = formalRuns.filter((r) => r.kind === 'web')
   const appRuns = formalRuns.filter((r) => r.kind === 'app')
-  const perfRuns = formalRuns.filter((r) => r.kind === 'perf').sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, 10)
+  const perfRuns = formalRuns
+    .filter((r) => r.kind === 'perf')
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+    .slice(0, 10)
 
   const apiSummary = summarizeRuns(apiRuns)
   const webSummary = summarizeRuns(webRuns)
@@ -121,7 +122,12 @@ export function computeReleaseReadiness(input: {
 
   if (blockingDefects.length > 0) {
     blocked = true
-    reasons.push(`存在 ${blockingDefects.length} 条未关闭的高危/阻塞缺陷（${blockingDefects.slice(0, 3).map((d) => d.id).join('、')}${blockingDefects.length > 3 ? ' 等' : ''}）`)
+    reasons.push(
+      `存在 ${blockingDefects.length} 条未关闭的高危/阻塞缺陷（${blockingDefects
+        .slice(0, 3)
+        .map((d) => d.id)
+        .join('、')}${blockingDefects.length > 3 ? ' 等' : ''}）`,
+    )
   }
   if (regFailed > 0 || regInterrupted > 0) {
     blocked = true

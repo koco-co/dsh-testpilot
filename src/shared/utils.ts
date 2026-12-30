@@ -34,7 +34,10 @@ export function asRecord(value: unknown): Record<string, unknown> {
 }
 
 /** 将字节数格式化为带空格的易读单位（B / KB / MB / GB）。 */
-export function formatBytes(bytes: number | null | undefined, options?: { fallback?: string; minMb?: boolean }): string {
+export function formatBytes(
+  bytes: number | null | undefined,
+  options?: { fallback?: string; minMb?: boolean },
+): string {
   if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) return options?.fallback ?? '未知'
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`
   if (options?.minMb) return `${Math.max(1, Math.round(bytes / (1024 * 1024)))} MB`

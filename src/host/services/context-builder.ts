@@ -133,11 +133,22 @@ export function buildRouteContext(deps: {
     workspaceId?: string,
     meta?: { actor?: 'ai' | 'human'; batchId?: string | null; credentialId?: string | null },
   ) => Promise<void>
-  perfHelpers: Pick<PerfServices, 'applyEnvironmentVariables' | 'collectUnresolvedPlaceholders' | 'validatePerfHeaders' | 'validatePerfBody'>
+  perfHelpers: Pick<
+    PerfServices,
+    'applyEnvironmentVariables' | 'collectUnresolvedPlaceholders' | 'validatePerfHeaders' | 'validatePerfBody'
+  >
   perfService: Pick<PerfServices, 'assertPerfEnvironment' | 'runPerfScenarioShared'>
   schedulers: SchedulerServices
   sourceService: Pick<WorkspaceAndArtifactServices, 'readSourceConfig' | 'saveSourceConfig' | 'resolveSourceDir'>
-  artifactService: Pick<WorkspaceAndArtifactServices, 'readRunsConfig' | 'saveRunsConfig' | 'resolveArtifactPaths' | 'normalizeArtifactsDir' | 'describeRunArtifacts' | 'revealInFileManager'>
+  artifactService: Pick<
+    WorkspaceAndArtifactServices,
+    | 'readRunsConfig'
+    | 'saveRunsConfig'
+    | 'resolveArtifactPaths'
+    | 'normalizeArtifactsDir'
+    | 'describeRunArtifacts'
+    | 'revealInFileManager'
+  >
   androidServices: AndroidServices
 }): RouteContext {
   const { req, activeProjectId, requestBatchId, requestSkill, domain } = deps

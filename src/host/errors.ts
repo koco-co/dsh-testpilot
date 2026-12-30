@@ -18,17 +18,16 @@ function extractRawMessage(error: unknown): string {
     if (typeof detail === 'string' && detail.trim()) return detail.trim()
     const cause = (error as { cause?: unknown }).cause
     const causeMsg = cause instanceof Error ? cause.message : typeof cause === 'string' ? cause : ''
-    const code = (error as { code?: unknown }).code ?? (cause && typeof cause === 'object' ? (cause as { code?: unknown }).code : undefined)
+    const code =
+      (error as { code?: unknown }).code ??
+      (cause && typeof cause === 'object' ? (cause as { code?: unknown }).code : undefined)
     const parts = [error.message, causeMsg, typeof code === 'string' ? code : ''].filter(Boolean)
     return parts.join(' | ').trim()
   }
   return String(error ?? '').trim()
 }
 
-export function humanizeHostError(
-  error: unknown,
-  options?: { target?: string; fallback?: string },
-): string {
+export function humanizeHostError(error: unknown, options?: { target?: string; fallback?: string }): string {
   const raw = extractRawMessage(error)
   if (!raw) return options?.fallback ?? '操作失败，请稍后重试'
 

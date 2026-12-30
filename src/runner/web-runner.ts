@@ -79,7 +79,9 @@ export function loadSandboxedScript(source: string): (api: unknown) => Promise<v
   fn(mod.exports, blockedRequire, mod)
   const entry = mod.exports.default ?? mod.exports
   if (typeof entry !== 'function') {
-    throw new Error('脚本必须是 default 导出的函数：export default async function ({ page, baseUrl, step, assert }) {…}')
+    throw new Error(
+      '脚本必须是 default 导出的函数：export default async function ({ page, baseUrl, step, assert }) {…}',
+    )
   }
   return entry as (api: unknown) => Promise<void>
 }
@@ -144,7 +146,10 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
     } catch (launchErr) {
       const msg = toMessage(launchErr, secrets)
       if (/Executable doesn't exist|Failed to launch|browserType\.launch/i.test(msg)) {
-        throw new Error(`未找到 ${browserKind} 浏览器内核，请先在终端执行 npx playwright install ${browserKind}（原始错误：${msg}）`, { cause: launchErr })
+        throw new Error(
+          `未找到 ${browserKind} 浏览器内核，请先在终端执行 npx playwright install ${browserKind}（原始错误：${msg}）`,
+          { cause: launchErr },
+        )
       }
       throw launchErr
     }
@@ -224,7 +229,15 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
 
     const finalShot = await capture(page, job.outDir, 'final')
     if (finalShot) artifacts.push(finalShot)
-    return { status: 'passed', steps, error: null, artifacts, durationMs: Date.now() - startedAt, browser: launched.version(), networkAccessed }
+    return {
+      status: 'passed',
+      steps,
+      error: null,
+      artifacts,
+      durationMs: Date.now() - startedAt,
+      browser: launched.version(),
+      networkAccessed,
+    }
   }
 
   try {
@@ -326,15 +339,27 @@ async function main(): Promise<void> {
       const decrypted = Buffer.concat([decipher.update(Buffer.from(payload.data, 'hex')), decipher.final()])
       job.variables = JSON.parse(decrypted.toString('utf8')) as Record<string, string>
     } catch (err) {
-      try { unlinkSync(jobPath) } catch { /* 任务参数临时文件可能已清理，忽略删除异常 */ }
+      try {
+        unlinkSync(jobPath)
+      } catch {
+        /* 任务参数临时文件可能已清理，忽略删除异常 */
+      }
       process.stderr.write(`failed to decrypt vars.enc (${varsPath}): ${toMessage(err)}\n`)
       process.exitCode = 2
       return
     } finally {
-      try { unlinkSync(varsPath) } catch { /* 加密变量临时文件可能已清理，忽略删除异常 */ }
+      try {
+        unlinkSync(varsPath)
+      } catch {
+        /* 加密变量临时文件可能已清理，忽略删除异常 */
+      }
     }
   }
-  try { unlinkSync(jobPath) } catch { /* 任务参数临时文件可能已清理，忽略删除异常 */ }
+  try {
+    unlinkSync(jobPath)
+  } catch {
+    /* 任务参数临时文件可能已清理，忽略删除异常 */
+  }
   const result = await runWebJob(job)
   process.exitCode = result.status === 'passed' ? 0 : 1
 }

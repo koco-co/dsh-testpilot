@@ -90,7 +90,8 @@ function tokenizeShellArgs(raw: string): string[] {
 
 export function isCurlCommand(content: string): boolean {
   const trimmed = content.trim()
-  if (!trimmed || trimmed.startsWith('{') || trimmed.startsWith('openapi:') || trimmed.startsWith('swagger:')) return false
+  if (!trimmed || trimmed.startsWith('{') || trimmed.startsWith('openapi:') || trimmed.startsWith('swagger:'))
+    return false
   return /(?:^|\n)\s*curl(?:\s|$)/i.test(trimmed)
 }
 
@@ -164,7 +165,13 @@ function parseSingleCurl(command: string): ParsedCurlCommand | null {
       }
       continue
     }
-    if (tok === '-d' || tok === '--data' || tok === '--data-raw' || tok === '--data-binary' || tok === '--data-urlencode') {
+    if (
+      tok === '-d' ||
+      tok === '--data' ||
+      tok === '--data-raw' ||
+      tok === '--data-binary' ||
+      tok === '--data-urlencode'
+    ) {
       const { val, nextIdx } = takeValue(i)
       i = nextIdx
       if (tok === '--data-urlencode') isUrlEncoded = true
@@ -187,7 +194,21 @@ function parseSingleCurl(command: string): ParsedCurlCommand | null {
     }
     if (tok.startsWith('-')) {
       // 跳过常见带参数选项的值，避免把参数值误认为 URL
-      if (['-A', '--user-agent', '-e', '--referer', '-o', '--output', '-m', '--max-time', '--connect-timeout', '-F', '--form'].includes(tok)) {
+      if (
+        [
+          '-A',
+          '--user-agent',
+          '-e',
+          '--referer',
+          '-o',
+          '--output',
+          '-m',
+          '--max-time',
+          '--connect-timeout',
+          '-F',
+          '--form',
+        ].includes(tok)
+      ) {
         i += 1
       }
       continue
@@ -204,7 +225,9 @@ function parseSingleCurl(command: string): ParsedCurlCommand | null {
   let path: string
   const queryParams: Array<{ name: string; value: string }> = []
   try {
-    const withBase = /^https?:\/\//i.test(rawUrl) ? rawUrl : `http://placeholder${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`
+    const withBase = /^https?:\/\//i.test(rawUrl)
+      ? rawUrl
+      : `http://placeholder${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`
     const parsed = new URL(withBase)
     path = decodeURIComponent(parsed.pathname) || '/'
     parsed.searchParams.forEach((value, name) => {

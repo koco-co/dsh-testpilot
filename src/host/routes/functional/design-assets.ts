@@ -31,21 +31,29 @@ import {
   paginateItems,
   readJson,
   send,
-} from "../../core/http.js"
-import { consumeOneTimeCredential } from "../../core/credentials.js"
-import { createRouter, defineRoute } from "../../core/router.js"
-import { collect, nextEntityId } from "../../core/storage.js"
-import type { RouteContext } from "../../core/route-context.js"
-import { runAtomicBatch } from "./batch.js"
+} from '../../core/http.js'
+import { consumeOneTimeCredential } from '../../core/credentials.js'
+import { createRouter, defineRoute } from '../../core/router.js'
+import { collect, nextEntityId } from '../../core/storage.js'
+import type { RouteContext } from '../../core/route-context.js'
+import { runAtomicBatch } from './batch.js'
 
-const handleBulkTestPointsOrCases = (kind: 'testpoints' | 'cases') =>
+const handleBulkTestPointsOrCases =
+  (kind: 'testpoints' | 'cases') =>
   async ({ rc }: { rc: RouteContext }): Promise<void> => {
     const { req, res } = rc
     const { testpoints, cases, functionModules } = rc.tables
     const rawBody = (await readJson(req)) as { ids?: unknown; status?: unknown; moduleId?: unknown }
-    const ids = Array.isArray(rawBody?.ids) ? rawBody.ids.filter((id): id is string => typeof id === 'string' && id.trim().length > 0) : []
+    const ids = Array.isArray(rawBody?.ids)
+      ? rawBody.ids.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+      : []
     if (ids.length === 0) throw new HttpError(422, 'ids 不能为空')
-    if (rawBody.status !== undefined && rawBody.status !== 'draft' && rawBody.status !== 'confirmed' && rawBody.status !== 'deprecated') {
+    if (
+      rawBody.status !== undefined &&
+      rawBody.status !== 'draft' &&
+      rawBody.status !== 'confirmed' &&
+      rawBody.status !== 'deprecated'
+    ) {
       throw new HttpError(422, 'status 仅支持 draft / confirmed / deprecated')
     }
     if (rawBody.status === 'confirmed') {
@@ -97,7 +105,13 @@ const handleBulkTestPointsOrCases = (kind: 'testpoints' | 'cases') =>
     send(res, 200, { ok: true, updated, requested: ids.length })
   }
 
-const deleteBusinessRuleHandler = async ({ rc, params }: { rc: RouteContext; params: Record<string, string> }): Promise<void> => {
+const deleteBusinessRuleHandler = async ({
+  rc,
+  params,
+}: {
+  rc: RouteContext
+  params: Record<string, string>
+}): Promise<void> => {
   // #124：只删规则实体，不动生成记录、运行记录与产物文件。
   const id = params.id
   const { businessRules } = rc.tables
@@ -130,7 +144,9 @@ const dispatchFunctionalDesignAssetsRoutes = createRouter([
           ruleCount: allRules.filter((rule) => rule.moduleId === module.id).length,
           testpointCount: allPoints.filter((point) => point.moduleId === module.id).length,
           caseCount: allCases.filter((item) => item.moduleId === module.id).length,
-          openClarificationCount: allClarifications.filter((item) => item.moduleId === module.id && item.status === 'open').length,
+          openClarificationCount: allClarifications.filter(
+            (item) => item.moduleId === module.id && item.status === 'open',
+          ).length,
         }))
       send(res, 200, { ok: true, ...optionalPaginateItems(items, url.searchParams) })
     },
@@ -182,7 +198,9 @@ const dispatchFunctionalDesignAssetsRoutes = createRouter([
       if (input.data.name !== undefined) {
         const name = input.data.name.trim()
         if (name.length === 0) throw new HttpError(422, '功能模块名称不能为空')
-        const duplicate = (await collect(functionModules)).find((module) => module.id !== id && module.name.trim() === name)
+        const duplicate = (await collect(functionModules)).find(
+          (module) => module.id !== id && module.name.trim() === name,
+        )
         if (duplicate) throw new HttpError(409, `功能模块名称已存在：${name}（${duplicate.id}），请换一个名称`)
       }
       const item: FunctionModule = { ...existing, ...input.data, updatedAt: nowIso(), version: nextVersion(existing) }
@@ -234,7 +252,11 @@ const dispatchFunctionalDesignAssetsRoutes = createRouter([
       const moduleId = url.searchParams.get('moduleId')
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
       const items = (await collect(businessRules))
-        .filter((rule) => (!moduleId || rule.moduleId === moduleId) && (!q || `${rule.id} ${rule.title} ${rule.content ?? ''}`.toLowerCase().includes(q)))
+        .filter(
+          (rule) =>
+            (!moduleId || rule.moduleId === moduleId) &&
+            (!q || `${rule.id} ${rule.title} ${rule.content ?? ''}`.toLowerCase().includes(q)),
+        )
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       send(res, 200, { ok: true, ...optionalPaginateItems(items, url.searchParams) })
     },
@@ -305,9 +327,16 @@ const dispatchFunctionalDesignAssetsRoutes = createRouter([
       const { req, res } = rc
       const { functionModules, businessRules } = rc.tables
       const body = (await readJson(req)) as { ids?: unknown; status?: unknown; moduleId?: unknown }
-      const ids = Array.isArray(body?.ids) ? body.ids.filter((id): id is string => typeof id === 'string' && id.trim().length > 0) : []
+      const ids = Array.isArray(body?.ids)
+        ? body.ids.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+        : []
       if (ids.length === 0) throw new HttpError(422, 'ids 不能为空')
-      if (body.status !== undefined && body.status !== 'draft' && body.status !== 'confirmed' && body.status !== 'deprecated') {
+      if (
+        body.status !== undefined &&
+        body.status !== 'draft' &&
+        body.status !== 'confirmed' &&
+        body.status !== 'deprecated'
+      ) {
         throw new HttpError(422, 'status 仅支持 draft / confirmed / deprecated')
       }
       if (body.status === 'confirmed') {
@@ -328,7 +357,8 @@ const dispatchFunctionalDesignAssetsRoutes = createRouter([
       for (const id of ids) {
         const existing = await businessRules.get(id)
         if (!existing) continue
-        const clearPending = !isAiOrCliRequest(req) && hasValidUiNonce(req) && existing.pendingUpdate && body.status === 'confirmed'
+        const clearPending =
+          !isAiOrCliRequest(req) && hasValidUiNonce(req) && existing.pendingUpdate && body.status === 'confirmed'
         await businessRules.put(id, {
           ...existing,
           ...(body.status !== undefined ? { status: body.status as BusinessRule['status'] } : {}),
@@ -363,7 +393,12 @@ const dispatchFunctionalDesignAssetsRoutes = createRouter([
         'rule_confirm_no_update',
         id,
       )
-      const item: BusinessRule = { ...existing, pendingUpdate: false, version: nextVersion(existing), updatedAt: nowIso() }
+      const item: BusinessRule = {
+        ...existing,
+        pendingUpdate: false,
+        version: nextVersion(existing),
+        updatedAt: nowIso(),
+      }
       await businessRules.put(id, item)
       await rc.services.writeAudit('rule.confirm_no_update', id, 'L2 确认无需修订，清除业务规则待更新标记')
       send(res, 200, { ok: true, item })
@@ -553,8 +588,14 @@ const dispatchFunctionalDesignAssetsRoutes = createRouter([
       if (!existing) throw new HttpError(404, `测试点不存在：${id}`)
       const linkedCases = (await collect(cases)).filter((tc) => tc.testPointId === id)
       if (linkedCases.length > 0) {
-        const sampleIds = linkedCases.slice(0, 5).map((tc) => tc.id).join('、')
-        throw new HttpError(409, `测试点正被 ${linkedCases.length} 条测试用例引用（${sampleIds}${linkedCases.length > 5 ? ' 等' : ''}），请先解绑或改为「已废弃」`)
+        const sampleIds = linkedCases
+          .slice(0, 5)
+          .map((tc) => tc.id)
+          .join('、')
+        throw new HttpError(
+          409,
+          `测试点正被 ${linkedCases.length} 条测试用例引用（${sampleIds}${linkedCases.length > 5 ? ' 等' : ''}），请先解绑或改为「已废弃」`,
+        )
       }
       await testpoints.delete?.(id)
       send(res, 200, { ok: true, id })
@@ -713,7 +754,9 @@ const dispatchFunctionalDesignAssetsRoutes = createRouter([
         answer?: unknown
         selectedOption?: unknown
       }
-      const ids = Array.isArray(body?.ids) ? body.ids.filter((id): id is string => typeof id === 'string' && id.trim().length > 0) : []
+      const ids = Array.isArray(body?.ids)
+        ? body.ids.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+        : []
       if (ids.length === 0) throw new HttpError(422, 'ids 不能为空')
       if (body.status !== undefined && body.status !== 'open' && body.status !== 'resolved') {
         throw new HttpError(422, 'status 仅支持 open 或 resolved')
@@ -746,7 +789,9 @@ const dispatchFunctionalDesignAssetsRoutes = createRouter([
           ...current,
           ...(nextModuleId !== undefined ? { moduleId: nextModuleId } : {}),
           ...(typeof body.answer === 'string' ? { answer: body.answer } : {}),
-          ...(body.selectedOption === null || typeof body.selectedOption === 'string' ? { selectedOption: body.selectedOption } : {}),
+          ...(body.selectedOption === null || typeof body.selectedOption === 'string'
+            ? { selectedOption: body.selectedOption }
+            : {}),
           status: nextStatus,
           resolvedAt,
           updatedAt: at,

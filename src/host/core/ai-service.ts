@@ -1,6 +1,6 @@
 /** Host AI 服务：模型调用失败翻译、JSON 输出重试、运行失败归因与用例草稿生成。 */
 
-import { randomUUID } from "node:crypto"
+import { randomUUID } from 'node:crypto'
 import {
   generatedCasesSchema,
   runAnalysisSchema,
@@ -11,13 +11,20 @@ import {
   type RunAnalysis,
   type Scenario,
   type TestCase,
-} from "../../shared/entities.js"
-import { toErrorMessage } from "../../shared/utils.js"
-import { redactText } from "../redact.js"
-import { DEFAULT_PROJECT_ID, HttpError, extractJsonObject, nowIso } from "./http.js"
-import { failingAssertionEvidence } from "./reports.js"
-import type { AgentDefaultModelFacility, LlmFacility, LlmStreamChunkLike } from "./route-context.js"
-import { caseSpecPromptLines, collect, coveredCaseSpecFields, createScopedDomain, nextEntityId, type Domain } from "./storage.js"
+} from '../../shared/entities.js'
+import { toErrorMessage } from '../../shared/utils.js'
+import { redactText } from '../redact.js'
+import { DEFAULT_PROJECT_ID, HttpError, extractJsonObject, nowIso } from './http.js'
+import { failingAssertionEvidence } from './reports.js'
+import type { AgentDefaultModelFacility, LlmFacility, LlmStreamChunkLike } from './route-context.js'
+import {
+  caseSpecPromptLines,
+  collect,
+  coveredCaseSpecFields,
+  createScopedDomain,
+  nextEntityId,
+  type Domain,
+} from './storage.js'
 
 export interface AiServiceDeps {
   getDomain: () => Domain | null
@@ -34,19 +41,41 @@ export function createAiService(deps: AiServiceDeps) {
     if (lower.includes('missingsessionid') || lower.includes('x-opencode-session')) {
       return '模型服务缺少有效会话上下文，请在宿主设置中检查模型供应商配置或切换默认模型后重试'
     }
-    if (lower.includes('401') || lower.includes('403') || lower.includes('unauthorized') || lower.includes('invalid api key') || lower.includes('authentication')) {
+    if (
+      lower.includes('401') ||
+      lower.includes('403') ||
+      lower.includes('unauthorized') ||
+      lower.includes('invalid api key') ||
+      lower.includes('authentication')
+    ) {
       return '模型供应商鉴权失败，请在宿主设置中检查 API 密钥或账号登录状态'
     }
-    if (lower.includes('429') || lower.includes('rate limit') || lower.includes('quota') || lower.includes('too many requests')) {
+    if (
+      lower.includes('429') ||
+      lower.includes('rate limit') ||
+      lower.includes('quota') ||
+      lower.includes('too many requests')
+    ) {
       return '模型调用频率或额度受限，请稍后重试或切换默认模型'
     }
     if (lower.includes('timeout') || lower.includes('aborted') || lower.includes('etimedout')) {
       return '模型响应超时，请稍后重试或更换响应更快的默认模型'
     }
-    if (lower.includes('fetch failed') || lower.includes('econnrefused') || lower.includes('enotfound') || lower.includes('network')) {
+    if (
+      lower.includes('fetch failed') ||
+      lower.includes('econnrefused') ||
+      lower.includes('enotfound') ||
+      lower.includes('network')
+    ) {
       return '无法连接到模型服务，请检查网络连接与供应商地址配置'
     }
-    if (lower.includes('500') || lower.includes('502') || lower.includes('503') || lower.includes('504') || lower.includes('overloaded')) {
+    if (
+      lower.includes('500') ||
+      lower.includes('502') ||
+      lower.includes('503') ||
+      lower.includes('504') ||
+      lower.includes('overloaded')
+    ) {
       return '模型服务暂时不可用，请稍后重试或切换默认模型'
     }
     return '模型调用失败，请稍后重试或在宿主设置中切换默认模型'
@@ -96,7 +125,10 @@ export function createAiService(deps: AiServiceDeps) {
       const parsed = options.schema.safeParse(extractJsonObject(text))
       if (parsed.success) return parsed.data
     }
-    throw new HttpError(502, `模型输出无法解析为${options.label} JSON：已自动重试一次仍未得到合法结果，请稍后重试；若持续失败可更换默认模型。`)
+    throw new HttpError(
+      502,
+      `模型输出无法解析为${options.label} JSON：已自动重试一次仍未得到合法结果，请稍后重试；若持续失败可更换默认模型。`,
+    )
   }
 
   /** 用当前默认模型做一次失败归因；只读执行证据，不修改运行记录。 */
@@ -104,7 +136,8 @@ export function createAiService(deps: AiServiceDeps) {
     if (!ctx.llm || !ctx.agentDefaultModel) {
       throw new HttpError(503, '当前宿主未提供 llm/agentDefaultModel 服务，无法执行失败归因')
     }
-    const domain = deps.getDomain(); if (!domain) throw new HttpError(503, '测试资产存储尚未就绪，请稍后重试')
+    const domain = deps.getDomain()
+    if (!domain) throw new HttpError(503, '测试资产存储尚未就绪，请稍后重试')
     const selection = ctx.agentDefaultModel.currentSelection()
     if (!selection?.provider || !selection?.model) {
       throw new HttpError(503, '未配置默认模型，请先在 DSH 设置中选择模型后再试')
@@ -175,7 +208,8 @@ export function createAiService(deps: AiServiceDeps) {
     workspaceId: string,
     requestedId?: string,
   ): Promise<{ spec: CaseSpec; from: 'requested' | 'latest' } | null> => {
-    const domain = deps.getDomain(); if (!domain) return null
+    const domain = deps.getDomain()
+    if (!domain) return null
     const scoped = createScopedDomain(deps.getDomain()!, workspaceId)
     const specTable = scoped.table<CaseSpec>('casespecs')
     if (requestedId) {
@@ -185,7 +219,9 @@ export function createAiService(deps: AiServiceDeps) {
       return { spec: found, from: 'requested' }
     }
     const all = await collect(specTable)
-    const latest = all.filter((item) => item.status === 'confirmed').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+    const latest = all
+      .filter((item) => item.status === 'confirmed')
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
     return latest ? { spec: latest, from: 'latest' } : null
   }
 
@@ -199,7 +235,8 @@ export function createAiService(deps: AiServiceDeps) {
       throw new HttpError(503, '当前宿主未提供 llm/agentDefaultModel 服务，无法生成测试用例')
     }
     const teamSpec = await resolveTeamCaseSpec(workspaceId, input.caseSpecId)
-    const domain = deps.getDomain(); if (!domain) throw new HttpError(503, '测试资产存储尚未就绪，请稍后重试')
+    const domain = deps.getDomain()
+    if (!domain) throw new HttpError(503, '测试资产存储尚未就绪，请稍后重试')
     const scoped = createScopedDomain(deps.getDomain()!, workspaceId)
     const caseTable = scoped.table<TestCase>('cases')
     const selection = ctx.agentDefaultModel.currentSelection()
@@ -231,7 +268,9 @@ export function createAiService(deps: AiServiceDeps) {
       `5. 只输出 JSON：{"cases":[{"title":"...","priority":"P1","kind":"api","steps":["..."],"summary":"..."}],"notes":"可选说明"}`,
       input.focus ? `额外关注点：${input.focus}` : '',
       teamSpec ? `` : '',
-      ...(teamSpec ? caseSpecPromptLines(teamSpec.spec) : ['团队用例规范：当前工作区未配置已确认的规范，按内置规范生成。']),
+      ...(teamSpec
+        ? caseSpecPromptLines(teamSpec.spec)
+        : ['团队用例规范：当前工作区未配置已确认的规范，按内置规范生成。']),
       ``,
       `接口定义：`,
       JSON.stringify(definition, null, 2),
@@ -286,7 +325,8 @@ export function createAiService(deps: AiServiceDeps) {
     if (!ctx.llm || !ctx.agentDefaultModel) {
       throw new HttpError(503, '当前宿主未提供 llm/agentDefaultModel 服务，无法生成测试用例')
     }
-    const domain = deps.getDomain(); if (!domain) throw new HttpError(503, '测试资产存储尚未就绪，请稍后重试')
+    const domain = deps.getDomain()
+    if (!domain) throw new HttpError(503, '测试资产存储尚未就绪，请稍后重试')
     const teamSpec = await resolveTeamCaseSpec(workspaceId, input.caseSpecId)
     const scoped = createScopedDomain(deps.getDomain()!, workspaceId)
     const interfaceTable = scoped.table<Interface>('interfaces')
@@ -305,13 +345,25 @@ export function createAiService(deps: AiServiceDeps) {
         kind: step.kind,
         waitMs: step.waitMs ?? null,
         interface: iface
-          ? { id: iface.id, name: iface.name, method: iface.method, path: iface.path, module: iface.module || null, assertions: iface.assertions }
+          ? {
+              id: iface.id,
+              name: iface.name,
+              method: iface.method,
+              path: iface.path,
+              module: iface.module || null,
+              assertions: iface.assertions,
+            }
           : null,
         assertions: step.assertions ?? [],
         extracts: step.extracts ?? [],
       })
     }
-    const definition = { id: scenario.id, name: scenario.name, description: scenario.description || null, steps: evidenceSteps }
+    const definition = {
+      id: scenario.id,
+      name: scenario.name,
+      description: scenario.description || null,
+      steps: evidenceSteps,
+    }
     const system =
       '你是一名资深软件测试工程师，负责根据业务流程（节点流）生成端到端测试用例草稿。只输出一个 JSON 对象，不要 Markdown 代码围栏、不要额外解释；不要编造流程里不存在的接口、参数或字段。'
     const prompt = [

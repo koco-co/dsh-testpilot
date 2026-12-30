@@ -8,21 +8,33 @@ import {
   type Run,
   type Scenario,
   type BatchRun,
-} from "../../../shared/entities.js"
-import { toErrorMessage } from "../../../shared/utils.js"
-import { DEFAULT_PROJECT_ID, HttpError, assertVersionMatch, createdByOf, formatZodIssue, getWorkspaceSecurityConfig, nextVersion, nowIso, paginateItems, readJson, send } from "../../core/http.js"
-import { markDeletedAssetReferences } from "../../core/references.js"
-import { createRouter, defineRoute } from "../../core/router.js"
-import { collect, nextEntityId, normalizeScenarioSteps } from "../../core/storage.js"
-import type { RouteContext } from "../../core/route-context.js"
-import { describeHostError } from "../../errors.js"
-import { redactExtracted, redactRunSteps, redactText } from "../../redact.js"
-import { executeScenario } from "../../scenario.js"
-import { artifactsRoot, writeRunLog } from "../../web.js"
-import { emitRunEvent } from "../../core/run-events.js"
-import { consumeOneTimeCredential } from "../../core/credentials.js"
-import { recomputeCasesForRun } from "../../core/traceability.js"
-import { RUN_WORKER_ID, putRunIfNotTerminal, startRunHeartbeat } from "../../core/run-lifecycle.js"
+} from '../../../shared/entities.js'
+import { toErrorMessage } from '../../../shared/utils.js'
+import {
+  DEFAULT_PROJECT_ID,
+  HttpError,
+  assertVersionMatch,
+  createdByOf,
+  formatZodIssue,
+  getWorkspaceSecurityConfig,
+  nextVersion,
+  nowIso,
+  paginateItems,
+  readJson,
+  send,
+} from '../../core/http.js'
+import { markDeletedAssetReferences } from '../../core/references.js'
+import { createRouter, defineRoute } from '../../core/router.js'
+import { collect, nextEntityId, normalizeScenarioSteps } from '../../core/storage.js'
+import type { RouteContext } from '../../core/route-context.js'
+import { describeHostError } from '../../errors.js'
+import { redactExtracted, redactRunSteps, redactText } from '../../redact.js'
+import { executeScenario } from '../../scenario.js'
+import { artifactsRoot, writeRunLog } from '../../web.js'
+import { emitRunEvent } from '../../core/run-events.js'
+import { consumeOneTimeCredential } from '../../core/credentials.js'
+import { recomputeCasesForRun } from '../../core/traceability.js'
+import { RUN_WORKER_ID, putRunIfNotTerminal, startRunHeartbeat } from '../../core/run-lifecycle.js'
 
 const dispatchApiScenarioRoutes = createRouter([
   /* ---------- M3：用例编排（节点流） ---------- */
@@ -48,7 +60,9 @@ const dispatchApiScenarioRoutes = createRouter([
       const { req, res, activeProjectId, domain } = rc
       const { interfaces, scenarios, fixtures } = rc.tables
       const { recordGenerated } = rc.services
-      const steps = await normalizeScenarioSteps(body.steps ?? [], (id) => Promise.resolve(interfaces.get(id)).then((v) => v ?? null))
+      const steps = await normalizeScenarioSteps(body.steps ?? [], (id) =>
+        Promise.resolve(interfaces.get(id)).then((v) => v ?? null),
+      )
       const fixtureId = body.fixtureId ?? null
       if (fixtureId) {
         const fixture = (await fixtures.get(fixtureId)) ?? null
@@ -107,15 +121,24 @@ const dispatchApiScenarioRoutes = createRouter([
       const rawEnv = await environments.get(body.environmentId)
       if (!rawEnv) throw new HttpError(404, `环境不存在：${body.environmentId}`)
       const env = await resolveEnvironment(rawEnv)
-      const generated = await generateCasesForScenario(scenario, {
-        count: body.count,
-        focus: body.focus,
-        caseSpecId: body.caseSpecId,
-      }, activeProjectId)
-      const { run, result } = await executeScenarioAndRecord(scenario, env, {
-        variables: body.variables,
-        timeoutMs: body.timeoutMs,
-      }, activeProjectId)
+      const generated = await generateCasesForScenario(
+        scenario,
+        {
+          count: body.count,
+          focus: body.focus,
+          caseSpecId: body.caseSpecId,
+        },
+        activeProjectId,
+      )
+      const { run, result } = await executeScenarioAndRecord(
+        scenario,
+        env,
+        {
+          variables: body.variables,
+          timeoutMs: body.timeoutMs,
+        },
+        activeProjectId,
+      )
       send(res, 201, { ok: true, ...generated, run, result })
     },
   }),
@@ -127,7 +150,13 @@ const dispatchApiScenarioRoutes = createRouter([
     handler: async ({ rc, params }) => {
       const { req, res, url, activeProjectId, domain, activeRuns, maxActiveRuns: MAX_ACTIVE_RUNS } = rc
       const { interfaces, environments, scenarios, runs } = rc.tables
-      const { resolveEnvironment, scenarioWithFixture, createDbAssertRunner, executeScenarioAndRecord, resolveArtifactPaths } = rc.services
+      const {
+        resolveEnvironment,
+        scenarioWithFixture,
+        createDbAssertRunner,
+        executeScenarioAndRecord,
+        resolveArtifactPaths,
+      } = rc.services
       const id = params.id
       const scenario = await scenarios.get(id)
       if (!scenario) throw new HttpError(404, `节点流不存在：${id}`)
@@ -198,7 +227,9 @@ const dispatchApiScenarioRoutes = createRouter([
             } catch (err) {
               failed += 1
               const errAt = nowIso()
-              const errRunId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run').catch(() => `RUN-ERR-${Date.now()}-${index}`)
+              const errRunId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run').catch(
+                () => `RUN-ERR-${Date.now()}-${index}`,
+              )
               const errRun: Run = {
                 id: errRunId,
                 projectId: activeProjectId,
@@ -236,7 +267,10 @@ const dispatchApiScenarioRoutes = createRouter([
               if (!isTrial) {
                 await recomputeCasesForRun(rc.tableOf, errRun).catch((err) => {
                   const msg = toErrorMessage(err)
-                  console.warn(`[dsh-testpilot] recomputeCasesForRun 失败（${errRunId}）:`, redactText(msg, envSecrets) ?? msg)
+                  console.warn(
+                    `[dsh-testpilot] recomputeCasesForRun 失败（${errRunId}）:`,
+                    redactText(msg, envSecrets) ?? msg,
+                  )
                 })
               }
             }
@@ -297,7 +331,14 @@ const dispatchApiScenarioRoutes = createRouter([
           const startedAt = nowIso()
           const stopHeartbeat = startRunHeartbeat(runs, runId, activeRuns)
           try {
-            const runningRun: Run = { ...stub, status: 'running', heartbeatAt: startedAt, workerId: RUN_WORKER_ID, startedAt, updatedAt: startedAt }
+            const runningRun: Run = {
+              ...stub,
+              status: 'running',
+              heartbeatAt: startedAt,
+              workerId: RUN_WORKER_ID,
+              startedAt,
+              updatedAt: startedAt,
+            }
             await putRunIfNotTerminal(runs, runningRun)
             emitRunEvent(runId, { type: 'snapshot', run: runningRun, at: startedAt })
             const { scenario: effective, teardownSteps } = await scenarioWithFixture(scenario, activeProjectId, env)
@@ -341,7 +382,10 @@ const dispatchApiScenarioRoutes = createRouter([
             if (!isTrial) {
               await recomputeCasesForRun(rc.tableOf, persisted).catch((err) => {
                 const msg = toErrorMessage(err)
-                console.warn(`[dsh-testpilot] recomputeCasesForRun 失败（${runId}）:`, redactText(msg, envSecrets) ?? msg)
+                console.warn(
+                  `[dsh-testpilot] recomputeCasesForRun 失败（${runId}）:`,
+                  redactText(msg, envSecrets) ?? msg,
+                )
               })
             }
             await writeRunLog(scenarioArtifactRoot, runId, persisted).catch((err) => {
@@ -369,7 +413,10 @@ const dispatchApiScenarioRoutes = createRouter([
             if (!isTrial) {
               await recomputeCasesForRun(rc.tableOf, persisted).catch((err) => {
                 const msg = toErrorMessage(err)
-                console.warn(`[dsh-testpilot] recomputeCasesForRun 失败（${runId}）:`, redactText(msg, envSecrets) ?? msg)
+                console.warn(
+                  `[dsh-testpilot] recomputeCasesForRun 失败（${runId}）:`,
+                  redactText(msg, envSecrets) ?? msg,
+                )
               })
             }
             await writeRunLog(scenarioArtifactRoot, runId, persisted).catch((err) => {
@@ -389,11 +436,16 @@ const dispatchApiScenarioRoutes = createRouter([
         const rows: Array<Record<string, unknown>> = []
         for (let index = 0; index < input.data.dataRows.length; index += 1) {
           const row = input.data.dataRows[index]
-          const executed = await executeScenarioAndRecord(scenario, env, {
-            variables: { ...(input.data.variables ?? {}), ...row.variables },
-            timeoutMs: input.data.timeoutMs,
-            dataRow: { name: row.name ?? `第 ${index + 1} 行`, index: index + 1 },
-          }, activeProjectId)
+          const executed = await executeScenarioAndRecord(
+            scenario,
+            env,
+            {
+              variables: { ...(input.data.variables ?? {}), ...row.variables },
+              timeoutMs: input.data.timeoutMs,
+              dataRow: { name: row.name ?? `第 ${index + 1} 行`, index: index + 1 },
+            },
+            activeProjectId,
+          )
           let rowRun = executed.run
           if (isTrial && !rowRun.isTrialRun) {
             rowRun = { ...rowRun, isTrialRun: true }
@@ -417,11 +469,16 @@ const dispatchApiScenarioRoutes = createRouter([
         })
         return
       }
-      const { run, result } = await executeScenarioAndRecord(scenario, env, {
-        variables: input.data.variables,
-        timeoutMs: input.data.timeoutMs,
-        stopAfterStep: input.data.stopAfterStep,
-      }, activeProjectId)
+      const { run, result } = await executeScenarioAndRecord(
+        scenario,
+        env,
+        {
+          variables: input.data.variables,
+          timeoutMs: input.data.timeoutMs,
+          stopAfterStep: input.data.stopAfterStep,
+        },
+        activeProjectId,
+      )
       let finalRun = run
       if (isTrial && !run.isTrialRun) {
         finalRun = { ...run, isTrialRun: true }
@@ -464,7 +521,9 @@ const dispatchApiScenarioRoutes = createRouter([
       const steps =
         input.data.steps === undefined
           ? existing.steps
-          : await normalizeScenarioSteps(input.data.steps, (key) => Promise.resolve(interfaces.get(key)).then((v) => v ?? null))
+          : await normalizeScenarioSteps(input.data.steps, (key) =>
+              Promise.resolve(interfaces.get(key)).then((v) => v ?? null),
+            )
       if (input.data.fixtureId) {
         const fixture = (await fixtures.get(input.data.fixtureId)) ?? null
         if (!fixture) throw new HttpError(422, `测试夹具不存在：${input.data.fixtureId}`)
@@ -494,7 +553,10 @@ const dispatchApiScenarioRoutes = createRouter([
       if (!existing) throw new HttpError(404, `节点流不存在：${id}`)
       const referencingCases = (await collect(cases)).filter((item) => item.scenarioId === id)
       if (referencingCases.length > 0) {
-        const preview = referencingCases.slice(0, 3).map((item) => item.id).join('、')
+        const preview = referencingCases
+          .slice(0, 3)
+          .map((item) => item.id)
+          .join('、')
         throw new HttpError(
           409,
           `该节点流还有 ${referencingCases.length} 条用例引用（${preview}${referencingCases.length > 3 ? ' 等' : ''}），请先解绑或删除这些用例，再删除节点流。`,
@@ -502,7 +564,10 @@ const dispatchApiScenarioRoutes = createRouter([
       }
       const referencingSuites = (await collect(suites)).filter((suite) => (suite.scenarioIds ?? []).includes(id))
       if (referencingSuites.length > 0) {
-        const preview = referencingSuites.slice(0, 3).map((s) => s.id).join('、')
+        const preview = referencingSuites
+          .slice(0, 3)
+          .map((s) => s.id)
+          .join('、')
         throw new HttpError(
           409,
           `该节点流还被 ${referencingSuites.length} 个套件引用（${preview}${referencingSuites.length > 3 ? ' 等' : ''}），请先从套件移出，再删除节点流。`,

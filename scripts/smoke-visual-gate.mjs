@@ -71,22 +71,23 @@ try {
   writeFileSync(auditPath, JSON.stringify({ widths: [1440, 1024, 900], totalChecks: 48, failedCount: 0 }))
 
   // 1. --update 初始化基线
-  const updateRes = runNode(DIFF_SCRIPT, [
-    '--update',
-    '--baseline-dir', baselineDir,
-    '--current-dir', currentDir,
-  ])
+  const updateRes = runNode(DIFF_SCRIPT, ['--update', '--baseline-dir', baselineDir, '--current-dir', currentDir])
   assert.equal(updateRes.code, 0, `update 模式应成功: ${updateRes.stderr}`)
   assert.ok(existsSync(join(baselineDir, 'desktop-functional-cases.png')), '基线图 1 应已写入')
   assert.ok(existsSync(join(baselineDir, 'mobile-api-interfaces.png')), '基线图 2 应已写入')
 
   // 2. 无差异阻断模式应通过（退出码 0）
   const cleanRes = runNode(DIFF_SCRIPT, [
-    '--baseline-dir', baselineDir,
-    '--current-dir', currentDir,
-    '--diff-dir', diffDir,
-    '--threshold', '0.5',
-    '--json', reportPath,
+    '--baseline-dir',
+    baselineDir,
+    '--current-dir',
+    currentDir,
+    '--diff-dir',
+    diffDir,
+    '--threshold',
+    '0.5',
+    '--json',
+    reportPath,
     '--fail-on-diff',
   ])
   assert.equal(cleanRes.code, 0, `无差异时 --fail-on-diff 应退出 0: ${cleanRes.stdout}`)
@@ -104,11 +105,16 @@ try {
 
   // 3a. 观测模式（不传 --fail-on-diff）：应退出 0 并输出 diff PNG 与报告
   const observeRes = runNode(DIFF_SCRIPT, [
-    '--baseline-dir', baselineDir,
-    '--current-dir', currentDir,
-    '--diff-dir', diffDir,
-    '--threshold', '0.5',
-    '--json', reportPath,
+    '--baseline-dir',
+    baselineDir,
+    '--current-dir',
+    currentDir,
+    '--diff-dir',
+    diffDir,
+    '--threshold',
+    '0.5',
+    '--json',
+    reportPath,
   ])
   assert.equal(observeRes.code, 0, '观测模式发现差异不应阻断')
   const observeReport = JSON.parse(readFileSync(reportPath, 'utf8'))
@@ -123,21 +129,30 @@ try {
 
   // 3b. 阻断模式（--fail-on-diff）：应退出 1
   const enforceRes = runNode(DIFF_SCRIPT, [
-    '--baseline-dir', baselineDir,
-    '--current-dir', currentDir,
-    '--diff-dir', diffDir,
-    '--threshold', '0.5',
-    '--json', reportPath,
+    '--baseline-dir',
+    baselineDir,
+    '--current-dir',
+    currentDir,
+    '--diff-dir',
+    diffDir,
+    '--threshold',
+    '0.5',
+    '--json',
+    reportPath,
     '--fail-on-diff',
   ])
   assert.equal(enforceRes.code, 1, '阻断模式发现超阈值差异应退出码 1')
 
   // 4. 验证 Markdown Summary 生成（CLI + 导出函数）
   const sumRes = runNode(SUMMARY_SCRIPT, [
-    '--audit-json', auditPath,
-    '--visual-json', reportPath,
-    '--mode', 'enforce',
-    '--output', summaryPath,
+    '--audit-json',
+    auditPath,
+    '--visual-json',
+    reportPath,
+    '--mode',
+    'enforce',
+    '--output',
+    summaryPath,
   ])
   assert.equal(sumRes.code, 0, `summary 生成应成功: ${sumRes.stderr}`)
   const summaryMd = readFileSync(summaryPath, 'utf8')

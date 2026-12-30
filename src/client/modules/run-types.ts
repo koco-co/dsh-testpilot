@@ -93,7 +93,14 @@ export interface RunStepResult {
   ms: number
   assertions?: RunAssertion[]
   extracted?: Record<string, string>
-  attempts?: Array<{ attempt: number; status: string; statusCode: number | null; ms: number; error: string | null; at: string }>
+  attempts?: Array<{
+    attempt: number
+    status: string
+    statusCode: number | null
+    ms: number
+    error: string | null
+    at: string
+  }>
   error: string | null
   /** 中文主文案对应的原始底层错误，供查看详情折叠显示（旧记录可缺省）。 */
   errorDetail?: string | null

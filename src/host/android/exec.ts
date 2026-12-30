@@ -57,11 +57,7 @@ export function execTextCommand(
 }
 
 /** 文本命令统一入口；保留调用方可选的超时、环境与输出上限。 */
-export function runCommand(
-  command: string,
-  args: string[],
-  options: ExecTextOptions = {},
-): Promise<ExecTextResult> {
+export function runCommand(command: string, args: string[], options: ExecTextOptions = {}): Promise<ExecTextResult> {
   return execTextCommand(command, args, options)
 }
 

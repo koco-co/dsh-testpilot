@@ -118,7 +118,7 @@ export function createBusinessRulesSection(kit: ClientKit) {
       if (moduleFilter && moduleFilter !== '__none__' && item.moduleId !== moduleFilter) return false
       if (pendingOnly && !item.pendingUpdate) return false
       if (keyword) {
-        const modName = item.moduleId ? moduleMap.get(item.moduleId) ?? '' : ''
+        const modName = item.moduleId ? (moduleMap.get(item.moduleId) ?? '') : ''
         const hay = `${item.id} ${item.title} ${item.content ?? ''} ${item.moduleId ?? ''} ${modName}`.toLowerCase()
         if (!hay.includes(keyword)) return false
       }
@@ -133,7 +133,7 @@ export function createBusinessRulesSection(kit: ClientKit) {
         })
       : filtered
     const pagedRules = usePaged(sorted)
-    const activeRule = activeId ? items.find((item) => item.id === activeId) ?? null : null
+    const activeRule = activeId ? (items.find((item) => item.id === activeId) ?? null) : null
 
     const openDrawer = (item: BusinessRuleItem, startEdit = false): void => {
       setActiveId(item.id)
@@ -151,7 +151,15 @@ export function createBusinessRulesSection(kit: ClientKit) {
       setError(null)
       setMessage(null)
       try {
-        await call('/tp/api/business-rules', { method: 'POST', body: JSON.stringify({ moduleId: moduleId || null, title: title.trim(), content: content.trim(), ...(confirmNow ? { status: 'confirmed' } : {}) }) })
+        await call('/tp/api/business-rules', {
+          method: 'POST',
+          body: JSON.stringify({
+            moduleId: moduleId || null,
+            title: title.trim(),
+            content: content.trim(),
+            ...(confirmNow ? { status: 'confirmed' } : {}),
+          }),
+        })
         setMessage(confirmNow ? '业务规则已创建并确认。' : '业务规则已创建为草稿，确认后进入正式规则集。')
         setCreateOpen(false)
         setTitle('')
@@ -234,7 +242,10 @@ export function createBusinessRulesSection(kit: ClientKit) {
       }
     }
 
-    const patchStatus = async (item: BusinessRuleItem, nextStatus: 'confirmed' | 'deprecated' | 'draft'): Promise<void> => {
+    const patchStatus = async (
+      item: BusinessRuleItem,
+      nextStatus: 'confirmed' | 'deprecated' | 'draft',
+    ): Promise<void> => {
       setBusy(true)
       setError(null)
       try {
@@ -245,7 +256,13 @@ export function createBusinessRulesSection(kit: ClientKit) {
             ...(typeof item.version === 'number' ? { expectedVersion: item.version } : {}),
           }),
         })
-        setMessage(nextStatus === 'confirmed' ? `已确认业务规则 ${item.id}` : nextStatus === 'deprecated' ? `已废弃业务规则 ${item.id}` : `已恢复 ${item.id} 为草稿`)
+        setMessage(
+          nextStatus === 'confirmed'
+            ? `已确认业务规则 ${item.id}`
+            : nextStatus === 'deprecated'
+              ? `已废弃业务规则 ${item.id}`
+              : `已恢复 ${item.id} 为草稿`,
+        )
         list.reload()
       } catch (err) {
         const msg = toErrorMessage(err)
@@ -256,12 +273,18 @@ export function createBusinessRulesSection(kit: ClientKit) {
       }
     }
 
-    const runBulkPatch = async (payload: { status?: 'confirmed' | 'deprecated'; moduleId?: string | null }, okMsg: string): Promise<void> => {
+    const runBulkPatch = async (
+      payload: { status?: 'confirmed' | 'deprecated'; moduleId?: string | null },
+      okMsg: string,
+    ): Promise<void> => {
       if (selectedIds.length === 0) return
       setBusy(true)
       setError(null)
       try {
-        await call('/tp/api/business-rules/bulk', { method: 'PATCH', body: JSON.stringify({ ids: selectedIds, ...payload }) })
+        await call('/tp/api/business-rules/bulk', {
+          method: 'PATCH',
+          body: JSON.stringify({ ids: selectedIds, ...payload }),
+        })
         setSelectedIds([])
         setBatchModuleId('')
         setMessage(okMsg)
@@ -312,7 +335,13 @@ export function createBusinessRulesSection(kit: ClientKit) {
 
     const confirmedCount = items.filter((item) => item.status === 'confirmed').length
     const coveredModules = new Set(items.map((item) => item.moduleId).filter((id): id is string => Boolean(id))).size
-    const activeFilterCount = [query.trim(), moduleFilter, statusFilter, pendingOnly ? 'p' : '', genFilter ? 'g' : ''].filter(Boolean).length
+    const activeFilterCount = [
+      query.trim(),
+      moduleFilter,
+      statusFilter,
+      pendingOnly ? 'p' : '',
+      genFilter ? 'g' : '',
+    ].filter(Boolean).length
 
     return h(
       'div',
@@ -356,7 +385,11 @@ export function createBusinessRulesSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, `业务规则（${filtered.length}${filtered.length !== items.length ? ` / ${items.length}` : ''}）`),
+          h(
+            'h3',
+            null,
+            `业务规则（${filtered.length}${filtered.length !== items.length ? ` / ${items.length}` : ''}）`,
+          ),
           h(
             'div',
             { className: 'tp-toolbar' },
@@ -408,7 +441,9 @@ export function createBusinessRulesSection(kit: ClientKit) {
             },
             h('option', { value: '' }, '全部模块'),
             h('option', { value: '__none__' }, '未归类'),
-            ...modules.map((module) => h('option', { key: module.id, value: module.id }, `${module.name}（${module.id}）`)),
+            ...modules.map((module) =>
+              h('option', { key: module.id, value: module.id }, `${module.name}（${module.id}）`),
+            ),
           ),
           h(
             Select,
@@ -429,7 +464,11 @@ export function createBusinessRulesSection(kit: ClientKit) {
           h(
             'label',
             { className: 'tp-check-inline' },
-            h('input', { type: 'checkbox', checked: pendingOnly, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setPendingOnly(e.target.checked) }),
+            h('input', {
+              type: 'checkbox',
+              checked: pendingOnly,
+              onChange: (e: React.ChangeEvent<HTMLInputElement>) => setPendingOnly(e.target.checked),
+            }),
             h('span', null, '只看待更新'),
           ),
           genFilter
@@ -437,7 +476,16 @@ export function createBusinessRulesSection(kit: ClientKit) {
                 'span',
                 { className: 'tp-filter-chip' },
                 `仅看本轮${genFilter.mode === 'pending' ? '待确认' : genFilter.mode === 'confirmed' ? '已确认' : ''}（${filtered.length} 条）`,
-                h('button', { type: 'button', className: 'tp-filter-chip-close', 'aria-label': '清除本轮筛选', onClick: () => setGenFilter(null) }, '×'),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-filter-chip-close',
+                    'aria-label': '清除本轮筛选',
+                    onClick: () => setGenFilter(null),
+                  },
+                  '×',
+                ),
               )
             : null,
           contextChip
@@ -465,8 +513,26 @@ export function createBusinessRulesSection(kit: ClientKit) {
         h(
           BatchBar,
           { selectedCount: selectedIds.length, onClear: () => setSelectedIds([]) },
-          h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => void runBulkPatch({ status: 'confirmed' }, `已批量确认 ${selectedIds.length} 条业务规则`) }, '批量确认'),
-          h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => void runBulkPatch({ status: 'deprecated' }, `已批量废弃 ${selectedIds.length} 条业务规则`) }, '批量废弃'),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn tp-btn-sm',
+              disabled: busy,
+              onClick: () => void runBulkPatch({ status: 'confirmed' }, `已批量确认 ${selectedIds.length} 条业务规则`),
+            },
+            '批量确认',
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn tp-btn-sm',
+              disabled: busy,
+              onClick: () => void runBulkPatch({ status: 'deprecated' }, `已批量废弃 ${selectedIds.length} 条业务规则`),
+            },
+            '批量废弃',
+          ),
           h(
             Select,
             {
@@ -476,17 +542,46 @@ export function createBusinessRulesSection(kit: ClientKit) {
               onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
                 const next = e.target.value
                 setBatchModuleId(next)
-                if (next) void runBulkPatch({ moduleId: next === '__none__' ? null : next }, `已批量调整 ${selectedIds.length} 条规则的所属模块`)
+                if (next)
+                  void runBulkPatch(
+                    { moduleId: next === '__none__' ? null : next },
+                    `已批量调整 ${selectedIds.length} 条规则的所属模块`,
+                  )
               },
             },
             h('option', { value: '' }, '批量归属模块…'),
             h('option', { value: '__none__' }, '清除模块归属'),
             ...modules.map((m) => h('option', { key: m.id, value: m.id }, m.name)),
           ),
-          h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => void runBulkDelete() }, '批量删除'),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn tp-btn-sm tp-btn-danger',
+              disabled: busy,
+              onClick: () => void runBulkDelete(),
+            },
+            '批量删除',
+          ),
         ),
         items.length === 0
-          ? h(Empty, { text: '暂无业务规则', hint: '关联功能模块后补充规则说明与边界条件。', action: h('button', { type: 'button', className: 'tp-btn', onClick: () => { setModuleId(moduleFilter && moduleFilter !== '__none__' ? moduleFilter : ''); setError(null); setCreateOpen(true) } }, '新建业务规则') })
+          ? h(Empty, {
+              text: '暂无业务规则',
+              hint: '关联功能模块后补充规则说明与边界条件。',
+              action: h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn',
+                  onClick: () => {
+                    setModuleId(moduleFilter && moduleFilter !== '__none__' ? moduleFilter : '')
+                    setError(null)
+                    setCreateOpen(true)
+                  },
+                },
+                '新建业务规则',
+              ),
+            })
           : filtered.length === 0
             ? h(Empty, { text: '暂无匹配的业务规则', hint: '请调整搜索词或筛选条件。' })
             : h(
@@ -505,13 +600,43 @@ export function createBusinessRulesSection(kit: ClientKit) {
                       width: '4%',
                       align: 'center',
                       compact: true,
-                      header: h('input', { type: 'checkbox', checked: allPageSelected, 'aria-label': '全选当前页', onChange: (e: React.ChangeEvent<HTMLInputElement>) => toggleAll(e.target.checked) }),
+                      header: h('input', {
+                        type: 'checkbox',
+                        checked: allPageSelected,
+                        'aria-label': '全选当前页',
+                        onChange: (e: React.ChangeEvent<HTMLInputElement>) => toggleAll(e.target.checked),
+                      }),
                     },
-                    { label: '编号', width: '10%', align: 'left', compact: true, narrow: 'secondary', sortable: true, sortKey: 'id' },
+                    {
+                      label: '编号',
+                      width: '10%',
+                      align: 'left',
+                      compact: true,
+                      narrow: 'secondary',
+                      sortable: true,
+                      sortKey: 'id',
+                    },
                     { label: '业务规则', width: '32%', align: 'left', narrow: 'primary' },
                     { label: '所属模块', width: '16%', align: 'left', narrow: 'secondary' },
-                    { label: '状态', width: '11%', align: 'center', compact: true, narrow: 'badge', sortable: true, sortKey: 'status' },
-                    { label: '更新时间', width: '12%', align: 'right', optional: true, compact: true, narrow: 'hidden', sortable: true, sortKey: 'updatedAt' },
+                    {
+                      label: '状态',
+                      width: '11%',
+                      align: 'center',
+                      compact: true,
+                      narrow: 'badge',
+                      sortable: true,
+                      sortKey: 'status',
+                    },
+                    {
+                      label: '更新时间',
+                      width: '12%',
+                      align: 'right',
+                      optional: true,
+                      compact: true,
+                      narrow: 'hidden',
+                      sortable: true,
+                      sortKey: 'updatedAt',
+                    },
                     { label: '操作', width: '15%', align: 'center' },
                   ],
                 },
@@ -522,7 +647,16 @@ export function createBusinessRulesSection(kit: ClientKit) {
                     h(
                       'tr',
                       { key: item.id },
-                      h('td', null, h('input', { type: 'checkbox', checked: selectedIds.includes(item.id), 'aria-label': `选择规则 ${item.id}`, onChange: (e: React.ChangeEvent<HTMLInputElement>) => toggleOne(item.id, e.target.checked) })),
+                      h(
+                        'td',
+                        null,
+                        h('input', {
+                          type: 'checkbox',
+                          checked: selectedIds.includes(item.id),
+                          'aria-label': `选择规则 ${item.id}`,
+                          onChange: (e: React.ChangeEvent<HTMLInputElement>) => toggleOne(item.id, e.target.checked),
+                        }),
+                      ),
                       h('td', { className: 'tp-mono' }, item.id),
                       h(
                         'td',
@@ -532,11 +666,20 @@ export function createBusinessRulesSection(kit: ClientKit) {
                           { className: 'tp-row-title-wrap' },
                           h(
                             'button',
-                            { type: 'button', className: 'tp-row-title-btn', title: item.title, onClick: () => openDrawer(item) },
+                            {
+                              type: 'button',
+                              className: 'tp-row-title-btn',
+                              title: item.title,
+                              onClick: () => openDrawer(item),
+                            },
                             h('span', { className: 'tp-row-title-text' }, item.title),
                           ),
                           item.content
-                            ? h('div', { className: 'tp-row-sub-line' }, h('span', { className: 'tp-row-sub-clamp', title: item.content }, item.content))
+                            ? h(
+                                'div',
+                                { className: 'tp-row-sub-line' },
+                                h('span', { className: 'tp-row-sub-clamp', title: item.content }, item.content),
+                              )
                             : null,
                         ),
                       ),
@@ -562,7 +705,16 @@ export function createBusinessRulesSection(kit: ClientKit) {
                           'div',
                           { className: 'tp-flex-row tp-flex-wrap tp-gap-1' },
                           h(Badge, { status: item.status }),
-                          item.pendingUpdate ? h('span', { className: 'tp-pill tp-pill-amber', title: '上游需求已修订，编辑规则或确认无需修订后解除' }, '待更新') : null,
+                          item.pendingUpdate
+                            ? h(
+                                'span',
+                                {
+                                  className: 'tp-pill tp-pill-amber',
+                                  title: '上游需求已修订，编辑规则或确认无需修订后解除',
+                                },
+                                '待更新',
+                              )
+                            : null,
                         ),
                       ),
                       h('td', { className: 'tp-hint tp-nowrap' }, nowText(item.updatedAt)),
@@ -575,18 +727,57 @@ export function createBusinessRulesSection(kit: ClientKit) {
                             { label: '编辑', onClick: () => openDrawer(item, true) },
                           ],
                           overflow: [
-                            item.status === 'draft' ? { label: '确认生效', onClick: () => { void patchStatus(item, 'confirmed') }, disabled: busy } : null,
-                            item.pendingUpdate ? { label: '确认无需修订', onClick: () => { void confirmNoUpdate(item.id) }, disabled: busy } : null,
+                            item.status === 'draft'
+                              ? {
+                                  label: '确认生效',
+                                  onClick: () => {
+                                    void patchStatus(item, 'confirmed')
+                                  },
+                                  disabled: busy,
+                                }
+                              : null,
+                            item.pendingUpdate
+                              ? {
+                                  label: '确认无需修订',
+                                  onClick: () => {
+                                    void confirmNoUpdate(item.id)
+                                  },
+                                  disabled: busy,
+                                }
+                              : null,
                             item.moduleId
                               ? {
                                   label: '查看本模块测试点',
-                                  onClick: () => requestPageAction('testsuite', 'testpoints', FUNCTIONAL_ACTIONS.filterTestpoints, { moduleId: item.moduleId ?? undefined, label: `模块：${moduleMap.get(item.moduleId ?? '') ?? item.moduleId}` }),
+                                  onClick: () =>
+                                    requestPageAction('testsuite', 'testpoints', FUNCTIONAL_ACTIONS.filterTestpoints, {
+                                      moduleId: item.moduleId ?? undefined,
+                                      label: `模块：${moduleMap.get(item.moduleId ?? '') ?? item.moduleId}`,
+                                    }),
                                 }
                               : null,
                             item.status !== 'deprecated'
-                              ? { label: '标记废弃', onClick: () => { void patchStatus(item, 'deprecated') }, disabled: busy }
-                              : { label: '恢复草稿', onClick: () => { void patchStatus(item, 'draft') }, disabled: busy },
-                            { label: '删除', danger: true, onClick: () => { void removeRule(item) }, disabled: busy },
+                              ? {
+                                  label: '标记废弃',
+                                  onClick: () => {
+                                    void patchStatus(item, 'deprecated')
+                                  },
+                                  disabled: busy,
+                                }
+                              : {
+                                  label: '恢复草稿',
+                                  onClick: () => {
+                                    void patchStatus(item, 'draft')
+                                  },
+                                  disabled: busy,
+                                },
+                            {
+                              label: '删除',
+                              danger: true,
+                              onClick: () => {
+                                void removeRule(item)
+                              },
+                              disabled: busy,
+                            },
                           ],
                         }),
                       ),
@@ -594,17 +785,25 @@ export function createBusinessRulesSection(kit: ClientKit) {
                   ),
                 ),
               ),
-        filtered.length > 0 ? h(Pager, { page: pagedRules.page, total: filtered.length, onPage: pagedRules.setPage }) : null,
+        filtered.length > 0
+          ? h(Pager, { page: pagedRules.page, total: filtered.length, onPage: pagedRules.setPage })
+          : null,
       ),
       activeRule
         ? h(
             Drawer,
             {
               title: editMode ? `编辑业务规则 · ${activeRule.id}` : `${activeRule.id} · ${activeRule.title}`,
-              subtitle: activeRule.moduleId ? `所属模块：${moduleMap.get(activeRule.moduleId) ?? activeRule.moduleId}（${activeRule.moduleId}）` : '未归类',
+              subtitle: activeRule.moduleId
+                ? `所属模块：${moduleMap.get(activeRule.moduleId) ?? activeRule.moduleId}（${activeRule.moduleId}）`
+                : '未归类',
               wide: true,
               backdropDismiss: !editMode,
-              dirty: editMode && (editTitle !== activeRule.title || editContent !== (activeRule.content ?? '') || editModuleId !== (activeRule.moduleId ?? '')),
+              dirty:
+                editMode &&
+                (editTitle !== activeRule.title ||
+                  editContent !== (activeRule.content ?? '') ||
+                  editModuleId !== (activeRule.moduleId ?? '')),
               onClose: () => {
                 setActiveId(null)
                 setEditMode(false)
@@ -614,7 +813,11 @@ export function createBusinessRulesSection(kit: ClientKit) {
                     'div',
                     { className: 'tp-drawer-foot-split' },
                     h('button', { type: 'button', className: 'tp-btn', onClick: () => setEditMode(false) }, '取消'),
-                    h('button', { type: 'submit', form: 'tp-rule-edit-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存修改'),
+                    h(
+                      'button',
+                      { type: 'submit', form: 'tp-rule-edit-form', className: 'tp-btn tp-btn-primary', disabled: busy },
+                      busy ? '保存中…' : '保存修改',
+                    ),
                   )
                 : h(
                     'div',
@@ -622,31 +825,94 @@ export function createBusinessRulesSection(kit: ClientKit) {
                     h(
                       'div',
                       { className: 'tp-drawer-foot-group' },
-                      h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setEditMode(true) }, '编辑规则'),
+                      h(
+                        'button',
+                        { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setEditMode(true) },
+                        '编辑规则',
+                      ),
                       activeRule.moduleId
                         ? h(
                             'button',
                             {
                               type: 'button',
                               className: 'tp-btn tp-btn-sm',
-                              onClick: () => requestPageAction('testsuite', 'testpoints', FUNCTIONAL_ACTIONS.filterTestpoints, { moduleId: activeRule.moduleId ?? undefined, label: `模块：${moduleMap.get(activeRule.moduleId ?? '') ?? activeRule.moduleId}` }),
+                              onClick: () =>
+                                requestPageAction('testsuite', 'testpoints', FUNCTIONAL_ACTIONS.filterTestpoints, {
+                                  moduleId: activeRule.moduleId ?? undefined,
+                                  label: `模块：${moduleMap.get(activeRule.moduleId ?? '') ?? activeRule.moduleId}`,
+                                }),
                             },
                             '本模块测试点',
                           )
                         : null,
                       activeRule.status !== 'deprecated'
-                        ? h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { void patchStatus(activeRule, 'deprecated') } }, '标记废弃')
-                        : h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { void patchStatus(activeRule, 'draft') } }, '恢复草稿'),
-                      h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => { void removeRule(activeRule) } }, '删除'),
+                        ? h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tp-btn tp-btn-sm',
+                              disabled: busy,
+                              onClick: () => {
+                                void patchStatus(activeRule, 'deprecated')
+                              },
+                            },
+                            '标记废弃',
+                          )
+                        : h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tp-btn tp-btn-sm',
+                              disabled: busy,
+                              onClick: () => {
+                                void patchStatus(activeRule, 'draft')
+                              },
+                            },
+                            '恢复草稿',
+                          ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tp-btn tp-btn-sm tp-btn-danger',
+                          disabled: busy,
+                          onClick: () => {
+                            void removeRule(activeRule)
+                          },
+                        },
+                        '删除',
+                      ),
                     ),
                     h(
                       'div',
                       { className: 'tp-drawer-foot-group' },
                       activeRule.pendingUpdate
-                        ? h('button', { type: 'button', className: 'tp-btn', disabled: busy, onClick: () => { void confirmNoUpdate(activeRule.id) } }, '确认无需修订')
+                        ? h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tp-btn',
+                              disabled: busy,
+                              onClick: () => {
+                                void confirmNoUpdate(activeRule.id)
+                              },
+                            },
+                            '确认无需修订',
+                          )
                         : null,
                       activeRule.status === 'draft'
-                        ? h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy, onClick: () => { void patchStatus(activeRule, 'confirmed') } }, '确认生效')
+                        ? h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tp-btn tp-btn-primary',
+                              disabled: busy,
+                              onClick: () => {
+                                void patchStatus(activeRule, 'confirmed')
+                              },
+                            },
+                            '确认生效',
+                          )
                         : null,
                     ),
                   ),
@@ -661,13 +927,36 @@ export function createBusinessRulesSection(kit: ClientKit) {
                     { label: '所属功能模块' },
                     h(
                       Select,
-                      { className: 'tp-select', value: editModuleId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setEditModuleId(e.target.value) },
+                      {
+                        className: 'tp-select',
+                        value: editModuleId,
+                        onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setEditModuleId(e.target.value),
+                      },
                       h('option', { value: '' }, '未指定模块'),
                       ...modules.map((m) => h('option', { key: m.id, value: m.id }, `${m.name}（${m.id}）`)),
                     ),
                   ),
-                  h(Field, { label: '规则标题' }, h('input', { className: 'tp-input', value: editTitle, required: true, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setEditTitle(e.target.value) })),
-                  h(Field, { label: '规则详细说明' }, h('textarea', { className: 'tp-input', rows: 10, value: editContent, placeholder: '规则的适用范围、边界条件与验收口径', onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setEditContent(e.target.value) })),
+                  h(
+                    Field,
+                    { label: '规则标题' },
+                    h('input', {
+                      className: 'tp-input',
+                      value: editTitle,
+                      required: true,
+                      onChange: (e: React.ChangeEvent<HTMLInputElement>) => setEditTitle(e.target.value),
+                    }),
+                  ),
+                  h(
+                    Field,
+                    { label: '规则详细说明' },
+                    h('textarea', {
+                      className: 'tp-input',
+                      rows: 10,
+                      value: editContent,
+                      placeholder: '规则的适用范围、边界条件与验收口径',
+                      onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setEditContent(e.target.value),
+                    }),
+                  ),
                 )
               : h(
                   'div',
@@ -676,11 +965,23 @@ export function createBusinessRulesSection(kit: ClientKit) {
                     'div',
                     { className: 'tp-drawer-meta-bar' },
                     h(Badge, { status: activeRule.status }),
-                    h(EntityRef, { id: activeRule.moduleId, name: activeRule.moduleId ? moduleMap.get(activeRule.moduleId) : null, fallback: '未归类' }),
+                    h(EntityRef, {
+                      id: activeRule.moduleId,
+                      name: activeRule.moduleId ? moduleMap.get(activeRule.moduleId) : null,
+                      fallback: '未归类',
+                    }),
                     h('span', null, `更新于 ${nowText(activeRule.updatedAt)}`),
                   ),
                   activeRule.pendingUpdate
-                    ? h('div', { className: 'tp-callout tp-callout-warn' }, h('span', null, '上游需求已修订：点击「编辑规则」更新内容将自动清除待更新标记，或确认无需修订。'))
+                    ? h(
+                        'div',
+                        { className: 'tp-callout tp-callout-warn' },
+                        h(
+                          'span',
+                          null,
+                          '上游需求已修订：点击「编辑规则」更新内容将自动清除待更新标记，或确认无需修订。',
+                        ),
+                      )
                     : null,
                   h(
                     DrawerSection,
@@ -704,9 +1005,26 @@ export function createBusinessRulesSection(kit: ClientKit) {
                 'div',
                 { className: 'tp-drawer-foot-split' },
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => setCreateOpen(false) }, '取消'),
-                h('div', { className: 'tp-drawer-foot-group' },
-                h('button', { type: 'submit', form: 'tp-rule-create-form', className: 'tp-btn', disabled: busy }, busy ? '保存中…' : '保存草稿'),
-                h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy || !title.trim(), onClick: (e: React.MouseEvent) => { void submitCreate(e, true) } }, '保存并确认'),
+                h(
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  h(
+                    'button',
+                    { type: 'submit', form: 'tp-rule-create-form', className: 'tp-btn', disabled: busy },
+                    busy ? '保存中…' : '保存草稿',
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn tp-btn-primary',
+                      disabled: busy || !title.trim(),
+                      onClick: (e: React.MouseEvent) => {
+                        void submitCreate(e, true)
+                      },
+                    },
+                    '保存并确认',
+                  ),
                 ),
               ),
             },
@@ -719,13 +1037,39 @@ export function createBusinessRulesSection(kit: ClientKit) {
                 { label: '所属功能模块' },
                 h(
                   Select,
-                  { className: 'tp-select', value: moduleId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleId(event.target.value) },
+                  {
+                    className: 'tp-select',
+                    value: moduleId,
+                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleId(event.target.value),
+                  },
                   h('option', { value: '' }, '未指定模块'),
-                  ...modules.map((module) => h('option', { key: module.id, value: module.id }, `${module.name}（${module.id}）`)),
+                  ...modules.map((module) =>
+                    h('option', { key: module.id, value: module.id }, `${module.name}（${module.id}）`),
+                  ),
                 ),
               ),
-              h(Field, { label: '规则标题' }, h('input', { className: 'tp-input', value: title, onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value), placeholder: '例如：密码连续错误 5 次锁定 15 分钟', required: true })),
-              h(Field, { label: '规则说明（可选）' }, h('textarea', { className: 'tp-input', rows: 8, value: content, onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setContent(event.target.value), placeholder: '规则的适用范围、边界条件与验收口径' })),
+              h(
+                Field,
+                { label: '规则标题' },
+                h('input', {
+                  className: 'tp-input',
+                  value: title,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value),
+                  placeholder: '例如：密码连续错误 5 次锁定 15 分钟',
+                  required: true,
+                }),
+              ),
+              h(
+                Field,
+                { label: '规则说明（可选）' },
+                h('textarea', {
+                  className: 'tp-input',
+                  rows: 8,
+                  value: content,
+                  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setContent(event.target.value),
+                  placeholder: '规则的适用范围、边界条件与验收口径',
+                }),
+              ),
             ),
           )
         : null,

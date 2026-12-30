@@ -12,7 +12,7 @@
  */
 import { spawn } from 'node:child_process'
 import { adbEnv, runCommand } from './exec.js'
-import {formatBytes, toErrorMessage } from '../../shared/utils.js'
+import { formatBytes, toErrorMessage } from '../../shared/utils.js'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -160,7 +160,12 @@ function isCoord(value: unknown): value is number {
 }
 
 /** 读取二进制 stdout（PNG），避免按文本编码破坏画面。 */
-function runBinary(adb: string, args: string[], timeoutMs: number, env: NodeJS.ProcessEnv): Promise<CommandBinaryResult> {
+function runBinary(
+  adb: string,
+  args: string[],
+  timeoutMs: number,
+  env: NodeJS.ProcessEnv,
+): Promise<CommandBinaryResult> {
   return new Promise((resolve) => {
     const child = spawn(adb, args, { env })
     const chunks: Buffer[] = []
@@ -235,7 +240,16 @@ export function createAndroidRemoteService(options: AndroidRemoteServiceOptions)
     const info = await options.probe()
     const adb = info.sdk.adb
     if (!adb) {
-      return { info, adb: '', env: adbEnv(info), serial, source, state: 'missing', ready: false, reason: '未找到 adb，请先在「环境与模拟」完成 Android 运行环境安装。' }
+      return {
+        info,
+        adb: '',
+        env: adbEnv(info),
+        serial,
+        source,
+        state: 'missing',
+        ready: false,
+        reason: '未找到 adb，请先在「环境与模拟」完成 Android 运行环境安装。',
+      }
     }
     const env = adbEnv(info)
     const result = await runCommand(adb, ['devices'], { timeoutMs: 8_000, env })
@@ -248,10 +262,24 @@ export function createAndroidRemoteService(options: AndroidRemoteServiceOptions)
     }
     const state = states.get(serial)
     if (!state) {
-      return { info, adb, env, serial, source, state: 'absent', ready: false, reason: '设备未连接：adb 未发现序列号 ' + serial + '，请确认设备已启动并开启调试。' }
+      return {
+        info,
+        adb,
+        env,
+        serial,
+        source,
+        state: 'absent',
+        ready: false,
+        reason: '设备未连接：adb 未发现序列号 ' + serial + '，请确认设备已启动并开启调试。',
+      }
     }
     if (state !== 'device') {
-      const label = state === 'unauthorized' ? '未授权：请在设备上确认 USB 调试授权' : state === 'offline' ? '离线' : '状态为 ' + state
+      const label =
+        state === 'unauthorized'
+          ? '未授权：请在设备上确认 USB 调试授权'
+          : state === 'offline'
+            ? '离线'
+            : '状态为 ' + state
       return { info, adb, env, serial, source, state, ready: false, reason: '设备当前不可用（' + label + '）。' }
     }
     return { info, adb, env, serial, source, state, ready: true, reason: null }
@@ -259,9 +287,19 @@ export function createAndroidRemoteService(options: AndroidRemoteServiceOptions)
 
   async function capturePng(device: DeviceContext): Promise<{ png: Buffer; width: number; height: number }> {
     if (!device.adb) throw new AndroidRemoteError(422, device.reason ?? '未找到 adb')
-    const result = await runBinary(device.adb, ['-s', device.serial, 'exec-out', 'screencap', '-p'], ANDROID_SCREEN_TIMEOUT_MS, device.env)
-    if (result.timedOut) throw new AndroidRemoteError(409, '读取设备画面超时（' + Math.round(ANDROID_SCREEN_TIMEOUT_MS / 1000) + ' 秒），请确认设备未息屏或卡顿。')
-    if (result.overflow) throw new AndroidRemoteError(502, '设备画面超过 ' + formatBytes(ANDROID_SCREEN_MAX_BYTES) + ' 上限，无法回传。')
+    const result = await runBinary(
+      device.adb,
+      ['-s', device.serial, 'exec-out', 'screencap', '-p'],
+      ANDROID_SCREEN_TIMEOUT_MS,
+      device.env,
+    )
+    if (result.timedOut)
+      throw new AndroidRemoteError(
+        409,
+        '读取设备画面超时（' + Math.round(ANDROID_SCREEN_TIMEOUT_MS / 1000) + ' 秒），请确认设备未息屏或卡顿。',
+      )
+    if (result.overflow)
+      throw new AndroidRemoteError(502, '设备画面超过 ' + formatBytes(ANDROID_SCREEN_MAX_BYTES) + ' 上限，无法回传。')
     if (result.code !== 0) {
       const detail = result.stderr.trim().slice(0, 300) || 'adb 返回退出码 ' + String(result.code)
       throw new AndroidRemoteError(409, '截图失败：' + detail)
@@ -275,7 +313,13 @@ export function createAndroidRemoteService(options: AndroidRemoteServiceOptions)
     const device = await resolveDevice(serialInput)
     const checkedAt = now().toISOString()
     if (!device.ready) {
-      return { available: false, serial: device.serial, source: device.source, reason: device.reason ?? '设备不可用', checkedAt }
+      return {
+        available: false,
+        serial: device.serial,
+        source: device.source,
+        reason: device.reason ?? '设备不可用',
+        checkedAt,
+      }
     }
     try {
       const { png, width, height } = await capturePng(device)
@@ -296,7 +340,10 @@ export function createAndroidRemoteService(options: AndroidRemoteServiceOptions)
     }
   }
 
-  async function screenshot(serialInput: string, options?: { screenshotDir?: string }): Promise<AndroidScreenshotResult> {
+  async function screenshot(
+    serialInput: string,
+    options?: { screenshotDir?: string },
+  ): Promise<AndroidScreenshotResult> {
     const device = await resolveDevice(serialInput)
     if (!device.ready) throw new AndroidRemoteError(409, device.reason ?? '设备不可用')
     const { png, width, height } = await capturePng(device)
@@ -318,7 +365,11 @@ export function createAndroidRemoteService(options: AndroidRemoteServiceOptions)
     const text = typeof value === 'string' ? value : ''
     if (!text.trim()) throw new AndroidRemoteError(422, '输入文本不能为空。')
     if (text.length > 200) throw new AndroidRemoteError(422, '输入文本最多 200 个字符。')
-    if (!ASCII_PRINTABLE.test(text)) throw new AndroidRemoteError(422, 'adb input 仅支持 ASCII 可见字符；中文等输入请先在设备安装 ADBKeyboard 并切换输入法。')
+    if (!ASCII_PRINTABLE.test(text))
+      throw new AndroidRemoteError(
+        422,
+        'adb input 仅支持 ASCII 可见字符；中文等输入请先在设备安装 ADBKeyboard 并切换输入法。',
+      )
     return text.replace(/ /g, '%s')
   }
 
@@ -329,7 +380,8 @@ export function createAndroidRemoteService(options: AndroidRemoteServiceOptions)
     let label: string
     switch (action.action) {
       case 'tap': {
-        if (!isCoord(action.x) || !isCoord(action.y)) throw new AndroidRemoteError(422, '点击坐标必须是 0–100000 的整数。')
+        if (!isCoord(action.x) || !isCoord(action.y))
+          throw new AndroidRemoteError(422, '点击坐标必须是 0–100000 的整数。')
         args = ['-s', device.serial, 'shell', 'input', 'tap', String(action.x), String(action.y)]
         label = '点击 (' + action.x + ', ' + action.y + ')'
         break
@@ -339,8 +391,20 @@ export function createAndroidRemoteService(options: AndroidRemoteServiceOptions)
           throw new AndroidRemoteError(422, '滑动坐标必须是 0–100000 的整数。')
         }
         const duration = action.durationMs ?? 300
-        if (!Number.isInteger(duration) || duration < 50 || duration > 5_000) throw new AndroidRemoteError(422, '滑动时长必须是 50–5000 毫秒的整数。')
-        args = ['-s', device.serial, 'shell', 'input', 'swipe', String(action.x1), String(action.y1), String(action.x2), String(action.y2), String(duration)]
+        if (!Number.isInteger(duration) || duration < 50 || duration > 5_000)
+          throw new AndroidRemoteError(422, '滑动时长必须是 50–5000 毫秒的整数。')
+        args = [
+          '-s',
+          device.serial,
+          'shell',
+          'input',
+          'swipe',
+          String(action.x1),
+          String(action.y1),
+          String(action.x2),
+          String(action.y2),
+          String(duration),
+        ]
         label = '滑动 (' + action.x1 + ', ' + action.y1 + ') → (' + action.x2 + ', ' + action.y2 + ')'
         break
       }
@@ -360,16 +424,28 @@ export function createAndroidRemoteService(options: AndroidRemoteServiceOptions)
       case 'rotate': {
         let target = action.orientation === 'landscape' ? '1' : action.orientation === 'portrait' ? '0' : ''
         if (!target) {
-          const current = await runCommand(device.adb, ['-s', device.serial, 'shell', 'settings', 'get', 'system', 'user_rotation'], { timeoutMs: 4_000, env: device.env })
+          const current = await runCommand(
+            device.adb,
+            ['-s', device.serial, 'shell', 'settings', 'get', 'system', 'user_rotation'],
+            { timeoutMs: 4_000, env: device.env },
+          )
           const value = current.stdout.trim()
           target = value === '1' || value === '3' ? '0' : '1'
         }
-        const disableAuto = await runCommand(device.adb, ['-s', device.serial, 'shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0'], { timeoutMs: 4_000, env: device.env })
+        const disableAuto = await runCommand(
+          device.adb,
+          ['-s', device.serial, 'shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0'],
+          { timeoutMs: 4_000, env: device.env },
+        )
         if (disableAuto.code !== 0) {
           const detail = disableAuto.stderr.trim().slice(0, 300) || 'adb 返回退出码 ' + String(disableAuto.code)
           throw new AndroidRemoteError(409, '关闭自动旋转失败：' + detail)
         }
-        const applyRot = await runCommand(device.adb, ['-s', device.serial, 'shell', 'settings', 'put', 'system', 'user_rotation', target], { timeoutMs: 4_000, env: device.env })
+        const applyRot = await runCommand(
+          device.adb,
+          ['-s', device.serial, 'shell', 'settings', 'put', 'system', 'user_rotation', target],
+          { timeoutMs: 4_000, env: device.env },
+        )
         if (applyRot.code !== 0) {
           const detail = applyRot.stderr.trim().slice(0, 300) || 'adb 返回退出码 ' + String(applyRot.code)
           throw new AndroidRemoteError(409, '切换屏幕方向失败：' + detail)

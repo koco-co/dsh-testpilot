@@ -79,7 +79,12 @@ test('perf datasets 与 perf plans CRUD、乐观锁与仅令牌 L2 阻断', asyn
     assert.equal(dsBusy.status, 409)
 
     assert.equal(
-      (await host.api(`/tp/api/perf/scenarios/${scenarioId}`, { method: 'PATCH', body: JSON.stringify({ datasetId: null }) })).status,
+      (
+        await host.api(`/tp/api/perf/scenarios/${scenarioId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ datasetId: null }),
+        })
+      ).status,
       200,
     )
     assert.equal((await host.api(`/tp/api/perf/plans/${planId}`, { method: 'DELETE' })).status, 200)

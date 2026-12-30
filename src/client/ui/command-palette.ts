@@ -6,7 +6,13 @@
  */
 import type React from 'react'
 import type { WorkbenchModuleDef, WorkspaceSettingsData } from '../workbench-config.js'
-import { isDefectModuleVisible, isRunActive, moduleHostKey, runStatusLabel, submenuVisible } from '../workbench-config.js'
+import {
+  isDefectModuleVisible,
+  isRunActive,
+  moduleHostKey,
+  runStatusLabel,
+  submenuVisible,
+} from '../workbench-config.js'
 
 export interface CommandPaletteDeps {
   React: typeof React
@@ -60,7 +66,10 @@ export function recordRecentPage(workspaceId: string, moduleId: string, pageId: 
     const map = raw ? (JSON.parse(raw) as Record<string, Array<{ moduleId: string; pageId: string }>>) : {}
     const wsKey = workspaceId || 'default'
     const list = Array.isArray(map[wsKey]) ? map[wsKey] : []
-    const next = [{ moduleId, pageId }, ...list.filter((item) => !(item.moduleId === moduleId && item.pageId === pageId))].slice(0, 6)
+    const next = [
+      { moduleId, pageId },
+      ...list.filter((item) => !(item.moduleId === moduleId && item.pageId === pageId)),
+    ].slice(0, 6)
     map[wsKey] = next
     window.localStorage?.setItem(RECENT_PAGES_KEY, JSON.stringify(map))
   } catch {
@@ -161,11 +170,10 @@ export function createGlobalControls(deps: {
   }
 
   /** 顶栏实时运行状态胶囊：空闲态占 0px、零网络轮询；运行态显示脉冲徽标并支持弹出浮层直达 RunDrawer。 */
-  function LiveRunsCapsule(props: {
-    workspaceId: string
-    onOpenRun: (runId: string) => void
-  }): JSX.Element | null {
-    const [runs, setRuns] = useState<Array<{ id: string; kind: string; status: string; targetName?: string; startedAt?: string }>>([])
+  function LiveRunsCapsule(props: { workspaceId: string; onOpenRun: (runId: string) => void }): JSX.Element | null {
+    const [runs, setRuns] = useState<
+      Array<{ id: string; kind: string; status: string; targetName?: string; startedAt?: string }>
+    >([])
     const [open, setOpen] = useState(false)
     const [recentDoneCount, setRecentDoneCount] = useState(0)
     const prevActiveIdsRef = React.useRef<Set<string>>(new Set())
@@ -245,7 +253,11 @@ export function createGlobalControls(deps: {
           onClick: () => setOpen((v) => !v),
         },
         h('span', { className: 'tp-live-runs-dot', 'aria-hidden': 'true' }),
-        h('span', { className: 'tp-live-runs-text' }, isRunning ? `${activeRuns.length} 项运行中` : `已完成 ${recentDoneCount} 项`),
+        h(
+          'span',
+          { className: 'tp-live-runs-text' },
+          isRunning ? `${activeRuns.length} 项运行中` : `已完成 ${recentDoneCount} 项`,
+        ),
       ),
       open
         ? h(
@@ -255,7 +267,17 @@ export function createGlobalControls(deps: {
               'div',
               { className: 'tp-live-runs-pop-head' },
               h('span', null, isRunning ? `进行中任务（${activeRuns.length}）` : '近期运行记录'),
-              h('button', { type: 'button', className: 'tp-link', onClick: () => { void refresh() } }, '刷新'),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-link',
+                  onClick: () => {
+                    void refresh()
+                  },
+                },
+                '刷新',
+              ),
             ),
             runs.length === 0
               ? h('div', { className: 'tp-hint tp-px-3 tp-py-2' }, '暂无运行记录')
@@ -560,7 +582,13 @@ export function createGlobalControls(deps: {
     if (!kw) {
       for (const recent of readRecentPages(props.workspaceId).slice(0, 5)) {
         const found = pageLookup.get(`${recent.moduleId}:${recent.pageId}`)
-        if (found) items.push({ ...found, id: `recent:${recent.moduleId}:${recent.pageId}`, group: 'recent', groupLabel: '最近访问' })
+        if (found)
+          items.push({
+            ...found,
+            id: `recent:${recent.moduleId}:${recent.pageId}`,
+            group: 'recent',
+            groupLabel: '最近访问',
+          })
       }
       items.push(...quickActions)
       items.push(...pageEntries.slice(0, 12))
@@ -685,14 +713,22 @@ export function createGlobalControls(deps: {
           'div',
           { className: 'tp-cmd-list', role: 'listbox', ref: listRef },
           items.length === 0
-            ? h('div', { className: 'tp-cmd-empty' }, loadingAssets ? '正在检索工作区资产…' : '未找到匹配的页面、动作或资产')
+            ? h(
+                'div',
+                { className: 'tp-cmd-empty' },
+                loadingAssets ? '正在检索工作区资产…' : '未找到匹配的页面、动作或资产',
+              )
             : groupsRendered,
         ),
         h(
           'div',
           { className: 'tp-cmd-foot' },
           h('span', null, '↑↓ 选择 · ↵ 打开 · Esc 关闭'),
-          h('span', { className: 'tp-hint' }, loadingAssets ? '正在同步工作区资产…' : `${assets.length} 条工作区资产可检索`),
+          h(
+            'span',
+            { className: 'tp-hint' },
+            loadingAssets ? '正在同步工作区资产…' : `${assets.length} 条工作区资产可检索`,
+          ),
         ),
       ),
     )

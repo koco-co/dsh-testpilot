@@ -168,7 +168,8 @@ export function createAppProfilesPanel(kit: ClientKit) {
       }
     }
 
-    const dirty = initialSnapshot !== null && snapshotOf({ name, envTag, packageName, launchActivity, apkPath }) !== initialSnapshot
+    const dirty =
+      initialSnapshot !== null && snapshotOf({ name, envTag, packageName, launchActivity, apkPath }) !== initialSnapshot
 
     return h(
       'div',
@@ -176,7 +177,14 @@ export function createAppProfilesPanel(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-panel-head' },
-        h('h3', null, '被测应用档案', h(InfoTip, { text: '执行 APP 脚本或串行套件前需关联非生产环境（dev/test）应用档案；prod 档案默认禁止执行。' })),
+        h(
+          'h3',
+          null,
+          '被测应用档案',
+          h(InfoTip, {
+            text: '执行 APP 脚本或串行套件前需关联非生产环境（dev/test）应用档案；prod 档案默认禁止执行。',
+          }),
+        ),
         h(
           'div',
           { className: 'tp-toolbar-actions' },
@@ -218,22 +226,51 @@ export function createAppProfilesPanel(kit: ClientKit) {
                     h(
                       'tr',
                       { key: item.id },
-                      h('td', null,
+                      h(
+                        'td',
+                        null,
                         h('div', { className: 'tp-ellipsis', title: item.name }, item.name),
                         h('div', { className: 'tp-hint tp-mono tp-nowrap tp-ellipsis', title: item.id }, item.id),
                       ),
-                      h('td', { className: 'tp-center' },
-                        h('span', { className: `tp-badge ${item.envTag === 'prod' ? 'tp-badge-failed' : item.envTag === 'staging' ? 'tp-badge-pending' : 'tp-badge-confirmed'}` }, item.envTag),
+                      h(
+                        'td',
+                        { className: 'tp-center' },
+                        h(
+                          'span',
+                          {
+                            className: `tp-badge ${item.envTag === 'prod' ? 'tp-badge-failed' : item.envTag === 'staging' ? 'tp-badge-pending' : 'tp-badge-confirmed'}`,
+                          },
+                          item.envTag,
+                        ),
                       ),
                       h('td', { className: 'tp-mono tp-ellipsis', title: item.packageName }, item.packageName),
-                      h('td', { style: { maxWidth: 0 } },
-                        h('div', { className: 'tp-mono tp-ellipsis', title: item.launchActivity || undefined }, item.launchActivity || '—'),
-                        item.apkPath ? h('div', { className: 'tp-hint tp-mono tp-ellipsis', title: item.apkPath }, item.apkPath) : null,
+                      h(
+                        'td',
+                        { style: { maxWidth: 0 } },
+                        h(
+                          'div',
+                          { className: 'tp-mono tp-ellipsis', title: item.launchActivity || undefined },
+                          item.launchActivity || '—',
+                        ),
+                        item.apkPath
+                          ? h('div', { className: 'tp-hint tp-mono tp-ellipsis', title: item.apkPath }, item.apkPath)
+                          : null,
                       ),
-                      h('td', { className: 'tp-table-actions' },
+                      h(
+                        'td',
+                        { className: 'tp-table-actions' },
                         h(RowActions, {
                           direct: [{ label: '编辑', disabled: busy, onClick: () => openEdit(item) }],
-                          overflow: [{ label: '删除', danger: true, disabled: busy, onClick: () => { void remove(item) } }],
+                          overflow: [
+                            {
+                              label: '删除',
+                              danger: true,
+                              disabled: busy,
+                              onClick: () => {
+                                void remove(item)
+                              },
+                            },
+                          ],
                         }),
                       ),
                     ),
@@ -248,19 +285,47 @@ export function createAppProfilesPanel(kit: ClientKit) {
               title: editingId ? `编辑应用档案 · ${editingId}` : '新建被测应用档案',
               description: '标识被测应用的环境属性（dev/test/staging/prod）与包名；prod 默认禁止自动执行。',
               dirty,
-              onClose: () => { if (!busy) { setModalOpen(false); setEditingId(null) } },
+              onClose: () => {
+                if (!busy) {
+                  setModalOpen(false)
+                  setEditingId(null)
+                }
+              },
               footer: h(
                 'div',
                 { className: 'tp-row tp-flex-end tp-w-full tp-gap-2' },
-                h(Button, { disabled: busy, onClick: () => { setModalOpen(false); setEditingId(null) } }, '取消'),
-                h('button', { type: 'submit', form: 'tp-app-profile-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : editingId ? '保存修改' : '登记档案'),
+                h(
+                  Button,
+                  {
+                    disabled: busy,
+                    onClick: () => {
+                      setModalOpen(false)
+                      setEditingId(null)
+                    },
+                  },
+                  '取消',
+                ),
+                h(
+                  'button',
+                  { type: 'submit', form: 'tp-app-profile-form', className: 'tp-btn tp-btn-primary', disabled: busy },
+                  busy ? '保存中…' : editingId ? '保存修改' : '登记档案',
+                ),
               ),
             },
             h(
               'form',
-              { id: 'tp-app-profile-form', className: 'tp-form', noValidate: true, onSubmit: (event: React.FormEvent) => { void save(event) } },
+              {
+                id: 'tp-app-profile-form',
+                className: 'tp-form',
+                noValidate: true,
+                onSubmit: (event: React.FormEvent) => {
+                  void save(event)
+                },
+              },
               formError ? h(ErrorBanner, { error: formError }) : null,
-              h(Field, { label: '档案名称' },
+              h(
+                Field,
+                { label: '档案名称' },
                 h('input', {
                   id: 'tp-app-profile-name',
                   value: name,
@@ -268,18 +333,25 @@ export function createAppProfilesPanel(kit: ClientKit) {
                   onChange: (event: React.ChangeEvent<HTMLInputElement>) => setName(event.target.value),
                 }),
               ),
-              h(Field, { label: '环境标签' },
+              h(
+                Field,
+                { label: '环境标签' },
                 h(
                   Select,
                   {
                     value: envTag,
                     'aria-label': '选择应用环境标签',
-                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvTag(event.target.value as AppProfileItem['envTag']),
+                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                      setEnvTag(event.target.value as AppProfileItem['envTag']),
                   },
-                  (['dev', 'test', 'staging', 'prod'] as const).map((tag) => h('option', { key: tag, value: tag }, APP_ENV_TAG_LABEL[tag])),
+                  (['dev', 'test', 'staging', 'prod'] as const).map((tag) =>
+                    h('option', { key: tag, value: tag }, APP_ENV_TAG_LABEL[tag]),
+                  ),
                 ),
               ),
-              h(Field, { label: 'Android 包名（packageName）' },
+              h(
+                Field,
+                { label: 'Android 包名（packageName）' },
                 h('input', {
                   id: 'tp-app-profile-pkg',
                   className: 'tp-mono',
@@ -288,7 +360,9 @@ export function createAppProfilesPanel(kit: ClientKit) {
                   onChange: (event: React.ChangeEvent<HTMLInputElement>) => setPackageName(event.target.value),
                 }),
               ),
-              h(Field, { label: '启动 Activity（可选）' },
+              h(
+                Field,
+                { label: '启动 Activity（可选）' },
                 h('input', {
                   className: 'tp-mono',
                   value: launchActivity,
@@ -296,7 +370,9 @@ export function createAppProfilesPanel(kit: ClientKit) {
                   onChange: (event: React.ChangeEvent<HTMLInputElement>) => setLaunchActivity(event.target.value),
                 }),
               ),
-              h(Field, { label: 'APK 路径（可选）' },
+              h(
+                Field,
+                { label: 'APK 路径（可选）' },
                 h('input', {
                   className: 'tp-mono',
                   value: apkPath,

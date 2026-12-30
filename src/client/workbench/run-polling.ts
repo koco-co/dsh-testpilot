@@ -79,7 +79,10 @@ export function createRunPollingPrimitives(deps: {
       }
       check()
       if (typeof document !== 'undefined') document.addEventListener('visibilitychange', checkWhenVisible)
-      const timer = typeof window !== 'undefined' && typeof window.setInterval === 'function' ? window.setInterval(checkWhenVisible, 30000) : null
+      const timer =
+        typeof window !== 'undefined' && typeof window.setInterval === 'function'
+          ? window.setInterval(checkWhenVisible, 30000)
+          : null
       return () => {
         alive = false
         if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', checkWhenVisible)
@@ -89,7 +92,8 @@ export function createRunPollingPrimitives(deps: {
     if (!conflict) return null
     const key = hostConflictKey(conflict)
     if (dismissedKey === key) return null
-    const pidText = conflict.pid === undefined || conflict.pid === null || conflict.pid === '' ? '未知' : String(conflict.pid)
+    const pidText =
+      conflict.pid === undefined || conflict.pid === null || conflict.pid === '' ? '未知' : String(conflict.pid)
     const startedText = conflict.startedAt ? formatDate(conflict.startedAt, { withTime: true }) : '未知'
     return h(
       'div',
@@ -101,8 +105,20 @@ export function createRunPollingPrimitives(deps: {
       },
       h(
         'svg',
-        { className: 'tp-host-conflict-icon', width: 18, height: 18, viewBox: '0 0 20 20', fill: 'none', 'aria-hidden': 'true' },
-        h('path', { d: 'M10 3.2 17.4 16H2.6L10 3.2z', stroke: 'currentColor', strokeWidth: 1.5, strokeLinejoin: 'round' }),
+        {
+          className: 'tp-host-conflict-icon',
+          width: 18,
+          height: 18,
+          viewBox: '0 0 20 20',
+          fill: 'none',
+          'aria-hidden': 'true',
+        },
+        h('path', {
+          d: 'M10 3.2 17.4 16H2.6L10 3.2z',
+          stroke: 'currentColor',
+          strokeWidth: 1.5,
+          strokeLinejoin: 'round',
+        }),
         h('path', { d: 'M10 8v3.6', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' }),
         h('circle', { cx: 10, cy: 13.6, r: 0.95, fill: 'currentColor' }),
       ),
@@ -153,7 +169,11 @@ export function createRunPollingPrimitives(deps: {
     }, [active, intervalMs])
   }
 
-  function useRunPolling<T extends Record<string, any> = RunRecord>(runIds: string[], onUpdate: (run: T) => void, options?: RunPollingOptions): void {
+  function useRunPolling<T extends Record<string, any> = RunRecord>(
+    runIds: string[],
+    onUpdate: (run: T) => void,
+    options?: RunPollingOptions,
+  ): void {
     const onUpdateRef = React.useRef(onUpdate)
     onUpdateRef.current = onUpdate
     const onTimeoutRef = React.useRef(options?.onTimeout)
@@ -238,12 +258,16 @@ export function createRunPollingPrimitives(deps: {
                 latestById.set(id, payload.run)
                 onUpdateRef.current(payload.run)
               }
-            } catch { /* SSE snapshot 载荷非合法 JSON 时忽略，等待后续事件或轮询兜底 */ }
+            } catch {
+              /* SSE snapshot 载荷非合法 JSON 时忽略，等待后续事件或轮询兜底 */
+            }
           })
           es.addEventListener('step', (ev) => {
             if (!alive || stopped) return
             try {
-              const payload = JSON.parse((ev as MessageEvent).data) as { step?: NonNullable<RunRecord['steps']>[number] }
+              const payload = JSON.parse((ev as MessageEvent).data) as {
+                step?: NonNullable<RunRecord['steps']>[number]
+              }
               const prev = latestById.get(id)
               if (prev && payload.step) {
                 const steps = Array.isArray(prev.steps) ? [...prev.steps] : []
@@ -254,7 +278,9 @@ export function createRunPollingPrimitives(deps: {
                 latestById.set(id, next)
                 onUpdateRef.current(next)
               }
-            } catch { /* SSE snapshot 载荷非合法 JSON 时忽略，等待后续事件或轮询兜底 */ }
+            } catch {
+              /* SSE snapshot 载荷非合法 JSON 时忽略，等待后续事件或轮询兜底 */
+            }
           })
           es.addEventListener('perf', (ev) => {
             if (!alive || stopped) return
@@ -262,12 +288,17 @@ export function createRunPollingPrimitives(deps: {
               const payload = JSON.parse((ev as MessageEvent).data) as { perf?: Record<string, unknown> }
               const prev = latestById.get(id)
               if (prev && payload.perf) {
-                const prevPerf = 'perf' in prev && prev.perf && typeof prev.perf === 'object' ? (prev.perf as Record<string, unknown>) : undefined
+                const prevPerf =
+                  'perf' in prev && prev.perf && typeof prev.perf === 'object'
+                    ? (prev.perf as Record<string, unknown>)
+                    : undefined
                 const next = { ...prev, status: 'running', perf: { ...prevPerf, ...payload.perf } } as T
                 latestById.set(id, next)
                 onUpdateRef.current(next)
               }
-            } catch { /* SSE snapshot 载荷非合法 JSON 时忽略，等待后续事件或轮询兜底 */ }
+            } catch {
+              /* SSE snapshot 载荷非合法 JSON 时忽略，等待后续事件或轮询兜底 */
+            }
           })
           es.addEventListener('done', (ev) => {
             if (!alive || stopped) return
@@ -279,7 +310,9 @@ export function createRunPollingPrimitives(deps: {
                 onUpdateRef.current(payload.run)
                 settled = !isRunActive(String((payload.run as Record<string, unknown>).status ?? ''))
               }
-            } catch { /* SSE snapshot 载荷非合法 JSON 时忽略，等待后续事件或轮询兜底 */ }
+            } catch {
+              /* SSE snapshot 载荷非合法 JSON 时忽略，等待后续事件或轮询兜底 */
+            }
             es.close()
             sources.delete(id)
             if (!settled) {
@@ -317,7 +350,11 @@ export function createRunPollingPrimitives(deps: {
     }, [idsKey, intervalMs, timeoutMs])
   }
 
-  function RunCancelButton(props: { runId: string; onCanceled: (run: RunRecord) => void; onError?: (message: string) => void }): JSX.Element {
+  function RunCancelButton(props: {
+    runId: string
+    onCanceled: (run: RunRecord) => void
+    onError?: (message: string) => void
+  }): JSX.Element {
     const [busy, setBusy] = useState(false)
     const cancel = async (): Promise<void> => {
       setBusy(true)
@@ -332,7 +369,14 @@ export function createRunPollingPrimitives(deps: {
     }
     return h(
       'button',
-      { type: 'button', className: 'tp-btn tp-btn-danger', disabled: busy, onClick: () => { void cancel() } },
+      {
+        type: 'button',
+        className: 'tp-btn tp-btn-danger',
+        disabled: busy,
+        onClick: () => {
+          void cancel()
+        },
+      },
       busy ? '取消中…' : '取消',
     )
   }

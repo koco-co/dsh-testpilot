@@ -79,4 +79,6 @@ if (violations.length > 0) {
   process.exit(1)
 }
 
-console.log(`✓ check-host-types 通过：已扫描 ${files.length} 个 src/**/*.{ts,tsx} 文件，0 处违规强转（白名单 ${allowlistedHits} 处）。`)
+console.log(
+  `✓ check-host-types 通过：已扫描 ${files.length} 个 src/**/*.{ts,tsx} 文件，0 处违规强转（白名单 ${allowlistedHits} 处）。`,
+)

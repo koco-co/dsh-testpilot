@@ -122,9 +122,28 @@ export interface AndroidJavaCandidate {
 export interface AndroidToolchainView {
   platform: string
   arch: string
-  java: { available: boolean; version: string; major: number; path: string; home: string; compatible: boolean; source: string }
+  java: {
+    available: boolean
+    version: string
+    major: number
+    path: string
+    home: string
+    compatible: boolean
+    source: string
+  }
   javaCandidates: AndroidJavaCandidate[]
-  sdk: { root: string; exists: boolean; managed: boolean; source: string; cmdlineTools: string | null; sdkmanager: string | null; avdmanager: string | null; adb: string | null; emulator: string | null; platformTools: string | null }
+  sdk: {
+    root: string
+    exists: boolean
+    managed: boolean
+    source: string
+    cmdlineTools: string | null
+    sdkmanager: string | null
+    avdmanager: string | null
+    adb: string | null
+    emulator: string | null
+    platformTools: string | null
+  }
   scrcpy: { available: boolean; path: string | null }
   disk: { freeBytes: number; path: string }
   licensesAcceptedAt: string | null

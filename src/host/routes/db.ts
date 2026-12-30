@@ -30,7 +30,14 @@ import { createRouter, defineRoute } from '../core/router.js'
 import type { RouteContext } from '../core/route-context.js'
 import { collect, credentialRef, nextEntityId } from '../core/storage.js'
 import { checkSqliteFile } from '../sqlite.js'
-import { assertDbTargetAllowed, describeDbTable, listDbTables, runDbQuery, testDbConnection, type DbConnectConfig } from '../db.js'
+import {
+  assertDbTargetAllowed,
+  describeDbTable,
+  listDbTables,
+  runDbQuery,
+  testDbConnection,
+  type DbConnectConfig,
+} from '../db.js'
 import { describeHostError } from '../errors.js'
 
 const dbCredentialName = (id: string): string => credentialRef('TESTPILOT_DATABASE', id, 'PASSWORD')
@@ -63,7 +70,11 @@ async function assertDbConnectionExists(rc: RouteContext, connectionId: string |
   if (!connection) throw new HttpError(404, `数据库连接不存在：${connectionId}`)
 }
 
-async function toConnectConfig(rc: RouteContext, connection: DbConnection, overridePassword?: string): Promise<DbConnectConfig> {
+async function toConnectConfig(
+  rc: RouteContext,
+  connection: DbConnection,
+  overridePassword?: string,
+): Promise<DbConnectConfig> {
   const wsSec = await getWorkspaceSecurityConfig(rc.domain, rc.activeProjectId)
   let password = overridePassword ?? ''
   if (!overridePassword && connection.passwordCredentialKey) {
@@ -72,10 +83,18 @@ async function toConnectConfig(rc: RouteContext, connection: DbConnection, overr
       const legacy = await rc.ctx.credentials.resolve(connection.passwordCredentialKey).catch(() => null)
       if (legacy?.value) {
         const nextKey = dbCredentialName(connection.id)
-        const migrated = await rc.ctx.credentials.set(nextKey, legacy.value).then(() => true).catch(() => false)
+        const migrated = await rc.ctx.credentials
+          .set(nextKey, legacy.value)
+          .then(() => true)
+          .catch(() => false)
         if (migrated) {
           connection = { ...connection, passwordCredentialKey: nextKey }
-          await rc.tableOf<DbConnection>('dbconnections').put(connection.id, connection).catch(() => { /* 下次仍可重试 */ })
+          await rc
+            .tableOf<DbConnection>('dbconnections')
+            .put(connection.id, connection)
+            .catch(() => {
+              /* 下次仍可重试 */
+            })
         } else {
           password = legacy.value
         }
@@ -112,7 +131,12 @@ const dbRouter = createRouter([
         .filter((item) => {
           if (envId && item.environmentId !== envId) return false
           if (kind && (item.kind ?? 'sqlite') !== kind) return false
-          if (q && !`${item.name} ${item.host ?? ''} ${item.database ?? ''} ${item.path ?? ''} ${item.note ?? ''}`.toLowerCase().includes(q)) {
+          if (
+            q &&
+            !`${item.name} ${item.host ?? ''} ${item.database ?? ''} ${item.path ?? ''} ${item.note ?? ''}`
+              .toLowerCase()
+              .includes(q)
+          ) {
             return false
           }
           return true
@@ -175,7 +199,9 @@ const dbRouter = createRouter([
         } catch (error) {
           throw new HttpError(422, error instanceof Error ? error.message : '数据库文件无效')
         }
-        const duplicate = (await listDbConnections(rc)).find((item) => (item.kind ?? 'sqlite') === 'sqlite' && item.path === fullPath)
+        const duplicate = (await listDbConnections(rc)).find(
+          (item) => (item.kind ?? 'sqlite') === 'sqlite' && item.path === fullPath,
+        )
         if (duplicate) throw new HttpError(409, `该数据库已登记：${duplicate.id}`)
       } else {
         if (!body.host?.trim()) throw new HttpError(422, '请填写数据库主机地址')
@@ -230,10 +256,17 @@ const dbRouter = createRouter([
       const connection = await requireDbConnection(rc, params.id)
       try {
         const rawBody = (await readJson(rc.req)) as Record<string, unknown>
-        if (typeof rawBody?.expectedUpdatedAt === 'string' && rawBody.expectedUpdatedAt.trim().length > 0 && rawBody.expectedUpdatedAt !== connection.meta.updatedAt) {
+        if (
+          typeof rawBody?.expectedUpdatedAt === 'string' &&
+          rawBody.expectedUpdatedAt.trim().length > 0 &&
+          rawBody.expectedUpdatedAt !== connection.meta.updatedAt
+        ) {
           throw new HttpError(409, '该资产已被他处修改，请刷新后合并处理', 'VERSION_CONFLICT')
         }
-        assertVersionMatch({ version: (connection.meta as { version?: number }).version ?? 1 }, rawBody?.expectedVersion ?? rawBody?.version)
+        assertVersionMatch(
+          { version: (connection.meta as { version?: number }).version ?? 1 },
+          rawBody?.expectedVersion ?? rawBody?.version,
+        )
         const input = dbConnectionPatch.safeParse(rawBody)
         if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
         const nextKind = input.data.kind ?? connection.kind ?? 'sqlite'
@@ -260,17 +293,28 @@ const dbRouter = createRouter([
           ...connection,
           name: input.data.name ?? connection.name,
           kind: nextKind,
-          environmentId: input.data.environmentId !== undefined ? input.data.environmentId : (connection.environmentId ?? null),
+          environmentId:
+            input.data.environmentId !== undefined ? input.data.environmentId : (connection.environmentId ?? null),
           envTag: input.data.envTag ?? connection.envTag ?? 'test',
           path: nextKind === 'sqlite' ? nextPath : '',
           host: input.data.host !== undefined ? input.data.host.trim() : (connection.host ?? ''),
-          port: nextKind === 'sqlite' ? null : (input.data.port !== undefined ? input.data.port : (connection.port ?? (nextKind === 'postgresql' ? 5432 : 3306))),
+          port:
+            nextKind === 'sqlite'
+              ? null
+              : input.data.port !== undefined
+                ? input.data.port
+                : (connection.port ?? (nextKind === 'postgresql' ? 5432 : 3306)),
           username: input.data.username !== undefined ? input.data.username.trim() : (connection.username ?? ''),
           database: input.data.database !== undefined ? input.data.database.trim() : (connection.database ?? ''),
           passwordCredentialKey,
           note: input.data.note !== undefined ? input.data.note : connection.note,
-          fieldMappings: input.data.fieldMappings !== undefined ? input.data.fieldMappings : (connection.fieldMappings ?? []),
-          meta: { ...connection.meta, updatedAt: nowIso(), version: nextVersion({ version: (connection.meta as { version?: number }).version ?? 1 }) } as DbConnection['meta'],
+          fieldMappings:
+            input.data.fieldMappings !== undefined ? input.data.fieldMappings : (connection.fieldMappings ?? []),
+          meta: {
+            ...connection.meta,
+            updatedAt: nowIso(),
+            version: nextVersion({ version: (connection.meta as { version?: number }).version ?? 1 }),
+          } as DbConnection['meta'],
         }
         await rc.tableOf<DbConnection>('dbconnections').put(connection.id, updated)
         send(rc.res, 200, { ok: true, item: normalizeConnectionView(updated) })
@@ -290,7 +334,9 @@ const dbRouter = createRouter([
     handler: async ({ rc, params }) => {
       const connection = await requireDbConnection(rc, params.id)
       if (connection.passwordCredentialKey) {
-        await rc.ctx.credentials?.unset(connection.passwordCredentialKey).catch(() => { /* 关联凭据可能未写入 */ })
+        await rc.ctx.credentials?.unset(connection.passwordCredentialKey).catch(() => {
+          /* 关联凭据可能未写入 */
+        })
       }
       await rc.tableOf<DbConnection>('dbconnections').delete?.(connection.id)
       send(rc.res, 200, { ok: true })
@@ -334,10 +380,18 @@ const dbRouter = createRouter([
       const updated: DbConnection = {
         ...connection,
         fieldMappings: Array.from(byKey.values()).slice(0, 500),
-        meta: { ...connection.meta, updatedAt: nowIso(), version: nextVersion({ version: (connection.meta as { version?: number }).version ?? 1 }) } as DbConnection['meta'],
+        meta: {
+          ...connection.meta,
+          updatedAt: nowIso(),
+          version: nextVersion({ version: (connection.meta as { version?: number }).version ?? 1 }),
+        } as DbConnection['meta'],
       }
       await rc.tableOf<DbConnection>('dbconnections').put(connection.id, updated)
-      await rc.services.writeAudit('db.field_mappings.draft', connection.id, `added=${added} updated=${updatedDrafts} skippedConfirmed=${skippedConfirmed}`)
+      await rc.services.writeAudit(
+        'db.field_mappings.draft',
+        connection.id,
+        `added=${added} updated=${updatedDrafts} skippedConfirmed=${skippedConfirmed}`,
+      )
       send(rc.res, 200, { ok: true, added, updatedDrafts, skippedConfirmed, item: normalizeConnectionView(updated) })
     },
   }),
@@ -378,7 +432,11 @@ const dbRouter = createRouter([
         const detail = await describeDbTable(cfg, params.table, { filterColumn, filterValue, page, pageSize })
         const wsSec = await getWorkspaceSecurityConfig(rc.domain, rc.activeProjectId)
         const sensitiveCols = (connection.fieldMappings ?? []).filter((m) => m.sensitive).map((m) => m.column)
-        send(rc.res, 200, { ok: true, ...detail, rows: redactRowValues(detail.rows, wsSec.customRedactRules, sensitiveCols) })
+        send(rc.res, 200, {
+          ok: true,
+          ...detail,
+          rows: redactRowValues(detail.rows, wsSec.customRedactRules, sensitiveCols),
+        })
       } catch (error) {
         if (error instanceof HttpError) throw error
         const described = describeHostError(error, { fallback: '数据库读取失败' })
@@ -411,7 +469,11 @@ const dbRouter = createRouter([
           domain: rc.domain,
         })
         const sensitiveCols = (connection.fieldMappings ?? []).filter((m) => m.sensitive).map((m) => m.column)
-        send(rc.res, 200, { ok: true, ...result, rows: redactRowValues(result.rows, wsSec.customRedactRules, sensitiveCols) })
+        send(rc.res, 200, {
+          ok: true,
+          ...result,
+          rows: redactRowValues(result.rows, wsSec.customRedactRules, sensitiveCols),
+        })
       } catch (error) {
         if (error instanceof HttpError) throw error
         const described = describeHostError(error, { fallback: 'SQL 执行失败' })
@@ -430,7 +492,11 @@ const dbRouter = createRouter([
       const connectionId = (rc.url.searchParams.get('connectionId') ?? '').trim()
       const all = await collect(rc.tableOf<SqlSnippet>('sqlsnippets'))
       const items = all
-        .filter((item) => (!connectionId || item.connectionId === connectionId) && (!keyword || `${item.id} ${item.name} ${item.description} ${item.sql}`.toLowerCase().includes(keyword)))
+        .filter(
+          (item) =>
+            (!connectionId || item.connectionId === connectionId) &&
+            (!keyword || `${item.id} ${item.name} ${item.description} ${item.sql}`.toLowerCase().includes(keyword)),
+        )
         .sort((a, b) => b.meta.updatedAt.localeCompare(a.meta.updatedAt))
       send(rc.res, 200, {
         ok: true,
@@ -484,10 +550,17 @@ const dbRouter = createRouter([
       const existing = (await sqlSnippets.get(params.id)) ?? null
       if (!existing) throw new HttpError(404, `公共 SQL 不存在：${params.id}`)
       const rawBody = (await readJson(rc.req)) as Record<string, unknown>
-      if (typeof rawBody?.expectedUpdatedAt === 'string' && rawBody.expectedUpdatedAt.trim().length > 0 && rawBody.expectedUpdatedAt !== existing.meta.updatedAt) {
+      if (
+        typeof rawBody?.expectedUpdatedAt === 'string' &&
+        rawBody.expectedUpdatedAt.trim().length > 0 &&
+        rawBody.expectedUpdatedAt !== existing.meta.updatedAt
+      ) {
         throw new HttpError(409, '该资产已被他处修改，请刷新后合并处理', 'VERSION_CONFLICT')
       }
-      assertVersionMatch({ version: (existing.meta as { version?: number }).version ?? 1 }, rawBody?.expectedVersion ?? rawBody?.version)
+      assertVersionMatch(
+        { version: (existing.meta as { version?: number }).version ?? 1 },
+        rawBody?.expectedVersion ?? rawBody?.version,
+      )
       const input = sqlSnippetPatch.safeParse(rawBody)
       if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
       if (input.data.connectionId !== undefined) await assertDbConnectionExists(rc, input.data.connectionId)
@@ -497,7 +570,11 @@ const dbRouter = createRouter([
         ...(input.data.description !== undefined ? { description: input.data.description } : {}),
         ...(input.data.connectionId !== undefined ? { connectionId: input.data.connectionId } : {}),
         ...(input.data.sql !== undefined ? { sql: input.data.sql } : {}),
-        meta: { ...existing.meta, updatedAt: nowIso(), version: nextVersion({ version: (existing.meta as { version?: number }).version ?? 1 }) } as SqlSnippet['meta'],
+        meta: {
+          ...existing.meta,
+          updatedAt: nowIso(),
+          version: nextVersion({ version: (existing.meta as { version?: number }).version ?? 1 }),
+        } as SqlSnippet['meta'],
       }
       await sqlSnippets.put(params.id, updated)
       send(rc.res, 200, { ok: true, item: updated })

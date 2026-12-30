@@ -43,7 +43,11 @@ export function createQueryBar(deps: {
 }) {
   const { React, h, useState, useEffect, call, Button, Select, Modal } = deps
 
-  function readSessionState(pageKey: string): { search?: string; conditions?: QueryCondition[]; sort?: SortState | null } {
+  function readSessionState(pageKey: string): {
+    search?: string
+    conditions?: QueryCondition[]
+    sort?: SortState | null
+  } {
     try {
       if (typeof sessionStorage === 'undefined') return {}
       const raw = sessionStorage.getItem(`query_${pageKey}`)
@@ -53,7 +57,10 @@ export function createQueryBar(deps: {
     }
   }
 
-  function writeSessionState(pageKey: string, state: { search: string; conditions: QueryCondition[]; sort: SortState | null }): void {
+  function writeSessionState(
+    pageKey: string,
+    state: { search: string; conditions: QueryCondition[]; sort: SortState | null },
+  ): void {
     try {
       if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(`query_${pageKey}`, JSON.stringify(state))
     } catch {
@@ -212,9 +219,31 @@ export function createQueryBar(deps: {
           views.map((v) => h('option', { key: v.id, value: v.id }, v.isDefault ? `${v.name}（默认）` : v.name)),
         ),
         h(Button, { size: 'sm', onClick: () => setSaveOpen(true) }, '保存视图'),
-        activeViewId ? h(Button, { size: 'sm', variant: 'danger', onClick: () => { void deleteActiveView() } }, '删视图') : null,
+        activeViewId
+          ? h(
+              Button,
+              {
+                size: 'sm',
+                variant: 'danger',
+                onClick: () => {
+                  void deleteActiveView()
+                },
+              },
+              '删视图',
+            )
+          : null,
         hasActiveFilters
-          ? h(Button, { size: 'sm', onClick: () => { setActiveViewId(''); props.onClearAll() } }, '清空筛选')
+          ? h(
+              Button,
+              {
+                size: 'sm',
+                onClick: () => {
+                  setActiveViewId('')
+                  props.onClearAll()
+                },
+              },
+              '清空筛选',
+            )
           : null,
         props.extra ?? null,
         h('span', { className: 'tp-hint tp-ml-auto' }, `共 ${props.totalCount} 条`),
@@ -276,7 +305,10 @@ export function createQueryBar(deps: {
                 disabled: !draftVal.trim(),
                 onClick: () => {
                   if (!draftVal.trim()) return
-                  props.onConditionsChange([...props.conditions, { field: currentFieldDef.key, op: draftOp, value: draftVal.trim() }])
+                  props.onConditionsChange([
+                    ...props.conditions,
+                    { field: currentFieldDef.key, op: draftOp, value: draftVal.trim() },
+                  ])
                   setDraftVal('')
                   setAddOpen(false)
                 },
@@ -292,7 +324,8 @@ export function createQueryBar(deps: {
             props.conditions.map((cond, idx) => {
               const fDef = props.fields.find((f) => f.key === cond.field)
               const optLabel = fDef?.options?.find((o) => o.value === cond.value)?.label ?? cond.value
-              const opLabel = fDef?.operators?.find((op) => op.value === cond.op)?.label ??
+              const opLabel =
+                fDef?.operators?.find((op) => op.value === cond.op)?.label ??
                 (cond.op === 'eq' ? '=' : cond.op === 'contains' ? '包含' : cond.op === 'gte' ? '≥' : '≤')
               return h(
                 'span',
@@ -323,7 +356,17 @@ export function createQueryBar(deps: {
                 React.Fragment,
                 null,
                 h(Button, { onClick: () => setSaveOpen(false) }, '取消'),
-                h(Button, { variant: 'primary', disabled: !viewName.trim() || saving, onClick: () => { void saveView() } }, saving ? '保存中…' : '保存'),
+                h(
+                  Button,
+                  {
+                    variant: 'primary',
+                    disabled: !viewName.trim() || saving,
+                    onClick: () => {
+                      void saveView()
+                    },
+                  },
+                  saving ? '保存中…' : '保存',
+                ),
               ),
             },
             h(
@@ -340,7 +383,11 @@ export function createQueryBar(deps: {
             h(
               'label',
               { className: 'tp-row tp-gap-1 tp-items-center tp-mt-2 tp-cursor-pointer' },
-              h('input', { type: 'checkbox', checked: viewDefault, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setViewDefault(e.target.checked) }),
+              h('input', {
+                type: 'checkbox',
+                checked: viewDefault,
+                onChange: (e: React.ChangeEvent<HTMLInputElement>) => setViewDefault(e.target.checked),
+              }),
               h('span', { className: 'tp-hint' }, '设为本页默认视图'),
             ),
           )

@@ -74,7 +74,11 @@ export function resolveCommitRef(cwd: string, ref: string): string {
  * 变更摘要（stat + 有大小上限的 diff）。
  * 传入 from 时读取 from..HEAD 的区间差异，否则读取最近一次提交；供 AI 分析影响面。
  */
-export function readGitDiff(cwd: string, maxChars = 60_000, from?: string): { stat: string; diff: string; range: string } {
+export function readGitDiff(
+  cwd: string,
+  maxChars = 60_000,
+  from?: string,
+): { stat: string; diff: string; range: string } {
   const base = from?.trim()
   const range = base ? `${base}..HEAD` : 'HEAD'
   const stat = base
@@ -82,9 +86,7 @@ export function readGitDiff(cwd: string, maxChars = 60_000, from?: string): { st
     : git(cwd, ['show', '--stat', '--oneline', 'HEAD'])
   let diff: string
   try {
-    diff = base
-      ? git(cwd, ['diff', '--unified=2', range])
-      : git(cwd, ['show', '--format=', '--unified=2', 'HEAD'])
+    diff = base ? git(cwd, ['diff', '--unified=2', range]) : git(cwd, ['show', '--format=', '--unified=2', 'HEAD'])
   } catch {
     diff = ''
   }
@@ -93,7 +95,11 @@ export function readGitDiff(cwd: string, maxChars = 60_000, from?: string): { st
 }
 
 /** 读取指定提交相对其父提交的差异；根提交没有父提交，因此统一用 git show 呈现该提交的完整变更。 */
-export function readGitCommitDiff(cwd: string, commit: string, maxChars = 60_000): { stat: string; diff: string; range: string } {
+export function readGitCommitDiff(
+  cwd: string,
+  commit: string,
+  maxChars = 60_000,
+): { stat: string; diff: string; range: string } {
   const range = `commit ${commit.slice(0, 8)}`
   const stat = git(cwd, ['show', '--stat', '--oneline', commit])
   let diff: string

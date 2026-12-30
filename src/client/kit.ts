@@ -92,7 +92,8 @@ type WorkspaceSwitcherParts = Pick<ReturnType<typeof createWorkspaceSwitcher>, '
 type GlobalControlsParts = Pick<ReturnType<typeof createGlobalControls>, 'DrawerNav'>
 
 export interface ClientKit
-  extends UiPrimitives,
+  extends
+    UiPrimitives,
     CommonComponents,
     ChartComponents,
     QueryBarComponents,
@@ -109,7 +110,11 @@ export interface ClientKit
   fetchRaw: (path: string, init?: RequestInit) => Promise<Response>
   useLoad: <T>(loader: () => Promise<T>, deps: unknown[]) => LoadState<T>
   useAutoRefresh: (active: boolean, reload: () => void, intervalMs: number) => void
-  useRunPolling: <T extends { id: string; status: string } = RunRecord>(runIds: string[], onUpdate: (run: T) => void, options?: RunPollingOptions) => void
+  useRunPolling: <T extends { id: string; status: string } = RunRecord>(
+    runIds: string[],
+    onUpdate: (run: T) => void,
+    options?: RunPollingOptions,
+  ) => void
   usePageAction: <T = unknown>(action: string, handler: (payload?: T) => void) => void
   usePageMemory: <T>(key: string, initialValue: T) => [T, React.Dispatch<React.SetStateAction<T>>]
   useHashEntity: ReturnType<typeof createHashEntityHook>
@@ -122,7 +127,10 @@ export interface ClientKit
   consumeRestoreNotice: (workspaceId: string) => PendingRestoreNotice | null
   startTestModeAiTask: (task: AiSessionTask) => Promise<string>
   showToast: ReturnType<typeof createToastSystem>['showToast']
-  confirmDialog: (message: string, options?: { title?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean }) => Promise<boolean>
+  confirmDialog: (
+    message: string,
+    options?: { title?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean },
+  ) => Promise<boolean>
   downloadFile: (filename: string, content: string | Blob, mime: string) => void
   nowText: (iso: string | undefined) => string
   formatDate: (value: string | undefined, options?: { withTime?: boolean; withSeconds?: boolean }) => string
@@ -140,7 +148,11 @@ export interface ClientKit
     onClose: () => void
     onRunChange?: () => void
   }) => JSX.Element
-  RunCancelButton: (props: { runId: string; onCanceled: (run: RunRecord) => void; onError?: (message: string) => void }) => JSX.Element
+  RunCancelButton: (props: {
+    runId: string
+    onCanceled: (run: RunRecord) => void
+    onError?: (message: string) => void
+  }) => JSX.Element
   GenerateCasesDrawer: (props: GenerateCasesDrawerProps) => JSX.Element
   DEFECT_ACTIONS: Record<DefectStatus, DefectActionItem[]>
   DefectStatusBadge: (props: { status: DefectStatus }) => JSX.Element

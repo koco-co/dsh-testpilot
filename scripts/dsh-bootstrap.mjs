@@ -27,7 +27,10 @@ export async function ensureDshCookie(base, webToken) {
   target.searchParams.set('token', token)
   const res = await fetch(target.toString(), { redirect: 'manual' })
   const cookies = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : []
-  return cookies.map((c) => c.split(';')[0]).filter(Boolean).join('; ')
+  return cookies
+    .map((c) => c.split(';')[0])
+    .filter(Boolean)
+    .join('; ')
 }
 
 export async function bootstrapTpApi(base, { webToken = '', cookie = '' } = {}) {
@@ -66,12 +69,15 @@ export async function bootstrapTpApi(base, { webToken = '', cookie = '' } = {}) 
  */
 export function filterExternalHostConsoleErrors(errors) {
   const list = Array.isArray(errors) ? errors : []
-  const hasHeroSlotCrash = list.some((text) => /slot entry crashed in 'conversation\.hero\.headline'/.test(String(text)))
+  const hasHeroSlotCrash = list.some((text) =>
+    /slot entry crashed in 'conversation\.hero\.headline'/.test(String(text)),
+  )
   if (!hasHeroSlotCrash) return list
   return list.filter((text) => {
     const s = String(text)
     if (/slot entry crashed in 'conversation\.hero\.headline'/.test(s)) return false
-    if (/NotFoundError: Failed to execute 'removeChild' on 'Node'/.test(s) && /commitDeletionEffectsOnFiber/.test(s)) return false
+    if (/NotFoundError: Failed to execute 'removeChild' on 'Node'/.test(s) && /commitDeletionEffectsOnFiber/.test(s))
+      return false
     return true
   })
 }

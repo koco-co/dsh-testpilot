@@ -56,7 +56,10 @@ export function createShellHelpers(deps: {
       setErrorDetail(null)
       let timer: ReturnType<typeof setTimeout> | undefined
       const timeout = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('请求超时，请检查宿主是否在线后点击「刷新」重试')), USE_LOAD_TIMEOUT_MS)
+        timer = setTimeout(
+          () => reject(new Error('请求超时，请检查宿主是否在线后点击「刷新」重试')),
+          USE_LOAD_TIMEOUT_MS,
+        )
       })
       Promise.race([loader(), timeout])
         .then((value) => {
@@ -81,7 +84,13 @@ export function createShellHelpers(deps: {
   }
 
   function MobileNavModals(props: {
-    Modal: (p: { title: string; description?: string; onClose: () => void; footer?: React.ReactNode; children?: React.ReactNode }) => JSX.Element
+    Modal: (p: {
+      title: string
+      description?: string
+      onClose: () => void
+      footer?: React.ReactNode
+      children?: React.ReactNode
+    }) => JSX.Element
     mobileNavOpen: 'module' | 'page' | null
     setMobileNavOpen: (v: 'module' | 'page' | null) => void
     topModules: Array<{ id: string; labelKey: string }>
@@ -95,7 +104,17 @@ export function createShellHelpers(deps: {
     onSelectModule: (id: string) => void
     onSelectPage: (id: string) => void
   }): JSX.Element | null {
-    const { Modal, mobileNavOpen, setMobileNavOpen, topModules, currentModule, currentPage, quickstartPage, childGroups, t } = props
+    const {
+      Modal,
+      mobileNavOpen,
+      setMobileNavOpen,
+      topModules,
+      currentModule,
+      currentPage,
+      quickstartPage,
+      childGroups,
+      t,
+    } = props
     if (mobileNavOpen === 'module') {
       return h(
         Modal,
@@ -128,8 +147,21 @@ export function createShellHelpers(deps: {
               item.id === currentModule.id
                 ? h(
                     'svg',
-                    { className: 'tp-mobile-nav-check', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
-                    h('path', { d: 'M3.5 8.5L6.5 11.5L12.5 5', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+                    {
+                      className: 'tp-mobile-nav-check',
+                      width: 14,
+                      height: 14,
+                      viewBox: '0 0 16 16',
+                      fill: 'none',
+                      'aria-hidden': 'true',
+                    },
+                    h('path', {
+                      d: 'M3.5 8.5L6.5 11.5L12.5 5',
+                      stroke: 'currentColor',
+                      strokeWidth: 1.7,
+                      strokeLinecap: 'round',
+                      strokeLinejoin: 'round',
+                    }),
                   )
                 : null,
             ),
@@ -171,7 +203,11 @@ export function createShellHelpers(deps: {
             h(
               'div',
               { key: `${currentModule.id}-${groupIndex}`, className: 'tp-mobile-nav-group' },
-              group.titleKey ? h('div', { className: 'tp-mobile-nav-group-title' }, t(group.titleKey)) : group.title ? h('div', { className: 'tp-mobile-nav-group-title' }, group.title) : null,
+              group.titleKey
+                ? h('div', { className: 'tp-mobile-nav-group-title' }, t(group.titleKey))
+                : group.title
+                  ? h('div', { className: 'tp-mobile-nav-group-title' }, group.title)
+                  : null,
               group.items.map((page) =>
                 h(
                   'button',

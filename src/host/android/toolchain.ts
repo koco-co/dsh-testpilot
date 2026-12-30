@@ -163,7 +163,6 @@ interface JobInternal {
   sdkRoot: string
 }
 
-
 async function fileExists(path: string): Promise<boolean> {
   try {
     return (await stat(path)).isFile()
@@ -262,7 +261,9 @@ async function inspectJava(seed: JavaSeed): Promise<AndroidJavaInfo> {
   }
 }
 
-async function detectJava(configuredPath: string | null): Promise<{ primary: AndroidJavaInfo; candidates: AndroidJavaInfo[] }> {
+async function detectJava(
+  configuredPath: string | null,
+): Promise<{ primary: AndroidJavaInfo; candidates: AndroidJavaInfo[] }> {
   const seeds = await collectJavaSeeds(configuredPath)
   const inspected = await Promise.all(seeds.map((seed) => inspectJava(seed)))
   const candidates = inspected
@@ -272,13 +273,12 @@ async function detectJava(configuredPath: string | null): Promise<{ primary: And
       return (right.major ?? 0) - (left.major ?? 0)
     })
   const configured = configuredPath ? candidates.find((item) => item.path === configuredPath) : undefined
-  const primary: AndroidJavaInfo =
-    (configured && configured.compatible ? configured : undefined) ??
+  const primary: AndroidJavaInfo = (configured && configured.compatible ? configured : undefined) ??
     candidates[0] ??
-    (configured ?? {
+    configured ?? {
       ...unavailableJava('未检测到'),
       path: configuredPath,
-    })
+    }
   return { primary, candidates }
 }
 
@@ -347,13 +347,16 @@ function sdkRootCandidates(configuredRoot: string | null): Array<{ root: string;
   push(process.env.TP_ANDROID_SDK_ROOT, 'TP_ANDROID_SDK_ROOT')
   push(process.env.ANDROID_HOME, 'ANDROID_HOME')
   push(process.env.ANDROID_SDK_ROOT, 'ANDROID_SDK_ROOT')
-  if (configuredRoot && isAbsolute(configuredRoot)) push(configuredRoot, '插件设置', resolvePath(configuredRoot) === ANDROID_MANAGED_SDK_ROOT)
+  if (configuredRoot && isAbsolute(configuredRoot))
+    push(configuredRoot, '插件设置', resolvePath(configuredRoot) === ANDROID_MANAGED_SDK_ROOT)
   push(join(homedir(), 'Library', 'Android', 'sdk'), 'Android Studio')
   push(ANDROID_MANAGED_SDK_ROOT, '插件自管', true)
   return list
 }
 
-async function detectSdk(configuredRoot: string | null): Promise<{ chosen: AndroidSdkInfo; candidates: AndroidSdkInfo[] }> {
+async function detectSdk(
+  configuredRoot: string | null,
+): Promise<{ chosen: AndroidSdkInfo; candidates: AndroidSdkInfo[] }> {
   const candidates = await Promise.all(
     sdkRootCandidates(configuredRoot).map((item) => inspectSdk(item.root, item.source, item.managed)),
   )
@@ -428,12 +431,18 @@ async function extractZip(zipPath: string, destination: string): Promise<void> {
   await mkdir(destination, { recursive: true })
   const unzip = (await fileExists('/usr/bin/unzip')) ? '/usr/bin/unzip' : await findExecutableInPath('unzip')
   if (unzip) {
-    const result = await runCommand(unzip, ['-q', '-o', zipPath, '-d', destination], { timeoutMs: 180_000, maxBuffer: 8 * 1024 * 1024 })
+    const result = await runCommand(unzip, ['-q', '-o', zipPath, '-d', destination], {
+      timeoutMs: 180_000,
+      maxBuffer: 8 * 1024 * 1024,
+    })
     if (result.code === 0) return
   }
   const ditto = '/usr/bin/ditto'
   if (await fileExists(ditto)) {
-    const result = await runCommand(ditto, ['-x', '-k', zipPath, destination], { timeoutMs: 180_000, maxBuffer: 8 * 1024 * 1024 })
+    const result = await runCommand(ditto, ['-x', '-k', zipPath, destination], {
+      timeoutMs: 180_000,
+      maxBuffer: 8 * 1024 * 1024,
+    })
     if (result.code === 0) return
     throw new AndroidToolchainError(500, '解压命令行工具失败：' + (result.stderr.trim().slice(0, 200) || '未知错误'))
   }
@@ -493,7 +502,9 @@ export function createAndroidToolchainService(options: AndroidToolchainServiceOp
   async function cleanupArtifacts(internal: JobInternal, removeCmdlineTools: boolean): Promise<void> {
     if (removeCmdlineTools && internal.cmdlineInstalledByUs) {
       internal.cmdlineInstalledByUs = false
-      await rm(join(internal.sdkRoot, 'cmdline-tools', 'latest'), { recursive: true, force: true }).catch(() => undefined)
+      await rm(join(internal.sdkRoot, 'cmdline-tools', 'latest'), { recursive: true, force: true }).catch(
+        () => undefined,
+      )
     }
     if (internal.tempDir) {
       await rm(internal.tempDir, { recursive: true, force: true }).catch(() => undefined)
@@ -580,7 +591,8 @@ export function createAndroidToolchainService(options: AndroidToolchainServiceOp
           (received, total) => {
             if (total > 0) {
               job.percent = 3 + Math.round((received / total) * 42)
-              job.message = '已下载 ' + (received / 1024 / 1024).toFixed(1) + ' MB / ' + (total / 1024 / 1024).toFixed(1) + ' MB'
+              job.message =
+                '已下载 ' + (received / 1024 / 1024).toFixed(1) + ' MB / ' + (total / 1024 / 1024).toFixed(1) + ' MB'
             } else {
               job.message = '已下载 ' + (received / 1024 / 1024).toFixed(1) + ' MB'
             }
@@ -595,7 +607,8 @@ export function createAndroidToolchainService(options: AndroidToolchainServiceOp
         internal.tempDir = tempDir
         await extractZip(zipPath, tempDir)
         const extracted = await locateExtractedCmdlineTools(tempDir)
-        if (!extracted) throw new AndroidToolchainError(500, '解压后的命令行工具目录结构不正确（未找到 bin/sdkmanager）')
+        if (!extracted)
+          throw new AndroidToolchainError(500, '解压后的命令行工具目录结构不正确（未找到 bin/sdkmanager）')
         const target = join(internal.sdkRoot, 'cmdline-tools', 'latest')
         await mkdir(dirname(target), { recursive: true })
         await rm(target, { recursive: true, force: true }).catch(() => undefined)
@@ -617,7 +630,9 @@ export function createAndroidToolchainService(options: AndroidToolchainServiceOp
 
       markStage(internal, 'licenses')
       appendLog(internal, '接受 Android SDK 许可（用户已在界面确认）')
-      const licenseCode = await runSdkmanager(internal, sdkmanager, ['--licenses'], java, (line) => appendLog(internal, line))
+      const licenseCode = await runSdkmanager(internal, sdkmanager, ['--licenses'], java, (line) =>
+        appendLog(internal, line),
+      )
       if (internal.cancelRequested) throw new AndroidToolchainError(499, '已取消')
       if (licenseCode !== 0) appendLog(internal, '许可确认返回码 ' + licenseCode + '，继续尝试安装组件')
       job.percent = 55
@@ -688,7 +703,8 @@ export function createAndroidToolchainService(options: AndroidToolchainServiceOp
   async function probe(): Promise<AndroidToolchainInfo> {
     const state = await options.readState()
     const configuredJava = typeof state.javaPath === 'string' && state.javaPath ? state.javaPath : null
-    const configuredRoot = typeof state.androidSdkRoot === 'string' && state.androidSdkRoot ? state.androidSdkRoot : null
+    const configuredRoot =
+      typeof state.androidSdkRoot === 'string' && state.androidSdkRoot ? state.androidSdkRoot : null
     const java = await detectJava(configuredJava)
     const sdk = await detectSdk(configuredRoot)
     const scrcpy = await detectScrcpy()
@@ -704,7 +720,8 @@ export function createAndroidToolchainService(options: AndroidToolchainServiceOp
           '（低于 17），无法运行 Android 命令行工具；请在安装指引中选择已检测到的兼容 JDK，或安装 JDK 17+。',
       )
     }
-    if (!sdk.chosen.sdkmanager) hints.push('缺少 Android 命令行工具（cmdline-tools），可点击「安装运行环境」自动下载安装。')
+    if (!sdk.chosen.sdkmanager)
+      hints.push('缺少 Android 命令行工具（cmdline-tools），可点击「安装运行环境」自动下载安装。')
     if (!sdk.chosen.platformTools) hints.push('缺少 platform-tools（adb），安装运行环境后会一并安装。')
     if (!sdk.chosen.emulator) hints.push('缺少模拟器 emulator，安装运行环境后会一并安装。')
     if (!scrcpy.available) hints.push('未检测到 scrcpy：设备投屏能力将不可用，可用 brew install scrcpy 安装。')
@@ -736,7 +753,10 @@ export function createAndroidToolchainService(options: AndroidToolchainServiceOp
         const found = detected.candidates.find((candidate) => candidate.path === input.javaPath)
         if (!found) throw new AndroidToolchainError(422, '指定的 JDK 不在检测结果中，请重新检测后再选择')
         if (!found.compatible) {
-          throw new AndroidToolchainError(422, '该 JDK 版本为 ' + (found.version ?? '未知') + '，低于 17，无法用于 Android 工具链')
+          throw new AndroidToolchainError(
+            422,
+            '该 JDK 版本为 ' + (found.version ?? '未知') + '，低于 17，无法用于 Android 工具链',
+          )
         }
         patch.javaPath = found.path
       }
@@ -781,7 +801,10 @@ export function createAndroidToolchainService(options: AndroidToolchainServiceOp
       const found = javaResult.candidates.find((candidate) => candidate.path === input.javaPath)
       if (!found) throw new AndroidToolchainError(422, '指定的 JDK 不在检测结果中，请重新检测后再选择')
       if (!found.compatible) {
-        throw new AndroidToolchainError(422, '该 JDK 版本为 ' + (found.version ?? '未知') + '，低于 17，无法用于 Android 工具链')
+        throw new AndroidToolchainError(
+          422,
+          '该 JDK 版本为 ' + (found.version ?? '未知') + '，低于 17，无法用于 Android 工具链',
+        )
       }
       java = found
     }
@@ -848,7 +871,9 @@ export function createAndroidToolchainService(options: AndroidToolchainServiceOp
     job.status = 'running'
     job.startedAt = now().toISOString()
     await options.saveState({ licensesAcceptedAt: job.startedAt, updatedAt: job.startedAt })
-    void runBootstrap(internal, java).catch(() => { /* 后台引导异常已在 runBootstrap 内记录并更新状态 */ })
+    void runBootstrap(internal, java).catch(() => {
+      /* 后台引导异常已在 runBootstrap 内记录并更新状态 */
+    })
     return job
   }
 

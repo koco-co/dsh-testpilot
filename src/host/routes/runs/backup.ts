@@ -1,29 +1,39 @@
 /** Host 路由子模块：数据备份、快照与原子恢复 */
+import { type Run, REGISTERED_WORKSPACES_KEY, workspaceSecurityConfigSchema } from '../../../shared/entities.js'
 import {
-  type Run,
-  REGISTERED_WORKSPACES_KEY,
-  workspaceSecurityConfigSchema,
-} from "../../../shared/entities.js"
-import { DEFAULT_PROJECT_ID, HttpError, nowIso, readJson, readWorkspaceDirectory, saveWorkspaceSecurityConfig, send, unwrapSettingValue } from "../../core/http.js"
-import { createRouter, defineRoute } from "../../core/router.js"
-import { collect, createScopedDomain, ensureDefaultProject } from "../../core/storage.js"
-import type { RouteContext } from "../../core/route-context.js"
-import { createHash, randomBytes } from "node:crypto"
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
-import { join } from "node:path"
-import { domainSpec } from "../../domain.js"
+  DEFAULT_PROJECT_ID,
+  HttpError,
+  nowIso,
+  readJson,
+  readWorkspaceDirectory,
+  saveWorkspaceSecurityConfig,
+  send,
+  unwrapSettingValue,
+} from '../../core/http.js'
+import { createRouter, defineRoute } from '../../core/router.js'
+import { collect, createScopedDomain, ensureDefaultProject } from '../../core/storage.js'
+import type { RouteContext } from '../../core/route-context.js'
+import { createHash, randomBytes } from 'node:crypto'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { domainSpec } from '../../domain.js'
 import {
   GLOBAL_BACKUP_TABLES,
   LOOSE_BACKUP_PREFIX_BY_TABLE,
   STRICT_BACKUP_PREFIX_BY_TABLE,
-} from "../../core/entity-registry.js"
-import { redactSessionId } from "../../../shared/redact.js"
-import { sanitizeRun } from "../../redact.js"
-import { artifactsRoot } from "../../web.js"
-import { toErrorMessage } from "../../../shared/utils.js"
+} from '../../core/entity-registry.js'
+import { redactSessionId } from '../../../shared/redact.js'
+import { sanitizeRun } from '../../redact.js'
+import { artifactsRoot } from '../../web.js'
+import { toErrorMessage } from '../../../shared/utils.js'
 
 // smoke/projects/settings 为全局未分工作区表，由 entity-registry 派生。
-const PROTECTED_SETTING_KEYS = new Set(['workspace-registry', 'runs-config', 'global-security-limits', 'legacy-default-workspace-map'])
+const PROTECTED_SETTING_KEYS = new Set([
+  'workspace-registry',
+  'runs-config',
+  'global-security-limits',
+  'legacy-default-workspace-map',
+])
 const isExcludedSecuritySettingKey = (key: string): boolean =>
   key.startsWith('security:') ||
   key.startsWith('security-') ||
@@ -80,7 +90,15 @@ const dispatchBackupRoutes = createRouter([
         counts[name] = count
       }
       const checksum = computeBackupChecksum(tables)
-      const payload = { ok: true, exportedAt: nowIso(), formatVersion: 1, workspaceId: activeProjectId, counts, checksum, tables }
+      const payload = {
+        ok: true,
+        exportedAt: nowIso(),
+        formatVersion: 1,
+        workspaceId: activeProjectId,
+        counts,
+        checksum,
+        tables,
+      }
       const byteSize = Buffer.byteLength(JSON.stringify(payload), 'utf8')
       if (byteSize > 200 * 1024 * 1024) {
         throw new HttpError(422, '手动备份体积超过 200 MB 上限，请先清理历史大体积运行记录后再导出')
@@ -122,15 +140,30 @@ const dispatchBackupRoutes = createRouter([
       const { req, res, activeProjectId, domain, store } = rc
       const { writeAudit } = rc.services
       const startedAtMs = Date.now()
-      const body = (await readJson(req, 200 * 1024 * 1024)) as { backup?: unknown; confirm?: unknown; restoreGlobal?: unknown; mode?: unknown }
+      const body = (await readJson(req, 200 * 1024 * 1024)) as {
+        backup?: unknown
+        confirm?: unknown
+        restoreGlobal?: unknown
+        mode?: unknown
+      }
       if (body.confirm !== 'RESTORE') throw new HttpError(400, '恢复备份需要输入 RESTORE 确认')
       const modeInput = body.mode === undefined ? 'overwrite' : body.mode
       if (modeInput !== 'overwrite' && modeInput !== 'new_workspace') {
-        throw new HttpError(422, '不支持的恢复方式：仅支持 overwrite（覆盖当前工作区）或 new_workspace（导入到新建工作区）')
+        throw new HttpError(
+          422,
+          '不支持的恢复方式：仅支持 overwrite（覆盖当前工作区）或 new_workspace（导入到新建工作区）',
+        )
       }
       const mode: 'overwrite' | 'new_workspace' = modeInput
-      const backup = body.backup as { formatVersion?: unknown; checksum?: unknown; tables?: Record<string, unknown> } | undefined
-      if (!backup || typeof backup !== 'object' || !backup.tables || typeof backup.tables !== 'object' || Array.isArray(backup.tables)) {
+      const backup = body.backup as
+        { formatVersion?: unknown; checksum?: unknown; tables?: Record<string, unknown> } | undefined
+      if (
+        !backup ||
+        typeof backup !== 'object' ||
+        !backup.tables ||
+        typeof backup.tables !== 'object' ||
+        Array.isArray(backup.tables)
+      ) {
         throw new HttpError(422, '备份数据格式不正确：缺少 tables')
       }
       if (backup.formatVersion !== undefined && backup.formatVersion !== 1) {
@@ -150,7 +183,19 @@ const dispatchBackupRoutes = createRouter([
           throw new HttpError(422, `备份表 ${name} 格式不正确：应为键值对象`)
         }
         const rows = rawRows as Record<string, unknown>
-        const tableSpec = (domainSpec.tables as Record<string, { valueSchema?: { safeParse: (v: unknown) => { success: boolean; error?: { issues?: Array<{ message?: string; path?: Array<string | number> }> } } } }>)[name]
+        const tableSpec = (
+          domainSpec.tables as Record<
+            string,
+            {
+              valueSchema?: {
+                safeParse: (v: unknown) => {
+                  success: boolean
+                  error?: { issues?: Array<{ message?: string; path?: Array<string | number> }> }
+                }
+              }
+            }
+          >
+        )[name]
         const validatedRows: Record<string, unknown> = {}
         for (const [key, value] of Object.entries(rows)) {
           if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -161,7 +206,10 @@ const dispatchBackupRoutes = createRouter([
             if (!parsed.success) {
               const firstIssue = parsed.error?.issues?.[0]
               const fieldPath = firstIssue?.path?.length ? `(${firstIssue.path.join('.')}) ` : ''
-              throw new HttpError(422, `备份表 ${name} 的记录 ${key} 校验失败：${fieldPath}${firstIssue?.message ?? 'schema 不匹配'}`)
+              throw new HttpError(
+                422,
+                `备份表 ${name} 的记录 ${key} 校验失败：${fieldPath}${firstIssue?.message ?? 'schema 不匹配'}`,
+              )
             }
           }
           validatedRows[key] = value
@@ -189,7 +237,9 @@ const dispatchBackupRoutes = createRouter([
       // 2. 确定恢复范围：默认仅恢复当前工作区实体表，全局表需显式 restoreGlobal === true。
       //    new_workspace 只导入实体数据到全新工作区，不复制 projects/settings/smoke 等全局表。
       const restoreGlobal = mode === 'overwrite' && body.restoreGlobal === true
-      const targetTableNames = Object.keys(domainSpec.tables).filter((name) => restoreGlobal || !GLOBAL_BACKUP_TABLES.has(name))
+      const targetTableNames = Object.keys(domainSpec.tables).filter(
+        (name) => restoreGlobal || !GLOBAL_BACKUP_TABLES.has(name),
+      )
 
       let newWorkspace: { workspaceId: string; title: string; path: string } | null = null
       let restoreProjectId = activeProjectId
@@ -197,15 +247,23 @@ const dispatchBackupRoutes = createRouter([
       if (mode === 'new_workspace') {
         const registry = rc.ctx.workspaceRegistry
         if (!registry || typeof registry.create !== 'function') {
-          throw new HttpError(503, '当前宿主未提供工作区注册能力，无法自动新建工作区；请先手动创建一个空白 DSH 工作区，到该工作区后用「覆盖当前工作区」导入。')
+          throw new HttpError(
+            503,
+            '当前宿主未提供工作区注册能力，无法自动新建工作区；请先手动创建一个空白 DSH 工作区，到该工作区后用「覆盖当前工作区」导入。',
+          )
         }
-        const dir = join(artifactsRoot(), 'imported-workspaces', `imported-${Date.now()}-${randomBytes(3).toString('hex')}`)
+        const dir = join(
+          artifactsRoot(),
+          'imported-workspaces',
+          `imported-${Date.now()}-${randomBytes(3).toString('hex')}`,
+        )
         await mkdir(dir, { recursive: true, mode: 0o700 })
         // 标题用于用户识别工作区，按宿主本地时间展示；UTC 会让东八区用户看到早 8 小时的时间。
         const createdNow = new Date()
         const localStamp = `${createdNow.getFullYear()}-${String(createdNow.getMonth() + 1).padStart(2, '0')}-${String(createdNow.getDate()).padStart(2, '0')} ${String(createdNow.getHours()).padStart(2, '0')}:${String(createdNow.getMinutes()).padStart(2, '0')}`
         const defaultTitle = `导入备份 · ${localStamp}`
-        let created: { id?: string; title?: string; path?: string; name?: string; defaultEnvironmentId?: string } | undefined
+        let created:
+          { id?: string; title?: string; path?: string; name?: string; defaultEnvironmentId?: string } | undefined
         try {
           created = await registry.create(dir, defaultTitle)
         } catch (error) {
@@ -217,17 +275,27 @@ const dispatchBackupRoutes = createRouter([
           await rm(dir, { recursive: true, force: true }).catch(() => undefined)
           throw new HttpError(500, '自动新建工作区失败：宿主未返回工作区 ID，本次未导入任何数据')
         }
-        if (newId === activeProjectId) throw new HttpError(500, '自动新建工作区失败：宿主返回了当前工作区 ID，本次未导入任何数据')
+        if (newId === activeProjectId)
+          throw new HttpError(500, '自动新建工作区失败：宿主返回了当前工作区 ID，本次未导入任何数据')
         // 宿主复用的工作区若已有业务数据则拒绝，避免把新工作区当覆盖目标。
         for (const name of targetTableNames) {
           for await (const [key, value] of domain.table<Record<string, unknown>>(name).entries()) {
             if (!value || typeof value !== 'object' || Array.isArray(value)) continue
             const rawPid = (value as { projectId?: unknown }).projectId
             const effectivePid = typeof rawPid === 'string' && rawPid.trim() ? rawPid.trim() : DEFAULT_PROJECT_ID
-            if (effectivePid === newId) throw new HttpError(409, `导入中止：新建工作区 ${newId} 中已存在业务记录（${name}/${key}），未写入任何数据`)
+            if (effectivePid === newId)
+              throw new HttpError(
+                409,
+                `导入中止：新建工作区 ${newId} 中已存在业务记录（${name}/${key}），未写入任何数据`,
+              )
           }
         }
-        const createdTitle = typeof created?.title === 'string' && created.title.trim() ? created.title.trim() : typeof created?.name === 'string' && created.name.trim() ? created.name.trim() : defaultTitle
+        const createdTitle =
+          typeof created?.title === 'string' && created.title.trim()
+            ? created.title.trim()
+            : typeof created?.name === 'string' && created.name.trim()
+              ? created.name.trim()
+              : defaultTitle
         const createdPath = readWorkspaceDirectory(registry, created)
         newWorkspace = { workspaceId: newId, title: createdTitle, path: createdPath ?? dir }
         restoreProjectId = newId
@@ -279,13 +347,17 @@ const dispatchBackupRoutes = createRouter([
         for (const name of Object.keys(domainSpec.tables)) snapshotChecksumTables[name] = snapshotTables[name] ?? {}
         await writeFile(
           snapshotPath,
-          JSON.stringify({
-            formatVersion: 1,
-            exportedAt: nowIso(),
-            workspaceId: activeProjectId,
-            checksum: computeBackupChecksum(snapshotChecksumTables),
-            tables: snapshotTables,
-          }, null, 2),
+          JSON.stringify(
+            {
+              formatVersion: 1,
+              exportedAt: nowIso(),
+              workspaceId: activeProjectId,
+              checksum: computeBackupChecksum(snapshotChecksumTables),
+              tables: snapshotTables,
+            },
+            null,
+            2,
+          ),
           { encoding: 'utf8', mode: 0o600 },
         )
       }
@@ -302,7 +374,8 @@ const dispatchBackupRoutes = createRouter([
           for await (const [key] of domain.table<Record<string, unknown>>(name).entries()) {
             rawKeys.add(key)
             const parts = /^([A-Z]+)-(\d+)$/.exec(key)
-            if (parts && strictPrefixes.has(parts[1])) maxByPrefix.set(parts[1], Math.max(maxByPrefix.get(parts[1]) ?? 0, Number(parts[2])))
+            if (parts && strictPrefixes.has(parts[1]))
+              maxByPrefix.set(parts[1], Math.max(maxByPrefix.get(parts[1]) ?? 0, Number(parts[2])))
           }
         }
         const tokenMap = new Map<string, string>()
@@ -315,7 +388,8 @@ const dispatchBackupRoutes = createRouter([
           for (const row of Object.values(normalizedTables[name] ?? {})) {
             if (!row || typeof row !== 'object' || Array.isArray(row)) continue
             const pid = (row as { projectId?: unknown }).projectId
-            if (typeof pid === 'string' && pid.trim() && pid.trim() !== restoreProjectId) tokenMap.set(pid.trim(), restoreProjectId)
+            if (typeof pid === 'string' && pid.trim() && pid.trim() !== restoreProjectId)
+              tokenMap.set(pid.trim(), restoreProjectId)
           }
         }
         const usedKeys = new Set<string>()
@@ -357,8 +431,10 @@ const dispatchBackupRoutes = createRouter([
         const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
         const buildReplacer = (): ((text: string) => string) => {
           const ordered = Array.from(tokenMap.entries()).sort((a, b) => b[0].length - a[0].length)
-          const pattern = ordered.length > 0 ? new RegExp(ordered.map(([token]) => escapeRegExp(token)).join('|'), 'g') : null
-          return (text: string) => (pattern ? text.replace(pattern, (matched) => tokenMap.get(matched) ?? matched) : text)
+          const pattern =
+            ordered.length > 0 ? new RegExp(ordered.map(([token]) => escapeRegExp(token)).join('|'), 'g') : null
+          return (text: string) =>
+            pattern ? text.replace(pattern, (matched) => tokenMap.get(matched) ?? matched) : text
         }
         let replaceTokens = buildReplacer()
         // 合同快照使用「合同来源-接口」组合键，先整体替换再补映射；无法映射时退回安全哈希键。
@@ -374,7 +450,8 @@ const dispatchBackupRoutes = createRouter([
           if (Array.isArray(input)) return input.map(transformValue)
           if (input && typeof input === 'object') {
             const output: Record<string, unknown> = {}
-            for (const [key, value] of Object.entries(input as Record<string, unknown>)) output[replaceTokens(key)] = transformValue(value)
+            for (const [key, value] of Object.entries(input as Record<string, unknown>))
+              output[replaceTokens(key)] = transformValue(value)
             return output
           }
           return input
@@ -443,7 +520,11 @@ const dispatchBackupRoutes = createRouter([
             // 尽量回滚全部已触及表
           }
         }
-        await writeAudit('backup.restore_failed', activeProjectId, `恢复失败已回滚，耗时=${Date.now() - startedAtMs}ms，快照=${snapshotName || '无（新建工作区）'}`).catch(() => undefined)
+        await writeAudit(
+          'backup.restore_failed',
+          activeProjectId,
+          `恢复失败已回滚，耗时=${Date.now() - startedAtMs}ms，快照=${snapshotName || '无（新建工作区）'}`,
+        ).catch(() => undefined)
         throw error
       }
 
@@ -453,21 +534,32 @@ const dispatchBackupRoutes = createRouter([
       if (mode === 'overwrite') {
         for await (const [key, raw] of domain.table<Record<string, unknown>>('settings').entries()) {
           if (!(key.startsWith('cred-') || key.startsWith('cred:'))) continue
-          const cred = unwrapSettingValue<{ id?: string; kind?: string; projectId?: string; revokedAt?: string | null }>(raw)
+          const cred = unwrapSettingValue<{
+            id?: string
+            kind?: string
+            projectId?: string
+            revokedAt?: string | null
+          }>(raw)
           if (!cred || cred.kind !== 'l2_plan_auth') continue
           if (cred.projectId && cred.projectId !== activeProjectId) continue
           if (cred.revokedAt) continue
-          await domain.table<Record<string, unknown>>('settings').put(key, { key, value: { ...cred, revokedAt: nowIso() } })
+          await domain
+            .table<Record<string, unknown>>('settings')
+            .put(key, { key, value: { ...cred, revokedAt: nowIso() } })
         }
       }
 
       const missingCredentials: Array<{ kind: 'environment' | 'db'; id: string; name: string }> = []
-      for (const env of await collect(targetStore.table<{ id: string; name: string; variables: Array<{ secret?: boolean }> }>('environments'))) {
+      for (const env of await collect(
+        targetStore.table<{ id: string; name: string; variables: Array<{ secret?: boolean }> }>('environments'),
+      )) {
         if (env.variables.some((v) => v.secret)) {
           missingCredentials.push({ kind: 'environment', id: env.id, name: env.name })
         }
       }
-      for (const db of await collect(targetStore.table<{ id: string; name: string; passwordCredentialKey?: string }>('dbconnections'))) {
+      for (const db of await collect(
+        targetStore.table<{ id: string; name: string; passwordCredentialKey?: string }>('dbconnections'),
+      )) {
         if (db.passwordCredentialKey) {
           missingCredentials.push({ kind: 'db', id: db.id, name: db.name })
         }
@@ -502,7 +594,9 @@ const dispatchBackupRoutes = createRouter([
         ok: true,
         restoredAt: nowIso(),
         counts,
-        ...(snapshotName ? { snapshotName, snapshotPath, snapshotDownloadUrl: `/tp/api/backup/snapshots/${snapshotName}` } : {}),
+        ...(snapshotName
+          ? { snapshotName, snapshotPath, snapshotDownloadUrl: `/tp/api/backup/snapshots/${snapshotName}` }
+          : {}),
         plansPaused: true,
         missingCredentials,
         ...(newWorkspace ? { newWorkspace } : {}),

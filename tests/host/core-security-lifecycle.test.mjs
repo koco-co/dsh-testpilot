@@ -150,7 +150,15 @@ test('credentials: 一次性硬凭证签发、核销防重放、过期与撤销'
 test('credentials: 计划与压测计划绑定哈希校验', async () => {
   const domain = createMemoryDomain({
     suites: {
-      'SUITE-1': { id: 'SUITE-1', kind: 'scenario', version: 1, updatedAt: '2026-01-01T00:00:00Z', scenarioIds: ['SCN-1'], webScriptIds: [], appScriptIds: [] },
+      'SUITE-1': {
+        id: 'SUITE-1',
+        kind: 'scenario',
+        version: 1,
+        updatedAt: '2026-01-01T00:00:00Z',
+        scenarioIds: ['SCN-1'],
+        webScriptIds: [],
+        appScriptIds: [],
+      },
     },
     scenarios: {
       'SCN-1': { id: 'SCN-1', version: 1, updatedAt: '2026-01-01T00:00:00Z', status: 'confirmed' },
@@ -159,11 +167,24 @@ test('credentials: 计划与压测计划绑定哈希校验', async () => {
       'ENV-1': { id: 'ENV-1', baseUrl: 'http://127.0.0.1:4173', authConfig: null, variables: [] },
     },
     perfscenarios: {
-      'PERF-1': { id: 'PERF-1', url: 'http://127.0.0.1:4173/health', vus: 5, environmentId: 'ENV-1', meta: { version: 1, updatedAt: '2026-01-01T00:00:00Z' } },
+      'PERF-1': {
+        id: 'PERF-1',
+        url: 'http://127.0.0.1:4173/health',
+        vus: 5,
+        environmentId: 'ENV-1',
+        meta: { version: 1, updatedAt: '2026-01-01T00:00:00Z' },
+      },
     },
   })
 
-  const plan = { id: 'PLAN-1', suiteId: 'SUITE-1', environmentId: 'ENV-1', appProfileId: null, deviceId: null, concurrency: 1 }
+  const plan = {
+    id: 'PLAN-1',
+    suiteId: 'SUITE-1',
+    environmentId: 'ENV-1',
+    appProfileId: null,
+    deviceId: null,
+    concurrency: 1,
+  }
   const payload = await credentials.buildPlanBindingPayload(domain, domain.tableOf, 'PROJ-001', plan)
   const planCred = await credentials.issueHardCredential(domain, {
     projectId: 'PROJ-001',
@@ -172,11 +193,24 @@ test('credentials: 计划与压测计划绑定哈希校验', async () => {
     targetId: 'PLAN-1',
     bindingPayload: payload,
   })
-  assert.equal((await credentials.verifyPlanBinding(domain, domain.tableOf, 'PROJ-001', { ...plan, authCredentialId: planCred.id })).ok, true)
+  assert.equal(
+    (
+      await credentials.verifyPlanBinding(domain, domain.tableOf, 'PROJ-001', {
+        ...plan,
+        authCredentialId: planCred.id,
+      })
+    ).ok,
+    true,
+  )
 
   // 修改场景版本后授权自动失效
-  await domain.table('scenarios').put('SCN-1', { id: 'SCN-1', version: 2, updatedAt: '2026-01-02T00:00:00Z', status: 'confirmed' })
-  const invalidAfterChange = await credentials.verifyPlanBinding(domain, domain.tableOf, 'PROJ-001', { ...plan, authCredentialId: planCred.id })
+  await domain
+    .table('scenarios')
+    .put('SCN-1', { id: 'SCN-1', version: 2, updatedAt: '2026-01-02T00:00:00Z', status: 'confirmed' })
+  const invalidAfterChange = await credentials.verifyPlanBinding(domain, domain.tableOf, 'PROJ-001', {
+    ...plan,
+    authCredentialId: planCred.id,
+  })
   assert.equal(invalidAfterChange.ok, false)
 
   // 压测计划绑定校验
@@ -189,9 +223,31 @@ test('credentials: 计划与压测计划绑定哈希校验', async () => {
     targetId: 'PPLAN-1',
     bindingPayload: perfPayload,
   })
-  assert.equal((await credentials.verifyPerfPlanBinding(domain, domain.tableOf, 'PROJ-001', { ...perfPlan, authCredentialId: perfCred.id })).ok, true)
-  await domain.table('perfscenarios').put('PERF-1', { id: 'PERF-1', url: 'http://127.0.0.1:4173/api/orders', vus: 10, environmentId: 'ENV-1', meta: { version: 2, updatedAt: '2026-01-02T00:00:00Z' } })
-  assert.equal((await credentials.verifyPerfPlanBinding(domain, domain.tableOf, 'PROJ-001', { ...perfPlan, authCredentialId: perfCred.id })).ok, false)
+  assert.equal(
+    (
+      await credentials.verifyPerfPlanBinding(domain, domain.tableOf, 'PROJ-001', {
+        ...perfPlan,
+        authCredentialId: perfCred.id,
+      })
+    ).ok,
+    true,
+  )
+  await domain.table('perfscenarios').put('PERF-1', {
+    id: 'PERF-1',
+    url: 'http://127.0.0.1:4173/api/orders',
+    vus: 10,
+    environmentId: 'ENV-1',
+    meta: { version: 2, updatedAt: '2026-01-02T00:00:00Z' },
+  })
+  assert.equal(
+    (
+      await credentials.verifyPerfPlanBinding(domain, domain.tableOf, 'PROJ-001', {
+        ...perfPlan,
+        authCredentialId: perfCred.id,
+      })
+    ).ok,
+    false,
+  )
 })
 
 test('scheduler: 计划校验、定时器调度与清理无泄漏', async () => {
@@ -217,14 +273,39 @@ test('scheduler: 计划校验、定时器调度与清理无泄漏', async () => 
   })
 
   try {
-    assert.equal(sched.planScheduleError({ id: 'P1', enabled: false, suiteId: null, environmentId: null, cron: 'bad' }), null)
-    assert.equal(sched.planScheduleError({ id: 'P2', enabled: true, suiteId: null, environmentId: 'ENV-1', cron: '* * * * *' }), '尚未绑定测试套件')
-    assert.equal(sched.planScheduleError({ id: 'P3', enabled: true, suiteId: 'S1', environmentId: null, cron: '* * * * *' }), '尚未选择执行环境')
-    assert.match(sched.planScheduleError({ id: 'P4', enabled: true, suiteId: 'S1', environmentId: 'E1', cron: 'invalid' }), /5 段/)
-    assert.ok(sched.planNextRunAt({ id: 'P5', enabled: true, suiteId: 'S1', environmentId: 'E1', cron: '*/15 * * * *' }) instanceof Date)
+    assert.equal(
+      sched.planScheduleError({ id: 'P1', enabled: false, suiteId: null, environmentId: null, cron: 'bad' }),
+      null,
+    )
+    assert.equal(
+      sched.planScheduleError({ id: 'P2', enabled: true, suiteId: null, environmentId: 'ENV-1', cron: '* * * * *' }),
+      '尚未绑定测试套件',
+    )
+    assert.equal(
+      sched.planScheduleError({ id: 'P3', enabled: true, suiteId: 'S1', environmentId: null, cron: '* * * * *' }),
+      '尚未选择执行环境',
+    )
+    assert.match(
+      sched.planScheduleError({ id: 'P4', enabled: true, suiteId: 'S1', environmentId: 'E1', cron: 'invalid' }),
+      /5 段/,
+    )
+    assert.ok(
+      sched.planNextRunAt({
+        id: 'P5',
+        enabled: true,
+        suiteId: 'S1',
+        environmentId: 'E1',
+        cron: '*/15 * * * *',
+      }) instanceof Date,
+    )
 
-    assert.equal(sched.perfPlanScheduleError({ id: 'PP1', enabled: true, scenarioId: '', cron: '* * * * *' }), '尚未绑定压测场景')
-    assert.ok(sched.perfPlanNextRunAt({ id: 'PP2', enabled: true, scenarioId: 'PERF-1', cron: '0 * * * *' }) instanceof Date)
+    assert.equal(
+      sched.perfPlanScheduleError({ id: 'PP1', enabled: true, scenarioId: '', cron: '* * * * *' }),
+      '尚未绑定压测场景',
+    )
+    assert.ok(
+      sched.perfPlanNextRunAt({ id: 'PP2', enabled: true, scenarioId: 'PERF-1', cron: '0 * * * *' }) instanceof Date,
+    )
     assert.equal(sched.perfPlanNextRunAt({ id: 'PP3', enabled: true, scenarioId: 'PERF-1', cron: 'bad' }), null)
 
     await sched.startScheduler()
@@ -237,7 +318,13 @@ test('scheduler: 计划校验、定时器调度与清理无泄漏', async () => 
     sched.clearPerfPlanTimer('PPLAN-ON')
     assert.equal(sched.getSchedulerInfo().scheduledTimers, 0)
 
-    sched.schedulePlan({ id: 'PLAN-ON', enabled: true, suiteId: 'SUITE-1', environmentId: 'ENV-1', cron: '*/30 * * * *' })
+    sched.schedulePlan({
+      id: 'PLAN-ON',
+      enabled: true,
+      suiteId: 'SUITE-1',
+      environmentId: 'ENV-1',
+      cron: '*/30 * * * *',
+    })
     sched.schedulePerfPlan({ id: 'PPLAN-ON', enabled: true, scenarioId: 'PERF-1', cron: '0 * * * *' })
     assert.equal(sched.getSchedulerInfo().scheduledTimers, 2)
     sched.clearAllTimers()

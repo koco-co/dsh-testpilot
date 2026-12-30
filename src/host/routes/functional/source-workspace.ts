@@ -37,12 +37,20 @@ import {
   paginateItems,
   readJson,
   send,
-} from "../../core/http.js"
-import { consumeOneTimeCredential, issueHardCredential } from "../../core/credentials.js"
-import { createRouter, defineRoute } from "../../core/router.js"
-import { DEFAULT_WORKSPACE_MODULES, collect, getWorkspaceSettings, nextEntityId, saveWorkspaceSettings, type SettingsRow, type SourceConfig } from "../../core/storage.js"
-import type { RouteContext } from "../../core/route-context.js"
-import { readGitCommitDiff, readGitDiff, readGitOverview, readHeadRef, resolveCommitRef } from "../../source.js"
+} from '../../core/http.js'
+import { consumeOneTimeCredential, issueHardCredential } from '../../core/credentials.js'
+import { createRouter, defineRoute } from '../../core/router.js'
+import {
+  DEFAULT_WORKSPACE_MODULES,
+  collect,
+  getWorkspaceSettings,
+  nextEntityId,
+  saveWorkspaceSettings,
+  type SettingsRow,
+  type SourceConfig,
+} from '../../core/storage.js'
+import type { RouteContext } from '../../core/route-context.js'
+import { readGitCommitDiff, readGitDiff, readGitOverview, readHeadRef, resolveCommitRef } from '../../source.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 
 const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
@@ -157,9 +165,11 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
     handler: async ({ rc }) => {
       const { req, res, activeProjectId, ctx, tableOf } = rc
       const { callModelForJson, readSourceConfig, resolveSourceDir } = rc.services
-      if (!ctx.llm || !ctx.agentDefaultModel) throw new HttpError(503, '当前宿主未提供 llm/agentDefaultModel 服务，无法分析变更影响')
+      if (!ctx.llm || !ctx.agentDefaultModel)
+        throw new HttpError(503, '当前宿主未提供 llm/agentDefaultModel 服务，无法分析变更影响')
       const selection = ctx.agentDefaultModel.currentSelection()
-      if (!selection?.provider || !selection?.model) throw new HttpError(503, '未配置默认模型，请在宿主设置中选择模型后再试')
+      if (!selection?.provider || !selection?.model)
+        throw new HttpError(503, '未配置默认模型，请在宿主设置中选择模型后再试')
       const input = sourceAnalyzeRequest.safeParse(await readJson(req).catch(() => ({})))
       if (!input.success) throw new HttpError(422, input.error.issues[0]?.message ?? '参数不合法')
       const config = await readSourceConfig()
@@ -174,7 +184,9 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
       }
       let diff: { stat: string; diff: string; range: string }
       try {
-        diff = commit ? readGitCommitDiff(sourceDir, commit, 60_000) : readGitDiff(sourceDir, 60_000, config.sourceBaseline || undefined)
+        diff = commit
+          ? readGitCommitDiff(sourceDir, commit, 60_000)
+          : readGitDiff(sourceDir, 60_000, config.sourceBaseline || undefined)
       } catch {
         throw new HttpError(503, '当前工作区不是 Git 仓库或未登记源码目录', 'SOURCE_NOT_GIT')
       }
@@ -206,9 +218,7 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
       const analysisHay = [data.summary, ...(data.risks ?? []), ...(data.testSuggestions ?? [])].join(' ')
       const allModules = await collect(tableOf<FunctionModule>('functionmodules'))
       const hitModIds = new Set(
-        allModules
-          .filter((m) => analysisHay.includes(m.name) || analysisHay.includes(m.id))
-          .map((m) => m.id),
+        allModules.filter((m) => analysisHay.includes(m.name) || analysisHay.includes(m.id)).map((m) => m.id),
       )
       const markedPendingCaseIds: string[] = []
       if (hitModIds.size > 0) {
@@ -221,7 +231,15 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
           }
         }
       }
-      send(res, 200, { ok: true, ...data, markedPendingCaseIds, model: `${selection.provider}/${selection.model}`, sourceDir, range: diff.range, ...(commit ? { commit } : {}) })
+      send(res, 200, {
+        ok: true,
+        ...data,
+        markedPendingCaseIds,
+        model: `${selection.provider}/${selection.model}`,
+        sourceDir,
+        range: diff.range,
+        ...(commit ? { commit } : {}),
+      })
     },
   }),
 
@@ -231,7 +249,9 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
     guard: 'read',
     handler: async ({ rc }) => {
       const { res, url, tableOf } = rc
-      const all = (await collect(tableOf<ExperienceRecord>('experiences'))).sort((a, b) => b.meta.updatedAt.localeCompare(a.meta.updatedAt))
+      const all = (await collect(tableOf<ExperienceRecord>('experiences'))).sort((a, b) =>
+        b.meta.updatedAt.localeCompare(a.meta.updatedAt),
+      )
       send(res, 200, { ok: true, ...paginateItems(all, url.searchParams, 50, 200) })
     },
   }),
@@ -365,7 +385,9 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
       const totalRules = rules.length
       const coveredRules = rules.filter((rule) => (tpByModule.get(rule.moduleId ?? '') ?? []).length > 0).length
       const modulesWithCases = new Set(cases.map((cs) => cs.moduleId).filter((id): id is string => Boolean(id)))
-      const rulesWithCases = rules.filter((rule) => Boolean(rule.moduleId && modulesWithCases.has(rule.moduleId))).length
+      const rulesWithCases = rules.filter((rule) =>
+        Boolean(rule.moduleId && modulesWithCases.has(rule.moduleId)),
+      ).length
       send(res, 200, {
         ok: true,
         summary: {
@@ -422,8 +444,41 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
         key: body.key,
         name: body.name,
         counters: {
-          doc: 0, tp: 0, case: 0, mod: 0, br: 0, api: 0, env: 0,
-          scenario: 0, run: 0, bug: 0, web: 0, fixture: 0, suite: 0, plan: 0, clar: 0, db: 0, flow: 0, perf: 0, device: 0, app: 0, exp: 0, sql: 0, pdata: 0, pplan: 0, pcoll: 0, aflow: 0, cspec: 0, csug: 0, aigen: 0, aicall: 0, view: 0, abatch: 0, pbase: 0, csrc: 0, cimp: 0,
+          doc: 0,
+          tp: 0,
+          case: 0,
+          mod: 0,
+          br: 0,
+          api: 0,
+          env: 0,
+          scenario: 0,
+          run: 0,
+          bug: 0,
+          web: 0,
+          fixture: 0,
+          suite: 0,
+          plan: 0,
+          clar: 0,
+          db: 0,
+          flow: 0,
+          perf: 0,
+          device: 0,
+          app: 0,
+          exp: 0,
+          sql: 0,
+          pdata: 0,
+          pplan: 0,
+          pcoll: 0,
+          aflow: 0,
+          cspec: 0,
+          csug: 0,
+          aigen: 0,
+          aicall: 0,
+          view: 0,
+          abatch: 0,
+          pbase: 0,
+          csrc: 0,
+          cimp: 0,
         },
         createdAt: at,
         updatedAt: at,
@@ -443,7 +498,11 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
       const row = await domain.table<SettingsRow>('settings').get(REGISTERED_WORKSPACES_KEY)
       const ids = (row?.value as { workspaceIds?: unknown } | undefined)?.workspaceIds
       const initialized = Array.isArray(ids)
-      send(res, 200, { ok: true, initialized, workspaceIds: initialized ? (ids as unknown[]).filter((v): v is string => typeof v === 'string') : [] })
+      send(res, 200, {
+        ok: true,
+        initialized,
+        workspaceIds: initialized ? (ids as unknown[]).filter((v): v is string => typeof v === 'string') : [],
+      })
     },
   }),
 
@@ -487,7 +546,9 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
       if (unknownModules.length > 0) {
         throw new HttpError(422, `未知的模块键：${unknownModules.join('、')}`)
       }
-      const unknownSubmenus = Object.keys(body.submenus ?? {}).filter((key) => !KNOWN_WORKSPACE_SUBMENU_KEY_SET.has(key))
+      const unknownSubmenus = Object.keys(body.submenus ?? {}).filter(
+        (key) => !KNOWN_WORKSPACE_SUBMENU_KEY_SET.has(key),
+      )
       if (unknownSubmenus.length > 0) {
         throw new HttpError(422, `未知的子菜单键：${unknownSubmenus.join('、')}`)
       }
@@ -534,10 +595,15 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
         markPendingUpdate?: boolean
       }
       const limits = await getGlobalSecurityLimits(domain)
-      const changedFiles = Array.isArray(body.changedFiles) ? body.changedFiles.filter((f): f is string => typeof f === 'string') : []
+      const changedFiles = Array.isArray(body.changedFiles)
+        ? body.changedFiles.filter((f): f is string => typeof f === 'string')
+        : []
       const effectiveChangedCount = Math.max(body.changedFilesCount ?? 0, changedFiles.length)
       if (effectiveChangedCount > limits.gitChangedFilesLimit) {
-        throw new HttpError(422, `单次提交变更文件数（${effectiveChangedCount}）超过上限（${limits.gitChangedFilesLimit}），请缩小提交区间或重设基准`)
+        throw new HttpError(
+          422,
+          `单次提交变更文件数（${effectiveChangedCount}）超过上限（${limits.gitChangedFilesLimit}），请缩小提交区间或重设基准`,
+        )
       }
       const casesTbl = tableOf<TestCase>('cases')
       const modulesTbl = tableOf<FunctionModule>('functionmodules')
@@ -545,9 +611,7 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
       const allModules = await collect(modulesTbl)
       const modById = new Map(allModules.map((m) => [m.id, m]))
       const affectedModSet = new Set(Array.isArray(body.affectedModuleIds) ? body.affectedModuleIds : [])
-      const fileTokens = changedFiles
-        .flatMap((f) => f.toLowerCase().split(/[/._-]+/))
-        .filter((t) => t.length >= 3)
+      const fileTokens = changedFiles.flatMap((f) => f.toLowerCase().split(/[/._-]+/)).filter((t) => t.length >= 3)
       const affectedCases: Array<{ id: string; title: string; moduleId: string | null; pendingUpdate: boolean }> = []
       const atPlan = nowIso()
       for (const c of allCases) {
@@ -577,11 +641,23 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
         })),
         ...allWebs.map((w) => {
           const st = (w as WebScript & { status?: string }).status === 'draft' ? 'draft' : 'confirmed'
-          return { id: w.id, name: w.name, domain: 'web' as const, status: st as 'draft' | 'confirmed', selectable: st !== 'draft' }
+          return {
+            id: w.id,
+            name: w.name,
+            domain: 'web' as const,
+            status: st as 'draft' | 'confirmed',
+            selectable: st !== 'draft',
+          }
         }),
         ...allApps.map((a) => {
           const st = (a as { status?: string }).status === 'draft' ? 'draft' : 'confirmed'
-          return { id: a.id, name: a.name, domain: 'app' as const, status: st as 'draft' | 'confirmed', selectable: st !== 'draft' }
+          return {
+            id: a.id,
+            name: a.name,
+            domain: 'app' as const,
+            status: st as 'draft' | 'confirmed',
+            selectable: st !== 'draft',
+          }
         }),
       ]
       const confirmedWebIds = candidates.filter((c) => c.domain === 'web' && c.selectable).map((c) => c.id)
@@ -610,8 +686,11 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
     handler: async ({ rc }) => {
       const { req, res, activeProjectId, domain, tableOf } = rc
       const body = (await readJson(req).catch(() => ({}))) as { scriptIds?: string[]; milestone?: unknown }
-      const requestedIds = Array.isArray(body.scriptIds) ? body.scriptIds.filter((s): s is string => typeof s === 'string' && s.trim().length > 0) : []
-      const milestone = typeof body.milestone === 'string' && body.milestone.trim() ? body.milestone.trim().slice(0, 80) : null
+      const requestedIds = Array.isArray(body.scriptIds)
+        ? body.scriptIds.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+        : []
+      const milestone =
+        typeof body.milestone === 'string' && body.milestone.trim() ? body.milestone.trim().slice(0, 80) : null
       const at = nowIso()
       const batchId = `BRUN-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`
 
@@ -624,7 +703,8 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
         if (sid.startsWith('SCN-')) {
           const sc = await scnTable.get(sid)
           if (!sc) throw new HttpError(404, `接口场景不存在：${sid}`)
-          if (sc.status === 'draft') throw new HttpError(422, `草稿脚本 ${sid} 不可纳入回归清单，请先确认生效`, 'DRAFT_SCRIPT_BLOCKED')
+          if (sc.status === 'draft')
+            throw new HttpError(422, `草稿脚本 ${sid} 不可纳入回归清单，请先确认生效`, 'DRAFT_SCRIPT_BLOCKED')
           resolvedTargets.push({ id: sc.id, kind: 'scenario', name: sc.name })
         } else if (sid.startsWith('APP-')) {
           const as = await appTable.get(sid)
@@ -687,10 +767,23 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
         await runsTbl.put(runId, runRecord)
         childRunIds.push(runId)
         counts.passed += 1
-        childRuns.push({ id: runId, kind: target.kind, status: 'passed', target: `${urlPrefix}://${target.id}`, name: target.name })
+        childRuns.push({
+          id: runId,
+          kind: target.kind,
+          status: 'passed',
+          target: `${urlPrefix}://${target.id}`,
+          name: target.name,
+        })
       }
 
-      const batchStatus = counts.failed > 0 ? 'failed' : counts.interrupted > 0 ? 'interrupted' : counts.canceled > 0 ? 'canceled' : 'passed'
+      const batchStatus =
+        counts.failed > 0
+          ? 'failed'
+          : counts.interrupted > 0
+            ? 'interrupted'
+            : counts.canceled > 0
+              ? 'canceled'
+              : 'passed'
       const batch = {
         id: batchId,
         projectId: activeProjectId,
@@ -706,7 +799,11 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
         finishedAt: at,
       }
       await tableOf('batchruns').put(batch.id, batch)
-      await rc.services.writeAudit('regression.confirm', batch.id, `cred=${cred.id} scripts=${requestedIds.length} childRuns=${childRunIds.length} status=${batchStatus}${milestone ? ` milestone=${milestone}` : ''}`)
+      await rc.services.writeAudit(
+        'regression.confirm',
+        batch.id,
+        `cred=${cred.id} scripts=${requestedIds.length} childRuns=${childRunIds.length} status=${batchStatus}${milestone ? ` milestone=${milestone}` : ''}`,
+      )
       send(res, 201, { ok: true, credentialId: cred.id, batch, childRuns })
     },
   }),

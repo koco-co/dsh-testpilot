@@ -137,7 +137,8 @@ function parseImageId(id: string): { apiLevel: number; tag: string; abi: string 
 }
 
 function displayNameOf(row: RawImageRow, parsed: { apiLevel: number; tag: string; abi: string }): string {
-  const tagLabel = parsed.tag === 'google_apis_playstore' ? 'Google Play' : parsed.tag === 'google_apis' ? 'Google APIs' : '默认'
+  const tagLabel =
+    parsed.tag === 'google_apis_playstore' ? 'Google Play' : parsed.tag === 'google_apis' ? 'Google APIs' : '默认'
   const description = row.description.trim()
   if (description) return 'Android API ' + parsed.apiLevel + ' · ' + tagLabel + ' · ' + description
   return 'Android API ' + parsed.apiLevel + ' · ' + tagLabel + '（' + parsed.abi + '）'
@@ -379,8 +380,10 @@ export function createAndroidImagesService(options: AndroidImagesServiceOptions)
 
   function assertImageId(imageId: string): { apiLevel: number; tag: string; abi: string } {
     const parsed = parseImageId(imageId)
-    if (!parsed) throw new AndroidImagesError(422, '镜像标识非法，应形如 system-images;android-34;google_apis;arm64-v8a。')
-    if (!SYSTEM_IMAGE_TAGS.has(parsed.tag)) throw new AndroidImagesError(422, '不支持的系统镜像类型：' + parsed.tag + '。')
+    if (!parsed)
+      throw new AndroidImagesError(422, '镜像标识非法，应形如 system-images;android-34;google_apis;arm64-v8a。')
+    if (!SYSTEM_IMAGE_TAGS.has(parsed.tag))
+      throw new AndroidImagesError(422, '不支持的系统镜像类型：' + parsed.tag + '。')
     if (parsed.apiLevel < MIN_API_LEVEL || parsed.apiLevel > MAX_API_LEVEL) {
       throw new AndroidImagesError(422, '仅支持 Android API ' + MIN_API_LEVEL + '–' + MAX_API_LEVEL + ' 的系统镜像。')
     }
@@ -389,7 +392,8 @@ export function createAndroidImagesService(options: AndroidImagesServiceOptions)
 
   async function resolveSdk(): Promise<AndroidToolchainInfo & { sdkmanager: string }> {
     const info = await options.probe()
-    if (!info.sdk.sdkmanager) throw new AndroidImagesError(409, '尚未安装 Android 运行环境，请先在「运行环境能力」中完成安装。')
+    if (!info.sdk.sdkmanager)
+      throw new AndroidImagesError(409, '尚未安装 Android 运行环境，请先在「运行环境能力」中完成安装。')
     return Object.assign(info, { sdkmanager: info.sdk.sdkmanager })
   }
 
@@ -397,7 +401,8 @@ export function createAndroidImagesService(options: AndroidImagesServiceOptions)
     const parsed = assertImageId(imageId)
     const info = await resolveSdk()
     const abi = hostAbi(info.platform, info.arch)
-    if (parsed.abi !== abi) throw new AndroidImagesError(422, '当前平台（' + info.platform + '/' + info.arch + '）仅支持 ' + abi + ' 镜像。')
+    if (parsed.abi !== abi)
+      throw new AndroidImagesError(422, '当前平台（' + info.platform + '/' + info.arch + '）仅支持 ' + abi + ' 镜像。')
     const existingJobId = installing.get(imageId)
     if (existingJobId) {
       const existing = jobs.get(existingJobId)
@@ -520,7 +525,10 @@ export function createAndroidImagesService(options: AndroidImagesServiceOptions)
     }
     const references = await listAvdReferences(imageId)
     if (references.length > 0) {
-      throw new AndroidImagesError(409, '该镜像正被虚拟设备使用：' + references.join('、') + '；请先删除或改配这些设备。')
+      throw new AndroidImagesError(
+        409,
+        '该镜像正被虚拟设备使用：' + references.join('、') + '；请先删除或改配这些设备。',
+      )
     }
     const info = await resolveSdk()
     const installPath = imageIdToPath(info.sdk.root, imageId)

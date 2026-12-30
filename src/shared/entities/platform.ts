@@ -241,7 +241,11 @@ export const automationBatchSchema = z.object({
   id: z.string().regex(/^ABATCH-\d{3,}$/),
   projectId: z.string().default('PROJ-001'),
   name: z.string().trim().min(1).max(120),
-  docId: z.string().regex(/^DOC-\d{3,}$/).nullable().default(null),
+  docId: z
+    .string()
+    .regex(/^DOC-\d{3,}$/)
+    .nullable()
+    .default(null),
   caseIds: z.array(z.string().regex(/^CASE-\d{3,}$/)).min(1),
   status: z.enum(['active', 'finished']).default('active'),
   createdAt: z.string(),
@@ -311,7 +315,13 @@ export const globalSecurityLimitsSchema = z.object({
 })
 export type GlobalSecurityLimits = z.infer<typeof globalSecurityLimitsSchema>
 
-export const AI_WRITE_BATCH_STATUS = z.enum(['in_progress', 'completed', 'partial_failed', 'reverted', 'partial_reverted'])
+export const AI_WRITE_BATCH_STATUS = z.enum([
+  'in_progress',
+  'completed',
+  'partial_failed',
+  'reverted',
+  'partial_reverted',
+])
 export const aiWriteBatchSchema = z.object({
   id: z.string().min(1),
   projectId: z.string().default('PROJ-001'),
@@ -367,13 +377,15 @@ export const batchRunSchema = z.object({
   milestone: z.string().max(80).nullable().optional(),
   status: z.enum(['queued', 'running', 'passed', 'failed', 'partial', 'canceled', 'interrupted']).default('queued'),
   childRunIds: z.array(z.string()).default([]),
-  counts: z.object({
-    total: z.number().int().nonnegative().default(0),
-    passed: z.number().int().nonnegative().default(0),
-    failed: z.number().int().nonnegative().default(0),
-    canceled: z.number().int().nonnegative().default(0),
-    interrupted: z.number().int().nonnegative().default(0),
-  }).default({ total: 0, passed: 0, failed: 0, canceled: 0, interrupted: 0 }),
+  counts: z
+    .object({
+      total: z.number().int().nonnegative().default(0),
+      passed: z.number().int().nonnegative().default(0),
+      failed: z.number().int().nonnegative().default(0),
+      canceled: z.number().int().nonnegative().default(0),
+      interrupted: z.number().int().nonnegative().default(0),
+    })
+    .default({ total: 0, passed: 0, failed: 0, canceled: 0, interrupted: 0 }),
   createdAt: z.string(),
   updatedAt: z.string(),
   finishedAt: z.string().nullable().default(null),
@@ -401,4 +413,3 @@ export const sharedStepPatch = z.object({
   description: z.string().max(500).optional(),
   steps: z.array(z.string().trim().min(1).max(500)).min(1).max(50).optional(),
 })
-

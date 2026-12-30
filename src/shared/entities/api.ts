@@ -41,7 +41,10 @@ export const docSourceSchema = z.object({
   title: z.string().max(200),
   version: z.string().max(80).optional(),
   fileName: z.string().max(200).optional(),
-  sourceId: z.string().regex(/^CSRC-\d{3,}$/).optional(),
+  sourceId: z
+    .string()
+    .regex(/^CSRC-\d{3,}$/)
+    .optional(),
   definitionHash: z.string().max(128).optional(),
   lastImportedAt: z.string().optional(),
   reviewRequired: z.boolean().optional(),
@@ -133,13 +136,23 @@ export const environmentSchema = z.object({
     )
     .max(50)
     .default([]),
-  authConfig: z.object({
-    type: z.enum(['none', 'api_key', 'bearer', 'login_fixture']).default('none'),
-    headerName: z.string().max(80).optional(),
-    tokenRef: z.string().max(120).optional(),
-    fixtureId: z.string().regex(/^FIX-\d{3,}$/).nullable().optional(),
-  }).optional(),
-  defaultDbConnectionId: z.string().regex(/^DB-\d{3,}$/).nullable().optional(),
+  authConfig: z
+    .object({
+      type: z.enum(['none', 'api_key', 'bearer', 'login_fixture']).default('none'),
+      headerName: z.string().max(80).optional(),
+      tokenRef: z.string().max(120).optional(),
+      fixtureId: z
+        .string()
+        .regex(/^FIX-\d{3,}$/)
+        .nullable()
+        .optional(),
+    })
+    .optional(),
+  defaultDbConnectionId: z
+    .string()
+    .regex(/^DB-\d{3,}$/)
+    .nullable()
+    .optional(),
   ...meta,
 })
 
@@ -160,12 +173,24 @@ export const scenarioStepSchema = z.object({
   nodeId: z.string().regex(/^[NPT]\d{1,3}$/),
   name: z.string().min(1).max(120),
   kind: SCENARIO_STEP_KIND,
-  interfaceId: z.string().regex(/^API-\d{3,}$/).nullable().default(null),
+  interfaceId: z
+    .string()
+    .regex(/^API-\d{3,}$/)
+    .nullable()
+    .default(null),
   waitMs: z.number().int().min(0).max(10_000).default(0),
   conditionExpr: z.string().max(500).optional(),
   loopCount: z.number().int().min(1).max(100).optional(),
-  dbConnectionId: z.string().regex(/^DB-\d{3,}$/).nullable().optional(),
-  sqlSnippetId: z.string().regex(/^SQL-\d{3,}$/).nullable().optional(),
+  dbConnectionId: z
+    .string()
+    .regex(/^DB-\d{3,}$/)
+    .nullable()
+    .optional(),
+  sqlSnippetId: z
+    .string()
+    .regex(/^SQL-\d{3,}$/)
+    .nullable()
+    .optional(),
   expectedRowCount: z.number().int().nonnegative().optional(),
   /** 步骤级请求头覆盖（与接口定义合并，步骤优先，支持 {{变量}} 替换）。 */
   headers: z.record(z.string(), z.string()).optional(),
@@ -195,7 +220,11 @@ export const scenarioSchema = z.object({
   name: z.string().min(1).max(120),
   description: z.string().max(2000).default(''),
   /** 测试夹具（FIX-###）：执行时先跑夹具步骤，再跑本节点流步骤（v1.2.5）。 */
-  fixtureId: z.string().regex(/^FIX-\d{3,}$/).nullable().default(null),
+  fixtureId: z
+    .string()
+    .regex(/^FIX-\d{3,}$/)
+    .nullable()
+    .default(null),
   /** 场景级整体超时（ms，#156）。 */
   timeoutMs: z.number().int().min(1000).max(600_000).nullable().optional(),
   steps: z.array(scenarioStepSchema).max(30).default([]),
@@ -268,9 +297,17 @@ export const webScriptSchema = z.object({
   browser: WEB_BROWSER.optional(),
   lastRunId: z.string().nullable().default(null),
   /** 来源功能用例（CASE-###，#187）。 */
-  sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
+  sourceCaseId: z
+    .string()
+    .regex(/^CASE-\d{3,}$/)
+    .nullable()
+    .optional(),
   /** 来源批量生成批次（ABATCH-###，#188）。 */
-  batchId: z.string().regex(/^ABATCH-\d{3,}$/).nullable().optional(),
+  batchId: z
+    .string()
+    .regex(/^ABATCH-\d{3,}$/)
+    .nullable()
+    .optional(),
   ...meta,
 })
 
@@ -281,8 +318,16 @@ export const webScriptCreate = z.object({
   status: z.enum(['draft', 'confirmed', 'deprecated']).optional(),
   headless: z.boolean().optional(),
   browser: WEB_BROWSER.optional(),
-  sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
-  batchId: z.string().regex(/^ABATCH-\d{3,}$/).nullable().optional(),
+  sourceCaseId: z
+    .string()
+    .regex(/^CASE-\d{3,}$/)
+    .nullable()
+    .optional(),
+  batchId: z
+    .string()
+    .regex(/^ABATCH-\d{3,}$/)
+    .nullable()
+    .optional(),
   rebind: z.boolean().optional(),
 })
 
@@ -295,4 +340,3 @@ export const webScriptPatch = z.object({
   browser: WEB_BROWSER.optional(),
   expectedVersion: z.number().int().min(1).optional(),
 })
-

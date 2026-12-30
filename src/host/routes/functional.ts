@@ -1,11 +1,11 @@
 /** Host 路由模块：functional（按业务域聚合分发） */
 
-import type { RouteContext } from "../core/route-context.js"
-import { handleFunctionalSourceWorkspaceRoutes } from "./functional/source-workspace.js"
-import { handleFunctionalOverviewSearchRoutes } from "./functional/overview-search.js"
-import { handleFunctionalDocsSpecsRoutes } from "./functional/docs-specs.js"
-import { handleFunctionalDesignAssetsRoutes } from "./functional/design-assets.js"
-import { handleFunctionalCasesRoutes } from "./functional/cases.js"
+import type { RouteContext } from '../core/route-context.js'
+import { handleFunctionalSourceWorkspaceRoutes } from './functional/source-workspace.js'
+import { handleFunctionalOverviewSearchRoutes } from './functional/overview-search.js'
+import { handleFunctionalDocsSpecsRoutes } from './functional/docs-specs.js'
+import { handleFunctionalDesignAssetsRoutes } from './functional/design-assets.js'
+import { handleFunctionalCasesRoutes } from './functional/cases.js'
 
 export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean> {
   if (await handleFunctionalSourceWorkspaceRoutes(rc)) return true

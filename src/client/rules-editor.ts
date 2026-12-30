@@ -118,7 +118,10 @@ const parseJsonLiteral = (trimmed: string): { ok: true; value: unknown } | { ok:
 }
 
 /** 按断言类型把文本期望值转成落库值，并给出行内校验文案。 */
-const parseExpected = (type: AssertionType, text: string): { ok: true; value: unknown } | { ok: false; error: string } => {
+const parseExpected = (
+  type: AssertionType,
+  text: string,
+): { ok: true; value: unknown } | { ok: false; error: string } => {
   const trimmed = text.trim()
   if (type === 'header') return { ok: true, value: text }
   if (type === 'exists') {
@@ -158,12 +161,19 @@ const parseExpected = (type: AssertionType, text: string): { ok: true; value: un
     const parsed = parseJsonLiteral(trimmed)
     if (!parsed.ok) return { ok: false, error: 'JSON Schema 不是合法 JSON。' }
     const schema = parsed.value
-    if (typeof schema !== 'object' && typeof schema !== 'boolean') return { ok: false, error: 'JSON Schema 必须是对象或布尔值。' }
+    if (typeof schema !== 'object' && typeof schema !== 'boolean')
+      return { ok: false, error: 'JSON Schema 必须是对象或布尔值。' }
     if (schema === null) return { ok: false, error: 'JSON Schema 不能为 null。' }
     return { ok: true, value: schema }
   }
   // jsonpath / not_equals：支持 JSON 字面量（对象 / 数组 / 带引号字符串 / 布尔 / null / 数字），其余按原文比对。
-  if (/^[{["]/.test(trimmed) || trimmed === 'null' || trimmed === 'true' || trimmed === 'false' || /^-?\d+(\.\d+)?$/.test(trimmed)) {
+  if (
+    /^[{["]/.test(trimmed) ||
+    trimmed === 'null' ||
+    trimmed === 'true' ||
+    trimmed === 'false' ||
+    /^-?\d+(\.\d+)?$/.test(trimmed)
+  ) {
     const parsed = parseJsonLiteral(trimmed)
     if (parsed.ok) return { ok: true, value: parsed.value }
   }
@@ -181,14 +191,25 @@ const validateAssertion = (draft: AssertionDraft): { error: string | null; value
   } else if (draft.type === 'header') {
     if (!path) return { error: '响应头断言需要填写响应头名称，例如 content-type。', value: null }
   } else if (draft.type === 'regex' || draft.type === 'schema') {
-    if (path && !path.startsWith('$')) return { error: `${draft.type === 'schema' ? 'JSON Schema' : '正则'}断言若指定路径，必须以 $ 开头。`, value: null }
+    if (path && !path.startsWith('$'))
+      return {
+        error: `${draft.type === 'schema' ? 'JSON Schema' : '正则'}断言若指定路径，必须以 $ 开头。`,
+        value: null,
+      }
   } else if (path) {
     return { error: '当前断言类型不需要填写路径，请留空。', value: null }
   }
   const expected = parseExpected(draft.type, draft.expected)
   if (!expected.ok) return { error: expected.error, value: null }
   const value: Record<string, unknown> = { type: draft.type, expected: expected.value }
-  if (path && (JSONPATH_ASSERTION_TYPES.has(draft.type) || draft.type === 'header' || draft.type === 'regex' || draft.type === 'schema')) value.path = path
+  if (
+    path &&
+    (JSONPATH_ASSERTION_TYPES.has(draft.type) ||
+      draft.type === 'header' ||
+      draft.type === 'regex' ||
+      draft.type === 'schema')
+  )
+    value.path = path
   if (message) value.message = message
   return { error: null, value }
 }
@@ -196,11 +217,13 @@ const validateAssertion = (draft: AssertionDraft): { error: string | null; value
 const validateExtract = (draft: ExtractDraft, seen: Set<string>): { error: string | null; value: unknown } => {
   const name = draft.name.trim()
   const expr = draft.expr.trim()
-  if (!name || !EXTRACT_NAME_PATTERN.test(name)) return { error: '变量名需以字母或下划线开头，仅含字母、数字与下划线，最长 41 个字符。', value: null }
+  if (!name || !EXTRACT_NAME_PATTERN.test(name))
+    return { error: '变量名需以字母或下划线开头，仅含字母、数字与下划线，最长 41 个字符。', value: null }
   if (seen.has(name)) return { error: '变量名「' + name + '」重复，请改用其他名称。', value: null }
   if (!expr) return { error: '请填写提取表达式。', value: null }
   if (expr.length > 300) return { error: '提取表达式不能超过 300 个字符。', value: null }
-  if (draft.from === 'jsonpath' && !expr.startsWith('$')) return { error: 'JSONPath 提取表达式必须以 $ 开头，例如 $.token。', value: null }
+  if (draft.from === 'jsonpath' && !expr.startsWith('$'))
+    return { error: 'JSONPath 提取表达式必须以 $ 开头，例如 $.token。', value: null }
   if (draft.from === 'regex') {
     try {
       new RegExp(expr)
@@ -237,7 +260,9 @@ export const validateRules = (draft: RulesDraft): RulesValidation => {
 export const assertionDraftsOf = (list: unknown): AssertionDraft[] =>
   (Array.isArray(list) ? list : []).map((raw) => {
     const item = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
-    const type = ASSERTION_TYPE_OPTIONS.some((option) => option.value === item.type) ? (item.type as AssertionType) : 'status'
+    const type = ASSERTION_TYPE_OPTIONS.some((option) => option.value === item.type)
+      ? (item.type as AssertionType)
+      : 'status'
     return {
       type,
       path: typeof item.path === 'string' ? item.path : '',
@@ -262,7 +287,10 @@ const emptyAssertionDraft = (): AssertionDraft => ({ type: 'status', path: '', e
 const emptyExtractDraft = (): ExtractDraft => ({ name: '', from: 'jsonpath', expr: '' })
 
 /** 草稿与已保存规则的差异比较；草稿不合法时视为已修改，避免误判为「未改动」。 */
-export const rulesDirty = (draft: RulesDraft, saved: { assertions?: unknown; extracts?: unknown } | null | undefined): boolean => {
+export const rulesDirty = (
+  draft: RulesDraft,
+  saved: { assertions?: unknown; extracts?: unknown } | null | undefined,
+): boolean => {
   const result = validateRules(draft)
   if (!result.ok) return true
   const normalizeAssertions = (list: unknown): unknown[] =>
@@ -326,7 +354,11 @@ export function createRulesEditor(kit: ClientKit) {
         'div',
         { className: 'tp-rules-head' },
         h('strong', { className: 'tp-text-base' }, props.title ?? '断言与变量提取'),
-        h('span', { className: 'tp-hint' }, props.hint ?? '断言逐条校验，任一失败即判定本次运行失败；变量提取结果可在后续步骤以 {{变量名}} 引用。'),
+        h(
+          'span',
+          { className: 'tp-hint' },
+          props.hint ?? '断言逐条校验，任一失败即判定本次运行失败；变量提取结果可在后续步骤以 {{变量名}} 引用。',
+        ),
       ),
       h(
         'div',
@@ -334,7 +366,12 @@ export function createRulesEditor(kit: ClientKit) {
         h('span', { className: 'tp-hint' }, '断言（' + drafts.assertions.length + ' / ' + MAX_RULES + '）'),
         h(
           'button',
-          { type: 'button', className: 'tp-btn tp-btn-sm', disabled: disabled || drafts.assertions.length >= MAX_RULES, onClick: () => setAssertions([...drafts.assertions, emptyAssertionDraft()]) },
+          {
+            type: 'button',
+            className: 'tp-btn tp-btn-sm',
+            disabled: disabled || drafts.assertions.length >= MAX_RULES,
+            onClick: () => setAssertions([...drafts.assertions, emptyAssertionDraft()]),
+          },
           '添加断言',
         ),
       ),
@@ -360,10 +397,13 @@ export function createRulesEditor(kit: ClientKit) {
                       {
                         value: item.type,
                         disabled,
-                        onChange: (event: React.ChangeEvent<HTMLSelectElement>) => updateAssertion(index, { type: event.target.value as AssertionType }),
+                        onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                          updateAssertion(index, { type: event.target.value as AssertionType }),
                         'aria-label': '第 ' + (index + 1) + ' 条断言类型',
                       },
-                      ASSERTION_TYPE_OPTIONS.map((option) => h('option', { key: option.value, value: option.value }, option.label)),
+                      ASSERTION_TYPE_OPTIONS.map((option) =>
+                        h('option', { key: option.value, value: option.value }, option.label),
+                      ),
                     ),
                   ),
                   h(
@@ -375,7 +415,8 @@ export function createRulesEditor(kit: ClientKit) {
                       maxLength: 300,
                       disabled,
                       placeholder: placeholders.path || '当前断言类型无需填写',
-                      onChange: (event: React.ChangeEvent<HTMLInputElement>) => updateAssertion(index, { path: event.target.value }),
+                      onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                        updateAssertion(index, { path: event.target.value }),
                     }),
                   ),
                   h(
@@ -387,7 +428,8 @@ export function createRulesEditor(kit: ClientKit) {
                       maxLength: 4000,
                       disabled,
                       placeholder: placeholders.expected,
-                      onChange: (event: React.ChangeEvent<HTMLInputElement>) => updateAssertion(index, { expected: event.target.value }),
+                      onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                        updateAssertion(index, { expected: event.target.value }),
                     }),
                   ),
                   h(
@@ -398,12 +440,18 @@ export function createRulesEditor(kit: ClientKit) {
                       maxLength: 200,
                       disabled,
                       placeholder: '例如：商品列表应返回 200',
-                      onChange: (event: React.ChangeEvent<HTMLInputElement>) => updateAssertion(index, { message: event.target.value }),
+                      onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                        updateAssertion(index, { message: event.target.value }),
                     }),
                   ),
                   h(
                     'button',
-                    { type: 'button', className: 'tp-btn tp-btn-sm', disabled, onClick: () => setAssertions(drafts.assertions.filter((_, at) => at !== index)) },
+                    {
+                      type: 'button',
+                      className: 'tp-btn tp-btn-sm',
+                      disabled,
+                      onClick: () => setAssertions(drafts.assertions.filter((_, at) => at !== index)),
+                    },
                     '删除',
                   ),
                 ),
@@ -417,12 +465,21 @@ export function createRulesEditor(kit: ClientKit) {
         h('span', { className: 'tp-hint' }, '变量提取（' + drafts.extracts.length + ' / ' + MAX_RULES + '）'),
         h(
           'button',
-          { type: 'button', className: 'tp-btn tp-btn-sm', disabled: disabled || drafts.extracts.length >= MAX_RULES, onClick: () => setExtracts([...drafts.extracts, emptyExtractDraft()]) },
+          {
+            type: 'button',
+            className: 'tp-btn tp-btn-sm',
+            disabled: disabled || drafts.extracts.length >= MAX_RULES,
+            onClick: () => setExtracts([...drafts.extracts, emptyExtractDraft()]),
+          },
           '添加提取规则',
         ),
       ),
       drafts.extracts.length === 0
-        ? h('div', { className: 'tp-hint' }, '暂无变量提取：可从响应 JSONPath 或正则中提取变量，供后续步骤用 {{变量名}} 引用。')
+        ? h(
+            'div',
+            { className: 'tp-hint' },
+            '暂无变量提取：可从响应 JSONPath 或正则中提取变量，供后续步骤用 {{变量名}} 引用。',
+          )
         : h(
             'div',
             { className: 'tp-rule-list' },
@@ -443,7 +500,8 @@ export function createRulesEditor(kit: ClientKit) {
                       maxLength: 41,
                       disabled,
                       placeholder: '例如 token',
-                      onChange: (event: React.ChangeEvent<HTMLInputElement>) => updateExtract(index, { name: event.target.value }),
+                      onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                        updateExtract(index, { name: event.target.value }),
                     }),
                   ),
                   h(
@@ -454,10 +512,13 @@ export function createRulesEditor(kit: ClientKit) {
                       {
                         value: item.from,
                         disabled,
-                        onChange: (event: React.ChangeEvent<HTMLSelectElement>) => updateExtract(index, { from: event.target.value as ExtractFrom }),
+                        onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                          updateExtract(index, { from: event.target.value as ExtractFrom }),
                         'aria-label': '第 ' + (index + 1) + ' 条提取规则取值方式',
                       },
-                      EXTRACT_FROM_OPTIONS.map((option) => h('option', { key: option.value, value: option.value }, option.label)),
+                      EXTRACT_FROM_OPTIONS.map((option) =>
+                        h('option', { key: option.value, value: option.value }, option.label),
+                      ),
                     ),
                   ),
                   h(
@@ -468,13 +529,20 @@ export function createRulesEditor(kit: ClientKit) {
                       value: item.expr,
                       maxLength: 300,
                       disabled,
-                      placeholder: item.from === 'regex' ? 'token=([^;]+)' : item.from === 'header' ? 'x-request-id' : '$.token',
-                      onChange: (event: React.ChangeEvent<HTMLInputElement>) => updateExtract(index, { expr: event.target.value }),
+                      placeholder:
+                        item.from === 'regex' ? 'token=([^;]+)' : item.from === 'header' ? 'x-request-id' : '$.token',
+                      onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                        updateExtract(index, { expr: event.target.value }),
                     }),
                   ),
                   h(
                     'button',
-                    { type: 'button', className: 'tp-btn tp-btn-sm', disabled, onClick: () => setExtracts(drafts.extracts.filter((_, at) => at !== index)) },
+                    {
+                      type: 'button',
+                      className: 'tp-btn tp-btn-sm',
+                      disabled,
+                      onClick: () => setExtracts(drafts.extracts.filter((_, at) => at !== index)),
+                    },
                     '删除',
                   ),
                 ),

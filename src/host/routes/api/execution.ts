@@ -38,9 +38,19 @@ const apiExecutionRouter = createRouter([
       if (data.environmentId && !rawEnv) throw new HttpError(404, `环境不存在：${data.environmentId}`)
       const env = rawEnv ? await rc.services.resolveEnvironment(rawEnv) : null
       const { run, outcome } = await rc.services.runInterfaceAttempt({
-        iface, env, variables: data.variables, method: data.method, url: data.url,
-        headers: data.headers, replaceHeaders: true, body: data.body, contentType: data.contentType,
-        formData: data.formData, assertions: data.assertions, extracts: data.extracts, timeoutMs: data.timeoutMs,
+        iface,
+        env,
+        variables: data.variables,
+        method: data.method,
+        url: data.url,
+        headers: data.headers,
+        replaceHeaders: true,
+        body: data.body,
+        contentType: data.contentType,
+        formData: data.formData,
+        assertions: data.assertions,
+        extracts: data.extracts,
+        timeoutMs: data.timeoutMs,
       })
       send(rc.res, 200, { ok: true, run, result: outcome })
     },
@@ -65,13 +75,35 @@ const apiExecutionRouter = createRouter([
       const totalRows = data.dataRows.length
       const overallTimeoutMs = Math.min(totalRows * (data.timeoutMs ?? 15_000) + 15_000, 10 * 60_000)
       const stub: Run = {
-        id: runId, projectId: rc.activeProjectId, kind: 'interface', artifactsDir: null,
-        interfaceId: iface.id, environmentId: env.id,
+        id: runId,
+        projectId: rc.activeProjectId,
+        kind: 'interface',
+        artifactsDir: null,
+        interfaceId: iface.id,
+        environmentId: env.id,
         dataRow: { name: `数据驱动（共 ${totalRows} 行）`, index: 1 },
-        request: { method: iface.method, url: `${env.baseUrl.replace(/\/$/, '')}${iface.path}`, headers: {}, body: null },
-        response: null, assertions: [], extracted: {}, steps: [], artifacts: [], defectId: null, analysis: null,
-        status: 'queued', error: null, heartbeatAt: createdAt, workerId: RUN_WORKER_ID,
-        startedAt: createdAt, finishedAt: createdAt, createdAt, updatedAt: createdAt, createdBy: 'human',
+        request: {
+          method: iface.method,
+          url: `${env.baseUrl.replace(/\/$/, '')}${iface.path}`,
+          headers: {},
+          body: null,
+        },
+        response: null,
+        assertions: [],
+        extracted: {},
+        steps: [],
+        artifacts: [],
+        defectId: null,
+        analysis: null,
+        status: 'queued',
+        error: null,
+        heartbeatAt: createdAt,
+        workerId: RUN_WORKER_ID,
+        startedAt: createdAt,
+        finishedAt: createdAt,
+        createdAt,
+        updatedAt: createdAt,
+        createdBy: 'human',
       }
       await rc.tables.runs.put(runId, stub)
       rc.activeRuns.set(runId, controller)
@@ -84,7 +116,14 @@ const apiExecutionRouter = createRouter([
         const steps: Run['steps'] = []
         const envSecrets = (env.variables ?? []).filter((v) => v.secret && v.value.length >= 4).map((v) => v.value)
         try {
-          const runningRun: Run = { ...stub, status: 'running', heartbeatAt: startedAt, workerId: RUN_WORKER_ID, startedAt, updatedAt: startedAt }
+          const runningRun: Run = {
+            ...stub,
+            status: 'running',
+            heartbeatAt: startedAt,
+            workerId: RUN_WORKER_ID,
+            startedAt,
+            updatedAt: startedAt,
+          }
           await putRunIfNotTerminal(rc.tables.runs, runningRun)
           emitRunEvent(runId, { type: 'snapshot', run: runningRun, at: startedAt })
           for (let index = 0; index < totalRows; index += 1) {
@@ -93,39 +132,75 @@ const apiExecutionRouter = createRouter([
             if (controller.signal.aborted || Date.now() - startedMs > overallTimeoutMs) {
               for (let rest = index; rest < totalRows; rest += 1) {
                 steps.push({
-                  index: rest, nodeId: `ROW-${rest + 1}`, name: data.dataRows[rest].name ?? `第 ${rest + 1} 行`,
-                  kind: 'request', status: 'canceled', statusCode: null, ms: 0, assertions: [], extracted: {},
+                  index: rest,
+                  nodeId: `ROW-${rest + 1}`,
+                  name: data.dataRows[rest].name ?? `第 ${rest + 1} 行`,
+                  kind: 'request',
+                  status: 'canceled',
+                  statusCode: null,
+                  ms: 0,
+                  assertions: [],
+                  extracted: {},
                   error: controller.signal.aborted ? '已取消跳过' : '整体超时跳过',
                 })
               }
               break
             }
             const attempt = await rc.services.runInterfaceAttempt({
-              iface, env, variables: row.variables, replaceHeaders: true, timeoutMs: data.timeoutMs,
+              iface,
+              env,
+              variables: row.variables,
+              replaceHeaders: true,
+              timeoutMs: data.timeoutMs,
               dataRow: { name: rowName, index: index + 1 },
             })
             const rowRun = attempt.run
             const step: Run['steps'][number] = {
-              index, nodeId: `ROW-${index + 1}`, name: rowName, kind: 'request',
+              index,
+              nodeId: `ROW-${index + 1}`,
+              name: rowName,
+              kind: 'request',
               status: rowRun.status === 'passed' ? 'passed' : rowRun.status === 'error' ? 'error' : 'failed',
-              statusCode: rowRun.response?.status ?? null, ms: attempt.outcome.ms,
-              assertions: rowRun.assertions, extracted: rowRun.extracted, error: redactText(rowRun.error, envSecrets),
+              statusCode: rowRun.response?.status ?? null,
+              ms: attempt.outcome.ms,
+              assertions: rowRun.assertions,
+              extracted: rowRun.extracted,
+              error: redactText(rowRun.error, envSecrets),
               ...(rowRun.errorDetail ? { errorDetail: redactText(rowRun.errorDetail, envSecrets) } : {}),
             }
             steps.push(step)
             const stepAt = nowIso()
-            await putRunIfNotTerminal(rc.tables.runs, { ...runningRun, steps: [...steps], heartbeatAt: stepAt, updatedAt: stepAt })
+            await putRunIfNotTerminal(rc.tables.runs, {
+              ...runningRun,
+              steps: [...steps],
+              heartbeatAt: stepAt,
+              updatedAt: stepAt,
+            })
             emitRunEvent(runId, { type: 'step', runId, step, totalSteps: totalRows, at: stepAt })
           }
           const finishedAt = nowIso()
           const timedOut = !controller.signal.aborted && Date.now() - startedMs > overallTimeoutMs
           const finalStatus: Run['status'] = controller.signal.aborted
             ? 'canceled'
-            : timedOut ? 'error' : steps.some((s) => s.status === 'failed' || s.status === 'error') ? 'failed' : 'passed'
+            : timedOut
+              ? 'error'
+              : steps.some((s) => s.status === 'failed' || s.status === 'error')
+                ? 'failed'
+                : 'passed'
           const persisted = await putRunIfNotTerminal(rc.tables.runs, {
-            ...stub, status: finalStatus,
-            error: controller.signal.aborted ? '执行已取消' : timedOut ? `数据驱动整体超时（${overallTimeoutMs}ms）` : null,
-            steps, heartbeatAt: finishedAt, workerId: RUN_WORKER_ID, startedAt, finishedAt, updatedAt: finishedAt,
+            ...stub,
+            status: finalStatus,
+            error: controller.signal.aborted
+              ? '执行已取消'
+              : timedOut
+                ? `数据驱动整体超时（${overallTimeoutMs}ms）`
+                : null,
+            steps,
+            heartbeatAt: finishedAt,
+            workerId: RUN_WORKER_ID,
+            startedAt,
+            finishedAt,
+            updatedAt: finishedAt,
           })
           emitRunEvent(runId, { type: 'done', run: persisted, at: finishedAt })
         } catch (error) {
@@ -134,9 +209,16 @@ const apiExecutionRouter = createRouter([
             ? { message: '执行已取消', detail: null }
             : describeHostError(error, { fallback: '数据驱动执行异常' })
           const persisted = await putRunIfNotTerminal(rc.tables.runs, {
-            ...stub, status: controller.signal.aborted ? 'canceled' : 'error',
-            error: redactText(described.message, envSecrets), errorDetail: redactText(described.detail, envSecrets),
-            steps, heartbeatAt: finishedAt, workerId: RUN_WORKER_ID, startedAt, finishedAt, updatedAt: finishedAt,
+            ...stub,
+            status: controller.signal.aborted ? 'canceled' : 'error',
+            error: redactText(described.message, envSecrets),
+            errorDetail: redactText(described.detail, envSecrets),
+            steps,
+            heartbeatAt: finishedAt,
+            workerId: RUN_WORKER_ID,
+            startedAt,
+            finishedAt,
+            updatedAt: finishedAt,
           })
           emitRunEvent(runId, { type: 'done', run: persisted, at: finishedAt })
         } finally {
@@ -157,18 +239,31 @@ const apiExecutionRouter = createRouter([
       if (!script.trim()) throw new HttpError(422, '脚本内容不能为空')
       if (Buffer.byteLength(script, 'utf8') > 20 * 1024) throw new HttpError(422, '脚本文本超过 20 KB 上限')
       const reqObj = raw?.request && typeof raw.request === 'object' ? (raw.request as Record<string, unknown>) : null
-      const respObj = raw?.response && typeof raw.response === 'object' ? (raw.response as Record<string, unknown>) : null
+      const respObj =
+        raw?.response && typeof raw.response === 'object' ? (raw.response as Record<string, unknown>) : null
       const result = await runScenarioScript({
-        phase, script,
+        phase,
+        script,
         variables: (raw?.variables && typeof raw.variables === 'object' ? raw.variables : {}) as Record<string, string>,
-        environment: (raw?.environment && typeof raw.environment === 'object' ? raw.environment : {}) as Record<string, string>,
+        environment: (raw?.environment && typeof raw.environment === 'object' ? raw.environment : {}) as Record<
+          string,
+          string
+        >,
         request: {
           method: typeof reqObj?.method === 'string' ? reqObj.method : 'GET',
           url: typeof reqObj?.url === 'string' ? reqObj.url : 'http://127.0.0.1:4173/health',
-          headers: (reqObj?.headers && typeof reqObj.headers === 'object' ? reqObj.headers : {}) as Record<string, string>,
+          headers: (reqObj?.headers && typeof reqObj.headers === 'object' ? reqObj.headers : {}) as Record<
+            string,
+            string
+          >,
           body: typeof reqObj?.body === 'string' ? reqObj.body : null,
         },
-        response: respObj ? { status: typeof respObj.status === 'number' ? respObj.status : null, body: typeof respObj.body === 'string' ? respObj.body : '' } : undefined,
+        response: respObj
+          ? {
+              status: typeof respObj.status === 'number' ? respObj.status : null,
+              body: typeof respObj.body === 'string' ? respObj.body : '',
+            }
+          : undefined,
       })
       send(rc.res, 200, { ok: true, result })
     },
@@ -178,7 +273,9 @@ const apiExecutionRouter = createRouter([
     pattern: '/tp/api/contracts/sources',
     guard: 'read',
     handler: async ({ rc }) => {
-      const items = (await collect(rc.tableOf<ContractSource>('contractsources'))).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      const items = (await collect(rc.tableOf<ContractSource>('contractsources'))).sort((a, b) =>
+        b.updatedAt.localeCompare(a.updatedAt),
+      )
       send(rc.res, 200, { ok: true, items })
     },
   }),
@@ -187,7 +284,9 @@ const apiExecutionRouter = createRouter([
     pattern: '/tp/api/contracts/imports',
     guard: 'read',
     handler: async ({ rc }) => {
-      const items = (await collect(rc.tableOf<ContractImportSession>('contractimportsessions'))).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      const items = (await collect(rc.tableOf<ContractImportSession>('contractimportsessions'))).sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt),
+      )
       send(rc.res, 200, { ok: true, items })
     },
   }),
@@ -208,7 +307,8 @@ const apiExecutionRouter = createRouter([
           conflicts.push(`${ch.interfaceId}.${ch.field}`)
         }
       }
-      if (conflicts.length > 0) throw new HttpError(409, `以下字段在导入后已被人工修改，无法安全回滚：${conflicts.join('、')}`)
+      if (conflicts.length > 0)
+        throw new HttpError(409, `以下字段在导入后已被人工修改，无法安全回滚：${conflicts.join('、')}`)
       const at = nowIso()
       for (const ch of session.changes) {
         const cur = await rc.tables.interfaces.get(ch.interfaceId)
@@ -226,7 +326,11 @@ const apiExecutionRouter = createRouter([
     handler: async ({ rc }) => {
       const body = (await readJson(rc.req)) as { note?: unknown }
       const id = `SMOKE-${Date.now()}`
-      await rc.tables.smoke.put(id, { id, at: nowIso(), note: typeof body.note === 'string' ? body.note.slice(0, 200) : 'm2 smoke' })
+      await rc.tables.smoke.put(id, {
+        id,
+        at: nowIso(),
+        note: typeof body.note === 'string' ? body.note.slice(0, 200) : 'm2 smoke',
+      })
       send(rc.res, 200, { ok: true, total: rc.tables.smoke.size })
     },
   }),

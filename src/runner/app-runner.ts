@@ -107,7 +107,10 @@ function parseSelector(selector: string): { using: string; value: string } {
   if (trimmed.startsWith('new UiSelector')) {
     return { using: '-android uiautomator', value: trimmed }
   }
-  return { using: 'xpath', value: `//*[@text="${trimmed.replace(/"/g, '\\"')}" or @content-desc="${trimmed.replace(/"/g, '\\"')}"]` }
+  return {
+    using: 'xpath',
+    value: `//*[@text="${trimmed.replace(/"/g, '\\"')}" or @content-desc="${trimmed.replace(/"/g, '\\"')}"]`,
+  }
 }
 
 function extractElementId(raw: unknown): string {
@@ -132,7 +135,9 @@ function createDriver(appiumUrl: string, sessionId: string, timeoutMs: number) {
     },
     async setValue(text: string): Promise<void> {
       const id = await find(selector)
-      await wdFetch(appiumUrl, 'POST', `/session/${sessionId}/element/${id}/clear`, {}, timeoutMs).catch(() => undefined)
+      await wdFetch(appiumUrl, 'POST', `/session/${sessionId}/element/${id}/clear`, {}, timeoutMs).catch(
+        () => undefined,
+      )
       await wdFetch(appiumUrl, 'POST', `/session/${sessionId}/element/${id}/value`, { text: String(text) }, timeoutMs)
     },
     async getText(): Promise<string> {
@@ -142,7 +147,13 @@ function createDriver(appiumUrl: string, sessionId: string, timeoutMs: number) {
     async isDisplayed(): Promise<boolean> {
       try {
         const id = await find(selector)
-        return await wdFetch<boolean>(appiumUrl, 'GET', `/session/${sessionId}/element/${id}/displayed`, undefined, timeoutMs)
+        return await wdFetch<boolean>(
+          appiumUrl,
+          'GET',
+          `/session/${sessionId}/element/${id}/displayed`,
+          undefined,
+          timeoutMs,
+        )
       } catch {
         return false
       }
@@ -186,7 +197,13 @@ function createDriver(appiumUrl: string, sessionId: string, timeoutMs: number) {
       return await wdFetch<string>(appiumUrl, 'GET', `/session/${sessionId}/source`, undefined, timeoutMs)
     },
     async getCurrentPackage(): Promise<string> {
-      return await wdFetch<string>(appiumUrl, 'GET', `/session/${sessionId}/appium/device/current_package`, undefined, timeoutMs)
+      return await wdFetch<string>(
+        appiumUrl,
+        'GET',
+        `/session/${sessionId}/appium/device/current_package`,
+        undefined,
+        timeoutMs,
+      )
     },
     async takeScreenshot(): Promise<string> {
       return await wdFetch<string>(appiumUrl, 'GET', `/session/${sessionId}/screenshot`, undefined, timeoutMs)
@@ -262,22 +279,25 @@ async function runJob(job: AppRunnerJob): Promise<AppRunnerResult> {
         throw err
       }
     }
-    const assert = Object.assign((cond: unknown, msg = '断言失败'): void => {
-      const passed = Boolean(cond)
-      assertions.push({ type: 'ok', expected: true, actual: passed, passed, message: msg })
-      if (!passed) throw new Error(msg)
-    }, {
-      ok: (cond: unknown, msg = '断言失败'): void => {
+    const assert = Object.assign(
+      (cond: unknown, msg = '断言失败'): void => {
         const passed = Boolean(cond)
         assertions.push({ type: 'ok', expected: true, actual: passed, passed, message: msg })
         if (!passed) throw new Error(msg)
       },
-      equal: (actual: unknown, expected: unknown, msg = '断言失败'): void => {
-        const passed = actual === expected
-        assertions.push({ type: 'equal', expected, actual, passed, message: msg })
-        if (!passed) throw new Error(`${msg}：期望 ${String(expected)}，实际 ${String(actual)}`)
+      {
+        ok: (cond: unknown, msg = '断言失败'): void => {
+          const passed = Boolean(cond)
+          assertions.push({ type: 'ok', expected: true, actual: passed, passed, message: msg })
+          if (!passed) throw new Error(msg)
+        },
+        equal: (actual: unknown, expected: unknown, msg = '断言失败'): void => {
+          const passed = actual === expected
+          assertions.push({ type: 'equal', expected, actual, passed, message: msg })
+          if (!passed) throw new Error(`${msg}：期望 ${String(expected)}，实际 ${String(actual)}`)
+        },
       },
-    })
+    )
 
     await Promise.race([
       fn({

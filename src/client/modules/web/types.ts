@@ -36,7 +36,7 @@ export interface WebScript {
   browser?: WebBrowserKind
   lastRunId: string | null
   sourceCaseId?: string | null
-  createdBy?: "human" | "ai"
+  createdBy?: 'human' | 'ai'
   createdAt: string
   updatedAt: string
 }
@@ -64,15 +64,22 @@ export interface WebExecuteResult {
   browser: string
 }
 
-export type WebRun = RunRecord & { steps: WebRunStep[]; artifacts: string[]; sourceCaseId?: string | null; webAudit?: WebRunAudit | null; analysis?: RunAnalysis | null; defectId?: string | null }
+export type WebRun = RunRecord & {
+  steps: WebRunStep[]
+  artifacts: string[]
+  sourceCaseId?: string | null
+  webAudit?: WebRunAudit | null
+  analysis?: RunAnalysis | null
+  defectId?: string | null
+}
 
-export const WEB_DEFAULT_BASE_URL = "http://127.0.0.1:4173"
+export const WEB_DEFAULT_BASE_URL = 'http://127.0.0.1:4173'
 export const WEB_DEFAULT_SOURCE = [
-  "export default async function ({ page, baseUrl, step, assert }) {",
+  'export default async function ({ page, baseUrl, step, assert }) {',
   "  await step('打开首页', async () => { await page.goto(baseUrl + '/') })",
   "  await step('检查标题', async () => { assert((await page.title()).includes('MuSen'), '标题应包含 MuSen') })",
-  "}",
-].join("\n")
+  '}',
+].join('\n')
 
 export const webRunMs = (run: RunRecord): number | null => {
   if (!run.finishedAt) return null
@@ -80,7 +87,7 @@ export const webRunMs = (run: RunRecord): number | null => {
   return Number.isFinite(ms) && ms >= 0 ? ms : null
 }
 
-export const webRunScriptId = (run: RunRecord): string => (run.request?.url ?? "").replace(/^web:\/\//, "")
+export const webRunScriptId = (run: RunRecord): string => (run.request?.url ?? '').replace(/^web:\/\//, '')
 
 export const webRunScriptName = (run: RunRecord, scripts: WebScript[]): string => {
   const scriptId = webRunScriptId(run)

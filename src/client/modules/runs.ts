@@ -11,7 +11,31 @@ import type { RunRecord } from './run-types.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
 export function createRunsSection(kit: ClientKit) {
-  const { React, h, useState, call, useLoad, useAutoRefresh, downloadFile, nowText, isRunActive, Badge, Select, Field, InfoTip, ActionMenu, RowActions, ErrorBanner, Empty, RunCancelButton, TableFrame, Pager, Modal, QueryBar, useHashEntity } = kit
+  const {
+    React,
+    h,
+    useState,
+    call,
+    useLoad,
+    useAutoRefresh,
+    downloadFile,
+    nowText,
+    isRunActive,
+    Badge,
+    Select,
+    Field,
+    InfoTip,
+    ActionMenu,
+    RowActions,
+    ErrorBanner,
+    Empty,
+    RunCancelButton,
+    TableFrame,
+    Pager,
+    Modal,
+    QueryBar,
+    useHashEntity,
+  } = kit
   const RunDrawer = kit.RunDrawer
   type RunItem = RunRecord
 
@@ -71,8 +95,19 @@ export function createRunsSection(kit: ClientKit) {
         runIds: string[]
         count: number
         sampleError: string
-        suggestedDefectDraft: { title: string; severity: string; description: string; similarSignature: string; runIds: string[] }
-        dedup: { recommendation: string; matchedOpen?: Array<{ id: string; title: string }>; matchedRecentClosed?: Array<{ id: string }>; matchedRejectedOrCannotRepro?: Array<{ id: string }> }
+        suggestedDefectDraft: {
+          title: string
+          severity: string
+          description: string
+          similarSignature: string
+          runIds: string[]
+        }
+        dedup: {
+          recommendation: string
+          matchedOpen?: Array<{ id: string; title: string }>
+          matchedRecentClosed?: Array<{ id: string }>
+          matchedRejectedOrCannotRepro?: Array<{ id: string }>
+        }
       }>
     } | null>(null)
     const [draftingClusterId, setDraftingClusterId] = useState<string | null>(null)
@@ -96,7 +131,9 @@ export function createRunsSection(kit: ClientKit) {
           body: JSON.stringify({ conclusion }),
         })
         const recomputed = Array.isArray(res.recomputedCases) ? res.recomputedCases.length : 0
-        setTriageMessage(`已人工覆写 ${runId} 归因结论并审计留痕${recomputed > 0 ? `，已实时重算 ${recomputed} 条关联功能用例聚合状态` : ''}`)
+        setTriageMessage(
+          `已人工覆写 ${runId} 归因结论并审计留痕${recomputed > 0 ? `，已实时重算 ${recomputed} 条关联功能用例聚合状态` : ''}`,
+        )
         list.reload()
       } catch (err) {
         setTriageError(toErrorMessage(err))
@@ -141,7 +178,10 @@ export function createRunsSection(kit: ClientKit) {
       setNewmanMessage(null)
       try {
         const text = await file.text()
-        const data = await call('/tp/api/newman/import', { method: 'POST', body: JSON.stringify({ fileName: file.name, content: text }) })
+        const data = await call('/tp/api/newman/import', {
+          method: 'POST',
+          body: JSON.stringify({ fileName: file.name, content: text }),
+        })
         setNewmanMessage(`已导入 ${data.imported} 条运行记录${data.skipped ? `，跳过 ${data.skipped} 条` : ''}`)
         list.reload()
       } catch (err) {
@@ -159,7 +199,11 @@ export function createRunsSection(kit: ClientKit) {
       setExportError(null)
       try {
         const data = await call(`/tp/api/reports/summary?days=7&format=${targetFormat}`)
-        downloadFile(String(data.filename ?? `runs-summary.${targetFormat}`), String(data.content ?? ''), String(data.contentType ?? 'text/plain'))
+        downloadFile(
+          String(data.filename ?? `runs-summary.${targetFormat}`),
+          String(data.content ?? ''),
+          String(data.contentType ?? 'text/plain'),
+        )
       } catch (err) {
         setExportError(toErrorMessage(err))
       } finally {
@@ -205,7 +249,8 @@ export function createRunsSection(kit: ClientKit) {
     const deletableIdsSet = new Set(items.filter((item) => !isRunActive(item.status)).map((item) => item.id))
     const validSelectedIds = selectedIds.filter((id) => deletableIdsSet.has(id))
     const pageDeletableIds: string[] = items.filter((item) => !isRunActive(item.status)).map((item) => item.id)
-    const allPageSelected = pageDeletableIds.length > 0 && pageDeletableIds.every((id: string) => validSelectedIds.includes(id))
+    const allPageSelected =
+      pageDeletableIds.length > 0 && pageDeletableIds.every((id: string) => validSelectedIds.includes(id))
     const toggleRowSelect = (id: string, checked: boolean): void => {
       setSelectedIds((prev) => (checked ? Array.from(new Set([...prev, id])) : prev.filter((item) => item !== id)))
     }
@@ -232,7 +277,9 @@ export function createRunsSection(kit: ClientKit) {
       }
     }
 
-    const createClusterDefectDraft = async (cluster: NonNullable<typeof batchTriageData>['clusters'][number]): Promise<void> => {
+    const createClusterDefectDraft = async (
+      cluster: NonNullable<typeof batchTriageData>['clusters'][number],
+    ): Promise<void> => {
       setDraftingClusterId(cluster.clusterId)
       setTriageError(null)
       try {
@@ -269,7 +316,10 @@ export function createRunsSection(kit: ClientKit) {
       try {
         if (deleteTargetIds.length === 1) {
           const id = deleteTargetIds[0]
-          const data = await call(`/tp/api/runs/${encodeURIComponent(id)}?deleteArtifacts=${deleteArtifacts ? '1' : '0'}`, { method: 'DELETE' })
+          const data = await call(
+            `/tp/api/runs/${encodeURIComponent(id)}?deleteArtifacts=${deleteArtifacts ? '1' : '0'}`,
+            { method: 'DELETE' },
+          )
           setDeleteMessage(`已删除运行记录 ${id}${data.artifactsDeleted ? '（已同步清理产物目录）' : ''}`)
           setSelectedIds((prev) => prev.filter((item) => item !== id))
           if (detailRunId === id) setDetailRunId(null)
@@ -297,7 +347,11 @@ export function createRunsSection(kit: ClientKit) {
       }
     }
     /** 存在排队中/执行中的行时每 2s 自动刷新；全部结束后自动停止。 */
-    useAutoRefresh(items.some((item) => isRunActive(item.status)), list.reload, 2000)
+    useAutoRefresh(
+      items.some((item) => isRunActive(item.status)),
+      list.reload,
+      2000,
+    )
     const applyCanceled = (run: RunItem): void => {
       setCancelError(null)
       setRunOverrides((prev) => ({ ...prev, [run.id]: run }))
@@ -317,7 +371,9 @@ export function createRunsSection(kit: ClientKit) {
             'div',
             { className: 'tp-flex-row tp-gap-1' },
             h('h3', null, '接口调试'),
-            h(InfoTip, { text: '接口路径会自动拼接到所选环境的基础地址后，支持通过 {{变量名}} 引用环境变量；断言支持状态码、JSONPath、包含文本、耗时上限与结构校验，结果自动写入运行记录。' }),
+            h(InfoTip, {
+              text: '接口路径会自动拼接到所选环境的基础地址后，支持通过 {{变量名}} 引用环境变量；断言支持状态码、JSONPath、包含文本、耗时上限与结构校验，结果自动写入运行记录。',
+            }),
           ),
           h(
             'button',
@@ -327,7 +383,7 @@ export function createRunsSection(kit: ClientKit) {
               'aria-expanded': debugAdvOpen,
               onClick: () => setDebugAdvOpen((v) => !v),
             },
-            debugAdvOpen ? '收起断言覆盖' : (assertText.trim() ? '断言覆盖（已填）' : '断言覆盖'),
+            debugAdvOpen ? '收起断言覆盖' : assertText.trim() ? '断言覆盖（已填）' : '断言覆盖',
           ),
         ),
         h(
@@ -336,15 +392,62 @@ export function createRunsSection(kit: ClientKit) {
           h(
             'div',
             { className: 'tp-debug-bar' },
-            h(Field, { label: '接口' }, h(Select, { value: interfaceId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setInterfaceId(e.target.value), required: true }, h('option', { value: '' }, '选择接口…'), (apis.data?.items ?? []).map((item) => h('option', { key: item.id, value: item.id }, `${item.id} ${item.method} ${item.path}`)))),
-            h(Field, { label: '环境（可选）' }, h(Select, { value: environmentId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setEnvironmentId(e.target.value) }, h('option', { value: '' }, '不使用环境'), (envs.data?.items ?? []).map((item) => h('option', { key: item.id, value: item.id }, `${item.id} ${item.name}`)))),
-            h('button', { type: 'submit', className: 'tp-btn tp-btn-primary tp-debug-btn', disabled: busy || !interfaceId, title: !interfaceId ? '先选择要执行的接口' : undefined }, busy ? '执行中…' : '执行'),
+            h(
+              Field,
+              { label: '接口' },
+              h(
+                Select,
+                {
+                  value: interfaceId,
+                  onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setInterfaceId(e.target.value),
+                  required: true,
+                },
+                h('option', { value: '' }, '选择接口…'),
+                (apis.data?.items ?? []).map((item) =>
+                  h('option', { key: item.id, value: item.id }, `${item.id} ${item.method} ${item.path}`),
+                ),
+              ),
+            ),
+            h(
+              Field,
+              { label: '环境（可选）' },
+              h(
+                Select,
+                {
+                  value: environmentId,
+                  onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setEnvironmentId(e.target.value),
+                },
+                h('option', { value: '' }, '不使用环境'),
+                (envs.data?.items ?? []).map((item) =>
+                  h('option', { key: item.id, value: item.id }, `${item.id} ${item.name}`),
+                ),
+              ),
+            ),
+            h(
+              'button',
+              {
+                type: 'submit',
+                className: 'tp-btn tp-btn-primary tp-debug-btn',
+                disabled: busy || !interfaceId,
+                title: !interfaceId ? '先选择要执行的接口' : undefined,
+              },
+              busy ? '执行中…' : '执行',
+            ),
           ),
           debugAdvOpen
             ? h(
                 'div',
                 { className: 'tp-debug-adv' },
-                h(Field, { label: '断言覆盖（JSON 数组，可选）' }, h('textarea', { value: assertText, rows: 3, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setAssertText(e.target.value), placeholder: '[{"type":"status","expected":200},{"type":"max_ms","expected":800}]' })),
+                h(
+                  Field,
+                  { label: '断言覆盖（JSON 数组，可选）' },
+                  h('textarea', {
+                    value: assertText,
+                    rows: 3,
+                    onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setAssertText(e.target.value),
+                    placeholder: '[{"type":"status","expected":200},{"type":"max_ms","expected":800}]',
+                  }),
+                ),
                 h('div', { className: 'tp-hint' }, '填写后会覆盖该接口默认断言，留空则沿用接口已保存的断言规则。'),
               )
             : null,
@@ -363,12 +466,32 @@ export function createRunsSection(kit: ClientKit) {
             h(
               'div',
               { className: 'tp-px-4 tp-py-3 tp-flex-col tp-gap-2' },
-              h('div', { className: 'tp-hint' }, `${result.run.request.method} ${result.run.request.url} → ${result.run.response?.status ?? '—'}，${result.run.response?.ms ?? 0}ms`),
+              h(
+                'div',
+                { className: 'tp-hint' },
+                `${result.run.request.method} ${result.run.request.url} → ${result.run.response?.status ?? '—'}，${result.run.response?.ms ?? 0}ms`,
+              ),
               result.run.error ? h('div', { className: 'tp-error' }, result.run.error) : null,
               result.run.assertions.length > 0
-                ? h('ul', { className: 'tp-m-0', style: { paddingLeft: 18 } }, result.run.assertions.map((item, index) => h('li', { key: index, className: item.ok ? 'tp-hint' : 'tp-error' }, `${item.type}: ${item.message}`)))
+                ? h(
+                    'ul',
+                    { className: 'tp-m-0', style: { paddingLeft: 18 } },
+                    result.run.assertions.map((item, index) =>
+                      h(
+                        'li',
+                        { key: index, className: item.ok ? 'tp-hint' : 'tp-error' },
+                        `${item.type}: ${item.message}`,
+                      ),
+                    ),
+                  )
                 : h('div', { className: 'tp-hint' }, '该接口暂无断言（接口编辑后补）。'),
-              result.run.response ? h('pre', { className: 'tp-code', style: { maxHeight: 220 } }, result.run.response.bodyPreview.slice(0, 4000)) : null,
+              result.run.response
+                ? h(
+                    'pre',
+                    { className: 'tp-code', style: { maxHeight: 220 } },
+                    result.run.response.bodyPreview.slice(0, 4000),
+                  )
+                : null,
             ),
           )
         : null,
@@ -382,7 +505,9 @@ export function createRunsSection(kit: ClientKit) {
             'div',
             { className: 'tp-flex-row tp-gap-1' },
             h('h3', null, `运行记录（${totalRuns}）`),
-            h(InfoTip, { text: '节点流 / Web 用例支持「后台执行」，完成后同样出现在此；未结束运行每 2 秒自动刷新，可取消。' }),
+            h(InfoTip, {
+              text: '节点流 / Web 用例支持「后台执行」，完成后同样出现在此；未结束运行每 2 秒自动刷新，可取消。',
+            }),
           ),
           h(
             'div',
@@ -400,9 +525,15 @@ export function createRunsSection(kit: ClientKit) {
               },
               RUN_STATUS_FILTERS.map((option) => h('option', { key: option.value, value: option.value }, option.label)),
             ),
-            items.some((item) => isRunActive(item.status)) ? h('span', { className: 'tp-run-poll-note' }, '自动刷新中…') : null,
+            items.some((item) => isRunActive(item.status))
+              ? h('span', { className: 'tp-run-poll-note' }, '自动刷新中…')
+              : null,
             pageDeletableIds.length > 0
-              ? h('button', { type: 'button', className: 'tp-btn', onClick: togglePageSelect }, allPageSelected ? '取消全选' : '全选本页')
+              ? h(
+                  'button',
+                  { type: 'button', className: 'tp-btn', onClick: togglePageSelect },
+                  allPageSelected ? '取消全选' : '全选本页',
+                )
               : null,
             validSelectedIds.length > 0
               ? h(
@@ -424,7 +555,9 @@ export function createRunsSection(kit: ClientKit) {
                     className: 'tp-btn',
                     'data-testid': 'runs-batch-triage-btn',
                     disabled: batchTriageBusy,
-                    onClick: () => { void runBatchTriage(failedIdsOnPage) },
+                    onClick: () => {
+                      void runBatchTriage(failedIdsOnPage)
+                    },
                   },
                   batchTriageBusy ? '聚类分析中…' : `批量聚类归因（${failedIdsOnPage.length}）`,
                 )
@@ -442,10 +575,36 @@ export function createRunsSection(kit: ClientKit) {
             h(ActionMenu, {
               label: exportBusy ? '导出中…' : newmanBusy ? '导入中…' : '导出 / 导入',
               items: [
-                { key: 'exp-md', label: '导出汇总报告（Markdown）', disabled: exportBusy, onClick: () => { void exportSummary('md') } },
-                { key: 'exp-json', label: '导出汇总报告（JSON）', disabled: exportBusy, onClick: () => { void exportSummary('json') } },
-                { key: 'exp-html', label: '导出汇总报告（HTML）', disabled: exportBusy, onClick: () => { void exportSummary('html') } },
-                { key: 'imp-newman', label: '导入 newman 报告', disabled: newmanBusy, onClick: () => newmanRef.current?.click() },
+                {
+                  key: 'exp-md',
+                  label: '导出汇总报告（Markdown）',
+                  disabled: exportBusy,
+                  onClick: () => {
+                    void exportSummary('md')
+                  },
+                },
+                {
+                  key: 'exp-json',
+                  label: '导出汇总报告（JSON）',
+                  disabled: exportBusy,
+                  onClick: () => {
+                    void exportSummary('json')
+                  },
+                },
+                {
+                  key: 'exp-html',
+                  label: '导出汇总报告（HTML）',
+                  disabled: exportBusy,
+                  onClick: () => {
+                    void exportSummary('html')
+                  },
+                },
+                {
+                  key: 'imp-newman',
+                  label: '导入 newman 报告',
+                  disabled: newmanBusy,
+                  onClick: () => newmanRef.current?.click(),
+                },
               ],
             }),
           ),
@@ -519,10 +678,17 @@ export function createRunsSection(kit: ClientKit) {
         h(QueryBar, {
           pageKey: 'runs',
           search: searchQuery,
-          onSearchChange: (v: string) => { setSearchQuery(v); setPage(1) },
+          onSearchChange: (v: string) => {
+            setSearchQuery(v)
+            setPage(1)
+          },
           searchPlaceholder: '搜索运行编号或请求 URL…',
           fields: [
-            { key: 'status', label: '结果', options: RUN_STATUS_FILTERS.filter((o) => o.value).map((o) => ({ value: o.value, label: o.label })) },
+            {
+              key: 'status',
+              label: '结果',
+              options: RUN_STATUS_FILTERS.filter((o) => o.value).map((o) => ({ value: o.value, label: o.label })),
+            },
             {
               key: 'kind',
               label: '类型',
@@ -546,9 +712,15 @@ export function createRunsSection(kit: ClientKit) {
             },
           ],
           conditions,
-          onConditionsChange: (next: QueryCondition[]) => { setConditions(next); setPage(1) },
+          onConditionsChange: (next: QueryCondition[]) => {
+            setConditions(next)
+            setPage(1)
+          },
           sort,
-          onSortChange: (next: SortState | null) => { setSort(next); setPage(1) },
+          onSortChange: (next: SortState | null) => {
+            setSort(next)
+            setPage(1)
+          },
           totalCount: list.data?.total ?? items.length,
           onClearAll: clearRunFilters,
         }),
@@ -557,132 +729,220 @@ export function createRunsSection(kit: ClientKit) {
               React.Fragment,
               null,
               h(
-              TableFrame,
-              // 运行记录显式声明：窄屏下先收起「开始时间」，编号/接口/结果/状态码保持可见。
-              {
-                tableId: 'run-records',
-                className: 'tp-table',
-                sort,
-                onSortChange: (next: SortState | null) => { setSort(next); setPage(1) },
-                columns: [
-                  { label: '选择', width: '5%', compact: true, align: 'center' },
-                  { label: '编号', width: '11%', compact: true, sortable: true, sortKey: 'id', narrow: 'badge' },
-                  { label: '接口', width: '31%', narrow: 'primary' },
-                  // 失败行内联归因下拉，窄屏需允许随卡片折行，不标为 compact 以免挤压操作按钮换行。
-                  { label: '结果', width: '9%', compact: false, align: 'center', sortable: true, sortKey: 'status', narrow: 'secondary' },
-                  { label: '状态码', width: '8%', compact: true, align: 'center', narrow: 'hidden' },
-                  { label: '耗时', width: '8%', compact: true, align: 'right', sortable: true, sortKey: 'durationMs', narrow: 'hidden' },
-                  { label: '开始时间', width: '13%', optional: true, compact: true, align: 'right', sortable: true, sortKey: 'startedAt', narrow: 'hidden' },
-                  { label: '操作', width: '15%', align: 'center' },
-                ],
-              },
-              h(
-                'tbody',
-                null,
-                items.map((item: RunItem) =>
-                  h(
-                    'tr',
-                    { key: item.id },
+                TableFrame,
+                // 运行记录显式声明：窄屏下先收起「开始时间」，编号/接口/结果/状态码保持可见。
+                {
+                  tableId: 'run-records',
+                  className: 'tp-table',
+                  sort,
+                  onSortChange: (next: SortState | null) => {
+                    setSort(next)
+                    setPage(1)
+                  },
+                  columns: [
+                    { label: '选择', width: '5%', compact: true, align: 'center' },
+                    { label: '编号', width: '11%', compact: true, sortable: true, sortKey: 'id', narrow: 'badge' },
+                    { label: '接口', width: '31%', narrow: 'primary' },
+                    // 失败行内联归因下拉，窄屏需允许随卡片折行，不标为 compact 以免挤压操作按钮换行。
+                    {
+                      label: '结果',
+                      width: '9%',
+                      compact: false,
+                      align: 'center',
+                      sortable: true,
+                      sortKey: 'status',
+                      narrow: 'secondary',
+                    },
+                    { label: '状态码', width: '8%', compact: true, align: 'center', narrow: 'hidden' },
+                    {
+                      label: '耗时',
+                      width: '8%',
+                      compact: true,
+                      align: 'right',
+                      sortable: true,
+                      sortKey: 'durationMs',
+                      narrow: 'hidden',
+                    },
+                    {
+                      label: '开始时间',
+                      width: '13%',
+                      optional: true,
+                      compact: true,
+                      align: 'right',
+                      sortable: true,
+                      sortKey: 'startedAt',
+                      narrow: 'hidden',
+                    },
+                    { label: '操作', width: '15%', align: 'center' },
+                  ],
+                },
+                h(
+                  'tbody',
+                  null,
+                  items.map((item: RunItem) =>
                     h(
-                      'td',
-                      null,
-                      h('input', {
-                        type: 'checkbox',
-                        'aria-label': `选择运行记录 ${item.id}`,
-                        disabled: isRunActive(item.status),
-                        checked: validSelectedIds.includes(item.id),
-                        onChange: (event: React.ChangeEvent<HTMLInputElement>) => toggleRowSelect(item.id, event.target.checked),
-                      }),
-                    ),
-                    h('td', { className: 'tp-mono' }, item.id),
-                    h('td', { className: 'tp-hint' }, item.interfaceId ?? item.request.url),
-                    h(
-                      'td',
-                      null,
+                      'tr',
+                      { key: item.id },
                       h(
-                        'div',
-                        { className: 'tp-flex-row tp-flex-wrap tp-gap-1 tp-justify-center' },
-                        h(Badge, { status: item.status }),
-                        (item as RunItem & { flaky?: boolean }).flaky
-                          ? h('span', { className: 'tp-pill tp-pill-amber', title: '套件自动重试后通过' }, '偶发')
-                          : null,
-                        (item as RunItem & { isTrialRun?: boolean }).isTrialRun
-                          ? h('span', { className: 'tp-pill tp-pill-gray', title: '草稿脚本试跑，不计入聚合与覆盖率' }, '试跑')
-                          : null,
-                        (item as RunItem & { selfHealVerified?: boolean }).selfHealVerified
-                          ? h('span', { className: 'tp-pill tp-pill-green', title: '自愈副本 L2 确认生效后的首条正式运行' }, '自愈验证')
-                          : null,
-                        isRunActive(item.status) && Date.now() - Date.parse(item.heartbeatAt || item.updatedAt || item.startedAt) > 45_000
-                          ? h('span', { className: 'tp-hint tp-text-warn' }, '疑似失联')
-                          : null,
-                        item.interruptedReason ? h('span', { className: 'tp-hint' }, '已中断') : null,
-                        isDefectModuleVisible() && item.defectId ? h('button', { className: 'tp-defect-row-badge', title: '查看关联缺陷', onClick: () => setDetailRunId(item.id) }, item.defectId) : null,
-                        item.status === 'failed' || item.status === 'error' || Boolean((item as RunItem & { triageConclusion?: string }).triageConclusion)
-                          ? h(
-                              Select,
-                              {
-                                className: 'tp-select',
-                                'aria-label': `覆写 ${item.id} 归因结论`,
-                                value: (item as RunItem & { triageConclusion?: string }).triageConclusion ?? 'unassigned',
-                                onChange: (e: React.ChangeEvent<HTMLSelectElement>) => { void overrideTriage(item.id, e.target.value) },
-                              },
-                              h('option', { value: 'unassigned' }, '未归因'),
-                              h('option', { value: 'env_or_flaky' }, '环境或偶发'),
-                              h('option', { value: 'script_or_contract' }, '脚本或契约变化'),
-                              h('option', { value: 'real_defect' }, '真实缺陷'),
-                            )
-                          : null,
+                        'td',
+                        null,
+                        h('input', {
+                          type: 'checkbox',
+                          'aria-label': `选择运行记录 ${item.id}`,
+                          disabled: isRunActive(item.status),
+                          checked: validSelectedIds.includes(item.id),
+                          onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                            toggleRowSelect(item.id, event.target.checked),
+                        }),
                       ),
-                    ),
-                    h('td', { className: 'tp-mono' }, item.response?.status ?? '—'),
-                    h('td', { className: 'tp-mono' }, item.response ? `${item.response.ms}ms` : '—'),
-                    h('td', { className: 'tp-hint' }, nowText(item.startedAt)),
-                    h(
-                      'td',
-                      null,
-                      isRunActive(item.status)
-                        ? h(
-                            'div',
-                            { className: 'tp-table-actions' },
-                            h('button', { className: 'tp-btn', onClick: () => setDetailRunId(item.id) }, '查看'),
-                            h(RunCancelButton, { runId: item.id, onCanceled: applyCanceled, onError: setCancelError }),
-                          )
-                        : h(RowActions, {
-                            direct: [{ key: 'view', label: '查看', onClick: () => setDetailRunId(item.id) }],
-                            overflow: [{ key: 'delete', label: '删除', danger: true, onClick: () => openDeleteConfirm([item.id]) }],
-                          }),
+                      h('td', { className: 'tp-mono' }, item.id),
+                      h('td', { className: 'tp-hint' }, item.interfaceId ?? item.request.url),
+                      h(
+                        'td',
+                        null,
+                        h(
+                          'div',
+                          { className: 'tp-flex-row tp-flex-wrap tp-gap-1 tp-justify-center' },
+                          h(Badge, { status: item.status }),
+                          (item as RunItem & { flaky?: boolean }).flaky
+                            ? h('span', { className: 'tp-pill tp-pill-amber', title: '套件自动重试后通过' }, '偶发')
+                            : null,
+                          (item as RunItem & { isTrialRun?: boolean }).isTrialRun
+                            ? h(
+                                'span',
+                                { className: 'tp-pill tp-pill-gray', title: '草稿脚本试跑，不计入聚合与覆盖率' },
+                                '试跑',
+                              )
+                            : null,
+                          (item as RunItem & { selfHealVerified?: boolean }).selfHealVerified
+                            ? h(
+                                'span',
+                                { className: 'tp-pill tp-pill-green', title: '自愈副本 L2 确认生效后的首条正式运行' },
+                                '自愈验证',
+                              )
+                            : null,
+                          isRunActive(item.status) &&
+                            Date.now() - Date.parse(item.heartbeatAt || item.updatedAt || item.startedAt) > 45_000
+                            ? h('span', { className: 'tp-hint tp-text-warn' }, '疑似失联')
+                            : null,
+                          item.interruptedReason ? h('span', { className: 'tp-hint' }, '已中断') : null,
+                          isDefectModuleVisible() && item.defectId
+                            ? h(
+                                'button',
+                                {
+                                  className: 'tp-defect-row-badge',
+                                  title: '查看关联缺陷',
+                                  onClick: () => setDetailRunId(item.id),
+                                },
+                                item.defectId,
+                              )
+                            : null,
+                          item.status === 'failed' ||
+                            item.status === 'error' ||
+                            Boolean((item as RunItem & { triageConclusion?: string }).triageConclusion)
+                            ? h(
+                                Select,
+                                {
+                                  className: 'tp-select',
+                                  'aria-label': `覆写 ${item.id} 归因结论`,
+                                  value:
+                                    (item as RunItem & { triageConclusion?: string }).triageConclusion ?? 'unassigned',
+                                  onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
+                                    void overrideTriage(item.id, e.target.value)
+                                  },
+                                },
+                                h('option', { value: 'unassigned' }, '未归因'),
+                                h('option', { value: 'env_or_flaky' }, '环境或偶发'),
+                                h('option', { value: 'script_or_contract' }, '脚本或契约变化'),
+                                h('option', { value: 'real_defect' }, '真实缺陷'),
+                              )
+                            : null,
+                        ),
+                      ),
+                      h('td', { className: 'tp-mono' }, item.response?.status ?? '—'),
+                      h('td', { className: 'tp-mono' }, item.response ? `${item.response.ms}ms` : '—'),
+                      h('td', { className: 'tp-hint' }, nowText(item.startedAt)),
+                      h(
+                        'td',
+                        null,
+                        isRunActive(item.status)
+                          ? h(
+                              'div',
+                              { className: 'tp-table-actions' },
+                              h('button', { className: 'tp-btn', onClick: () => setDetailRunId(item.id) }, '查看'),
+                              h(RunCancelButton, {
+                                runId: item.id,
+                                onCanceled: applyCanceled,
+                                onError: setCancelError,
+                              }),
+                            )
+                          : h(RowActions, {
+                              direct: [{ key: 'view', label: '查看', onClick: () => setDetailRunId(item.id) }],
+                              overflow: [
+                                {
+                                  key: 'delete',
+                                  label: '删除',
+                                  danger: true,
+                                  onClick: () => openDeleteConfirm([item.id]),
+                                },
+                              ],
+                            }),
+                      ),
                     ),
                   ),
                 ),
-              ),
               ),
               h(Pager, { page, total: totalRuns, pageSize, onPage: setPage }),
             )
           : h(Empty, {
               text: hasRunFilters ? '没有符合筛选条件的运行记录。' : '暂无运行记录：选择接口与环境执行一次。',
               hint: hasRunFilters ? '请调整筛选条件，或清空筛选后重试。' : undefined,
-              action: hasRunFilters ? h('button', { type: 'button', className: 'tp-btn', onClick: clearRunFilters }, '清空筛选') : undefined,
+              action: hasRunFilters
+                ? h('button', { type: 'button', className: 'tp-btn', onClick: clearRunFilters }, '清空筛选')
+                : undefined,
             }),
       ),
       deleteTargetIds
         ? h(
             Modal,
             {
-              title: deleteTargetIds.length === 1 ? `删除运行记录 ${deleteTargetIds[0]}` : `批量删除 ${deleteTargetIds.length} 条运行记录`,
-              description: isDefectModuleVisible() ? '删除后记录不可恢复；关联的缺陷记录会保留并自动解除运行关联。' : '删除后记录不可恢复。',
+              title:
+                deleteTargetIds.length === 1
+                  ? `删除运行记录 ${deleteTargetIds[0]}`
+                  : `批量删除 ${deleteTargetIds.length} 条运行记录`,
+              description: isDefectModuleVisible()
+                ? '删除后记录不可恢复；关联的缺陷记录会保留并自动解除运行关联。'
+                : '删除后记录不可恢复。',
               onClose: () => {
                 if (!deleteBusy) setDeleteTargetIds(null)
               },
               footer: h(
                 React.Fragment,
                 null,
-                h('button', { type: 'button', className: 'tp-btn', disabled: deleteBusy, onClick: () => setDeleteTargetIds(null) }, '取消'),
-                h('button', { type: 'button', className: 'tp-btn tp-btn-danger', disabled: deleteBusy, onClick: confirmDelete }, deleteBusy ? '删除中…' : '确认删除'),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn',
+                    disabled: deleteBusy,
+                    onClick: () => setDeleteTargetIds(null),
+                  },
+                  '取消',
+                ),
+                h(
+                  'button',
+                  { type: 'button', className: 'tp-btn tp-btn-danger', disabled: deleteBusy, onClick: confirmDelete },
+                  deleteBusy ? '删除中…' : '确认删除',
+                ),
               ),
             },
             h(ErrorBanner, { error: deleteError }),
             deleteTargetIds.length > 1
-              ? h('div', { className: 'tp-hint' }, `待删除：${deleteTargetIds.slice(0, 6).join('、')}${deleteTargetIds.length > 6 ? ` 等 ${deleteTargetIds.length} 条` : ''}`)
+              ? h(
+                  'div',
+                  { className: 'tp-hint' },
+                  `待删除：${deleteTargetIds.slice(0, 6).join('、')}${deleteTargetIds.length > 6 ? ` 等 ${deleteTargetIds.length} 条` : ''}`,
+                )
               : null,
             h(
               'label',
@@ -704,7 +964,11 @@ export function createRunsSection(kit: ClientKit) {
               title: `批量失败归因聚类（${batchTriageData.totalFailed} 条失败 → ${batchTriageData.clusterCount} 组根因）`,
               wide: true,
               onClose: () => setBatchTriageData(null),
-              footer: h('button', { type: 'button', className: 'tp-btn', onClick: () => setBatchTriageData(null) }, '关闭'),
+              footer: h(
+                'button',
+                { type: 'button', className: 'tp-btn', onClick: () => setBatchTriageData(null) },
+                '关闭',
+              ),
             },
             batchTriageData.clusters.length === 0
               ? h(Empty, { text: '暂无可聚类的失败运行' })
@@ -735,7 +999,9 @@ export function createRunsSection(kit: ClientKit) {
                                 type: 'button',
                                 className: 'tp-btn tp-btn-sm',
                                 disabled: draftingClusterId === cluster.clusterId,
-                                onClick: () => { void createClusterDefectDraft(cluster) },
+                                onClick: () => {
+                                  void createClusterDefectDraft(cluster)
+                                },
                               },
                               draftingClusterId === cluster.clusterId ? '起草中…' : '起草防重缺陷',
                             )
@@ -754,7 +1020,15 @@ export function createRunsSection(kit: ClientKit) {
             const idx = items.findIndex((r) => r.id === detailRunId)
             return h(RunDrawer, {
               runId: detailRunId,
-              nav: idx >= 0 ? { index: idx, total: items.length, onPrev: () => setDetailRunId(items[idx - 1].id), onNext: () => setDetailRunId(items[idx + 1].id) } : undefined,
+              nav:
+                idx >= 0
+                  ? {
+                      index: idx,
+                      total: items.length,
+                      onPrev: () => setDetailRunId(items[idx - 1].id),
+                      onNext: () => setDetailRunId(items[idx + 1].id),
+                    }
+                  : undefined,
               onClose: () => setDetailRunId(null),
               onRunChange: () => list.reload(),
             })

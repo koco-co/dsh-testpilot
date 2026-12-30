@@ -27,7 +27,14 @@ export function createWorkspaceSwitcher(deps: {
   h: (...args: any[]) => JSX.Element
   useState: typeof import('react').useState
   useEffect: typeof import('react').useEffect
-  Modal: (props: { title: string; description?: string; onClose: () => void; footer?: React.ReactNode; children?: React.ReactNode; wide?: boolean }) => JSX.Element
+  Modal: (props: {
+    title: string
+    description?: string
+    onClose: () => void
+    footer?: React.ReactNode
+    children?: React.ReactNode
+    wide?: boolean
+  }) => JSX.Element
   Button: (props: {
     children?: React.ReactNode
     variant?: 'primary' | 'default' | 'danger'
@@ -37,7 +44,10 @@ export function createWorkspaceSwitcher(deps: {
     type?: 'button' | 'submit'
     title?: string
   }) => JSX.Element
-  confirmDialog: (message: string, opts?: { title?: string; confirmLabel?: string; danger?: boolean }) => Promise<boolean>
+  confirmDialog: (
+    message: string,
+    opts?: { title?: string; confirmLabel?: string; danger?: boolean },
+  ) => Promise<boolean>
   useHostWorkspaces: () => HostWorkspacesState
 }) {
   const { React, h, useState, useEffect, Modal, Button, confirmDialog, useHostWorkspaces } = deps
@@ -51,7 +61,9 @@ export function createWorkspaceSwitcher(deps: {
     const [error, setError] = useState<string | null>(null)
     const candidates = allItems.filter((item) => !items.some((it) => it.workspaceId === item.workspaceId))
     const keyword = query.trim().toLowerCase()
-    const shown = keyword ? candidates.filter((item) => (item.title + ' ' + (item.path ?? '')).toLowerCase().includes(keyword)) : candidates
+    const shown = keyword
+      ? candidates.filter((item) => (item.title + ' ' + (item.path ?? '')).toLowerCase().includes(keyword))
+      : candidates
     const closeAdd = (): void => {
       if (busy) return
       props.onClose()
@@ -77,10 +89,22 @@ export function createWorkspaceSwitcher(deps: {
         description: '从 DSH 已创建的工作区中选择作为测试项目的目录，各工作区的测试数据相互隔离。',
         onClose: closeAdd,
         footer: [
-          h('button', { key: 'cancel', type: 'button', className: 'tp-btn', disabled: busy, onClick: closeAdd }, '取消'),
           h(
             'button',
-            { key: 'ok', type: 'button', className: 'tp-btn tp-btn-primary', disabled: busy, onClick: () => { void confirmAdd() } },
+            { key: 'cancel', type: 'button', className: 'tp-btn', disabled: busy, onClick: closeAdd },
+            '取消',
+          ),
+          h(
+            'button',
+            {
+              key: 'ok',
+              type: 'button',
+              className: 'tp-btn tp-btn-primary',
+              disabled: busy,
+              onClick: () => {
+                void confirmAdd()
+              },
+            },
             picked.length > 0 ? `添加（${picked.length}）` : '添加',
           ),
         ],
@@ -111,7 +135,11 @@ export function createWorkspaceSwitcher(deps: {
                         checked: picked.includes(item.workspaceId),
                         onChange: () => {
                           setError(null)
-                          setPicked((prev) => (prev.includes(item.workspaceId) ? prev.filter((id) => id !== item.workspaceId) : [...prev, item.workspaceId]))
+                          setPicked((prev) =>
+                            prev.includes(item.workspaceId)
+                              ? prev.filter((id) => id !== item.workspaceId)
+                              : [...prev, item.workspaceId],
+                          )
                         },
                       }),
                       h(
@@ -171,10 +199,13 @@ export function createWorkspaceSwitcher(deps: {
       return () => window.removeEventListener('tp:prompt-workspace', onPrompt)
     }, [items.length])
     const remove = async (item: WorkspaceOption): Promise<void> => {
-      const ok = await confirmDialog(`将「${item.title}」移出测试工作区列表？不会删除该工作区已有的测试数据，之后可重新添加。`, {
-        title: '移除测试工作区',
-        confirmLabel: '确认移除',
-      })
+      const ok = await confirmDialog(
+        `将「${item.title}」移出测试工作区列表？不会删除该工作区已有的测试数据，之后可重新添加。`,
+        {
+          title: '移除测试工作区',
+          confirmLabel: '确认移除',
+        },
+      )
       if (!ok) return
       try {
         await removeWorkspace(item.workspaceId)
@@ -230,8 +261,21 @@ export function createWorkspaceSwitcher(deps: {
             ? null
             : h(
                 'svg',
-                { className: 'tp-select-chevron', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
-                h('path', { d: 'M4.5 6.5L8 10L11.5 6.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+                {
+                  className: 'tp-select-chevron',
+                  width: 14,
+                  height: 14,
+                  viewBox: '0 0 16 16',
+                  fill: 'none',
+                  'aria-hidden': 'true',
+                },
+                h('path', {
+                  d: 'M4.5 6.5L8 10L11.5 6.5',
+                  stroke: 'currentColor',
+                  strokeWidth: 1.5,
+                  strokeLinecap: 'round',
+                  strokeLinejoin: 'round',
+                }),
               ),
         ),
         open
@@ -262,8 +306,21 @@ export function createWorkspaceSwitcher(deps: {
                     isSelected
                       ? h(
                           'svg',
-                          { className: 'tp-select-check', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
-                          h('path', { d: 'M3.5 8.5L6.5 11.5L12.5 5', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+                          {
+                            className: 'tp-select-check',
+                            width: 14,
+                            height: 14,
+                            viewBox: '0 0 16 16',
+                            fill: 'none',
+                            'aria-hidden': 'true',
+                          },
+                          h('path', {
+                            d: 'M3.5 8.5L6.5 11.5L12.5 5',
+                            stroke: 'currentColor',
+                            strokeWidth: 1.7,
+                            strokeLinecap: 'round',
+                            strokeLinejoin: 'round',
+                          }),
                         )
                       : null,
                   ),
@@ -283,7 +340,12 @@ export function createWorkspaceSwitcher(deps: {
                         h(
                           'svg',
                           { width: 12, height: 12, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
-                          h('path', { d: 'M4 4l8 8M12 4l-8 8', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' }),
+                          h('path', {
+                            d: 'M4 4l8 8M12 4l-8 8',
+                            stroke: 'currentColor',
+                            strokeWidth: 1.6,
+                            strokeLinecap: 'round',
+                          }),
                         ),
                       )
                     : null,
@@ -315,7 +377,12 @@ export function createWorkspaceSwitcher(deps: {
                         h(
                           'svg',
                           { width: 12, height: 12, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
-                          h('path', { d: 'M4 4l8 8M12 4l-8 8', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' }),
+                          h('path', {
+                            d: 'M4 4l8 8M12 4l-8 8',
+                            stroke: 'currentColor',
+                            strokeWidth: 1.6,
+                            strokeLinecap: 'round',
+                          }),
                         ),
                       )
                     : null,
@@ -376,7 +443,11 @@ export function createWorkspaceSwitcher(deps: {
           'div',
           null,
           h('div', { className: 'tp-ws-registry-title' }, '测试工作区'),
-          h('div', { className: 'tp-hint' }, '仅登记在此的 DSH 工作区会出现在主面板右上角的下拉框中，各工作区的测试数据相互隔离。'),
+          h(
+            'div',
+            { className: 'tp-hint' },
+            '仅登记在此的 DSH 工作区会出现在主面板右上角的下拉框中，各工作区的测试数据相互隔离。',
+          ),
         ),
         h(Button, { size: 'sm', onClick: () => setAdding(true) }, '添加工作区'),
       ),
@@ -396,7 +467,11 @@ export function createWorkspaceSwitcher(deps: {
               row.id === activeId ? h('span', { className: 'tp-core-pill' }, '当前使用') : null,
               row.stale ? h('span', { className: 'tp-ws-stale-tag', style: { marginRight: 0 } }, '已失效') : null,
               row.id !== activeId && total > 1
-                ? h(Button, { size: 'sm', onClick: () => setPending({ id: row.id, title: row.title, stale: row.stale }) }, row.stale ? '清理' : '移除')
+                ? h(
+                    Button,
+                    { size: 'sm', onClick: () => setPending({ id: row.id, title: row.title, stale: row.stale }) },
+                    row.stale ? '清理' : '移除',
+                  )
                 : null,
             ),
           ),
@@ -408,8 +483,30 @@ export function createWorkspaceSwitcher(deps: {
               title: pending.stale ? '清理失效工作区' : '移除测试工作区',
               onClose: () => setPending(null),
               footer: [
-                h('button', { key: 'cancel', type: 'button', className: 'tp-btn', disabled: busy, onClick: () => setPending(null) }, '取消'),
-                h('button', { key: 'ok', type: 'button', className: 'tp-btn tp-btn-danger', disabled: busy, onClick: () => { void doRemove() } }, pending.stale ? '确认清理' : '确认移除'),
+                h(
+                  'button',
+                  {
+                    key: 'cancel',
+                    type: 'button',
+                    className: 'tp-btn',
+                    disabled: busy,
+                    onClick: () => setPending(null),
+                  },
+                  '取消',
+                ),
+                h(
+                  'button',
+                  {
+                    key: 'ok',
+                    type: 'button',
+                    className: 'tp-btn tp-btn-danger',
+                    disabled: busy,
+                    onClick: () => {
+                      void doRemove()
+                    },
+                  },
+                  pending.stale ? '确认清理' : '确认移除',
+                ),
               ],
             },
             h(

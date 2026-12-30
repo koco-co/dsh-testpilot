@@ -8,7 +8,17 @@
  */
 
 import { createHash } from 'node:crypto'
-import type { AppScript, CredentialRecord, Environment, PerfPlan, PerfScenario, Plan, Scenario, Suite, WebScript } from '../../shared/entities.js'
+import type {
+  AppScript,
+  CredentialRecord,
+  Environment,
+  PerfPlan,
+  PerfScenario,
+  Plan,
+  Scenario,
+  Suite,
+  WebScript,
+} from '../../shared/entities.js'
 import { HttpError, getGlobalSecurityLimits, nowIso, unwrapSettingValue } from './http.js'
 
 type SettingsTableLike = {
@@ -24,7 +34,10 @@ type DomainLike = {
 export const credentialStorageKey = (id: string): string => `cred-${id.replace(/[^A-Za-z0-9._-]/g, '_')}`
 
 export function computeBindingHash(payload: unknown): string {
-  return createHash('sha256').update(JSON.stringify(payload ?? {})).digest('hex').slice(0, 24)
+  return createHash('sha256')
+    .update(JSON.stringify(payload ?? {}))
+    .digest('hex')
+    .slice(0, 24)
 }
 
 export async function issueHardCredential(
@@ -39,10 +52,7 @@ export async function issueHardCredential(
 ): Promise<CredentialRecord> {
   const limits = await getGlobalSecurityLimits(domain as Parameters<typeof getGlobalSecurityLimits>[0])
   const nowMs = Date.now()
-  const ttlMs =
-    opts.kind === 'l2_plan_auth'
-      ? limits.planAuthValidDays * 24 * 60 * 60 * 1000
-      : 10 * 60 * 1000 // 一次性凭证默认 10 分钟有效
+  const ttlMs = opts.kind === 'l2_plan_auth' ? limits.planAuthValidDays * 24 * 60 * 60 * 1000 : 10 * 60 * 1000 // 一次性凭证默认 10 分钟有效
   const record: CredentialRecord = {
     id: `CRED-${nowMs.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     projectId: opts.projectId,
@@ -77,7 +87,8 @@ export async function consumeOneTimeCredential(
     throw new HttpError(403, `确认凭证 ${credentialId} 无效或类型不匹配`, 'L2_CREDENTIAL_INVALID')
   }
   if (raw.revokedAt) throw new HttpError(403, `确认凭证 ${credentialId} 已作废`, 'L2_CREDENTIAL_REVOKED')
-  if (raw.usedAt) throw new HttpError(403, `确认凭证 ${credentialId} 已使用（一次性凭证用后即焚）`, 'L2_CREDENTIAL_USED')
+  if (raw.usedAt)
+    throw new HttpError(403, `确认凭证 ${credentialId} 已使用（一次性凭证用后即焚）`, 'L2_CREDENTIAL_USED')
   if (raw.expiresAt < nowIso()) throw new HttpError(403, `确认凭证 ${credentialId} 已过期`, 'L2_CREDENTIAL_EXPIRED')
   if (raw.action !== expectedAction || raw.targetId !== expectedTargetId) {
     throw new HttpError(403, `确认凭证 ${credentialId} 绑定动作或目标不匹配`, 'L2_CREDENTIAL_MISMATCH')
@@ -94,7 +105,9 @@ export async function verifyPlanAuthCredential(
   bindingPayload: unknown,
 ): Promise<{ ok: true; record: CredentialRecord } | { ok: false; reason: string }> {
   if (!credentialId) return { ok: false, reason: '缺少计划授权凭证' }
-  const raw = unwrapSettingValue<CredentialRecord>(await domain.table('settings').get(credentialStorageKey(credentialId)))
+  const raw = unwrapSettingValue<CredentialRecord>(
+    await domain.table('settings').get(credentialStorageKey(credentialId)),
+  )
   if (!raw || raw.kind !== 'l2_plan_auth') return { ok: false, reason: '计划授权凭证无效' }
   if (raw.revokedAt) return { ok: false, reason: '计划授权凭证已作废' }
   if (raw.expiresAt < nowIso()) return { ok: false, reason: '计划授权凭证已到期，请重新签发' }
@@ -119,27 +132,45 @@ export async function buildPlanBindingPayload(
   _projectId: string,
   plan: Pick<Plan, 'id' | 'suiteId' | 'environmentId' | 'appProfileId' | 'deviceId' | 'concurrency'>,
 ): Promise<Record<string, unknown>> {
-  const suite = plan.suiteId ? (await tableOf<Suite>('suites').get(plan.suiteId)) ?? null : null
+  const suite = plan.suiteId ? ((await tableOf<Suite>('suites').get(plan.suiteId)) ?? null) : null
   const scriptFingerprints: Array<{ id: string; version: number; updatedAt: string; status: string }> = []
   if (suite) {
     if (suite.kind === 'web') {
       for (const id of suite.webScriptIds) {
         const s = await tableOf<WebScript>('webscripts').get(id)
-        if (s) scriptFingerprints.push({ id: s.id, version: s.version ?? 1, updatedAt: s.updatedAt, status: s.status ?? 'confirmed' })
+        if (s)
+          scriptFingerprints.push({
+            id: s.id,
+            version: s.version ?? 1,
+            updatedAt: s.updatedAt,
+            status: s.status ?? 'confirmed',
+          })
       }
     } else if (suite.kind === 'app') {
       for (const id of suite.appScriptIds) {
         const s = await tableOf<AppScript>('appscripts').get(id)
-        if (s) scriptFingerprints.push({ id: s.id, version: s.meta?.version ?? 1, updatedAt: s.meta?.updatedAt ?? '', status: s.status ?? 'confirmed' })
+        if (s)
+          scriptFingerprints.push({
+            id: s.id,
+            version: s.meta?.version ?? 1,
+            updatedAt: s.meta?.updatedAt ?? '',
+            status: s.status ?? 'confirmed',
+          })
       }
     } else {
       for (const id of suite.scenarioIds) {
         const s = await tableOf<Scenario>('scenarios').get(id)
-        if (s) scriptFingerprints.push({ id: s.id, version: s.version ?? 1, updatedAt: s.updatedAt, status: s.status ?? 'draft' })
+        if (s)
+          scriptFingerprints.push({
+            id: s.id,
+            version: s.version ?? 1,
+            updatedAt: s.updatedAt,
+            status: s.status ?? 'draft',
+          })
       }
     }
   }
-  const env = plan.environmentId ? (await tableOf<Environment>('environments').get(plan.environmentId)) ?? null : null
+  const env = plan.environmentId ? ((await tableOf<Environment>('environments').get(plan.environmentId)) ?? null) : null
   return {
     planId: plan.id,
     suiteId: plan.suiteId ?? null,
@@ -159,7 +190,10 @@ export async function verifyPlanBinding(
   domain: DomainLike,
   tableOf: <T>(name: string) => { get(id: string): Promise<T | undefined> },
   projectId: string,
-  plan: Pick<Plan, 'id' | 'suiteId' | 'environmentId' | 'appProfileId' | 'deviceId' | 'concurrency' | 'authCredentialId'>,
+  plan: Pick<
+    Plan,
+    'id' | 'suiteId' | 'environmentId' | 'appProfileId' | 'deviceId' | 'concurrency' | 'authCredentialId'
+  >,
 ): Promise<{ ok: true; record: CredentialRecord } | { ok: false; reason: string }> {
   const payload = await buildPlanBindingPayload(domain, tableOf, projectId, plan)
   return verifyPlanAuthCredential(domain, plan.authCredentialId, plan.id, payload)
@@ -171,8 +205,12 @@ export async function buildPerfPlanBindingPayload(
   _projectId: string,
   plan: Pick<PerfPlan, 'id' | 'scenarioId'>,
 ): Promise<Record<string, unknown>> {
-  const scenario = plan.scenarioId ? (await tableOf<PerfScenario>('perfscenarios').get(plan.scenarioId)) ?? null : null
-  const env = scenario?.environmentId ? (await tableOf<Environment>('environments').get(scenario.environmentId)) ?? null : null
+  const scenario = plan.scenarioId
+    ? ((await tableOf<PerfScenario>('perfscenarios').get(plan.scenarioId)) ?? null)
+    : null
+  const env = scenario?.environmentId
+    ? ((await tableOf<Environment>('environments').get(scenario.environmentId)) ?? null)
+    : null
   return {
     planId: plan.id,
     scenarioId: plan.scenarioId,

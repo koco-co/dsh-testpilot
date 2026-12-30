@@ -84,12 +84,21 @@ function normalizeTarget(input: FailureRunInput): string {
   return stripNoise(raw.split('?')[0] ?? raw)
 }
 
-function classifyFailure(errorText: string, statusCode?: number | null): { category: string; label: string; severity: 'critical' | 'high' | 'medium' | 'low' } {
+function classifyFailure(
+  errorText: string,
+  statusCode?: number | null,
+): { category: string; label: string; severity: 'critical' | 'high' | 'medium' | 'low' } {
   const text = errorText.toLowerCase()
-  if ((typeof statusCode === 'number' && statusCode >= 500) || /http 5\d\d|500 internal|502 bad gateway|503 service|504 gateway/.test(text)) {
+  if (
+    (typeof statusCode === 'number' && statusCode >= 500) ||
+    /http 5\d\d|500 internal|502 bad gateway|503 service|504 gateway/.test(text)
+  ) {
     return { category: 'http_5xx', label: '服务端 5xx 异常', severity: 'critical' }
   }
-  if ((typeof statusCode === 'number' && (statusCode === 401 || statusCode === 403)) || /http 401|http 403|unauthorized|forbidden|鉴权失败|未授权/.test(text)) {
+  if (
+    (typeof statusCode === 'number' && (statusCode === 401 || statusCode === 403)) ||
+    /http 401|http 403|unauthorized|forbidden|鉴权失败|未授权/.test(text)
+  ) {
     return { category: 'http_auth', label: '鉴权/权限拒绝', severity: 'high' }
   }
   if ((typeof statusCode === 'number' && statusCode === 404) || /http 404|not found/.test(text)) {
@@ -113,13 +122,24 @@ function classifyFailure(errorText: string, statusCode?: number | null): { categ
   return { category: 'runtime', label: '执行异常', severity: 'medium' }
 }
 
-export function computeFailureSignature(input: FailureRunInput): { signature: string; category: string; label: string; severity: 'critical' | 'high' | 'medium' | 'low' } {
+export function computeFailureSignature(input: FailureRunInput): {
+  signature: string
+  category: string
+  label: string
+  severity: 'critical' | 'high' | 'medium' | 'low'
+} {
   const errRaw = [input.error, input.assertionMessage, input.failedStep].filter(Boolean).join(' | ') || 'unknown error'
   const { category, label, severity } = classifyFailure(errRaw, input.statusCode)
   const target = normalizeTarget(input)
   // 对 locator 提取核心选择器/遮罩关键字，对 HTTP 5xx/401/404 聚合到目标路径 + 状态类
   let coreKey: string
-  if (category === 'http_5xx' || category === 'http_auth' || category === 'http_404' || category === 'network' || category === 'perf_sla') {
+  if (
+    category === 'http_5xx' ||
+    category === 'http_auth' ||
+    category === 'http_404' ||
+    category === 'network' ||
+    category === 'perf_sla'
+  ) {
     coreKey = `${category}:${target}`
   } else if (category === 'locator_ui') {
     const selMatch = /(?:waiting for|nosuchelementerror:?|locator\()\s*['"`]?([^\s'"`),]{3,60})/i.exec(errRaw)
@@ -233,8 +253,12 @@ export function checkDefectDedup<T extends DedupExistingDefect>(
     return false
   }
 
-  const matchedOpen = existingDefects.filter((d) => ['draft', 'open', 'in_progress', 'resolved'].includes(d.status) && isMatch(d))
-  const matchedRecentClosed = existingDefects.filter((d) => d.status === 'closed' && d.updatedAt >= windowCutoff && isMatch(d))
+  const matchedOpen = existingDefects.filter(
+    (d) => ['draft', 'open', 'in_progress', 'resolved'].includes(d.status) && isMatch(d),
+  )
+  const matchedRecentClosed = existingDefects.filter(
+    (d) => d.status === 'closed' && d.updatedAt >= windowCutoff && isMatch(d),
+  )
   const matchedRejectedOrCannotRepro = existingDefects.filter(
     (d) => (d.status === 'rejected' || d.status === 'cannot_reproduce') && isMatch(d),
   )

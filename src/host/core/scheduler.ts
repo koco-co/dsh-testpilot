@@ -109,17 +109,29 @@ export function createSchedulers(deps: SchedulerDeps) {
         }
       }
       try {
-        const suite = plan.suiteId ? (await deps.tableOf<Suite>('suites').get(plan.suiteId)) ?? null : null
+        const suite = plan.suiteId ? ((await deps.tableOf<Suite>('suites').get(plan.suiteId)) ?? null) : null
         if (!suite) throw new HttpError(422, `测试套件不存在：${plan.suiteId}`)
         let lastRunId: string | null = null
         if (suite.kind === 'web') {
           if (suite.webScriptIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有 Web 用例')
           if (!plan.environmentId) throw new HttpError(422, 'Web 套件计划需要绑定测试环境')
-          const webResults = await deps.runSuiteWebScriptsShared(suite.webScriptIds, plan.environmentId, undefined, undefined, suite.projectId)
+          const webResults = await deps.runSuiteWebScriptsShared(
+            suite.webScriptIds,
+            plan.environmentId,
+            undefined,
+            undefined,
+            suite.projectId,
+          )
           lastRunId = webResults.at(-1)?.runId ?? null
         } else {
           if (suite.scenarioIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有节点流')
-          const results = await deps.runSuiteScenariosShared(suite.scenarioIds, plan.environmentId as string, undefined, undefined, suite.projectId)
+          const results = await deps.runSuiteScenariosShared(
+            suite.scenarioIds,
+            plan.environmentId as string,
+            undefined,
+            undefined,
+            suite.projectId,
+          )
           lastRunId = results.at(-1)?.runId ?? null
         }
         await deps.tableOf<Plan>('plans').put(planId, {

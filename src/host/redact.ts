@@ -8,14 +8,7 @@ import {
   redactUnknown,
 } from '../shared/redact.js'
 
-export {
-  SENSITIVE_HEADERS,
-  isSensitiveFieldName,
-  redactExtracted,
-  redactHeaders,
-  redactText,
-  redactUnknown,
-}
+export { SENSITIVE_HEADERS, isSensitiveFieldName, redactExtracted, redactHeaders, redactText, redactUnknown }
 
 export function redactAssertions<T extends { expected?: unknown; actual?: unknown; message: string }>(
   assertions: T[],

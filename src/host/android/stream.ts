@@ -41,11 +41,18 @@ async function isExecutable(filePath: string): Promise<boolean> {
   }
 }
 
-function runText(cmd: string, args: string[], env: NodeJS.ProcessEnv): Promise<{ code: number; stdout: string; stderr: string }> {
+function runText(
+  cmd: string,
+  args: string[],
+  env: NodeJS.ProcessEnv,
+): Promise<{ code: number; stdout: string; stderr: string }> {
   return execTextCommand(cmd, args, { timeoutMs: 8_000, env })
 }
 
-async function resolveScrcpyServer(scrcpyPath: string, env: NodeJS.ProcessEnv): Promise<{ serverPath: string; version: string } | null> {
+async function resolveScrcpyServer(
+  scrcpyPath: string,
+  env: NodeJS.ProcessEnv,
+): Promise<{ serverPath: string; version: string } | null> {
   const candidates = [
     process.env.SCRCPY_SERVER_PATH,
     join(dirname(scrcpyPath), '..', 'share', 'scrcpy', 'scrcpy-server'),
@@ -99,7 +106,8 @@ export function createAndroidStreamService(options: AndroidStreamServiceOptions)
     const scrcpy = info.scrcpy
     let reason: string | null = null
     if (!info.sdk.adb) reason = '缺少 adb，请先安装 Android 运行环境。'
-    else if (!scrcpy.available || !scrcpy.path) reason = '未检测到 scrcpy（可用 brew install scrcpy 安装），已使用 adb 轮询模式。'
+    else if (!scrcpy.available || !scrcpy.path)
+      reason = '未检测到 scrcpy（可用 brew install scrcpy 安装），已使用 adb 轮询模式。'
     return {
       available: Boolean(info.sdk.adb && scrcpy.available && scrcpy.path),
       scrcpy,
@@ -142,7 +150,11 @@ export function createAndroidStreamService(options: AndroidStreamServiceOptions)
       return
     }
 
-    const pushRes = await runText(adbPath, ['-s', serial, 'push', scrcpyInfo.serverPath, '/data/local/tmp/scrcpy-server.jar'], env)
+    const pushRes = await runText(
+      adbPath,
+      ['-s', serial, 'push', scrcpyInfo.serverPath, '/data/local/tmp/scrcpy-server.jar'],
+      env,
+    )
     if (pushRes.code !== 0) {
       res.statusCode = 503
       res.setHeader('content-type', 'application/json; charset=utf-8')
@@ -177,7 +189,11 @@ export function createAndroidStreamService(options: AndroidStreamServiceOptions)
 
     const scid = (freePort & 0x7fffffff).toString(16).padStart(8, '0')
     const socketName = 'scrcpy_' + scid
-    const fwdRes = await runText(adbPath, ['-s', serial, 'forward', 'tcp:' + String(freePort), 'localabstract:' + socketName], env)
+    const fwdRes = await runText(
+      adbPath,
+      ['-s', serial, 'forward', 'tcp:' + String(freePort), 'localabstract:' + socketName],
+      env,
+    )
     if (fwdRes.code !== 0) {
       res.statusCode = 503
       res.setHeader('content-type', 'application/json; charset=utf-8')
@@ -216,7 +232,9 @@ export function createAndroidStreamService(options: AndroidStreamServiceOptions)
       } catch {
         // scrcpy 服务端进程可能已退出，忽略强杀异常
       }
-      void runText(adbPath, ['-s', serial, 'forward', '--remove', 'tcp:' + String(freePort)], env).catch(() => undefined)
+      void runText(adbPath, ['-s', serial, 'forward', '--remove', 'tcp:' + String(freePort)], env).catch(
+        () => undefined,
+      )
       if (!res.writableEnded) {
         try {
           res.end()

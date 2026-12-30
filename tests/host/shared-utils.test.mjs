@@ -114,7 +114,8 @@ test('zip-redact: trace 文本与 ZIP 条目凭据脱敏', () => {
 })
 
 test('case-import: RFC-4180 CSV 与 Markdown 表格解析', () => {
-  const csv = '\uFEFF标题,优先级,类型,步骤,预期结果,标签\r\n"登录, 正常流",P0,api,"1. 输入账号;2. 点击登录","返回 200;跳转首页","冒烟,核心"\r\n"",P2,web,跳过行,无,\r\n'
+  const csv =
+    '\uFEFF标题,优先级,类型,步骤,预期结果,标签\r\n"登录, 正常流",P0,api,"1. 输入账号;2. 点击登录","返回 200;跳转首页","冒烟,核心"\r\n"",P2,web,跳过行,无,\r\n'
   const csvRes = caseImport.parseCaseTable(csv, 'auto')
   assert.equal(csvRes.format, 'csv')
   assert.equal(csvRes.rows.length, 1)
@@ -123,7 +124,10 @@ test('case-import: RFC-4180 CSV 与 Markdown 表格解析', () => {
   assert.equal(csvRes.rows[0].kind, 'api')
   assert.equal(csvRes.rows[0].structuredSteps.length, 2)
   assert.deepEqual(csvRes.rows[0].tags, ['冒烟', '核心'])
-  assert.equal(csvRes.warnings.some((w) => w.includes('缺少标题')), true)
+  assert.equal(
+    csvRes.warnings.some((w) => w.includes('缺少标题')),
+    true,
+  )
 
   const md = '| 名称 | 级别 | 预期 |\n| --- | :---: | --- |\n| 下单成功 | 高 | 生成订单号 |'
   const mdRes = caseImport.parseCaseTable(md, 'auto')
@@ -135,12 +139,18 @@ test('case-import: RFC-4180 CSV 与 Markdown 表格解析', () => {
   const manyLines = ['标题', ...Array.from({ length: 205 }, (_, i) => `用例 ${i + 1}`)].join('\n')
   const truncated = caseImport.parseCaseTable(manyLines, 'csv')
   assert.equal(truncated.rows.length, 200)
-  assert.equal(truncated.warnings.some((w) => w.includes('已截断')), true)
+  assert.equal(
+    truncated.warnings.some((w) => w.includes('已截断')),
+    true,
+  )
 })
 
 test('dynamic-vars: 全部 8 个内置动态变量格式合法', () => {
   assert.equal(dynamicVars.BUILTIN_DYNAMIC_VARS.length, 8)
-  assert.match(dynamicVars.evaluateDynamicVar('$uuid'), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)
+  assert.match(
+    dynamicVars.evaluateDynamicVar('$uuid'),
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+  )
   assert.match(dynamicVars.evaluateDynamicVar('$timestamp'), /^\d{10,}$/)
   assert.match(dynamicVars.evaluateDynamicVar('$timestampMs'), /^\d{13,}$/)
   assert.match(dynamicVars.evaluateDynamicVar('$isoTimestamp'), /^\d{4}-\d{2}-\d{2}T/)
@@ -155,7 +165,12 @@ test('perf-sla: SLA 判定、基线对比与压测请求体校验', () => {
   assert.equal(perfSla.resolveEffectiveSla(null).isDefault, true)
   assert.equal(perfSla.resolveEffectiveSla({ maxP95Ms: 500 }).isDefault, false)
 
-  const cmp = perfSla.comparePerfMetrics({ p95Ms: 130, errorRate: 0.02, tps: 80 }, { p95Ms: 100, errorRate: 0.01, tps: 100 }, 10, false)
+  const cmp = perfSla.comparePerfMetrics(
+    { p95Ms: 130, errorRate: 0.02, tps: 80 },
+    { p95Ms: 100, errorRate: 0.01, tps: 100 },
+    10,
+    false,
+  )
   assert.equal(cmp.p95DeltaMs, 30)
   assert.equal(cmp.p95DeltaPct, 30)
   assert.equal(cmp.tpsDelta, -20)
@@ -164,11 +179,24 @@ test('perf-sla: SLA 判定、基线对比与压测请求体校验', () => {
   const envDiff = perfSla.comparePerfMetrics({ p95Ms: 200, errorRate: 0.1 }, { p95Ms: 100, errorRate: 0.01 }, 10, true)
   assert.equal(envDiff.degraded, false)
 
-  const violations = perfSla.evaluatePerfSla({ p95Ms: 130, p99Ms: 300, errorRate: 0.05 }, { maxP95Ms: 120, maxP99Ms: 250, maxErrorRate: 0.02 }, cmp)
+  const violations = perfSla.evaluatePerfSla(
+    { p95Ms: 130, p99Ms: 300, errorRate: 0.05 },
+    { maxP95Ms: 120, maxP99Ms: 250, maxErrorRate: 0.02 },
+    cmp,
+  )
   assert.equal(violations.length, 4)
 
   assert.equal(perfSla.validatePerfBodyText('GET', '{"a":1}', {}), 'GET 请求不能携带请求体')
-  assert.equal(perfSla.validatePerfBodyText('POST', '{"id": {{orderId}}}', { 'Content-Type': 'application/json' }), null)
-  assert.equal(perfSla.validatePerfBodyText('POST', '{bad', { 'content-type': 'application/json' }), '请求体不是合法 JSON')
-  assert.equal(perfSla.validatePerfBodyText('POST', 'x'.repeat(200_001), { 'content-type': 'text/plain' }), '请求体不能超过 200000 个字符')
+  assert.equal(
+    perfSla.validatePerfBodyText('POST', '{"id": {{orderId}}}', { 'Content-Type': 'application/json' }),
+    null,
+  )
+  assert.equal(
+    perfSla.validatePerfBodyText('POST', '{bad', { 'content-type': 'application/json' }),
+    '请求体不是合法 JSON',
+  )
+  assert.equal(
+    perfSla.validatePerfBodyText('POST', 'x'.repeat(200_001), { 'content-type': 'text/plain' }),
+    '请求体不能超过 200000 个字符',
+  )
 })

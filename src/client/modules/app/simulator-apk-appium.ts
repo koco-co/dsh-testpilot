@@ -119,14 +119,18 @@ export function createSimulatorApkAppiumPanels(kit: ClientKit) {
             Button,
             {
               variant: 'primary',
-              disabled: connectedDevices.length === 0 || props.apkInstalling || (props.apkMode === 'local' ? !props.apkPathInput.trim() : !props.apkUrlInput.trim()),
-              title: connectedDevices.length === 0
-                ? '未连接设备，请先启动模拟器或连接真机'
-                : props.apkMode === 'local' && !props.apkPathInput.trim()
-                  ? '请填写本机 APK 路径'
-                  : props.apkMode === 'url' && !props.apkUrlInput.trim()
-                    ? '请填写 APK 下载地址'
-                    : '执行 adb install -r',
+              disabled:
+                connectedDevices.length === 0 ||
+                props.apkInstalling ||
+                (props.apkMode === 'local' ? !props.apkPathInput.trim() : !props.apkUrlInput.trim()),
+              title:
+                connectedDevices.length === 0
+                  ? '未连接设备，请先启动模拟器或连接真机'
+                  : props.apkMode === 'local' && !props.apkPathInput.trim()
+                    ? '请填写本机 APK 路径'
+                    : props.apkMode === 'url' && !props.apkUrlInput.trim()
+                      ? '请填写 APK 下载地址'
+                      : '执行 adb install -r',
               onClick: props.runApkInstall,
             },
             props.apkInstalling ? '安装中…' : '安装应用',
@@ -145,12 +149,24 @@ export function createSimulatorApkAppiumPanels(kit: ClientKit) {
               h(
                 'div',
                 { className: 'tp-flex-between tp-flex-wrap tp-gap-2' },
-                h('strong', null, props.apkJob.stage === 'downloading' ? '正在下载 APK' : props.apkJob.stage === 'installing' ? '正在安装到设备' : props.apkJob.message),
+                h(
+                  'strong',
+                  null,
+                  props.apkJob.stage === 'downloading'
+                    ? '正在下载 APK'
+                    : props.apkJob.stage === 'installing'
+                      ? '正在安装到设备'
+                      : props.apkJob.message,
+                ),
                 h('span', { className: 'tp-mono' }, String(props.apkJob.percent) + '%'),
               ),
               h('div', { className: 'tp-hint tp-mt-1' }, props.apkJob.message),
               props.apkJob.logs.length > 0
-                ? h('pre', { className: 'tp-pre tp-mt-2', style: { maxHeight: 120, overflow: 'auto' } }, props.apkJob.logs.slice(-10).join('\n'))
+                ? h(
+                    'pre',
+                    { className: 'tp-pre tp-mt-2', style: { maxHeight: 120, overflow: 'auto' } },
+                    props.apkJob.logs.slice(-10).join('\n'),
+                  )
                 : null,
             )
           : null,
@@ -162,12 +178,22 @@ export function createSimulatorApkAppiumPanels(kit: ClientKit) {
                 'div',
                 { className: 'tp-flex-between tp-flex-wrap tp-gap-2' },
                 h('strong', null, '安装结果'),
-                h('span', { className: 'tp-badge tp-badge-confirmed' }, '已安装 · ' + props.formatMs(props.apkResult.durationMs)),
+                h(
+                  'span',
+                  { className: 'tp-badge tp-badge-confirmed' },
+                  '已安装 · ' + props.formatMs(props.apkResult.durationMs),
+                ),
               ),
               h(
                 'div',
                 { className: 'tp-stack tp-mt-1 tp-gap-1' },
-                h('div', { className: 'tp-hint tp-break-all' }, '包名：' + (props.apkResult.packageName ?? '未识别') + (props.apkResult.versionName ? ' · 版本 ' + props.apkResult.versionName : '')),
+                h(
+                  'div',
+                  { className: 'tp-hint tp-break-all' },
+                  '包名：' +
+                    (props.apkResult.packageName ?? '未识别') +
+                    (props.apkResult.versionName ? ' · 版本 ' + props.apkResult.versionName : ''),
+                ),
                 h('div', { className: 'tp-hint tp-break-all' }, '文件：' + props.apkResult.apkPath),
               ),
             )
@@ -221,7 +247,13 @@ export function createSimulatorApkAppiumPanels(kit: ClientKit) {
         'div',
         { className: 'tp-panel-head' },
         h('h3', null, 'Appium 执行引擎'),
-        h('span', { className: 'tp-hint', title: appiumInfo ? appiumInfo.managedDir : undefined }, appiumInfo ? `托管目录：${shortRepoPath(appiumInfo.managedDir)} · 服务地址：${appiumInfo.serverUrl}` : '正在探测 Appium 安装与服务状态…'),
+        h(
+          'span',
+          { className: 'tp-hint', title: appiumInfo ? appiumInfo.managedDir : undefined },
+          appiumInfo
+            ? `托管目录：${shortRepoPath(appiumInfo.managedDir)} · 服务地址：${appiumInfo.serverUrl}`
+            : '正在探测 Appium 安装与服务状态…',
+        ),
       ),
       h(
         'div',
@@ -233,9 +265,21 @@ export function createSimulatorApkAppiumPanels(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-flex-row tp-flex-wrap tp-gap-2' },
-          h('span', { className: 'tp-badge ' + (appiumInfo?.installed ? 'tp-badge-confirmed' : 'tp-badge-draft') }, appiumInfo?.installed ? 'Appium 已安装' : 'Appium 未安装'),
-          h('span', { className: 'tp-badge ' + (appiumInfo?.uiautomator2Installed ? 'tp-badge-confirmed' : 'tp-badge-draft') }, appiumInfo?.uiautomator2Installed ? 'UiAutomator2 已就绪' : 'UiAutomator2 未安装'),
-          h('span', { className: 'tp-badge ' + (appiumInfo?.serverRunning ? 'tp-badge-confirmed' : 'tp-badge-draft') }, appiumInfo?.serverRunning ? `服务运行中（${appiumInfo.serverUrl}）` : '服务未启动'),
+          h(
+            'span',
+            { className: 'tp-badge ' + (appiumInfo?.installed ? 'tp-badge-confirmed' : 'tp-badge-draft') },
+            appiumInfo?.installed ? 'Appium 已安装' : 'Appium 未安装',
+          ),
+          h(
+            'span',
+            { className: 'tp-badge ' + (appiumInfo?.uiautomator2Installed ? 'tp-badge-confirmed' : 'tp-badge-draft') },
+            appiumInfo?.uiautomator2Installed ? 'UiAutomator2 已就绪' : 'UiAutomator2 未安装',
+          ),
+          h(
+            'span',
+            { className: 'tp-badge ' + (appiumInfo?.serverRunning ? 'tp-badge-confirmed' : 'tp-badge-draft') },
+            appiumInfo?.serverRunning ? `服务运行中（${appiumInfo.serverUrl}）` : '服务未启动',
+          ),
           h(
             Button,
             {
@@ -264,7 +308,10 @@ export function createSimulatorApkAppiumPanels(kit: ClientKit) {
           ? h(
               'div',
               { className: 'tp-hint' },
-              appiumInfo.installJob.message + (appiumInfo.installJob.logs.length > 0 ? `（${appiumInfo.installJob.logs[appiumInfo.installJob.logs.length - 1]}）` : ''),
+              appiumInfo.installJob.message +
+                (appiumInfo.installJob.logs.length > 0
+                  ? `（${appiumInfo.installJob.logs[appiumInfo.installJob.logs.length - 1]}）`
+                  : ''),
             )
           : null,
       ),

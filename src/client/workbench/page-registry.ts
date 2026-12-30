@@ -50,9 +50,8 @@ export function createWorkbenchPageRegistry(
 
   function CrashProbe(props: { crashKey: string; cleared: boolean; moduleId: string; pageId?: string }): null {
     if (typeof window !== 'undefined' && !props.cleared) {
-      let crashTarget = typeof window.location?.search === 'string'
-        ? new URLSearchParams(window.location.search).get('tp-crash')
-        : null
+      let crashTarget =
+        typeof window.location?.search === 'string' ? new URLSearchParams(window.location.search).get('tp-crash') : null
       if (!crashTarget) {
         try {
           crashTarget = window.sessionStorage?.getItem('tp-crash') ?? null
@@ -60,7 +59,12 @@ export function createWorkbenchPageRegistry(
           crashTarget = null
         }
       }
-      if (crashTarget && (crashTarget === props.pageId || crashTarget === `${props.moduleId}:${props.pageId ?? ''}` || crashTarget === props.moduleId)) {
+      if (
+        crashTarget &&
+        (crashTarget === props.pageId ||
+          crashTarget === `${props.moduleId}:${props.pageId ?? ''}` ||
+          crashTarget === props.moduleId)
+      ) {
         throw new Error(`Simulated page crash for ${crashTarget}`)
       }
     }
@@ -82,19 +86,10 @@ export function createWorkbenchPageRegistry(
   const fullKit = { ...kit, GenerateCasesDrawer }
 
   const { ScenarioPage } = createScenarioModule(fullKit)
-  const {
-    DbQuickstartPage,
-    DefectQuickstartPage,
-  } = createGuidesSection(fullKit)
+  const { DbQuickstartPage, DefectQuickstartPage } = createGuidesSection(fullKit)
   const { DbConnectionsPage, DbSchemaPage, DbQueryPage } = createDbModule(fullKit)
-  const {
-    PerfScenariosPage,
-    PerfDatasetsPage,
-    PerfPlansPage,
-    PerfRecordsPage,
-    PerfOverviewPage,
-    PerfCollectorsPage,
-  } = createPerfModule(fullKit)
+  const { PerfScenariosPage, PerfDatasetsPage, PerfPlansPage, PerfRecordsPage, PerfOverviewPage, PerfCollectorsPage } =
+    createPerfModule(fullKit)
   const {
     DevicesPage,
     AppScriptsPage,
@@ -105,13 +100,7 @@ export function createWorkbenchPageRegistry(
     AppDeviceWorkbenchPage,
     AppEnvSimulatorPage,
   } = createAppModule(fullKit)
-  const {
-    WebCasesPage,
-    WebReportPage,
-    WebOverviewPage,
-    WebFlowsPage,
-    WebSuitesPage,
-  } = createWebModule(fullKit)
+  const { WebCasesPage, WebReportPage, WebOverviewPage, WebFlowsPage, WebSuitesPage } = createWebModule(fullKit)
   const {
     OverviewTab,
     DocsTab,

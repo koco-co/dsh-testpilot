@@ -63,7 +63,8 @@ export function comparePerfMetrics(
   envMismatch = false,
 ): PerfBaselineCompare {
   const p95DeltaMs = Math.round((current.p95Ms - baseline.p95Ms) * 100) / 100
-  const p95DeltaPct = baseline.p95Ms > 0 ? Math.round(((current.p95Ms - baseline.p95Ms) / baseline.p95Ms) * 10000) / 100 : 0
+  const p95DeltaPct =
+    baseline.p95Ms > 0 ? Math.round(((current.p95Ms - baseline.p95Ms) / baseline.p95Ms) * 10000) / 100 : 0
   const curP99 = current.p99Ms ?? current.p95Ms
   const baseP99 = baseline.p99Ms ?? baseline.p95Ms
   const p99DeltaMs = Math.round((curP99 - baseP99) * 100) / 100
@@ -72,7 +73,11 @@ export function comparePerfMetrics(
   const baseTps = baseline.tps ?? baseline.rps ?? 0
   const tpsDelta = Math.round((curTps - baseTps) * 100) / 100
   const errDegradedPct =
-    baseline.errorRate > 0 ? ((current.errorRate - baseline.errorRate) / baseline.errorRate) * 100 : current.errorRate > 0.01 ? 100 : 0
+    baseline.errorRate > 0
+      ? ((current.errorRate - baseline.errorRate) / baseline.errorRate) * 100
+      : current.errorRate > 0.01
+        ? 100
+        : 0
   const degraded = !envMismatch && (p95DeltaPct > degradeThresholdPct || errDegradedPct > degradeThresholdPct)
   return { p95DeltaMs, p95DeltaPct, p99DeltaMs, errorRateDelta, tpsDelta, degraded, envMismatch }
 }
@@ -91,10 +96,14 @@ export function evaluatePerfSla(
     violations.push(`P99 延迟 ${perf.p99Ms ?? perf.p95Ms}ms 超过 SLA 上限 ${sla.maxP99Ms}ms`)
   }
   if (sla?.maxErrorRate !== undefined && perf.errorRate > sla.maxErrorRate) {
-    violations.push(`错误率 ${(perf.errorRate * 100).toFixed(2)}% 超过 SLA 上限 ${(sla.maxErrorRate * 100).toFixed(2)}%`)
+    violations.push(
+      `错误率 ${(perf.errorRate * 100).toFixed(2)}% 超过 SLA 上限 ${(sla.maxErrorRate * 100).toFixed(2)}%`,
+    )
   }
   if (baselineCompare && baselineCompare.degraded) {
-    violations.push(`相对基线性能劣化超过 ${eff.degradeThresholdPct}%（P95 变化 ${baselineCompare.p95DeltaPct > 0 ? '+' : ''}${baselineCompare.p95DeltaPct}%）`)
+    violations.push(
+      `相对基线性能劣化超过 ${eff.degradeThresholdPct}%（P95 变化 ${baselineCompare.p95DeltaPct > 0 ? '+' : ''}${baselineCompare.p95DeltaPct}%）`,
+    )
   }
   return violations
 }
@@ -108,7 +117,9 @@ export function validatePerfBodyText(
   if (!body || body.trim() === '') return null
   if (httpMethod === 'GET' || httpMethod === 'HEAD') return `${httpMethod} 请求不能携带请求体`
   if (body.length > 200_000) return '请求体不能超过 200000 个字符'
-  const contentType = (Object.entries(headers).find(([key]) => key.toLowerCase() === 'content-type')?.[1] ?? '').toLowerCase()
+  const contentType = (
+    Object.entries(headers).find(([key]) => key.toLowerCase() === 'content-type')?.[1] ?? ''
+  ).toLowerCase()
   if (!contentType.includes('json')) return null
   try {
     JSON.parse(body.replace(/\{\{\s*[A-Za-z_][A-Za-z0-9_]{0,40}\s*\}\}/g, 'null'))

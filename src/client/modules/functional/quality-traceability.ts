@@ -3,7 +3,13 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
-import { FUNCTIONAL_ACTIONS, type BusinessRuleItem, type CaseItem, type FunctionModuleItem, type TpItem } from './types.js'
+import {
+  FUNCTIONAL_ACTIONS,
+  type BusinessRuleItem,
+  type CaseItem,
+  type FunctionModuleItem,
+  type TpItem,
+} from './types.js'
 import { formatPercent } from '../../../shared/utils.js'
 
 export function createQualityTraceabilitySection(kit: ClientKit) {
@@ -41,14 +47,15 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
     const tpItems = testpoints.data?.items ?? []
     const caseItems = cases.data?.items ?? []
     const ruleByModule = new Map<string, number>()
-    for (const rule of ruleItems) if (rule.moduleId) ruleByModule.set(rule.moduleId, (ruleByModule.get(rule.moduleId) ?? 0) + 1)
+    for (const rule of ruleItems)
+      if (rule.moduleId) ruleByModule.set(rule.moduleId, (ruleByModule.get(rule.moduleId) ?? 0) + 1)
     const caseByModule = new Map<string, CaseItem[]>()
     for (const item of caseItems) {
       if (!item.moduleId) continue
       caseByModule.set(item.moduleId, [...(caseByModule.get(item.moduleId) ?? []), item])
     }
     const rulesWithoutCase = ruleItems.filter((rule) => {
-      const moduleCases = rule.moduleId ? caseByModule.get(rule.moduleId) ?? [] : []
+      const moduleCases = rule.moduleId ? (caseByModule.get(rule.moduleId) ?? []) : []
       return moduleCases.length === 0
     })
     const pendingCases = caseItems.filter((item) => item.status === 'draft')
@@ -104,10 +111,23 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                   return h(
                     'tr',
                     { key: mod.id },
-                    h('td', null, h('span', { className: 'tp-mono' }, mod.id), h('span', { className: 'tp-hint tp-ml-1' }, mod.name)),
+                    h(
+                      'td',
+                      null,
+                      h('span', { className: 'tp-mono' }, mod.id),
+                      h('span', { className: 'tp-hint tp-ml-1' }, mod.name),
+                    ),
                     h('td', { className: 'tp-mono' }, ruleCount),
                     h('td', { className: 'tp-mono' }, moduleCases.length),
-                    h('td', null, h('span', { className: state === '已覆盖' ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-amber' }, state)),
+                    h(
+                      'td',
+                      null,
+                      h(
+                        'span',
+                        { className: state === '已覆盖' ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-amber' },
+                        state,
+                      ),
+                    ),
                   )
                 }),
               ),
@@ -118,35 +138,55 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
         { className: 'tp-panel' },
         h('div', { className: 'tp-panel-head' }, h('h3', null, `缺口清单（${rulesWithoutCase.length}）`)),
         ruleItems.length === 0
-          ? h(Empty, { text: '暂无业务规则', hint: '先新建或整理业务规则，系统将自动计算覆盖缺口。', action: h(NavButton, { moduleId: 'testsuite', pageId: 'business-rules', size: 'sm' }, '去业务规则') })
+          ? h(Empty, {
+              text: '暂无业务规则',
+              hint: '先新建或整理业务规则，系统将自动计算覆盖缺口。',
+              action: h(NavButton, { moduleId: 'testsuite', pageId: 'business-rules', size: 'sm' }, '去业务规则'),
+            })
           : rulesWithoutCase.length === 0
-          ? h('div', { className: 'tp-positive-state' }, h('span', { className: 'tp-pill tp-pill-green' }, '无缺口'), h('span', { className: 'tp-hint' }, '当前所有业务规则都有用例覆盖；新增规则或调整用例后这里会自动更新。'))
-          : h(
-              TableFrame,
-              {
-                className: 'tp-table',
-                tableId: 'functional-coverage-gaps',
-                narrowMode: 'table',
-                columns: [
-                  { label: '规则', width: '58%', align: 'left' },
-                  { label: '功能模块', width: '24%', align: 'left', compact: true },
-                  { label: '状态', width: '18%', align: 'center', compact: true },
-                ],
-              },
-              h(
-                'tbody',
-                null,
-                rulesWithoutCase.slice(0, 20).map((rule) =>
-                  h(
-                    'tr',
-                    { key: rule.id },
-                    h('td', null, h('span', { className: 'tp-mono' }, rule.id), h('span', { className: 'tp-hint tp-ml-1' }, rule.title)),
-                    h('td', { className: 'tp-mono' }, rule.moduleId ?? '—'),
-                    h('td', null, h(Badge, { status: rule.status })),
-                  ),
+            ? h(
+                'div',
+                { className: 'tp-positive-state' },
+                h('span', { className: 'tp-pill tp-pill-green' }, '无缺口'),
+                h(
+                  'span',
+                  { className: 'tp-hint' },
+                  '当前所有业务规则都有用例覆盖；新增规则或调整用例后这里会自动更新。',
+                ),
+              )
+            : h(
+                TableFrame,
+                {
+                  className: 'tp-table',
+                  tableId: 'functional-coverage-gaps',
+                  narrowMode: 'table',
+                  columns: [
+                    { label: '规则', width: '58%', align: 'left' },
+                    { label: '功能模块', width: '24%', align: 'left', compact: true },
+                    { label: '状态', width: '18%', align: 'center', compact: true },
+                  ],
+                },
+                h(
+                  'tbody',
+                  null,
+                  rulesWithoutCase
+                    .slice(0, 20)
+                    .map((rule) =>
+                      h(
+                        'tr',
+                        { key: rule.id },
+                        h(
+                          'td',
+                          null,
+                          h('span', { className: 'tp-mono' }, rule.id),
+                          h('span', { className: 'tp-hint tp-ml-1' }, rule.title),
+                        ),
+                        h('td', { className: 'tp-mono' }, rule.moduleId ?? '—'),
+                        h('td', null, h(Badge, { status: rule.status })),
+                      ),
+                    ),
                 ),
               ),
-            ),
       ),
     )
   }
@@ -154,8 +194,25 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
   /** 数据与知识库：展示已导入的项目文档（只读索引）。 */
   function RequirementCoveragePage(): JSX.Element {
     const data = useLoad<{
-      summary: { docs: number; docsWithTestPoints: number; rules: number; coveredRules: number; rulesWithCases?: number; testPoints: number; coveredTestPoints: number; cases: number }
-      modules: Array<{ moduleId: string; name: string; rules: number; testPoints: number; coveredTestPoints: number; cases: number; confirmedCases: number }>
+      summary: {
+        docs: number
+        docsWithTestPoints: number
+        rules: number
+        coveredRules: number
+        rulesWithCases?: number
+        testPoints: number
+        coveredTestPoints: number
+        cases: number
+      }
+      modules: Array<{
+        moduleId: string
+        name: string
+        rules: number
+        testPoints: number
+        coveredTestPoints: number
+        cases: number
+        confirmedCases: number
+      }>
     }>(() => call('/tp/api/coverage/requirements'), [])
     const summary = data.data?.summary
     const percent = (current: number, total: number): string => formatPercent(total > 0 ? current / total : null)
@@ -200,7 +257,10 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                 onClick: () => {
                   const gaps = (data.data?.modules ?? [])
                     .filter((m) => m.rules === 0 || m.testPoints === 0 || m.coveredTestPoints < m.testPoints)
-                    .map((m) => `${m.moduleId} ${m.name}（规则 ${m.rules}，测试点 ${m.coveredTestPoints}/${m.testPoints}，用例 ${m.cases}）`)
+                    .map(
+                      (m) =>
+                        `${m.moduleId} ${m.name}（规则 ${m.rules}，测试点 ${m.coveredTestPoints}/${m.testPoints}，用例 ${m.cases}）`,
+                    )
                   void startTestModeAiTask(buildCoverageGapAiTask({ moduleGaps: gaps }))
                 },
               },
@@ -342,8 +402,9 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
       bucket.push(item)
       casesByPoint.set(item.testPointId, bucket)
     }
-    const moduleIdOfCase = (item: TraceCaseItem): string => item.moduleId ?? (item.testPointId ? pointMap.get(item.testPointId)?.moduleId ?? '' : '')
-    const groupBy = <T,>(list: T[], key: (item: T) => string): Map<string, T[]> => {
+    const moduleIdOfCase = (item: TraceCaseItem): string =>
+      item.moduleId ?? (item.testPointId ? (pointMap.get(item.testPointId)?.moduleId ?? '') : '')
+    const groupBy = <T>(list: T[], key: (item: T) => string): Map<string, T[]> => {
       const map = new Map<string, T[]>()
       for (const item of list) {
         const groupKey = key(item)
@@ -356,8 +417,13 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
     const pointsByModule = groupBy(pointList, (point) => point.moduleId ?? '')
     const rulesByModule = groupBy(ruleList, (rule) => rule.moduleId ?? '')
     const casesByModule = groupBy(caseList, moduleIdOfCase)
-    const stateOf = (pointCount: number, linkedPoints: number, ruleCount: number): { key: TraceMatrixRow['stateKey']; label: string } => {
-      if (pointCount === 0) return ruleCount > 0 ? { key: 'missing', label: '缺测试点' } : { key: 'no-design', label: '无测试设计' }
+    const stateOf = (
+      pointCount: number,
+      linkedPoints: number,
+      ruleCount: number,
+    ): { key: TraceMatrixRow['stateKey']; label: string } => {
+      if (pointCount === 0)
+        return ruleCount > 0 ? { key: 'missing', label: '缺测试点' } : { key: 'no-design', label: '无测试设计' }
       if (linkedPoints === 0) return { key: 'missing', label: '缺用例' }
       if (linkedPoints >= pointCount) return { key: 'complete', label: '完整' }
       return { key: 'partial', label: '部分' }
@@ -366,7 +432,9 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
       const modulePoints = pointsByModule.get(key) ?? []
       const moduleRules = rulesByModule.get(key) ?? []
       const moduleCases = casesByModule.get(key) ?? []
-      const docIds = Array.from(new Set(modulePoints.map((point) => point.docId).filter((docId): docId is string => Boolean(docId))))
+      const docIds = Array.from(
+        new Set(modulePoints.map((point) => point.docId).filter((docId): docId is string => Boolean(docId))),
+      )
       const linkedPoints = modulePoints.filter((point) => (casesByPoint.get(point.id)?.length ?? 0) > 0).length
       const state = stateOf(modulePoints.length, linkedPoints, moduleRules.length)
       return {
@@ -402,12 +470,13 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
       if (moduleFilter && moduleId !== moduleFilter) return false
       if (!query.trim()) return true
       const moduleName = moduleMap.get(moduleId) ?? ''
-      const pointTitle = item.testPointId ? pointMap.get(item.testPointId)?.title ?? '' : ''
+      const pointTitle = item.testPointId ? (pointMap.get(item.testPointId)?.title ?? '') : ''
       const text = `${item.id} ${item.title} ${moduleId} ${moduleName} ${pointTitle}`.toLowerCase()
       return text.includes(query.trim().toLowerCase())
     })
     const pagedTraceCases = usePaged(filteredCases)
-    const barWidth = (current: number, total: number): number => (total > 0 ? Math.min(100, (current / total) * 100) : 0)
+    const barWidth = (current: number, total: number): number =>
+      total > 0 ? Math.min(100, (current / total) * 100) : 0
     const stateClass: Record<TraceMatrixRow['stateKey'], string> = {
       complete: 'tp-badge tp-badge-confirmed',
       partial: 'tp-badge tp-badge-running',
@@ -445,16 +514,16 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                 h(StatCard, { label: '功能模块', value: moduleList.length }),
                 h(StatCard, { label: '测试点关联用例', value: `${linkedTotal}/${totalPoints}` }),
                 h(StatCard, { label: '缺测试设计模块', value: modulesWithoutDesign }),
-                h(StatCard, { label: '用例关联测试点', value: caseCoverage, hint: `${casesWithPoint}/${caseList.length} 条用例带测试点` }),
+                h(StatCard, {
+                  label: '用例关联测试点',
+                  value: caseCoverage,
+                  hint: `${casesWithPoint}/${caseList.length} 条用例带测试点`,
+                }),
               ),
               h(
                 'div',
                 { className: 'tp-panel' },
-                h(
-                  'div',
-                  { className: 'tp-panel-head' },
-                  h('h3', null, '追溯矩阵'),
-                ),
+                h('div', { className: 'tp-panel-head' }, h('h3', null, '追溯矩阵')),
                 h(
                   FilterBar,
                   {
@@ -474,14 +543,24 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                   }),
                   h(
                     Select,
-                    { className: 'tp-select', value: moduleFilter, 'aria-label': '按功能模块筛选', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleFilter(event.target.value) },
+                    {
+                      className: 'tp-select',
+                      value: moduleFilter,
+                      'aria-label': '按功能模块筛选',
+                      onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleFilter(event.target.value),
+                    },
                     h('option', { value: '' }, '全部模块'),
                     ...moduleList.map((mod) => h('option', { key: mod.id, value: mod.id }, `${mod.name}（${mod.id}）`)),
                   ),
                   tab === 'matrix'
                     ? h(
                         Select,
-                        { className: 'tp-select', value: stateFilter, 'aria-label': '按追溯状态筛选', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStateFilter(event.target.value) },
+                        {
+                          className: 'tp-select',
+                          value: stateFilter,
+                          'aria-label': '按追溯状态筛选',
+                          onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStateFilter(event.target.value),
+                        },
                         h('option', { value: '' }, '全部追溯状态'),
                         h('option', { value: 'complete' }, '完整'),
                         h('option', { value: 'partial' }, '部分'),
@@ -492,7 +571,15 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                 ),
                 tab === 'matrix'
                   ? filteredRows.length === 0
-                    ? h(Empty, { text: '暂无符合筛选条件的追溯数据', hint: '先新建功能模块与测试点，或在「功能模块」「测试点」页补齐。', action: h(NavButton, { moduleId: 'testsuite', pageId: 'function-modules', size: 'sm' }, '去功能模块') })
+                    ? h(Empty, {
+                        text: '暂无符合筛选条件的追溯数据',
+                        hint: '先新建功能模块与测试点，或在「功能模块」「测试点」页补齐。',
+                        action: h(
+                          NavButton,
+                          { moduleId: 'testsuite', pageId: 'function-modules', size: 'sm' },
+                          '去功能模块',
+                        ),
+                      })
                     : h(
                         TableFrame,
                         {
@@ -515,13 +602,38 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                           filteredRows.map((row) =>
                             h(
                               'tr',
-                              { key: row.key || '__unassigned', className: row.key ? undefined : 'tp-trace-unattributed' },
+                              {
+                                key: row.key || '__unassigned',
+                                className: row.key ? undefined : 'tp-trace-unattributed',
+                              },
                               h('td', null, h(EntityRef, { id: row.key || null, name: row.name })),
-                              h('td', { className: 'tp-trace-docs', title: row.docs.join('、') }, row.docs.length > 0 ? `${row.docs.length} 份 · ${row.docs.slice(0, 2).join('、')}${row.docs.length > 2 ? '…' : ''}` : '—'),
+                              h(
+                                'td',
+                                { className: 'tp-trace-docs', title: row.docs.join('、') },
+                                row.docs.length > 0
+                                  ? `${row.docs.length} 份 · ${row.docs.slice(0, 2).join('、')}${row.docs.length > 2 ? '…' : ''}`
+                                  : '—',
+                              ),
                               h('td', { className: 'tp-mono' }, String(row.rules)),
                               h('td', { className: 'tp-mono' }, String(row.points)),
                               h('td', { className: 'tp-mono' }, String(row.cases)),
-                              h('td', null, h('div', { className: 'tp-trace-bar' }, h('div', { className: 'tp-trace-bar-track' }, h('div', { className: 'tp-trace-bar-fill', style: { width: `${barWidth(row.linkedPoints, row.points)}%` } })), h('span', { className: 'tp-hint' }, `${row.linkedPoints}/${row.points}`))),
+                              h(
+                                'td',
+                                null,
+                                h(
+                                  'div',
+                                  { className: 'tp-trace-bar' },
+                                  h(
+                                    'div',
+                                    { className: 'tp-trace-bar-track' },
+                                    h('div', {
+                                      className: 'tp-trace-bar-fill',
+                                      style: { width: `${barWidth(row.linkedPoints, row.points)}%` },
+                                    }),
+                                  ),
+                                  h('span', { className: 'tp-hint' }, `${row.linkedPoints}/${row.points}`),
+                                ),
+                              ),
                               h('td', null, h('span', { className: stateClass[row.stateKey] }, row.stateLabel)),
                               h(
                                 'td',
@@ -531,10 +643,15 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                                     {
                                       label: '测试点',
                                       onClick: () =>
-                                        requestPageAction('testsuite', 'testpoints', FUNCTIONAL_ACTIONS.filterTestpoints, {
-                                          moduleId: row.key || '__none__',
-                                          label: `模块：${row.name}`,
-                                        }),
+                                        requestPageAction(
+                                          'testsuite',
+                                          'testpoints',
+                                          FUNCTIONAL_ACTIONS.filterTestpoints,
+                                          {
+                                            moduleId: row.key || '__none__',
+                                            label: `模块：${row.name}`,
+                                          },
+                                        ),
                                     },
                                     {
                                       label: '用例',
@@ -552,7 +669,11 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                         ),
                       )
                   : filteredCases.length === 0
-                    ? h(Empty, { text: '暂无可追溯的测试用例', hint: '在「测试用例」页新建用例并关联测试点后，将自动展示追溯关系。', action: h(NavButton, { moduleId: 'testsuite', pageId: 'cases', size: 'sm' }, '去测试用例') })
+                    ? h(Empty, {
+                        text: '暂无可追溯的测试用例',
+                        hint: '在「测试用例」页新建用例并关联测试点后，将自动展示追溯关系。',
+                        action: h(NavButton, { moduleId: 'testsuite', pageId: 'cases', size: 'sm' }, '去测试用例'),
+                      })
                     : h(
                         TableFrame,
                         {
@@ -589,12 +710,23 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                                     type: 'button',
                                     className: 'tp-row-title-btn',
                                     title: item.title,
-                                    onClick: () => requestPageAction('testsuite', 'cases', FUNCTIONAL_ACTIONS.filterCases, { openId: item.id }),
+                                    onClick: () =>
+                                      requestPageAction('testsuite', 'cases', FUNCTIONAL_ACTIONS.filterCases, {
+                                        openId: item.id,
+                                      }),
                                   },
                                   h('span', { className: 'tp-row-title-text' }, item.title),
                                 ),
                               ),
-                              h('td', null, h(EntityRef, { id: modId || null, name: modId ? moduleMap.get(modId) : null, fallback: '未归属' })),
+                              h(
+                                'td',
+                                null,
+                                h(EntityRef, {
+                                  id: modId || null,
+                                  name: modId ? moduleMap.get(modId) : null,
+                                  fallback: '未归属',
+                                }),
+                              ),
                               h(
                                 'td',
                                 null,
@@ -602,7 +734,13 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                                   id: item.testPointId,
                                   name: tpInfo?.title ?? null,
                                   onClick: item.testPointId
-                                    ? () => requestPageAction('testsuite', 'testpoints', FUNCTIONAL_ACTIONS.filterTestpoints, { openId: item.testPointId ?? undefined })
+                                    ? () =>
+                                        requestPageAction(
+                                          'testsuite',
+                                          'testpoints',
+                                          FUNCTIONAL_ACTIONS.filterTestpoints,
+                                          { openId: item.testPointId ?? undefined },
+                                        )
                                     : undefined,
                                 }),
                               ),
@@ -619,7 +757,10 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                                           'span',
                                           {
                                             key: `${s.kind}-${s.id}`,
-                                            className: s.syncStatus === 'synced' ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-amber',
+                                            className:
+                                              s.syncStatus === 'synced'
+                                                ? 'tp-pill tp-pill-green'
+                                                : 'tp-pill tp-pill-amber',
                                             title: `同步状态：${s.syncStatus} / 最近运行：${s.latestRunStatus ?? '未运行'}`,
                                           },
                                           `${s.id}${s.syncStatus === 'upstream_warning' ? '(预警)' : s.syncStatus === 'pending_sync' ? '(待同步)' : s.syncStatus === 'upstream_deprecated' ? '(废弃)' : ''}`,
@@ -636,7 +777,9 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                                   'div',
                                   { className: 'tp-flex-row tp-flex-wrap tp-gap-1' },
                                   h(Badge, { status: item.status }),
-                                  item.pendingUpdate ? h('span', { className: 'tp-pill tp-pill-amber' }, '待更新') : null,
+                                  item.pendingUpdate
+                                    ? h('span', { className: 'tp-pill tp-pill-amber' }, '待更新')
+                                    : null,
                                   item.aggregatedStatus && item.aggregatedStatus !== 'unlinked'
                                     ? h(
                                         'span',
@@ -648,7 +791,11 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                                                 ? 'tp-pill tp-pill-red'
                                                 : 'tp-pill tp-pill-amber',
                                         },
-                                        item.aggregatedStatus === 'passed' ? '已通过' : item.aggregatedStatus === 'failed' ? '已失败' : '未完全验证',
+                                        item.aggregatedStatus === 'passed'
+                                          ? '已通过'
+                                          : item.aggregatedStatus === 'failed'
+                                            ? '已失败'
+                                            : '未完全验证',
                                       )
                                     : null,
                                 ),
@@ -660,20 +807,32 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                                   direct: [
                                     {
                                       label: '打开用例',
-                                      onClick: () => requestPageAction('testsuite', 'cases', FUNCTIONAL_ACTIONS.filterCases, { openId: item.id }),
+                                      onClick: () =>
+                                        requestPageAction('testsuite', 'cases', FUNCTIONAL_ACTIONS.filterCases, {
+                                          openId: item.id,
+                                        }),
                                     },
                                   ],
                                   overflow: [
                                     item.testPointId
                                       ? {
                                           label: '查看测试点',
-                                          onClick: () => requestPageAction('testsuite', 'testpoints', FUNCTIONAL_ACTIONS.filterTestpoints, { openId: item.testPointId ?? undefined }),
+                                          onClick: () =>
+                                            requestPageAction(
+                                              'testsuite',
+                                              'testpoints',
+                                              FUNCTIONAL_ACTIONS.filterTestpoints,
+                                              { openId: item.testPointId ?? undefined },
+                                            ),
                                         }
                                       : null,
                                     item.interfaceId
                                       ? {
                                           label: '查看接口',
-                                          onClick: () => requestPageAction('api', 'interfaces', 'api:open-interface', { interfaceId: item.interfaceId }),
+                                          onClick: () =>
+                                            requestPageAction('api', 'interfaces', 'api:open-interface', {
+                                              interfaceId: item.interfaceId,
+                                            }),
                                         }
                                       : null,
                                   ],
@@ -684,7 +843,11 @@ export function createQualityTraceabilitySection(kit: ClientKit) {
                         ),
                       ),
                 tab === 'cases' && filteredCases.length > 0
-                  ? h(Pager, { page: pagedTraceCases.page, total: filteredCases.length, onPage: pagedTraceCases.setPage })
+                  ? h(Pager, {
+                      page: pagedTraceCases.page,
+                      total: filteredCases.length,
+                      onPage: pagedTraceCases.setPage,
+                    })
                   : null,
               ),
               h(QuickLinks, {

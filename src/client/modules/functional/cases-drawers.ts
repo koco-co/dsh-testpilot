@@ -190,20 +190,40 @@ export function createCasesDrawers(
               title: '新建结构化测试用例',
               subtitle: '保存为草稿后可提交 AI 预评审或批量审批',
               wide: true,
-              dirty: Boolean(p.title.trim() || p.preconditions.trim() || p.testData.trim() || p.tags.length > 0 || p.newSteps.some((s) => s.action.trim() || s.expected.trim())),
+              dirty: Boolean(
+                p.title.trim() ||
+                p.preconditions.trim() ||
+                p.testData.trim() ||
+                p.tags.length > 0 ||
+                p.newSteps.some((s) => s.action.trim() || s.expected.trim()),
+              ),
               onClose: () => p.setFormOpen(false),
               footer: h(
                 'div',
                 { className: 'tp-drawer-foot-split' },
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => p.setFormOpen(false) }, '取消'),
-                h('button', { type: 'submit', form: 'tp-case-create-form', className: 'tp-btn tp-btn-primary', disabled: p.busy }, p.busy ? '保存中…' : '保存草稿'),
+                h(
+                  'button',
+                  { type: 'submit', form: 'tp-case-create-form', className: 'tp-btn tp-btn-primary', disabled: p.busy },
+                  p.busy ? '保存中…' : '保存草稿',
+                ),
               ),
             },
             h(ErrorBanner, { error: p.error }),
             h(
               'form',
               { id: 'tp-case-create-form', className: 'tp-stack', onSubmit: p.submitCreate },
-              h(Field, { label: '用例标题' }, h('input', { className: 'tp-input', value: p.title, onChange: (e: React.ChangeEvent<HTMLInputElement>) => p.setTitle(e.target.value), placeholder: '例如：错误密码登录返回 401 且不泄露账号存在性', required: true })),
+              h(
+                Field,
+                { label: '用例标题' },
+                h('input', {
+                  className: 'tp-input',
+                  value: p.title,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => p.setTitle(e.target.value),
+                  placeholder: '例如：错误密码登录返回 401 且不泄露账号存在性',
+                  required: true,
+                }),
+              ),
               h(
                 'div',
                 { className: 'tp-row' },
@@ -224,7 +244,9 @@ export function createCasesDrawers(
                       },
                     },
                     h('option', { value: '' }, '未指定模块'),
-                    ...p.modules.map((module) => h('option', { key: module.id, value: module.id }, `${module.name}（${module.id}）`)),
+                    ...p.modules.map((module) =>
+                      h('option', { key: module.id, value: module.id }, `${module.name}（${module.id}）`),
+                    ),
                   ),
                 ),
                 h(
@@ -237,7 +259,8 @@ export function createCasesDrawers(
                       value: p.caseKind,
                       'aria-label': '新建用例类型',
                       id: 'tp-case-create-kind',
-                      onChange: (e: React.ChangeEvent<HTMLSelectElement>) => p.setCaseKind(e.target.value as 'manual' | 'api' | 'web' | 'app'),
+                      onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
+                        p.setCaseKind(e.target.value as 'manual' | 'api' | 'web' | 'app'),
                     },
                     h('option', { value: 'manual' }, '功能 / 手工'),
                     h('option', { value: 'web' }, 'Web 端'),
@@ -248,28 +271,87 @@ export function createCasesDrawers(
                 h(
                   Field,
                   { label: '优先级' },
-                  h(Select, { className: 'tp-select', value: p.priority, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => p.setPriority(e.target.value) }, ...p.priorityOptions.map((value) => h('option', { key: value, value }, value))),
+                  h(
+                    Select,
+                    {
+                      className: 'tp-select',
+                      value: p.priority,
+                      onChange: (e: React.ChangeEvent<HTMLSelectElement>) => p.setPriority(e.target.value),
+                    },
+                    ...p.priorityOptions.map((value) => h('option', { key: value, value }, value)),
+                  ),
                 ),
               ),
               h(
                 Field,
-                { label: p.moduleId ? `关联测试点（已按所选模块过滤，共 ${p.createTpOptions.length} 个）` : '关联测试点（可选）' },
+                {
+                  label: p.moduleId
+                    ? `关联测试点（已按所选模块过滤，共 ${p.createTpOptions.length} 个）`
+                    : '关联测试点（可选）',
+                },
                 h(
                   Select,
-                  { className: 'tp-select', value: p.testPointId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => p.setTestPointId(e.target.value) },
+                  {
+                    className: 'tp-select',
+                    value: p.testPointId,
+                    onChange: (e: React.ChangeEvent<HTMLSelectElement>) => p.setTestPointId(e.target.value),
+                  },
                   h('option', { value: '' }, '未关联'),
-                  ...p.createTpOptions.map((tp) => h('option', { key: tp.id, value: tp.id }, `${tp.title}（${tp.id}）`)),
+                  ...p.createTpOptions.map((tp) =>
+                    h('option', { key: tp.id, value: tp.id }, `${tp.title}（${tp.id}）`),
+                  ),
                 ),
               ),
-              h(SharedStepPicker, { sharedSteps: p.sharedStepsList, selected: p.newSharedStepIds, onChange: p.setNewSharedStepIds }),
-              h(Field, { label: '操作步骤与预期结果' }, h(StructuredStepsEditor, { rows: p.newSteps, setRows: p.setNewSteps })),
+              h(SharedStepPicker, {
+                sharedSteps: p.sharedStepsList,
+                selected: p.newSharedStepIds,
+                onChange: p.setNewSharedStepIds,
+              }),
+              h(
+                Field,
+                { label: '操作步骤与预期结果' },
+                h(StructuredStepsEditor, { rows: p.newSteps, setRows: p.setNewSteps }),
+              ),
               h(
                 'details',
                 { className: 'tp-stack tp-more-fields' },
-                h('summary', { className: 'tp-hint tp-cursor-pointer' }, '更多信息（前置条件 / 测试数据 / 标签，可选）'),
-                h(Field, { label: '前置条件（可选）' }, h('textarea', { className: 'tp-input', rows: 2, value: p.preconditions, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => p.setPreconditions(e.target.value), placeholder: '例如：已存在已激活测试账号，未处于锁定态' })),
-                h(Field, { label: '测试数据（可选）' }, h('textarea', { className: 'tp-input', rows: 2, value: p.testData, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => p.setTestData(e.target.value), placeholder: '例如：username=demo_user，password=Wrong#123' })),
-                h(Field, { label: '标签（可选）' }, h(TagInput, { value: p.tags, onChange: p.setTags, placeholder: '输入标签后按回车（如 冒烟 / 鉴权 / 边界）', allowComma: true })),
+                h(
+                  'summary',
+                  { className: 'tp-hint tp-cursor-pointer' },
+                  '更多信息（前置条件 / 测试数据 / 标签，可选）',
+                ),
+                h(
+                  Field,
+                  { label: '前置条件（可选）' },
+                  h('textarea', {
+                    className: 'tp-input',
+                    rows: 2,
+                    value: p.preconditions,
+                    onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => p.setPreconditions(e.target.value),
+                    placeholder: '例如：已存在已激活测试账号，未处于锁定态',
+                  }),
+                ),
+                h(
+                  Field,
+                  { label: '测试数据（可选）' },
+                  h('textarea', {
+                    className: 'tp-input',
+                    rows: 2,
+                    value: p.testData,
+                    onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => p.setTestData(e.target.value),
+                    placeholder: '例如：username=demo_user，password=Wrong#123',
+                  }),
+                ),
+                h(
+                  Field,
+                  { label: '标签（可选）' },
+                  h(TagInput, {
+                    value: p.tags,
+                    onChange: p.setTags,
+                    placeholder: '输入标签后按回车（如 冒烟 / 鉴权 / 边界）',
+                    allowComma: true,
+                  }),
+                ),
               ),
             ),
           )
@@ -304,30 +386,106 @@ export function createCasesDrawers(
                   disabled: p.busy,
                   items: [
                     detail.review === 'passed' || detail.reviewStage === 'pending_review'
-                      ? { key: 'withdraw', label: '撤回评审', disabled: p.busy, onClick: () => { void p.withdrawReview(detail) } }
+                      ? {
+                          key: 'withdraw',
+                          label: '撤回评审',
+                          disabled: p.busy,
+                          onClick: () => {
+                            void p.withdrawReview(detail)
+                          },
+                        }
                       : null,
                     detail.pendingUpdate
-                      ? { key: 'no-update', label: '确认无需修订', disabled: p.busy, onClick: () => { void p.confirmNoUpdateCase(detail) } }
+                      ? {
+                          key: 'no-update',
+                          label: '确认无需修订',
+                          disabled: p.busy,
+                          onClick: () => {
+                            void p.confirmNoUpdateCase(detail)
+                          },
+                        }
                       : null,
                     detail.review === 'rejected'
-                      ? { key: 'ai-revision', label: '交 AI 修订', disabled: p.busy, onClick: () => { void p.startCaseRevisionAi(detail) } }
+                      ? {
+                          key: 'ai-revision',
+                          label: '交 AI 修订',
+                          disabled: p.busy,
+                          onClick: () => {
+                            void p.startCaseRevisionAi(detail)
+                          },
+                        }
                       : null,
-                    { key: 'pre-review', label: 'AI 预评审', disabled: p.busy, onClick: () => { void p.submitPreReview(detail) } },
-                    { key: 'reject', label: '打回修订', disabled: p.busy, onClick: () => { p.setRejectTarget(detail); p.setRejectReason(detail.rejectReason ?? '') } },
+                    {
+                      key: 'pre-review',
+                      label: 'AI 预评审',
+                      disabled: p.busy,
+                      onClick: () => {
+                        void p.submitPreReview(detail)
+                      },
+                    },
+                    {
+                      key: 'reject',
+                      label: '打回修订',
+                      disabled: p.busy,
+                      onClick: () => {
+                        p.setRejectTarget(detail)
+                        p.setRejectReason(detail.rejectReason ?? '')
+                      },
+                    },
                     detail.review !== 'passed'
-                      ? { key: 'pass', label: '评审通过', disabled: p.busy, onClick: () => { void p.patch(detail.id, { review: 'passed', status: 'confirmed' }, `${detail.id} 已评审通过`) } }
+                      ? {
+                          key: 'pass',
+                          label: '评审通过',
+                          disabled: p.busy,
+                          onClick: () => {
+                            void p.patch(
+                              detail.id,
+                              { review: 'passed', status: 'confirmed' },
+                              `${detail.id} 已评审通过`,
+                            )
+                          },
+                        }
                       : null,
                     detail.status !== 'deprecated'
-                      ? { key: 'deprecate', label: '标记废弃', disabled: p.busy, onClick: () => { void p.patch(detail.id, { status: 'deprecated' }, `已废弃 ${detail.id}`) } }
-                      : { key: 'restore', label: '恢复草稿', disabled: p.busy, onClick: () => { void p.patch(detail.id, { status: 'draft' }, `已恢复 ${detail.id} 为草稿`) } },
+                      ? {
+                          key: 'deprecate',
+                          label: '标记废弃',
+                          disabled: p.busy,
+                          onClick: () => {
+                            void p.patch(detail.id, { status: 'deprecated' }, `已废弃 ${detail.id}`)
+                          },
+                        }
+                      : {
+                          key: 'restore',
+                          label: '恢复草稿',
+                          disabled: p.busy,
+                          onClick: () => {
+                            void p.patch(detail.id, { status: 'draft' }, `已恢复 ${detail.id} 为草稿`)
+                          },
+                        },
                   ],
                 }),
               ),
               footer: h(
                 'div',
                 { className: 'tp-drawer-foot-group' },
-                h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: p.busy, onClick: () => { void p.removeCase(detail) } }, '删除'),
-                h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', onClick: () => p.openEdit(detail) }, '编辑'),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn tp-btn-sm tp-btn-danger',
+                    disabled: p.busy,
+                    onClick: () => {
+                      void p.removeCase(detail)
+                    },
+                  },
+                  '删除',
+                ),
+                h(
+                  'button',
+                  { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-primary', onClick: () => p.openEdit(detail) },
+                  '编辑',
+                ),
               ),
             },
             h(ErrorBanner, { error: p.error }),
@@ -338,7 +496,11 @@ export function createCasesDrawers(
               h(ReviewBadge, { review: detail.review }),
               h('span', { className: 'tp-pill tp-pill-gray tp-mono' }, detail.priority),
               detail.pendingUpdate ? h('span', { className: 'tp-pill tp-pill-amber' }, '待更新') : null,
-              h(EntityRef, { id: detail.moduleId, name: detail.moduleId ? p.moduleMap.get(detail.moduleId) : null, fallback: '未归类' }),
+              h(EntityRef, {
+                id: detail.moduleId,
+                name: detail.moduleId ? p.moduleMap.get(detail.moduleId) : null,
+                fallback: '未归类',
+              }),
               h(
                 'div',
                 { className: 'tp-row tp-ml-auto tp-gap-1 tp-flex-wrap' },
@@ -361,7 +523,9 @@ export function createCasesDrawers(
                         className: 'tp-btn tp-btn-sm',
                         'data-testid': 'case-pass-and-next',
                         disabled: p.busy,
-                        onClick: () => { void p.passAndNext(detail) },
+                        onClick: () => {
+                          void p.passAndNext(detail)
+                        },
                       },
                       p.busy ? '提交中…' : '通过并下一条',
                     )
@@ -369,7 +533,11 @@ export function createCasesDrawers(
               ),
             ),
             detail.review === 'rejected' && detail.rejectReason
-              ? h('div', { className: 'tp-callout tp-callout-danger' }, h('span', null, `打回原因：${detail.rejectReason}`))
+              ? h(
+                  'div',
+                  { className: 'tp-callout tp-callout-danger' },
+                  h('span', null, `打回原因：${detail.rejectReason}`),
+                )
               : null,
             detail.aiPreReview
               ? h(
@@ -378,9 +546,21 @@ export function createCasesDrawers(
                   h(
                     'div',
                     { className: 'tp-row tp-gap-1 tp-flex-wrap' },
-                    h('span', { className: detail.aiPreReview.coverageOk ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-red' }, detail.aiPreReview.coverageOk ? '✓ 覆盖度达标' : '✗ 未关联模块/测试点'),
-                    h('span', { className: detail.aiPreReview.noDuplicate ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-red' }, detail.aiPreReview.noDuplicate ? '✓ 无重复标题' : '✗ 存在重复标题'),
-                    h('span', { className: detail.aiPreReview.specCompliant ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-red' }, detail.aiPreReview.specCompliant ? '✓ 步骤完整' : '✗ 步骤缺失'),
+                    h(
+                      'span',
+                      { className: detail.aiPreReview.coverageOk ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-red' },
+                      detail.aiPreReview.coverageOk ? '✓ 覆盖度达标' : '✗ 未关联模块/测试点',
+                    ),
+                    h(
+                      'span',
+                      { className: detail.aiPreReview.noDuplicate ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-red' },
+                      detail.aiPreReview.noDuplicate ? '✓ 无重复标题' : '✗ 存在重复标题',
+                    ),
+                    h(
+                      'span',
+                      { className: detail.aiPreReview.specCompliant ? 'tp-pill tp-pill-green' : 'tp-pill tp-pill-red' },
+                      detail.aiPreReview.specCompliant ? '✓ 步骤完整' : '✗ 步骤缺失',
+                    ),
                   ),
                   renderMarkdown(h, String(detail.aiPreReview.summary ?? '')),
                 )
@@ -392,11 +572,31 @@ export function createCasesDrawers(
                 'dl',
                 { className: 'tp-defect-fields' },
                 h('dt', null, '功能模块'),
-                h('dd', null, h(EntityRef, { id: detail.moduleId, name: detail.moduleId ? p.moduleMap.get(detail.moduleId) : null, fallback: '未归类' })),
+                h(
+                  'dd',
+                  null,
+                  h(EntityRef, {
+                    id: detail.moduleId,
+                    name: detail.moduleId ? p.moduleMap.get(detail.moduleId) : null,
+                    fallback: '未归类',
+                  }),
+                ),
                 h('dt', null, '关联测试点'),
-                h('dd', null, h(EntityRef, { id: detail.testPointId, name: detail.testPointId ? p.tpMap.get(detail.testPointId)?.title : null, fallback: '未关联' })),
+                h(
+                  'dd',
+                  null,
+                  h(EntityRef, {
+                    id: detail.testPointId,
+                    name: detail.testPointId ? p.tpMap.get(detail.testPointId)?.title : null,
+                    fallback: '未关联',
+                  }),
+                ),
                 h('dt', null, '规范来源'),
-                h('dd', null, detail.caseSpecId ? `${detail.caseSpecId}（v${Number(detail.caseSpecVersion) || 0}）` : '内置规范'),
+                h(
+                  'dd',
+                  null,
+                  detail.caseSpecId ? `${detail.caseSpecId}（v${Number(detail.caseSpecVersion) || 0}）` : '内置规范',
+                ),
                 h('dt', null, '团队覆盖'),
                 h('dd', null, caseSpecCoverageLabel(detail)),
                 detail.tags && detail.tags.length > 0
@@ -404,7 +604,15 @@ export function createCasesDrawers(
                       React.Fragment,
                       null,
                       h('dt', null, '标签'),
-                      h('dd', null, h('div', { className: 'tp-tag-input-list' }, detail.tags.map((t, i) => h('span', { key: i, className: 'tp-pill tp-pill-gray' }, t)))),
+                      h(
+                        'dd',
+                        null,
+                        h(
+                          'div',
+                          { className: 'tp-tag-input-list' },
+                          detail.tags.map((t, i) => h('span', { key: i, className: 'tp-pill tp-pill-gray' }, t)),
+                        ),
+                      ),
                     )
                   : null,
               ),
@@ -427,9 +635,18 @@ export function createCasesDrawers(
                       return h(
                         'div',
                         { key: sid, className: 'tp-card tp-p-3' },
-                        h('div', { className: 'tp-flex-row tp-gap-1' }, h('span', { className: 'tp-mono tp-pill tp-pill-blue' }, sid), h('strong', null, found ? found.name : '（未找到或已移除）')),
+                        h(
+                          'div',
+                          { className: 'tp-flex-row tp-gap-1' },
+                          h('span', { className: 'tp-mono tp-pill tp-pill-blue' }, sid),
+                          h('strong', null, found ? found.name : '（未找到或已移除）'),
+                        ),
                         found && found.steps.length > 0
-                          ? h('ol', { className: 'tp-defect-steps', style: { margin: '4px 0 0 18px' } }, found.steps.map((st, idx) => h('li', { key: idx }, st)))
+                          ? h(
+                              'ol',
+                              { className: 'tp-defect-steps', style: { margin: '4px 0 0 18px' } },
+                              found.steps.map((st, idx) => h('li', { key: idx }, st)),
+                            )
                           : null,
                       )
                     }),
@@ -456,12 +673,22 @@ export function createCasesDrawers(
                       'tbody',
                       null,
                       detail.structuredSteps.map((st, idx) =>
-                        h('tr', { key: idx }, h('td', { className: 'tp-mono' }, String(st.seq ?? idx + 1)), h('td', null, st.action), h('td', null, st.expected || '—')),
+                        h(
+                          'tr',
+                          { key: idx },
+                          h('td', { className: 'tp-mono' }, String(st.seq ?? idx + 1)),
+                          h('td', null, st.action),
+                          h('td', null, st.expected || '—'),
+                        ),
                       ),
                     ),
                   )
                 : detail.steps.length > 0
-                  ? h('ol', { className: 'tp-defect-steps' }, detail.steps.map((step, index) => h('li', { key: index }, step)))
+                  ? h(
+                      'ol',
+                      { className: 'tp-defect-steps' },
+                      detail.steps.map((step, index) => h('li', { key: index }, step)),
+                    )
                   : h('div', { className: 'tp-hint' }, '暂无步骤，点击「编辑」补充操作步骤与预期结果。'),
             ),
             h(
@@ -475,10 +702,21 @@ export function createCasesDrawers(
                       h(
                         'div',
                         { key: `${s.kind}-${s.id}`, className: 'tp-row tp-gap-1 tp-flex-wrap tp-items-center' },
-                        h('span', { className: 'tp-mono' }, `${s.id}（${s.kind === 'web' ? 'Web' : s.kind === 'app' ? 'APP' : '节点流'}）`),
                         h(
                           'span',
-                          { className: s.syncStatus === 'synced' ? 'tp-pill tp-pill-green' : s.syncStatus === 'upstream_deprecated' ? 'tp-pill tp-pill-gray' : 'tp-pill tp-pill-amber' },
+                          { className: 'tp-mono' },
+                          `${s.id}（${s.kind === 'web' ? 'Web' : s.kind === 'app' ? 'APP' : '节点流'}）`,
+                        ),
+                        h(
+                          'span',
+                          {
+                            className:
+                              s.syncStatus === 'synced'
+                                ? 'tp-pill tp-pill-green'
+                                : s.syncStatus === 'upstream_deprecated'
+                                  ? 'tp-pill tp-pill-gray'
+                                  : 'tp-pill tp-pill-amber',
+                          },
                           s.syncStatus === 'synced'
                             ? '已同步'
                             : s.syncStatus === 'upstream_warning'
@@ -487,7 +725,9 @@ export function createCasesDrawers(
                                 ? '待同步'
                                 : '上游已废弃',
                         ),
-                        s.latestRunStatus ? h('span', { className: 'tp-hint' }, `最近运行：${p.runStatusLabel(s.latestRunStatus)}`) : h('span', { className: 'tp-hint' }, '尚未正式运行'),
+                        s.latestRunStatus
+                          ? h('span', { className: 'tp-hint' }, `最近运行：${p.runStatusLabel(s.latestRunStatus)}`)
+                          : h('span', { className: 'tp-hint' }, '尚未正式运行'),
                       ),
                     ),
                   )
@@ -496,31 +736,80 @@ export function createCasesDrawers(
                 ? h(
                     'div',
                     { className: 'tp-stack' },
-                    h('dl', { className: 'tp-kv' }, h(Kv, { label: 'Web 脚本' }, `${detail.webScriptId}${p.detailWebScript ? ` · ${p.detailWebScript.name}` : ''}`)),
+                    h(
+                      'dl',
+                      { className: 'tp-kv' },
+                      h(
+                        Kv,
+                        { label: 'Web 脚本' },
+                        `${detail.webScriptId}${p.detailWebScript ? ` · ${p.detailWebScript.name}` : ''}`,
+                      ),
+                    ),
                     h(
                       'div',
                       { className: 'tp-row' },
                       h(Button, { size: 'sm', onClick: () => navigateWorkbench('web', 'cases') }, '查看 Web 脚本'),
-                      h(Button, { size: 'sm', disabled: detail.status !== 'confirmed', title: detail.status !== 'confirmed' ? '先确认用例' : undefined, onClick: () => { void p.generateWebForCase(detail) } }, '重新生成 Web'),
+                      h(
+                        Button,
+                        {
+                          size: 'sm',
+                          disabled: detail.status !== 'confirmed',
+                          title: detail.status !== 'confirmed' ? '先确认用例' : undefined,
+                          onClick: () => {
+                            void p.generateWebForCase(detail)
+                          },
+                        },
+                        '重新生成 Web',
+                      ),
                     ),
                   )
                 : h(
                     'div',
                     { className: 'tp-flex-between' },
                     h('span', { className: 'tp-hint' }, '尚未关联 Web 自动化脚本。'),
-                    h(Button, { size: 'sm', disabled: detail.status !== 'confirmed', title: detail.status !== 'confirmed' ? '先确认用例' : undefined, onClick: () => { void p.generateWebForCase(detail) } }, '生成 Web'),
+                    h(
+                      Button,
+                      {
+                        size: 'sm',
+                        disabled: detail.status !== 'confirmed',
+                        title: detail.status !== 'confirmed' ? '先确认用例' : undefined,
+                        onClick: () => {
+                          void p.generateWebForCase(detail)
+                        },
+                      },
+                      '生成 Web',
+                    ),
                   ),
               detail.appScriptId
                 ? h(
                     'div',
                     { className: 'tp-stack tp-mt-2' },
-                    h('dl', { className: 'tp-kv' }, h(Kv, { label: 'APP 脚本' }, `${detail.appScriptId}${p.detailAppScript ? ` · ${p.detailAppScript.name}` : ''}`)),
+                    h(
+                      'dl',
+                      { className: 'tp-kv' },
+                      h(
+                        Kv,
+                        { label: 'APP 脚本' },
+                        `${detail.appScriptId}${p.detailAppScript ? ` · ${p.detailAppScript.name}` : ''}`,
+                      ),
+                    ),
                     h(
                       'div',
                       { className: 'tp-row' },
                       h(Button, { size: 'sm', onClick: () => navigateWorkbench('app', 'cases') }, '查看 APP 脚本'),
                       p.appExecCapable
-                        ? h(Button, { size: 'sm', disabled: detail.status !== 'confirmed', title: detail.status !== 'confirmed' ? '先确认用例' : undefined, onClick: () => { void p.generateAppForCase(detail) } }, '重新生成 APP')
+                        ? h(
+                            Button,
+                            {
+                              size: 'sm',
+                              disabled: detail.status !== 'confirmed',
+                              title: detail.status !== 'confirmed' ? '先确认用例' : undefined,
+                              onClick: () => {
+                                void p.generateAppForCase(detail)
+                              },
+                            },
+                            '重新生成 APP',
+                          )
                         : null,
                     ),
                   )
@@ -529,7 +818,18 @@ export function createCasesDrawers(
                       'div',
                       { className: 'tp-flex-between tp-mt-2' },
                       h('span', { className: 'tp-hint' }, '尚未关联 APP 自动化脚本。'),
-                      h(Button, { size: 'sm', disabled: detail.status !== 'confirmed', title: detail.status !== 'confirmed' ? '先确认用例' : undefined, onClick: () => { void p.generateAppForCase(detail) } }, '生成 APP'),
+                      h(
+                        Button,
+                        {
+                          size: 'sm',
+                          disabled: detail.status !== 'confirmed',
+                          title: detail.status !== 'confirmed' ? '先确认用例' : undefined,
+                          onClick: () => {
+                            void p.generateAppForCase(detail)
+                          },
+                        },
+                        '生成 APP',
+                      ),
                     )
                   : null,
             ),
@@ -549,7 +849,11 @@ export function createCasesDrawers(
                           h(
                             'div',
                             { key: r.id, className: 'tp-flex-between' },
-                            h('span', { className: 'tp-mono' }, `${r.id} · ${p.runStatusLabel(r.status)} · ${nowText(r.startedAt)}`),
+                            h(
+                              'span',
+                              { className: 'tp-mono' },
+                              `${r.id} · ${p.runStatusLabel(r.status)} · ${nowText(r.startedAt)}`,
+                            ),
                             h(Button, { size: 'sm', onClick: () => p.setOpenRunId(r.id) }, '查看运行'),
                           ),
                         ),
@@ -557,7 +861,13 @@ export function createCasesDrawers(
             ),
           )
         : null,
-      p.openRunId ? h(RunDrawer, { runId: p.openRunId, onClose: () => p.setOpenRunId(null), onRunChange: () => p.detailRuns.reload() }) : null,
+      p.openRunId
+        ? h(RunDrawer, {
+            runId: p.openRunId,
+            onClose: () => p.setOpenRunId(null),
+            onRunChange: () => p.detailRuns.reload(),
+          })
+        : null,
       rejectTarget
         ? h(
             Modal,
@@ -569,7 +879,18 @@ export function createCasesDrawers(
                 'div',
                 { className: 'tp-flex-row tp-flex-end tp-gap-2' },
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => p.setRejectTarget(null) }, '取消'),
-                h('button', { type: 'button', className: 'tp-btn tp-btn-danger', disabled: p.busy || !p.rejectReason.trim(), onClick: () => { void p.submitReject() } }, p.busy ? '提交中…' : '确认打回'),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn tp-btn-danger',
+                    disabled: p.busy || !p.rejectReason.trim(),
+                    onClick: () => {
+                      void p.submitReject()
+                    },
+                  },
+                  p.busy ? '提交中…' : '确认打回',
+                ),
               ),
             },
             h(
@@ -603,8 +924,15 @@ export function createCasesDrawers(
                     disabled: p.batchTargetCases.length === 0 || p.batchBusy,
                     onClick: () => {
                       const docObj = p.docsItems.find((d) => d.id === p.batchDocId)
-                      const bName = p.batchMode === 'doc' && docObj ? `需求 ${docObj.title.slice(0, 24)}` : `勾选 ${p.batchTargetCases.length} 条用例`
-                      void p.startBatchGenerate(p.batchTargetCases, bName, p.batchMode === 'doc' ? p.batchDocId || null : null)
+                      const bName =
+                        p.batchMode === 'doc' && docObj
+                          ? `需求 ${docObj.title.slice(0, 24)}`
+                          : `勾选 ${p.batchTargetCases.length} 条用例`
+                      void p.startBatchGenerate(
+                        p.batchTargetCases,
+                        bName,
+                        p.batchMode === 'doc' ? p.batchDocId || null : null,
+                      )
                     },
                   },
                   p.batchBusy ? '创建中…' : `发起批量生成（${p.batchTargetCases.length} 条）`,
@@ -615,7 +943,10 @@ export function createCasesDrawers(
               value: p.batchMode,
               onChange: (v: string) => p.setBatchMode(v === 'doc' ? 'doc' : 'picked'),
               items: [
-                { value: 'picked', label: `按勾选用例（${p.items.filter((c) => p.picked[c.id] && c.status === 'confirmed').length}）` },
+                {
+                  value: 'picked',
+                  label: `按勾选用例（${p.items.filter((c) => p.picked[c.id] && c.status === 'confirmed').length}）`,
+                },
                 { value: 'doc', label: '按需求名称' },
               ],
             }),
@@ -629,7 +960,10 @@ export function createCasesDrawers(
                       className: 'tp-select',
                       value: p.batchDocId,
                       'aria-label': '选择需求文档',
-                      onChange: (e: React.ChangeEvent<HTMLSelectElement>) => { p.setBatchDocId(e.target.value); p.setBatchExcluded({}) },
+                      onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
+                        p.setBatchDocId(e.target.value)
+                        p.setBatchExcluded({})
+                      },
                     },
                     h('option', { value: '' }, '请选择需求文档…'),
                     ...p.docsItems.map((d) => h('option', { key: d.id, value: d.id }, `${d.title}（${d.id}）`)),
@@ -640,7 +974,11 @@ export function createCasesDrawers(
                       : h(
                           'div',
                           { className: 'tp-stack', style: { maxHeight: 180, overflowY: 'auto' } },
-                          h('div', { className: 'tp-hint' }, `命中 ${p.docMatchedCases.length} 条已确认用例（已选 ${p.batchTargetCases.length} 条）：`),
+                          h(
+                            'div',
+                            { className: 'tp-hint' },
+                            `命中 ${p.docMatchedCases.length} 条已确认用例（已选 ${p.batchTargetCases.length} 条）：`,
+                          ),
                           p.docMatchedCases.map((c) =>
                             h(
                               'label',
@@ -648,7 +986,8 @@ export function createCasesDrawers(
                               h('input', {
                                 type: 'checkbox',
                                 checked: !p.batchExcluded[c.id],
-                                onChange: (e: React.ChangeEvent<HTMLInputElement>) => p.setBatchExcluded((prev) => ({ ...prev, [c.id]: !e.target.checked })),
+                                onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                                  p.setBatchExcluded((prev) => ({ ...prev, [c.id]: !e.target.checked })),
                               }),
                               h('span', { className: 'tp-mono' }, c.id),
                               h('span', { className: 'tp-hint' }, c.title),
@@ -657,7 +996,13 @@ export function createCasesDrawers(
                         )
                     : null,
                 )
-              : h('div', { className: 'tp-hint tp-mt-2' }, p.batchTargetCases.length > 0 ? `已选 ${p.batchTargetCases.length} 条已确认用例。` : '请先在列表勾选「已确认」用例，或切换到「按需求名称」。'),
+              : h(
+                  'div',
+                  { className: 'tp-hint tp-mt-2' },
+                  p.batchTargetCases.length > 0
+                    ? `已选 ${p.batchTargetCases.length} 条已确认用例。`
+                    : '请先在列表勾选「已确认」用例，或切换到「按需求名称」。',
+                ),
           )
         : null,
       p.importDrawerOpen
@@ -688,21 +1033,39 @@ export function createCasesDrawers(
               onClose: () => p.setBatchDrawerOpen(false),
             },
             p.batchesItems.length === 0
-              ? h(Empty, { text: '暂无批量生成批次', hint: '勾选已确认用例后在批量操作条点「批量生成 Web」即可创建批次。' })
+              ? h(Empty, {
+                  text: '暂无批量生成批次',
+                  hint: '勾选已确认用例后在批量操作条点「批量生成 Web」即可创建批次。',
+                })
               : h(
                   'div',
                   { className: 'tp-stack' },
                   p.batchesItems.map((b) => {
-                    const retryIds = b.entries.filter((e) => e.state !== 'generated' && p.batchRetryPicked[e.caseId]).map((e) => e.caseId)
+                    const retryIds = b.entries
+                      .filter((e) => e.state !== 'generated' && p.batchRetryPicked[e.caseId])
+                      .map((e) => e.caseId)
                     return h(
                       DrawerSection,
                       { key: b.id, title: `${b.id} · ${b.name}（${b.status === 'finished' ? '已结束' : '进行中'}）` },
-                      h('div', { className: 'tp-hint' }, `已生成 ${b.counts.generated} / 待生成 ${b.counts.pending} / 未生成 ${b.counts.unlinked}（共 ${b.counts.total} 条）`),
+                      h(
+                        'div',
+                        { className: 'tp-hint' },
+                        `已生成 ${b.counts.generated} / 待生成 ${b.counts.pending} / 未生成 ${b.counts.unlinked}（共 ${b.counts.total} 条）`,
+                      ),
                       h(
                         'div',
                         { className: 'tp-row tp-gap-1 tp-mt-1' },
                         b.status === 'active'
-                          ? h(Button, { size: 'sm', onClick: () => { void p.finishBatch(b.id) } }, '结束批次')
+                          ? h(
+                              Button,
+                              {
+                                size: 'sm',
+                                onClick: () => {
+                                  void p.finishBatch(b.id)
+                                },
+                              },
+                              '结束批次',
+                            )
                           : null,
                         retryIds.length > 0
                           ? h(
@@ -729,12 +1092,16 @@ export function createCasesDrawers(
                             { key: entry.caseId, className: 'tp-row tp-flex-between' },
                             h(
                               'label',
-                              { className: 'tp-row tp-gap-1 tp-items-center', style: { cursor: entry.state !== 'generated' ? 'pointer' : 'default' } },
+                              {
+                                className: 'tp-row tp-gap-1 tp-items-center',
+                                style: { cursor: entry.state !== 'generated' ? 'pointer' : 'default' },
+                              },
                               entry.state !== 'generated'
                                 ? h('input', {
                                     type: 'checkbox',
                                     checked: p.batchRetryPicked[entry.caseId] === true,
-                                    onChange: (e: React.ChangeEvent<HTMLInputElement>) => p.setBatchRetryPicked((prev) => ({ ...prev, [entry.caseId]: e.target.checked })),
+                                    onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                                      p.setBatchRetryPicked((prev) => ({ ...prev, [entry.caseId]: e.target.checked })),
                                   })
                                 : null,
                               h('span', { className: 'tp-mono' }, entry.caseId),
@@ -743,7 +1110,11 @@ export function createCasesDrawers(
                             h(
                               'span',
                               { className: 'tp-mono' },
-                              entry.state === 'generated' ? `已生成 ${entry.webScriptId}` : entry.state === 'pending' ? '待生成' : '未生成',
+                              entry.state === 'generated'
+                                ? `已生成 ${entry.webScriptId}`
+                                : entry.state === 'pending'
+                                  ? '待生成'
+                                  : '未生成',
                             ),
                           ),
                         ),
@@ -762,7 +1133,14 @@ export function createCasesDrawers(
               wide: true,
               dirty: (() => {
                 const cur = p.items.find((item) => item.id === p.editId)
-                return Boolean(cur && (p.editTitle !== cur.title || p.editPriority !== cur.priority || p.editModuleId !== (cur.moduleId ?? '') || p.editPreconditions !== (cur.preconditions ?? '') || p.editTestData !== (cur.testData ?? '')))
+                return Boolean(
+                  cur &&
+                  (p.editTitle !== cur.title ||
+                    p.editPriority !== cur.priority ||
+                    p.editModuleId !== (cur.moduleId ?? '') ||
+                    p.editPreconditions !== (cur.preconditions ?? '') ||
+                    p.editTestData !== (cur.testData ?? '')),
+                )
               })(),
               onClose: () => p.setEditId(null),
               footer: h(
@@ -785,7 +1163,16 @@ export function createCasesDrawers(
                   'div',
                   { className: 'tp-drawer-foot-group' },
                   h('button', { type: 'button', className: 'tp-btn', onClick: () => p.setEditId(null) }, '取消'),
-                  h('button', { type: 'submit', form: 'tp-case-edit-form', className: 'tp-btn tp-btn-primary', disabled: p.editBusy }, p.editBusy ? '保存中…' : '保存修改'),
+                  h(
+                    'button',
+                    {
+                      type: 'submit',
+                      form: 'tp-case-edit-form',
+                      className: 'tp-btn tp-btn-primary',
+                      disabled: p.editBusy,
+                    },
+                    p.editBusy ? '保存中…' : '保存修改',
+                  ),
                 ),
               ),
             },
@@ -794,13 +1181,27 @@ export function createCasesDrawers(
               ? h(
                   'div',
                   { className: 'tp-callout tp-callout-warn' },
-                  h('span', null, '提示：该用例当前为「评审通过」状态；保存内容修订后将自动重置为草稿待复审，并向关联的自动化脚本发出上游变更预警。'),
+                  h(
+                    'span',
+                    null,
+                    '提示：该用例当前为「评审通过」状态；保存内容修订后将自动重置为草稿待复审，并向关联的自动化脚本发出上游变更预警。',
+                  ),
                 )
               : null,
             h(
               'form',
               { id: 'tp-case-edit-form', className: 'tp-stack', onSubmit: p.saveEdit },
-              h(Field, { label: '标题' }, h('input', { className: 'tp-input', value: p.editTitle, maxLength: 200, required: true, onChange: (e: React.ChangeEvent<HTMLInputElement>) => p.setEditTitle(e.target.value) })),
+              h(
+                Field,
+                { label: '标题' },
+                h('input', {
+                  className: 'tp-input',
+                  value: p.editTitle,
+                  maxLength: 200,
+                  required: true,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => p.setEditTitle(e.target.value),
+                }),
+              ),
               h(
                 'div',
                 { className: 'tp-row' },
@@ -814,7 +1215,8 @@ export function createCasesDrawers(
                       value: p.editKind,
                       'aria-label': '编辑用例类型',
                       id: 'tp-case-edit-kind',
-                      onChange: (e: React.ChangeEvent<HTMLSelectElement>) => p.setEditKind(e.target.value as 'manual' | 'api' | 'web' | 'app'),
+                      onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
+                        p.setEditKind(e.target.value as 'manual' | 'api' | 'web' | 'app'),
                     },
                     h('option', { value: 'manual' }, '功能 / 手工'),
                     h('option', { value: 'web' }, 'Web 端'),
@@ -825,7 +1227,16 @@ export function createCasesDrawers(
                 h(
                   Field,
                   { label: '优先级' },
-                  h(Select, { className: 'tp-select', value: p.editPriority, 'aria-label': '编辑用例优先级', onChange: (e: React.ChangeEvent<HTMLSelectElement>) => p.setEditPriority(e.target.value) }, ...p.priorityOptions.map((value) => h('option', { key: value, value }, value))),
+                  h(
+                    Select,
+                    {
+                      className: 'tp-select',
+                      value: p.editPriority,
+                      'aria-label': '编辑用例优先级',
+                      onChange: (e: React.ChangeEvent<HTMLSelectElement>) => p.setEditPriority(e.target.value),
+                    },
+                    ...p.priorityOptions.map((value) => h('option', { key: value, value }, value)),
+                  ),
                 ),
                 h(
                   Field,
@@ -851,19 +1262,58 @@ export function createCasesDrawers(
               ),
               h(
                 Field,
-                { label: p.editModuleId ? `关联测试点（已按所选模块过滤，共 ${p.editTpOptions.length} 个）` : '关联测试点' },
+                {
+                  label: p.editModuleId
+                    ? `关联测试点（已按所选模块过滤，共 ${p.editTpOptions.length} 个）`
+                    : '关联测试点',
+                },
                 h(
                   Select,
-                  { className: 'tp-select', value: p.editTestPointId, 'aria-label': '编辑关联测试点', onChange: (e: React.ChangeEvent<HTMLSelectElement>) => p.setEditTestPointId(e.target.value) },
+                  {
+                    className: 'tp-select',
+                    value: p.editTestPointId,
+                    'aria-label': '编辑关联测试点',
+                    onChange: (e: React.ChangeEvent<HTMLSelectElement>) => p.setEditTestPointId(e.target.value),
+                  },
                   h('option', { value: '' }, '未关联'),
                   ...p.editTpOptions.map((tp) => h('option', { key: tp.id, value: tp.id }, `${tp.title}（${tp.id}）`)),
                 ),
               ),
-              h(Field, { label: '前置条件' }, h('textarea', { className: 'tp-input', rows: 2, value: p.editPreconditions, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => p.setEditPreconditions(e.target.value) })),
-              h(Field, { label: '测试数据' }, h('textarea', { className: 'tp-input', rows: 2, value: p.editTestData, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => p.setEditTestData(e.target.value) })),
-              h(Field, { label: '标签' }, h(TagInput, { value: p.editTags, onChange: p.setEditTags, allowComma: true })),
-              h(SharedStepPicker, { sharedSteps: p.sharedStepsList, selected: p.editSharedStepIds, onChange: p.setEditSharedStepIds }),
-              h(Field, { label: '操作步骤与预期结果' }, h(StructuredStepsEditor, { rows: p.editSteps, setRows: p.setEditSteps })),
+              h(
+                Field,
+                { label: '前置条件' },
+                h('textarea', {
+                  className: 'tp-input',
+                  rows: 2,
+                  value: p.editPreconditions,
+                  onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => p.setEditPreconditions(e.target.value),
+                }),
+              ),
+              h(
+                Field,
+                { label: '测试数据' },
+                h('textarea', {
+                  className: 'tp-input',
+                  rows: 2,
+                  value: p.editTestData,
+                  onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => p.setEditTestData(e.target.value),
+                }),
+              ),
+              h(
+                Field,
+                { label: '标签' },
+                h(TagInput, { value: p.editTags, onChange: p.setEditTags, allowComma: true }),
+              ),
+              h(SharedStepPicker, {
+                sharedSteps: p.sharedStepsList,
+                selected: p.editSharedStepIds,
+                onChange: p.setEditSharedStepIds,
+              }),
+              h(
+                Field,
+                { label: '操作步骤与预期结果' },
+                h(StructuredStepsEditor, { rows: p.editSteps, setRows: p.setEditSteps }),
+              ),
             ),
           )
         : null,

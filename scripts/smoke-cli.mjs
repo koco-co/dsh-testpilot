@@ -74,7 +74,13 @@ const server = createServer(async (req, res) => {
         batchRun: { id: 'BR-002', status: 'failed', durationMs: 310 },
         results: [
           { id: 'RUN-003', name: '健康检查', status: 'passed', durationMs: 50 },
-          { id: 'RUN-004', name: '支付回调校验', status: 'failed', durationMs: 260, error: 'HTTP 500 Internal Server Error' },
+          {
+            id: 'RUN-004',
+            name: '支付回调校验',
+            status: 'failed',
+            durationMs: 260,
+            error: 'HTTP 500 Internal Server Error',
+          },
         ],
       }),
     )
@@ -86,7 +92,12 @@ const server = createServer(async (req, res) => {
     const fmt = url.searchParams.get('format') || ''
     if (fmt === 'markdown') {
       res.writeHead(200, { 'content-type': 'application/json' })
-      res.end(JSON.stringify({ ok: true, content: `# 发版质量评估（${ms || '全部'}）\n\n- 结论：${ms === 'v-blocked' ? 'BLOCKED' : 'READY'}\n` }))
+      res.end(
+        JSON.stringify({
+          ok: true,
+          content: `# 发版质量评估（${ms || '全部'}）\n\n- 结论：${ms === 'v-blocked' ? 'BLOCKED' : 'READY'}\n`,
+        }),
+      )
       return
     }
     const decision = ms === 'v-blocked' ? 'BLOCKED' : 'READY'
@@ -160,11 +171,16 @@ try {
   // 2. 套件通过 + --browsers 透传 + --junit
   const passJunit = join(workDir, 'pass.xml')
   const passRes = await runCli([
-    'run', 'suite', 'SUT-001',
-    '--env', 'ENV-001',
-    '--browsers', 'chromium,firefox',
+    'run',
+    'suite',
+    'SUT-001',
+    '--env',
+    'ENV-001',
+    '--browsers',
+    'chromium,firefox',
     '--fail-on-error',
-    '--junit', passJunit,
+    '--junit',
+    passJunit,
     ...authFlags,
   ])
   assert.equal(passRes.code, 0, `通过套件应退出 0: ${passRes.stderr}`)
@@ -178,10 +194,14 @@ try {
   // 3. 套件失败 + --fail-on-error 退出码 2 + JUnit failure
   const failJunit = join(workDir, 'fail.xml')
   const failRes = await runCli([
-    'run', 'suite', 'SUT-FAIL',
-    '--env', 'ENV-001',
+    'run',
+    'suite',
+    'SUT-FAIL',
+    '--env',
+    'ENV-001',
     '--fail-on-error',
-    '--junit', failJunit,
+    '--junit',
+    failJunit,
     ...authFlags,
   ])
   assert.equal(failRes.code, 2, `失败套件 --fail-on-error 应返回退出码 2，实际 ${failRes.code}`)
@@ -191,7 +211,15 @@ try {
 
   // 4. 发版质量门禁：READY（0 + Markdown 落盘）与 BLOCKED（退出码 2）
   const mdPath = join(workDir, 'readiness.md')
-  const readyRes = await runCli(['milestone', 'status', 'v1.22', '--markdown', mdPath, '--fail-on-blocked', ...authFlags])
+  const readyRes = await runCli([
+    'milestone',
+    'status',
+    'v1.22',
+    '--markdown',
+    mdPath,
+    '--fail-on-blocked',
+    ...authFlags,
+  ])
   assert.equal(readyRes.code, 0, `READY 门禁应退出 0: ${readyRes.stderr}`)
   assert.ok(existsSync(mdPath), '应写出 Markdown 评估报告')
   assert.ok(readFileSync(mdPath, 'utf8').includes('READY'), 'Markdown 报告应包含 READY')
@@ -200,7 +228,16 @@ try {
   assert.equal(blockedRes.code, 2, `BLOCKED 门禁 --fail-on-blocked 应返回退出码 2，实际 ${blockedRes.code}`)
 
   // 5. 开放缺陷过滤
-  const defectRes = await runCli(['defect', 'list', '--open', '--severity', 'critical', '--milestone', 'v1.22', ...authFlags])
+  const defectRes = await runCli([
+    'defect',
+    'list',
+    '--open',
+    '--severity',
+    'critical',
+    '--milestone',
+    'v1.22',
+    ...authFlags,
+  ])
   assert.equal(defectRes.code, 0, `defect list 应退出 0: ${defectRes.stderr}`)
   const defectJson = JSON.parse(defectRes.stdout)
   assert.equal(defectJson.total, 1, '应仅返回 1 条开放 critical 缺陷')
@@ -216,7 +253,9 @@ try {
   assert.equal(htmlRes.code, 1, `200 非 JSON 响应应返回退出码 1，实际 ${htmlRes.code}`)
   assert.ok((htmlRes.stdout + htmlRes.stderr).includes('INVALID_HOST_RESPONSE'), '应返回 INVALID_HOST_RESPONSE 错误码')
 
-  console.log('smoke-cli ok: help / run-suite(pass+browsers+junit) / run-suite(fail=2) / milestone(READY+BLOCKED=2) / defect-list / arg-error / non-json-host all verified')
+  console.log(
+    'smoke-cli ok: help / run-suite(pass+browsers+junit) / run-suite(fail=2) / milestone(READY+BLOCKED=2) / defect-list / arg-error / non-json-host all verified',
+  )
 } finally {
   server.close()
   rmSync(workDir, { recursive: true, force: true })

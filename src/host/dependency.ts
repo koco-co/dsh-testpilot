@@ -76,9 +76,7 @@ export function buildDependencyGraph(
   for (const api of sorted) {
     outgoing.set(
       api.id,
-      api.responseFields
-        .map((field) => ({ field, leaf: leafName(field) }))
-        .filter((item) => item.leaf.length > 0),
+      api.responseFields.map((field) => ({ field, leaf: leafName(field) })).filter((item) => item.leaf.length > 0),
     )
   }
 
@@ -119,8 +117,12 @@ export function buildDependencyGraph(
   }
 
   // 手工映射覆盖同目标参数上的推断项。
-  const manualKeys = new Set(manualMappings.map((item) => `${item.targetInterfaceId}:${item.targetIn}:${item.targetParam}`))
-  const filtered = mappings.filter((item) => !manualKeys.has(`${item.targetInterfaceId}:${item.targetIn}:${item.targetParam}`))
+  const manualKeys = new Set(
+    manualMappings.map((item) => `${item.targetInterfaceId}:${item.targetIn}:${item.targetParam}`),
+  )
+  const filtered = mappings.filter(
+    (item) => !manualKeys.has(`${item.targetInterfaceId}:${item.targetIn}:${item.targetParam}`),
+  )
   for (const manual of manualMappings) {
     filtered.push({
       id: manual.id,

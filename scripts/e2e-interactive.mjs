@@ -68,7 +68,9 @@ async function api(path, options = {}) {
     data = text
   }
   if (!res.ok) {
-    throw new Error(`${options.method || 'GET'} ${path} -> ${res.status}: ${typeof data === 'string' ? data : JSON.stringify(data)}`)
+    throw new Error(
+      `${options.method || 'GET'} ${path} -> ${res.status}: ${typeof data === 'string' ? data : JSON.stringify(data)}`,
+    )
   }
   return data
 }
@@ -87,10 +89,13 @@ const stubServer = http.createServer((req, res) => {
   }
   if (url.pathname === '/e2e/step') {
     const delay = Number.parseInt(url.searchParams.get('delay') || '120', 10)
-    setTimeout(() => {
-      res.writeHead(200, { 'content-type': 'application/json' })
-      res.end(JSON.stringify({ ok: true, step: 'done' }))
-    }, Math.max(20, Math.min(delay, 2000)))
+    setTimeout(
+      () => {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ ok: true, step: 'done' }))
+      },
+      Math.max(20, Math.min(delay, 2000)),
+    )
     return
   }
   if (url.pathname === '/e2e/page') {
@@ -239,7 +244,19 @@ try {
   else if (reg?.workspaceIds?.length) activeWorkspaceId = reg.workspaceIds[0]
 
   // 幂等清理可能残留的同名 E2E 资产（如上次进程被中断），避免 409/422 重名阻塞
-  for (const ep of ['/tp/api/defects', '/tp/api/cases', '/tp/api/testpoints', '/tp/api/clarifications', '/tp/api/function-modules', '/tp/api/perf/scenarios', '/tp/api/webscripts', '/tp/api/scenarios', '/tp/api/db/connections', '/tp/api/interfaces', '/tp/api/environments']) {
+  for (const ep of [
+    '/tp/api/defects',
+    '/tp/api/cases',
+    '/tp/api/testpoints',
+    '/tp/api/clarifications',
+    '/tp/api/function-modules',
+    '/tp/api/perf/scenarios',
+    '/tp/api/webscripts',
+    '/tp/api/scenarios',
+    '/tp/api/db/connections',
+    '/tp/api/interfaces',
+    '/tp/api/environments',
+  ]) {
     const list = await api(`${ep}?limit=200`).catch(() => null)
     for (const item of list?.items || []) {
       const label = typeof item?.name === 'string' ? item.name : typeof item?.title === 'string' ? item.title : ''
@@ -321,7 +338,8 @@ try {
     body: JSON.stringify({
       name: 'E2E_WEB_ASYNC',
       description: 'E2E async Web SSE playback',
-      source: "export default async function ({ page, baseUrl, step, assert }) {\n  await step('打开页面', async () => { await page.goto(baseUrl + '/e2e/page') })\n  await step('检查标题', async () => { assert((await page.textContent('#e2e-title'))?.includes('E2E Web Page')) })\n}\n",
+      source:
+        "export default async function ({ page, baseUrl, step, assert }) {\n  await step('打开页面', async () => { await page.goto(baseUrl + '/e2e/page') })\n  await step('检查标题', async () => { assert((await page.textContent('#e2e-title'))?.includes('E2E Web Page')) })\n}\n",
       headless: true,
     }),
   })
@@ -368,8 +386,16 @@ try {
   const drawerPrimaryCount = await drawer.locator('button.tp-btn-primary:visible').count()
   assert(drawerPrimaryCount === 1, `接口详情抽屉应仅保留 1 个可见主按钮，实际：${drawerPrimaryCount}`)
   await drawer.locator('.tp-split-workbench').getByRole('button', { name: '执行', exact: true }).click()
-  await drawer.locator('.tp-split-workbench').locator('text=响应字段速采').first().waitFor({ state: 'visible', timeout: 10000 })
-  await drawer.locator('.tp-split-workbench').locator('text=admin').first().waitFor({ state: 'visible', timeout: 10000 })
+  await drawer
+    .locator('.tp-split-workbench')
+    .locator('text=响应字段速采')
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
+  await drawer
+    .locator('.tp-split-workbench')
+    .locator('text=admin')
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
 
   // 点击第一个「+ 断言」与「+ 提取」按钮
   const addAssertBtn = drawer.locator('button', { hasText: '+ 断言' }).first()
@@ -410,21 +436,30 @@ try {
     page.waitForEvent('download', { timeout: 10000 }),
     page.locator('[role="menuitem"]', { hasText: '导出 CSV' }).click(),
   ])
-  assert(csvDownload.suggestedFilename().endsWith('.csv'), `unexpected CSV filename: ${csvDownload.suggestedFilename()}`)
+  assert(
+    csvDownload.suggestedFilename().endsWith('.csv'),
+    `unexpected CSV filename: ${csvDownload.suggestedFilename()}`,
+  )
 
   await page.locator('.tp-sql-workbench button', { hasText: '导出' }).first().click()
   const [jsonDownload] = await Promise.all([
     page.waitForEvent('download', { timeout: 10000 }),
     page.locator('[role="menuitem"]', { hasText: '导出 JSON' }).click(),
   ])
-  assert(jsonDownload.suggestedFilename().endsWith('.json'), `unexpected JSON filename: ${jsonDownload.suggestedFilename()}`)
+  assert(
+    jsonDownload.suggestedFilename().endsWith('.json'),
+    `unexpected JSON filename: ${jsonDownload.suggestedFilename()}`,
+  )
   console.log('✓ E2E 2: 三栏 SQL 工作台查表、渲染与 CSV/JSON 导出闭环通过')
 
   // ── 用例 3：异步节点流 SSE 实时步骤渲染 ──────────────────────────────
   await clickTopModule('接口自动化')
   await clickSubmenu('测试用例')
   // API「测试用例」页同时有节点流和用例两张表，关联用例也可能在文本中带节点流名；用编排按钮锁定节点流行。
-  const scRow = page.locator('tr', { hasText: 'E2E_SSE_SCENARIO' }).filter({ has: page.getByRole('button', { name: '打开编排', exact: true }) }).first()
+  const scRow = page
+    .locator('tr', { hasText: 'E2E_SSE_SCENARIO' })
+    .filter({ has: page.getByRole('button', { name: '打开编排', exact: true }) })
+    .first()
   await scRow.waitFor({ state: 'visible', timeout: 10000 })
   await scRow.locator('button', { hasText: '执行' }).first().click()
 
@@ -439,14 +474,19 @@ try {
   const bgCheckbox = scDrawer.locator('label', { hasText: '后台执行' }).locator('input[type="checkbox"]')
   if (!(await bgCheckbox.isChecked())) await bgCheckbox.check()
 
-  const scSsePromise = page.waitForRequest((req) => /\/tp\/api\/runs\/RUN-\d+\/events/.test(req.url()), { timeout: 10000 })
+  const scSsePromise = page.waitForRequest((req) => /\/tp\/api\/runs\/RUN-\d+\/events/.test(req.url()), {
+    timeout: 10000,
+  })
   await scDrawer.locator('button.tp-btn-primary', { hasText: '执行' }).click()
 
   // 等待页面后台执行队列出现并转为「通过」，且确认触发了 /tp/api/runs/RUN-.../events SSE 订阅
   const bgRunItem = page.locator('.tp-async-run-card, .tp-panel', { hasText: 'E2E_SSE_SCENARIO' }).first()
   await bgRunItem.waitFor({ state: 'visible', timeout: 10000 })
   await scSsePromise
-  await scRow.locator('.tp-badge-passed, .tp-badge-confirmed', { hasText: '通过' }).first().waitFor({ state: 'visible', timeout: 15000 })
+  await scRow
+    .locator('.tp-badge-passed, .tp-badge-confirmed', { hasText: '通过' })
+    .first()
+    .waitFor({ state: 'visible', timeout: 15000 })
   console.log(`✓ E2E 3: 异步节点流 SSE 实时步骤渲染通过（捕获 ${sseRequests.length} 条 EventSource 订阅）`)
 
   // ── 用例 4：Web 脚本异步回放（SSE 步骤快照） ─────────────────────────
@@ -468,15 +508,23 @@ try {
   }
   const webBgCheckbox = webDrawer.locator('label', { hasText: '后台执行' }).locator('input[type="checkbox"]')
   if (!(await webBgCheckbox.isChecked())) await webBgCheckbox.check()
-  const webSsePromise = page.waitForRequest((req) => /\/tp\/api\/runs\/RUN-\d+\/events/.test(req.url()), { timeout: 15000 })
+  const webSsePromise = page.waitForRequest((req) => /\/tp\/api\/runs\/RUN-\d+\/events/.test(req.url()), {
+    timeout: 15000,
+  })
   await webDrawer.locator('button.tp-btn-primary', { hasText: '后台执行' }).click()
 
   await clickSubmenu('测试报告')
   const webRunRow = page.locator('tr, .tp-async-run-card', { hasText: 'E2E_WEB_ASYNC' }).first()
   await webRunRow.waitFor({ state: 'visible', timeout: 15000 })
   await webSsePromise
-  await page.locator('tr', { hasText: 'E2E_WEB_ASYNC' }).locator('.tp-badge-passed, .tp-badge-confirmed', { hasText: '通过' }).first().waitFor({ state: 'visible', timeout: 30000 })
-  console.log(`✓ E2E 4: Web 脚本异步回放 SSE 步骤快照通过（新增 ${sseRequests.length - sseBeforeWeb} 条 EventSource 订阅）`)
+  await page
+    .locator('tr', { hasText: 'E2E_WEB_ASYNC' })
+    .locator('.tp-badge-passed, .tp-badge-confirmed', { hasText: '通过' })
+    .first()
+    .waitFor({ state: 'visible', timeout: 30000 })
+  console.log(
+    `✓ E2E 4: Web 脚本异步回放 SSE 步骤快照通过（新增 ${sseRequests.length - sseBeforeWeb} 条 EventSource 订阅）`,
+  )
 
   // ── 用例 5：压测实时指标曲线（SSE） ──────────────────────────────────
   const sseBeforePerf = sseRequests.length
@@ -484,14 +532,18 @@ try {
   await clickSubmenu('压测场景')
   const perfRow = page.locator('tr', { hasText: 'E2E_PERF_SSE' }).first()
   await perfRow.waitFor({ state: 'visible', timeout: 10000 })
-  const perfSsePromise = page.waitForRequest((req) => /\/tp\/api\/runs\/RUN-\d+\/events/.test(req.url()), { timeout: 10000 })
+  const perfSsePromise = page.waitForRequest((req) => /\/tp\/api\/runs\/RUN-\d+\/events/.test(req.url()), {
+    timeout: 10000,
+  })
   await perfRow.locator('button', { hasText: '开始压测' }).first().click()
 
   const perfDrawer = page.locator('.tp-drawer')
   await perfDrawer.waitFor({ state: 'visible', timeout: 10000 })
   await perfSsePromise
   await perfDrawer.locator('.tp-bars .tp-bar-col').first().waitFor({ state: 'visible', timeout: 20000 })
-  console.log(`✓ E2E 5: 压测实时指标曲线 SSE 渲染通过（新增 ${sseRequests.length - sseBeforePerf} 条 EventSource 订阅）`)
+  console.log(
+    `✓ E2E 5: 压测实时指标曲线 SSE 渲染通过（新增 ${sseRequests.length - sseBeforePerf} 条 EventSource 订阅）`,
+  )
   await perfDrawer.locator('button[aria-label="关闭"]').first().click()
 
   // ── 用例 6：全局 .apk 拖拽安装投放层与环境模拟面板（#147） ──────────
@@ -507,7 +559,9 @@ try {
     target.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: dtTxt }))
     target.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dtTxt }))
   })
-  await page.locator('[data-testid="apk-drop-overlay"]', { hasText: '仅支持 .apk' }).waitFor({ state: 'visible', timeout: 5000 })
+  await page
+    .locator('[data-testid="apk-drop-overlay"]', { hasText: '仅支持 .apk' })
+    .waitFor({ state: 'visible', timeout: 5000 })
   await page.evaluate(() => {
     const target = document.querySelector('.tp-module')
     const dtTxt = new DataTransfer()
@@ -558,7 +612,10 @@ try {
     await offlineError.waitFor({ state: 'visible', timeout: 10000 })
     const offlineErrorText = await offlineError.innerText()
     assert(offlineErrorText.includes('数据表读取失败'), `离线连接应展示读取失败原因，实际：${offlineErrorText}`)
-    assert(offlineErrorText.includes('无法连接') || offlineErrorText.includes('数据库'), `离线错误文案应可读，实际：${offlineErrorText}`)
+    assert(
+      offlineErrorText.includes('无法连接') || offlineErrorText.includes('数据库'),
+      `离线错误文案应可读，实际：${offlineErrorText}`,
+    )
     const beforeRetry = offlineTableRequests
     await offlineError.locator('button', { hasText: '重试' }).click()
     await page.waitForTimeout(1200)
@@ -650,8 +707,13 @@ try {
   assert((await optB.getAttribute('aria-checked')) === 'false', '切回方案 A 后方案 B 应取消选中')
   await clarDrawer.locator('textarea').last().fill('确认按方案 A 执行，并在关闭后发送站内通知')
   await clarDrawer.locator('.tp-drawer-foot button', { hasText: '确认已澄清' }).click()
-  await clarDrawer.locator('.tp-clar-resolved-title', { hasText: '已确认结论' }).waitFor({ state: 'visible', timeout: 10000 })
-  await clarDrawer.locator('text=确认按方案 A 执行，并在关闭后发送站内通知').first().waitFor({ state: 'visible', timeout: 5000 })
+  await clarDrawer
+    .locator('.tp-clar-resolved-title', { hasText: '已确认结论' })
+    .waitFor({ state: 'visible', timeout: 10000 })
+  await clarDrawer
+    .locator('text=确认按方案 A 执行，并在关闭后发送站内通知')
+    .first()
+    .waitFor({ state: 'visible', timeout: 5000 })
   await clarDrawer.locator('button[aria-label="关闭"]').first().click()
   await clarDrawer.waitFor({ state: 'hidden', timeout: 5000 })
 
@@ -684,7 +746,10 @@ try {
   const ctxChip = page.locator('.tp-filter-chip', { hasText: 'E2E_订单模块' }).first()
   await ctxChip.waitFor({ state: 'visible', timeout: 10000 })
   await page.locator('tr', { hasText: 'E2E_订单超时关闭测试点' }).first().waitFor({ state: 'visible', timeout: 10000 })
-  assert((await page.locator('tr', { hasText: 'E2E_支付回调幂等测试点' }).count()) === 0, '按模块 A 筛选时不应显示模块 B 的测试点')
+  assert(
+    (await page.locator('tr', { hasText: 'E2E_支付回调幂等测试点' }).count()) === 0,
+    '按模块 A 筛选时不应显示模块 B 的测试点',
+  )
   // 清除筛选胶囊后应能看到模块 B 测试点
   await ctxChip.locator('button').click()
   await page.locator('tr', { hasText: 'E2E_支付回调幂等测试点' }).first().waitFor({ state: 'visible', timeout: 10000 })
@@ -718,7 +783,10 @@ try {
     const conflictErr = page.locator('.tp-alert-bar[role="alert"], .tp-error').first()
     await conflictErr.waitFor({ state: 'visible', timeout: 10000 })
     const conflictText = await conflictErr.innerText()
-    assert(conflictText.includes('引用') || conflictText.includes(created.caseRefId) || conflictText.includes('删除'), `409 拦截错误应可见，实际：${conflictText}`)
+    assert(
+      conflictText.includes('引用') || conflictText.includes(created.caseRefId) || conflictText.includes('删除'),
+      `409 拦截错误应可见，实际：${conflictText}`,
+    )
   } finally {
     allowExpected409 = false
   }
@@ -753,7 +821,10 @@ try {
   // 选择「关联测试点」：应只过滤出 E2E_支付模块 下的 E2E_支付回调幂等测试点
   const tpSelectBtn = caseDrawer.locator('.tp-field', { hasText: '关联测试点' }).locator('.tp-select-trigger').first()
   await tpSelectBtn.click()
-  await page.locator('.tp-select-option', { hasText: 'E2E_支付回调幂等测试点' }).first().waitFor({ state: 'visible', timeout: 5000 })
+  await page
+    .locator('.tp-select-option', { hasText: 'E2E_支付回调幂等测试点' })
+    .first()
+    .waitFor({ state: 'visible', timeout: 5000 })
   await page.locator('.tp-select-option', { hasText: 'E2E_支付回调幂等测试点' }).first().click()
 
   // 次要字段默认折叠，先像用户一样展开「更多信息」，再填写前置条件、测试数据、标签
@@ -794,7 +865,10 @@ try {
   assert(detailText.includes('使用相同流水号重放支付成功回调'), `详情应回显第 2 步操作，实际：${detailText}`)
   assert(detailText.includes('返回幂等成功，不重复扣减库存或入账'), `详情应回显第 2 步预期结果，实际：${detailText}`)
   assert(detailText.includes('E2E_支付回调幂等测试点'), `详情应回显关联测试点名称，实际：${detailText}`)
-  assert(detailText.includes('规范来源') && detailText.includes('内置规范'), `未绑定团队规范的历史用例详情应显示规范来源为内置规范，实际：${detailText}`)
+  assert(
+    detailText.includes('规范来源') && detailText.includes('内置规范'),
+    `未绑定团队规范的历史用例详情应显示规范来源为内置规范，实际：${detailText}`,
+  )
   assert(
     detailText.includes('团队覆盖') && detailText.includes('全部按内置规范'),
     `未绑定团队规范的历史用例详情应显示全部按内置规范，实际：${detailText}`,
@@ -805,15 +879,30 @@ try {
   // ── 用例 12：缺陷管理批量状态流转（BatchBar）+ 8 列看板视图切换 ─────────
   const d1 = await api('/tp/api/defects', {
     method: 'POST',
-    body: JSON.stringify({ title: 'E2E_缺陷_批量流转A', severity: 'critical', status: 'open', description: 'E2E 批量流转验证 A' }),
+    body: JSON.stringify({
+      title: 'E2E_缺陷_批量流转A',
+      severity: 'critical',
+      status: 'open',
+      description: 'E2E 批量流转验证 A',
+    }),
   })
   const d2 = await api('/tp/api/defects', {
     method: 'POST',
-    body: JSON.stringify({ title: 'E2E_缺陷_批量流转B', severity: 'normal', status: 'open', description: 'E2E 批量流转验证 B' }),
+    body: JSON.stringify({
+      title: 'E2E_缺陷_批量流转B',
+      severity: 'normal',
+      status: 'open',
+      description: 'E2E 批量流转验证 B',
+    }),
   })
   const d3 = await api('/tp/api/defects', {
     method: 'POST',
-    body: JSON.stringify({ title: 'E2E_缺陷_草稿C', severity: 'minor', status: 'draft', description: 'E2E 草稿列验证 C' }),
+    body: JSON.stringify({
+      title: 'E2E_缺陷_草稿C',
+      severity: 'minor',
+      status: 'draft',
+      description: 'E2E 草稿列验证 C',
+    }),
   })
   for (const d of [d1, d2, d3]) {
     const id = d?.item?.id || ''
@@ -849,14 +938,16 @@ try {
   await rowB.locator('text=已解决').first().waitFor({ state: 'visible', timeout: 10000 })
 
   // KPI 精简为 5 张核心卡片，其余 4 个次要状态收纳在「更多状态」折叠区内，合并后各状态之和仍须等于总数。
-  const defectCoreKpis = await page.locator('.tp-kpis .tp-card').evaluateAll((cards) =>
-    Object.fromEntries(
-      cards.map((card) => [
-        card.querySelector('h3')?.textContent?.trim() ?? '',
-        Number(card.querySelector('.tp-num')?.textContent ?? Number.NaN),
-      ]),
-    ),
-  )
+  const defectCoreKpis = await page
+    .locator('.tp-kpis .tp-card')
+    .evaluateAll((cards) =>
+      Object.fromEntries(
+        cards.map((card) => [
+          card.querySelector('h3')?.textContent?.trim() ?? '',
+          Number(card.querySelector('.tp-num')?.textContent ?? Number.NaN),
+        ]),
+      ),
+    )
   const moreStatsDetails = page.locator('details.tp-defect-more-stats')
   await moreStatsDetails.locator('summary').click()
   const secondaryKpis = await moreStatsDetails.locator('.tp-defect-more-stats-body .tp-pill').evaluateAll((pills) =>
@@ -870,7 +961,10 @@ try {
   )
   const defectKpis = { ...defectCoreKpis, ...secondaryKpis }
   for (const label of ['缺陷总数', '草稿', '待处理', '处理中', '已解决', '已关闭', '已拒绝', '重复', '无法复现']) {
-    assert(Object.prototype.hasOwnProperty.call(defectKpis, label), `缺陷 KPI 缺少 ${label} 统计：${JSON.stringify(defectKpis)}`)
+    assert(
+      Object.prototype.hasOwnProperty.call(defectKpis, label),
+      `缺陷 KPI 缺少 ${label} 统计：${JSON.stringify(defectKpis)}`,
+    )
   }
   const defectStatusSum = Object.entries(defectKpis)
     .filter(([label]) => label !== '缺陷总数')
@@ -885,9 +979,15 @@ try {
   for (const colLabel of ['待处理', '处理中', '已解决', '已关闭', '草稿', '已拒绝', '重复', '无法复现']) {
     await page.locator(`[aria-label="缺陷看板列 ${colLabel}"]`).waitFor({ state: 'visible', timeout: 5000 })
   }
-  await page.locator('[aria-label="缺陷看板列 草稿"]', { hasText: 'E2E_缺陷_草稿C' }).waitFor({ state: 'visible', timeout: 5000 })
-  await page.locator('[aria-label="缺陷看板列 已解决"]', { hasText: 'E2E_缺陷_批量流转A' }).waitFor({ state: 'visible', timeout: 5000 })
-  await page.locator('[aria-label="缺陷看板列 已解决"]', { hasText: 'E2E_缺陷_批量流转B' }).waitFor({ state: 'visible', timeout: 5000 })
+  await page
+    .locator('[aria-label="缺陷看板列 草稿"]', { hasText: 'E2E_缺陷_草稿C' })
+    .waitFor({ state: 'visible', timeout: 5000 })
+  await page
+    .locator('[aria-label="缺陷看板列 已解决"]', { hasText: 'E2E_缺陷_批量流转A' })
+    .waitFor({ state: 'visible', timeout: 5000 })
+  await page
+    .locator('[aria-label="缺陷看板列 已解决"]', { hasText: 'E2E_缺陷_批量流转B' })
+    .waitFor({ state: 'visible', timeout: 5000 })
   await page.locator('button', { hasText: '列表视图' }).first().click()
   console.log('✓ E2E 12: 缺陷管理 BatchBar 批量流转与 8 列看板视图切换通过')
 
@@ -931,7 +1031,10 @@ try {
   await compareDrawer2.locator('text=尚未设置基线').first().waitFor({ state: 'visible', timeout: 10000 })
 
   // #164：没有场景基线时也能任选两条运行对照，并看到 P99 与三张逐秒曲线。
-  assert((await compareDrawer2.locator('.tp-compare-selectors .tp-select-trigger').count()) === 2, '#164 对比抽屉应提供当前运行/基线运行两个选择器')
+  assert(
+    (await compareDrawer2.locator('.tp-compare-selectors .tp-select-trigger').count()) === 2,
+    '#164 对比抽屉应提供当前运行/基线运行两个选择器',
+  )
   const currentRunLabel = await compareDrawer2.locator('.tp-select-trigger[aria-label="当前运行"]').innerText()
   const currentRunId = currentRunLabel.match(/RUN-\d+/)?.[0]
   assert(Boolean(currentRunId), `#164 当前运行选择器未显示 RUN 编号：${currentRunLabel}`)
@@ -942,8 +1045,14 @@ try {
   assert(otherRunIndex >= 0, `#164 至少应能选择另一条历史运行作为基线：${JSON.stringify(optionTexts)}`)
   await runOptions.nth(otherRunIndex).click()
   await compareDrawer2.locator('.tp-compare-chart-panel').first().waitFor({ state: 'visible', timeout: 10000 })
-  assert((await compareDrawer2.locator('.tp-compare-chart-panel').count()) === 4, '#164/#288 对比应展示四张逐秒曲线（请求量/P95/平均延迟/失败）')
-  assert((await compareDrawer2.locator('.tp-compare-chart-panel polyline').count()) === 8, '#164/#288 四张曲线各应包含基线/当前两条折线')
+  assert(
+    (await compareDrawer2.locator('.tp-compare-chart-panel').count()) === 4,
+    '#164/#288 对比应展示四张逐秒曲线（请求量/P95/平均延迟/失败）',
+  )
+  assert(
+    (await compareDrawer2.locator('.tp-compare-chart-panel polyline').count()) === 8,
+    '#164/#288 四张曲线各应包含基线/当前两条折线',
+  )
   await compareDrawer2.locator('td', { hasText: 'P99 延迟' }).first().waitFor({ state: 'visible', timeout: 5000 })
   await compareDrawer2.locator('button[aria-label="关闭"]').first().click()
   console.log('✓ E2E 13: 压测记录设为基线、基线对比抽屉、清除基线与任选两次运行逐秒曲线通过')
@@ -985,10 +1094,7 @@ try {
     '#281 隐藏缺陷管理后仍出现失效的缺陷入库按钮',
   )
   await draftDrawer.getByText('缺陷草稿', { exact: true }).first().waitFor({ state: 'visible', timeout: 5000 })
-  const [draftDownload] = await Promise.all([
-    page.waitForEvent('download', { timeout: 15000 }),
-    draftButton.click(),
-  ])
+  const [draftDownload] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), draftButton.click()])
   assert(
     draftDownload.suggestedFilename() === `defect-draft-${hiddenRunId}.md`,
     `#281 缺陷草稿下载文件名异常：${draftDownload.suggestedFilename()}`,
@@ -1009,8 +1115,14 @@ try {
     (defectsAfter.items || []).length === (defectsBefore.items || []).length,
     '#281 隐藏态导出缺陷草稿不应写入缺陷台账',
   )
-  await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) })
-  assert((await api('/tp/api/settings')).settings.modules.defect === defectVisibilityBefore, '#281 未恢复缺陷模块显隐设置')
+  await api('/tp/api/settings', {
+    method: 'PATCH',
+    body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }),
+  })
+  assert(
+    (await api('/tp/api/settings')).settings.modules.defect === defectVisibilityBefore,
+    '#281 未恢复缺陷模块显隐设置',
+  )
   console.log('✓ E2E 14: 隐藏缺陷管理后失败归因仅导出 Markdown 缺陷草稿且不写入台账通过')
   await draftDrawer.locator('button[aria-label="关闭"]').first().click()
   await draftDrawer.waitFor({ state: 'hidden', timeout: 10000 })
@@ -1021,7 +1133,10 @@ try {
     body: JSON.stringify({
       pageKey: 'api-interfaces',
       name: 'E2E_247_无结果视图',
-      query: { search: 'E2E_247_NO_SUCH_INTERFACE_SEARCH', conditions: [{ field: 'method', op: 'eq', value: 'DELETE' }] },
+      query: {
+        search: 'E2E_247_NO_SUCH_INTERFACE_SEARCH',
+        conditions: [{ field: 'method', op: 'eq', value: 'DELETE' }],
+      },
       sort: '',
     }),
   })
@@ -1084,7 +1199,10 @@ try {
   const coverageDrawer = page.locator('.tp-drawer')
   await coverageDrawer.waitFor({ state: 'visible', timeout: 10000 })
   const coverageText = await coverageDrawer.innerText()
-  assert(coverageText.includes('规范来源') && coverageText.includes('CSPEC-001（v1）'), `详情应显示团队规范来源，实际：${coverageText}`)
+  assert(
+    coverageText.includes('规范来源') && coverageText.includes('CSPEC-001（v1）'),
+    `详情应显示团队规范来源，实际：${coverageText}`,
+  )
   assert(
     coverageText.includes('团队覆盖') && coverageText.includes('标题、预期结果、清理步骤（其余 7 项按内置规范）'),
     `详情应准确显示团队覆盖字段与内置兜底数量，实际：${coverageText}`,
@@ -1180,7 +1298,10 @@ try {
   await mobileMoreView.click()
   const mobileDefectDrawer = page.locator('.tp-drawer')
   await mobileDefectDrawer.waitFor({ state: 'visible', timeout: 10000 })
-  assert((await mobileDefectDrawer.innerText()).includes(mobileDefectTitle), '#244 从窄屏「更多」进入详情应展示完整长标题')
+  assert(
+    (await mobileDefectDrawer.innerText()).includes(mobileDefectTitle),
+    '#244 从窄屏「更多」进入详情应展示完整长标题',
+  )
   await mobileDefectDrawer.locator('button[aria-label="关闭"]').first().click()
   await mobileDefectDrawer.waitFor({ state: 'hidden', timeout: 10000 })
 
@@ -1215,14 +1336,20 @@ try {
   // ── 用例 18：#42 节点流/接口详情带上下文进入 API 用例库 ─────────────────
   await clickTopModule('接口自动化')
   await clickSubmenu('测试用例')
-  const scenarioCaseRow = page.locator('tr', { hasText: 'E2E_SSE_SCENARIO' }).filter({ has: page.getByRole('button', { name: '打开编排', exact: true }) }).first()
+  const scenarioCaseRow = page
+    .locator('tr', { hasText: 'E2E_SSE_SCENARIO' })
+    .filter({ has: page.getByRole('button', { name: '打开编排', exact: true }) })
+    .first()
   await scenarioCaseRow.waitFor({ state: 'visible', timeout: 10000 })
   await scenarioCaseRow.locator('.tp-row-actions-more-btn').click()
   await page.getByRole('menuitem', { name: '查看关联用例', exact: true }).click()
   const scenarioContextChip = page.locator('.tp-filter-chip', { hasText: '节点流：E2E_SSE_SCENARIO' }).first()
   await scenarioContextChip.waitFor({ state: 'visible', timeout: 10000 })
   assert(await page.getByText('E2E_42_场景流专属用例', { exact: true }).isVisible(), '#42 节点流上下文应展示其关联用例')
-  assert((await page.getByText('E2E_42_接口流专属用例', { exact: true }).count()) === 0, '#42 节点流上下文不应混入其它接口的用例')
+  assert(
+    (await page.getByText('E2E_42_接口流专属用例', { exact: true }).count()) === 0,
+    '#42 节点流上下文不应混入其它接口的用例',
+  )
   await scenarioContextChip.locator('.tp-filter-chip-close').click()
   await page.getByText('E2E_42_接口流专属用例', { exact: true }).waitFor({ state: 'visible', timeout: 10000 })
 
@@ -1237,11 +1364,20 @@ try {
   const linkedCaseRow = contextDrawer.locator('tr', { hasText: 'E2E_42_接口流专属用例' }).first()
   await linkedCaseRow.waitFor({ state: 'visible', timeout: 10000 })
   await linkedCaseRow.getByRole('button', { name: '查看', exact: true }).click()
-  await page.locator('.tp-filter-chip', { hasText: '接口：E2E_用户详情' }).first().waitFor({ state: 'visible', timeout: 10000 })
+  await page
+    .locator('.tp-filter-chip', { hasText: '接口：E2E_用户详情' })
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
   contextDrawer = page.locator('.tp-drawer').last()
   await contextDrawer.waitFor({ state: 'visible', timeout: 10000 })
-  assert((await contextDrawer.innerText()).includes('E2E_42_接口流专属用例'), '#42 从接口详情关联用例行应打开对应用例详情')
-  assert((await page.getByText('E2E_42_场景流专属用例', { exact: true }).count()) === 0, '#42 接口上下文不应混入节点流用例')
+  assert(
+    (await contextDrawer.innerText()).includes('E2E_42_接口流专属用例'),
+    '#42 从接口详情关联用例行应打开对应用例详情',
+  )
+  assert(
+    (await page.getByText('E2E_42_场景流专属用例', { exact: true }).count()) === 0,
+    '#42 接口上下文不应混入节点流用例',
+  )
   await contextDrawer.locator('button[aria-label="关闭"]').first().click()
   await contextDrawer.waitFor({ state: 'hidden', timeout: 10000 })
 
@@ -1253,15 +1389,23 @@ try {
   await contextDrawer.waitFor({ state: 'visible', timeout: 10000 })
   await contextDrawer.locator('[role="tab"]', { hasText: '用例' }).click()
   await contextDrawer.getByRole('button', { name: '在测试用例页查看', exact: true }).click()
-  await page.locator('.tp-filter-chip', { hasText: '接口：E2E_用户详情' }).first().waitFor({ state: 'visible', timeout: 10000 })
+  await page
+    .locator('.tp-filter-chip', { hasText: '接口：E2E_用户详情' })
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
   await page.getByText('E2E_42_接口流专属用例', { exact: true }).waitFor({ state: 'visible', timeout: 10000 })
-  assert((await page.locator('.tp-drawer').count()) === 0, '#42 「在测试用例页查看」接口详情入口只应筛选，不应自动打开首条用例')
+  assert(
+    (await page.locator('.tp-drawer').count()) === 0,
+    '#42 「在测试用例页查看」接口详情入口只应筛选，不应自动打开首条用例',
+  )
   console.log('✓ E2E 18: 节点流与接口详情带上下文跳转 API 用例库，筛选可清除、行查看可定位详情')
 
   // ── 用例 19：#185 接口列表的加载 / 错误重试 / 空态（真实 350px 内容区） ─────
   let interfaceMode = 'normal'
   let releaseInterface = () => {}
-  let interfaceGate = new Promise((resolve) => { releaseInterface = resolve })
+  let interfaceGate = new Promise((resolve) => {
+    releaseInterface = resolve
+  })
   const interfaceRoutePattern = '**/tp/api/interfaces**'
   await page.route(interfaceRoutePattern, async (route) => {
     const request = route.request()
@@ -1271,7 +1415,11 @@ try {
     }
     if (interfaceMode === 'loading') await interfaceGate
     if (interfaceMode === 'error') {
-      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: '模拟网络异常' }) })
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: '模拟网络异常' }),
+      })
       return
     }
     if (interfaceMode === 'empty') {
@@ -1311,10 +1459,15 @@ try {
   assert(await page.locator('.tp-content .tp-alert-bar').first().isVisible(), '#185 接口加载失败应显示可见告警')
   assert((await interfaceError.innerText()).includes('请检查网络或宿主状态后重试。'), '#185 接口加载失败应给出重试说明')
   const interfaceRetry = page.getByRole('button', { name: '重试', exact: true })
-  assert((await page.locator('.tp-content .tp-empty button').count()) === 1 && (await interfaceRetry.count()) === 1, '#185 接口错误态仅保留一个「重试」操作')
+  assert(
+    (await page.locator('.tp-content .tp-empty button').count()) === 1 && (await interfaceRetry.count()) === 1,
+    '#185 接口错误态仅保留一个「重试」操作',
+  )
   allowExpectedInterface500 = false
 
-  interfaceGate = new Promise((resolve) => { releaseInterface = resolve })
+  interfaceGate = new Promise((resolve) => {
+    releaseInterface = resolve
+  })
   interfaceMode = 'loading'
   await interfaceRetry.click()
   await interfaceLoading.waitFor({ state: 'visible', timeout: 10000 })
@@ -1342,16 +1495,30 @@ try {
     const empty = [...document.querySelectorAll('.tp-content .tp-empty')].find((el) => el.offsetParent !== null)
     return {
       contentWidth: Math.round(content?.getBoundingClientRect().width || 0),
-      emptyHeight: +((empty?.getBoundingClientRect().height || 0).toFixed(1)),
-      emptyButtons: [...(empty?.querySelectorAll('button') || [])].filter((el) => el.offsetParent !== null).map((el) => el.textContent.trim()),
+      emptyHeight: +(empty?.getBoundingClientRect().height || 0).toFixed(1),
+      emptyButtons: [...(empty?.querySelectorAll('button') || [])]
+        .filter((el) => el.offsetParent !== null)
+        .map((el) => el.textContent.trim()),
       alerts: document.querySelectorAll('.tp-content .tp-alert-bar').length,
       skeletons: document.querySelectorAll('.tp-content .tp-skeleton-wrap').length,
     }
   })
-  assert(interfaceEmptyMetrics.contentWidth <= 402, `#185 状态样张应处于窄屏阈值（350/402px）：${JSON.stringify(interfaceEmptyMetrics)}`)
-  assert(interfaceEmptyMetrics.emptyHeight > 0 && interfaceEmptyMetrics.emptyHeight <= 240, `#185 窄屏空态应收紧到 240px 内：${JSON.stringify(interfaceEmptyMetrics)}`)
-  assert(JSON.stringify(interfaceEmptyMetrics.emptyButtons) === JSON.stringify(['新建接口']), `#185 窄屏空态应只保留一个新建 CTA：${JSON.stringify(interfaceEmptyMetrics)}`)
-  assert(interfaceEmptyMetrics.alerts === 0 && interfaceEmptyMetrics.skeletons === 0, `#185 空态不应叠加告警或骨架：${JSON.stringify(interfaceEmptyMetrics)}`)
+  assert(
+    interfaceEmptyMetrics.contentWidth <= 402,
+    `#185 状态样张应处于窄屏阈值（350/402px）：${JSON.stringify(interfaceEmptyMetrics)}`,
+  )
+  assert(
+    interfaceEmptyMetrics.emptyHeight > 0 && interfaceEmptyMetrics.emptyHeight <= 240,
+    `#185 窄屏空态应收紧到 240px 内：${JSON.stringify(interfaceEmptyMetrics)}`,
+  )
+  assert(
+    JSON.stringify(interfaceEmptyMetrics.emptyButtons) === JSON.stringify(['新建接口']),
+    `#185 窄屏空态应只保留一个新建 CTA：${JSON.stringify(interfaceEmptyMetrics)}`,
+  )
+  assert(
+    interfaceEmptyMetrics.alerts === 0 && interfaceEmptyMetrics.skeletons === 0,
+    `#185 空态不应叠加告警或骨架：${JSON.stringify(interfaceEmptyMetrics)}`,
+  )
   await page.unroute(interfaceRoutePattern)
   await page.setViewportSize({ width: 1600, height: 944 })
   await page.waitForTimeout(300)
@@ -1372,13 +1539,25 @@ try {
     )
     await collectorDialog.getByRole('button', { name: '保存', exact: true }).click()
     const collectorResponse = await collectorResponsePromise
-    assert(collectorResponse.status() === 422, `#217 采集器非白名单地址应由后端返回 422，实际 ${collectorResponse.status()}`)
+    assert(
+      collectorResponse.status() === 422,
+      `#217 采集器非白名单地址应由后端返回 422，实际 ${collectorResponse.status()}`,
+    )
     const collectorAlert = collectorDialog.locator('.tp-alert-bar')
     await collectorAlert.waitFor({ state: 'visible', timeout: 10000 })
     const collectorAlertText = await collectorAlert.innerText()
-    assert(collectorAlertText.includes('采集器地址不可用：目标地址（example.com）'), `#217 采集器应显示后端地址校验错误：${collectorAlertText}`)
-    assert((await page.locator('.tp-content > .tp-alert-bar').count()) === 0, '#217 采集器表单错误不应同时渲染在页面顶部遮罩后')
-    assert((await page.locator('.tp-alert-bar').count()) === 1 && (await collectorDialog.isVisible()), '#217 采集器保存失败后错误条应只在仍打开的弹窗内')
+    assert(
+      collectorAlertText.includes('采集器地址不可用：目标地址（example.com）'),
+      `#217 采集器应显示后端地址校验错误：${collectorAlertText}`,
+    )
+    assert(
+      (await page.locator('.tp-content > .tp-alert-bar').count()) === 0,
+      '#217 采集器表单错误不应同时渲染在页面顶部遮罩后',
+    )
+    assert(
+      (await page.locator('.tp-alert-bar').count()) === 1 && (await collectorDialog.isVisible()),
+      '#217 采集器保存失败后错误条应只在仍打开的弹窗内',
+    )
     await collectorDialog.getByRole('button', { name: '取消', exact: true }).click()
     await collectorDialog.waitFor({ state: 'hidden', timeout: 10000 })
     await page.getByRole('button', { name: '新建采集器', exact: true }).first().click()
@@ -1399,18 +1578,33 @@ try {
     )
     await scenarioFormDrawer.getByRole('button', { name: '保存场景', exact: true }).click()
     const scenarioResponse = await scenarioResponsePromise
-    assert(scenarioResponse.status() === 422, `#217 压测场景非白名单 URL 应由后端返回 422，实际 ${scenarioResponse.status()}`)
+    assert(
+      scenarioResponse.status() === 422,
+      `#217 压测场景非白名单 URL 应由后端返回 422，实际 ${scenarioResponse.status()}`,
+    )
     const scenarioAlert = scenarioFormDrawer.locator('.tp-alert-bar')
     await scenarioAlert.waitFor({ state: 'visible', timeout: 10000 })
     const scenarioAlertText = await scenarioAlert.innerText()
-    assert(scenarioAlertText.includes('目标地址（example.com）未在当前工作区安全白名单中'), `#217 压测场景应显示后端地址校验错误：${scenarioAlertText}`)
-    assert((await page.locator('.tp-content > .tp-alert-bar').count()) === 0, '#217 压测场景表单错误不应同时渲染在页面顶部遮罩后')
-    assert((await page.locator('.tp-alert-bar').count()) === 1 && (await scenarioFormDrawer.isVisible()), '#217 压测场景保存失败后错误条应只在仍打开的抽屉内')
+    assert(
+      scenarioAlertText.includes('目标地址（example.com）未在当前工作区安全白名单中'),
+      `#217 压测场景应显示后端地址校验错误：${scenarioAlertText}`,
+    )
+    assert(
+      (await page.locator('.tp-content > .tp-alert-bar').count()) === 0,
+      '#217 压测场景表单错误不应同时渲染在页面顶部遮罩后',
+    )
+    assert(
+      (await page.locator('.tp-alert-bar').count()) === 1 && (await scenarioFormDrawer.isVisible()),
+      '#217 压测场景保存失败后错误条应只在仍打开的抽屉内',
+    )
     await scenarioFormDrawer.getByRole('button', { name: '取消', exact: true }).click()
     await scenarioFormDrawer.waitFor({ state: 'hidden', timeout: 10000 })
     await page.getByRole('button', { name: '新建场景', exact: true }).first().click()
     await scenarioFormDrawer.waitFor({ state: 'visible', timeout: 10000 })
-    assert((await scenarioFormDrawer.locator('.tp-alert-bar').count()) === 0, '#217 重新打开新建压测场景不应残留上一次错误')
+    assert(
+      (await scenarioFormDrawer.locator('.tp-alert-bar').count()) === 0,
+      '#217 重新打开新建压测场景不应残留上一次错误',
+    )
     await scenarioFormDrawer.getByRole('button', { name: '取消', exact: true }).click()
     await scenarioFormDrawer.waitFor({ state: 'hidden', timeout: 10000 })
     console.log('✓ E2E 20: 采集器 Modal 与压测场景 Drawer 的后端 422 错误显示在弹窗内部，关闭重开不残留')
@@ -1433,7 +1627,10 @@ try {
   const statusSuite =
     appSuites.items.find((item) => typeof item.name === 'string' && item.name.startsWith('AUDIT_SEED_')) ??
     appSuites.items.find((item) => item.id === 'SUITE-012')
-  assert(statusSuite, '#198 需要真实 APP 串行套件（如 AUDIT_SEED_ 或 SUITE-012）作为回归样张，请先运行 scripts/seed-audit-workspace.mjs --apply')
+  assert(
+    statusSuite,
+    '#198 需要真实 APP 串行套件（如 AUDIT_SEED_ 或 SUITE-012）作为回归样张，请先运行 scripts/seed-audit-workspace.mjs --apply',
+  )
   const targetAppScriptId = statusSuite.appScriptIds?.[0] || 'APP-008'
   const appRuns = await api('/tp/api/runs?kind=app&limit=100')
   const appBatches = await api('/tp/api/batch-runs')
@@ -1455,7 +1652,10 @@ try {
     interrupted: '已中断',
     partial: '部分完成',
   }
-  assert(expectedLatest && expectedStatus === 'passed', `#198 样张套件应有真实通过记录：${JSON.stringify(expectedLatest)}`)
+  assert(
+    expectedLatest && expectedStatus === 'passed',
+    `#198 样张套件应有真实通过记录：${JSON.stringify(expectedLatest)}`,
+  )
 
   const suiteRow = page.locator('.tp-content table tbody tr').filter({ hasText: statusSuite.id }).first()
   await suiteRow.waitFor({ state: 'visible', timeout: 10000 })
@@ -1463,16 +1663,31 @@ try {
   const statusColumn = suiteHeaders.indexOf('状态')
   assert(statusColumn >= 0, `#198 串行套件列表缺少「状态」列：${JSON.stringify(suiteHeaders)}`)
   const suiteStatusCell = suiteRow.locator('td').nth(statusColumn)
-  assert((await suiteStatusCell.innerText()).trim() === statusLabels[expectedStatus], `#198 套件状态应来自真实运行结果并显示中文：${await suiteStatusCell.innerText()}`)
-  assert((await suiteStatusCell.getAttribute('title'))?.includes(expectedLatest.id), '#198 套件状态需在 title 中可追溯到真实批次或 RUN 编号')
+  assert(
+    (await suiteStatusCell.innerText()).trim() === statusLabels[expectedStatus],
+    `#198 套件状态应来自真实运行结果并显示中文：${await suiteStatusCell.innerText()}`,
+  )
+  assert(
+    (await suiteStatusCell.getAttribute('title'))?.includes(expectedLatest.id),
+    '#198 套件状态需在 title 中可追溯到真实批次或 RUN 编号',
+  )
   const pageText = await page.locator('.tp-content').innerText()
-  assert(!pageText.includes('只保存编排') && !pageText.includes('接入 Appium 后开放'), '#198 串行套件页不应再展示已过期的执行能力占位文案')
+  assert(
+    !pageText.includes('只保存编排') && !pageText.includes('接入 Appium 后开放'),
+    '#198 串行套件页不应再展示已过期的执行能力占位文案',
+  )
 
   await suiteRow.getByRole('button', { name: '查看', exact: true }).click()
   const suiteDetailDrawer = page.locator('.tp-drawer[role="dialog"]')
   await suiteDetailDrawer.waitFor({ state: 'visible', timeout: 10000 })
-  assert((await suiteDetailDrawer.innerText()).includes(`最近运行：${statusLabels[expectedStatus]}`), '#198 套件详情应同步展示最近真实状态')
-  assert((await suiteDetailDrawer.getByRole('button', { name: '查看回归批次', exact: true }).count()) === 0, '#198 不应保留指向已下线回归子页的死链接')
+  assert(
+    (await suiteDetailDrawer.innerText()).includes(`最近运行：${statusLabels[expectedStatus]}`),
+    '#198 套件详情应同步展示最近真实状态',
+  )
+  assert(
+    (await suiteDetailDrawer.getByRole('button', { name: '查看回归批次', exact: true }).count()) === 0,
+    '#198 不应保留指向已下线回归子页的死链接',
+  )
   await suiteDetailDrawer.getByRole('button', { name: '关闭', exact: true }).last().click()
   await suiteDetailDrawer.waitFor({ state: 'hidden', timeout: 10000 })
   console.log('✓ E2E 21: APP 串行套件从真实批次/历史 RUN 显示最近状态，且批量回归入口可达')
@@ -1489,16 +1704,25 @@ try {
   await issue80CaseDrawer.waitFor({ state: 'visible', timeout: 10000 })
   const caseFoot = issue80CaseDrawer.locator('.tp-drawer-foot')
   await caseFoot.getByRole('button', { name: '编辑', exact: true }).waitFor({ state: 'visible', timeout: 10000 })
-  const caseFootButtons = await caseFoot.locator('button').evaluateAll((nodes) =>
-    nodes.map((node) => ({ text: node.textContent.trim(), cls: node.className })),
-  )
+  const caseFootButtons = await caseFoot
+    .locator('button')
+    .evaluateAll((nodes) => nodes.map((node) => ({ text: node.textContent.trim(), cls: node.className })))
   assert(
     JSON.stringify(caseFootButtons.map((item) => item.text)) === JSON.stringify(['删除', '编辑']),
     `#80 用例详情底部不应再有其它操作：${JSON.stringify(caseFootButtons)}`,
   )
-  assert(caseFootButtons[0].cls.includes('tp-btn-danger') && !caseFootButtons[0].cls.includes('tp-btn-primary'), '#80 删除应为 danger 描边按钮')
-  assert(caseFootButtons[1].cls.includes('tp-btn-primary') && !caseFootButtons[1].cls.includes('tp-btn-danger'), '#80 编辑应为唯一 primary')
-  assert((await caseFoot.getByRole('button', { name: '关闭', exact: true }).count()) === 0, '#80 关闭入口不应出现在抽屉底部')
+  assert(
+    caseFootButtons[0].cls.includes('tp-btn-danger') && !caseFootButtons[0].cls.includes('tp-btn-primary'),
+    '#80 删除应为 danger 描边按钮',
+  )
+  assert(
+    caseFootButtons[1].cls.includes('tp-btn-primary') && !caseFootButtons[1].cls.includes('tp-btn-danger'),
+    '#80 编辑应为唯一 primary',
+  )
+  assert(
+    (await caseFoot.getByRole('button', { name: '关闭', exact: true }).count()) === 0,
+    '#80 关闭入口不应出现在抽屉底部',
+  )
   assert((await issue80CaseDrawer.locator('.tp-dialog-close').count()) === 1, '#80 详情抽屉应只有右上角一个关闭入口')
   const reviewMenuTrigger = issue80CaseDrawer.getByRole('button', { name: /评审操作/ })
   assert((await reviewMenuTrigger.count()) === 1, '#80 评审工作流应从头部「评审操作」菜单进入')
@@ -1507,7 +1731,10 @@ try {
   await reviewMenu.waitFor({ state: 'visible', timeout: 10000 })
   const reviewMenuItems = (await reviewMenu.getByRole('menuitem').allTextContents()).map((item) => item.trim())
   for (const label of ['AI 预评审', '打回修订']) {
-    assert(reviewMenuItems.includes(label), `#80 评审工作流动作应保留在头部菜单中（缺 ${label}）：${JSON.stringify(reviewMenuItems)}`)
+    assert(
+      reviewMenuItems.includes(label),
+      `#80 评审工作流动作应保留在头部菜单中（缺 ${label}）：${JSON.stringify(reviewMenuItems)}`,
+    )
   }
   await page.keyboard.press('Escape')
   await reviewMenu.waitFor({ state: 'hidden', timeout: 10000 })
@@ -1520,9 +1747,18 @@ try {
       return { text: node.textContent.trim(), width: rect.width, height: rect.height }
     }),
   )
-  assert(JSON.stringify(mobileCaseFooter.map((item) => item.text)) === JSON.stringify(['删除', '编辑']), '#80 移动端详情底部仍应只有删除/编辑')
-  assert(mobileCaseFooter.every((item) => item.width >= 44 && item.height >= 28), `#80 移动端底部按钮应保留足够触控面积：${JSON.stringify(mobileCaseFooter)}`)
-  assert((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) === 0, '#80 详情底部按钮在窄屏不应造成横向溢出')
+  assert(
+    JSON.stringify(mobileCaseFooter.map((item) => item.text)) === JSON.stringify(['删除', '编辑']),
+    '#80 移动端详情底部仍应只有删除/编辑',
+  )
+  assert(
+    mobileCaseFooter.every((item) => item.width >= 44 && item.height >= 28),
+    `#80 移动端底部按钮应保留足够触控面积：${JSON.stringify(mobileCaseFooter)}`,
+  )
+  assert(
+    (await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) === 0,
+    '#80 详情底部按钮在窄屏不应造成横向溢出',
+  )
   assert((await issue80CaseDrawer.locator('.tp-dialog-close').count()) === 1, '#80 移动端详情仍只保留唯一右上关闭')
   await page.setViewportSize({ width: 1600, height: 944 })
   await issue80CaseDrawer.locator('.tp-dialog-close').click()
@@ -1557,14 +1793,46 @@ try {
   await dbCaseDialog.waitFor({ state: 'hidden', timeout: 10000 })
 
   const issue81Connections = [
-    { id: 'DB-901', name: '生产只读报表库', kind: 'postgresql', envTag: 'prod', path: '', host: 'prod-db.example', port: 5432, username: 'reader', database: 'report' },
-    { id: 'DB-902', name: '缺少路径的 SQLite', kind: 'sqlite', path: '', host: '', port: null, username: '', database: '' },
-    { id: 'DB-903', name: '本地 MySQL 样本库', kind: 'mysql', path: '', host: '127.0.0.1', port: 3306, username: 'qa', database: 'demo' },
+    {
+      id: 'DB-901',
+      name: '生产只读报表库',
+      kind: 'postgresql',
+      envTag: 'prod',
+      path: '',
+      host: 'prod-db.example',
+      port: 5432,
+      username: 'reader',
+      database: 'report',
+    },
+    {
+      id: 'DB-902',
+      name: '缺少路径的 SQLite',
+      kind: 'sqlite',
+      path: '',
+      host: '',
+      port: null,
+      username: '',
+      database: '',
+    },
+    {
+      id: 'DB-903',
+      name: '本地 MySQL 样本库',
+      kind: 'mysql',
+      path: '',
+      host: '127.0.0.1',
+      port: 3306,
+      username: 'qa',
+      database: 'demo',
+    },
     { id: 'DB-904', name: '本地 SQLite 样本库', kind: 'sqlite', path: '/tmp/demo.sqlite' },
   ]
   await page.route('**/tp/api/db/connections', async (route) => {
     if (route.request().method() !== 'GET') return route.continue()
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, items: issue81Connections }) })
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true, items: issue81Connections }),
+    })
   })
   await dbCaseRow.getByRole('button', { name: '生成用例', exact: true }).click()
   dbCaseDialog = page.locator('.tp-modal[role="dialog"]:visible').last()
@@ -1575,27 +1843,51 @@ try {
   const dbMenu = dbCaseDialog.locator('.tp-select-menu')
   await dbMenu.waitFor({ state: 'visible', timeout: 10000 })
   assert(
-    JSON.stringify(await dbMenu.locator('.tp-select-group').allTextContents()) === JSON.stringify(['PostgreSQL', 'MySQL', 'SQLite']),
+    JSON.stringify(await dbMenu.locator('.tp-select-group').allTextContents()) ===
+      JSON.stringify(['PostgreSQL', 'MySQL', 'SQLite']),
     '#81 数据库下拉必须按 PostgreSQL / MySQL / SQLite 分组',
   )
   const prodOption = dbMenu.getByRole('option', { name: /DB-901/ })
   const invalidSqliteOption = dbMenu.getByRole('option', { name: /DB-902/ })
   assert(await prodOption.isDisabled(), '#81 生产标签连接必须禁选')
-  assert((await prodOption.getAttribute('title'))?.includes('生产标签连接禁止 AI 读取'), '#81 生产连接禁用时必须显示真实原因')
+  assert(
+    (await prodOption.getAttribute('title'))?.includes('生产标签连接禁止 AI 读取'),
+    '#81 生产连接禁用时必须显示真实原因',
+  )
   assert(await invalidSqliteOption.isDisabled(), '#81 缺少路径的 SQLite 必须禁选')
-  assert((await invalidSqliteOption.getAttribute('title'))?.includes('缺少 SQLite 文件路径'), '#81 不完整连接禁用时必须显示真实原因')
+  assert(
+    (await invalidSqliteOption.getAttribute('title'))?.includes('缺少 SQLite 文件路径'),
+    '#81 不完整连接禁用时必须显示真实原因',
+  )
   const menuBox = await dbMenu.evaluate((el) => {
     const rect = el.getBoundingClientRect()
-    return { top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right, viewport: innerHeight, scrollable: el.scrollHeight > el.clientHeight }
+    return {
+      top: rect.top,
+      bottom: rect.bottom,
+      left: rect.left,
+      right: rect.right,
+      viewport: innerHeight,
+      scrollable: el.scrollHeight > el.clientHeight,
+    }
   })
-  assert(menuBox.left >= 0 && menuBox.right <= 1600 && menuBox.top >= 0 && menuBox.bottom <= menuBox.viewport + 1, `#81 数据库菜单不能被弹窗裁切：${JSON.stringify(menuBox)}`)
-  if (menuBox.scrollable) await dbMenu.evaluate((el) => { el.scrollTop = el.scrollHeight })
+  assert(
+    menuBox.left >= 0 && menuBox.right <= 1600 && menuBox.top >= 0 && menuBox.bottom <= menuBox.viewport + 1,
+    `#81 数据库菜单不能被弹窗裁切：${JSON.stringify(menuBox)}`,
+  )
+  if (menuBox.scrollable)
+    await dbMenu.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    })
   const sqliteValidOption = dbMenu.getByRole('option', { name: /DB-904/ })
   assert(await sqliteValidOption.isVisible(), '#81 菜单内部滚动后应能看到末尾的有效 SQLite 连接')
   assert(
     await sqliteValidOption.evaluate((node) => {
       const rect = node.getBoundingClientRect()
-      return document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)?.closest('[role="option"]') === node
+      return (
+        document
+          .elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+          ?.closest('[role="option"]') === node
+      )
     }),
     '#81 菜单选项不能被弹窗底部/遮罩盖住',
   )
@@ -1669,18 +1961,29 @@ try {
   await debugDrawer.getByRole('button', { name: '粘贴 cURL', exact: true }).click()
   const curlModal = page.locator('.tp-modal[role="dialog"]:visible').last()
   await curlModal.waitFor({ state: 'visible', timeout: 10000 })
-  await curlModal.locator('textarea').fill(`curl -X POST http://127.0.0.1/e2e/user -H "X-Curl-Header: from-curl" -d '{"hello":"curl"}'`)
+  await curlModal
+    .locator('textarea')
+    .fill(`curl -X POST http://127.0.0.1/e2e/user -H "X-Curl-Header: from-curl" -d '{"hello":"curl"}'`)
   await curlModal.getByRole('button', { name: '解析并填充', exact: true }).click()
   await curlModal.waitFor({ state: 'hidden', timeout: 10000 })
   const headerField = debugDrawer.locator('.tp-field').filter({ hasText: '请求头（覆盖接口定义）' }).first()
   const kvKeyInput = headerField.getByLabel('键名 1')
   const kvValInput = headerField.getByLabel('值 1')
   await kvKeyInput.waitFor({ state: 'visible', timeout: 10000 })
-  assert((await kvKeyInput.inputValue()) === 'X-Curl-Header', `T2 cURL 请求头键名应回填为 X-Curl-Header，实际：${await kvKeyInput.inputValue()}`)
-  assert((await kvValInput.inputValue()) === 'from-curl', `T2 cURL 请求头值应回填为 from-curl，实际：${await kvValInput.inputValue()}`)
+  assert(
+    (await kvKeyInput.inputValue()) === 'X-Curl-Header',
+    `T2 cURL 请求头键名应回填为 X-Curl-Header，实际：${await kvKeyInput.inputValue()}`,
+  )
+  assert(
+    (await kvValInput.inputValue()) === 'from-curl',
+    `T2 cURL 请求头值应回填为 from-curl，实际：${await kvValInput.inputValue()}`,
+  )
   const bodyField = debugDrawer.locator('.tp-field').filter({ hasText: '请求体（JSON / 文本，可空）' }).first()
   const bodyTextarea = bodyField.locator('textarea')
-  assert((await bodyTextarea.inputValue()).includes('"hello": "curl"'), `T2 cURL 请求体应回填格式化 JSON，实际：${await bodyTextarea.inputValue()}`)
+  assert(
+    (await bodyTextarea.inputValue()).includes('"hello": "curl"'),
+    `T2 cURL 请求体应回填格式化 JSON，实际：${await bodyTextarea.inputValue()}`,
+  )
 
   // #366 KV Value 输入框触发 {{ 环境变量自动补全（键盘 Enter 选中）
   await kvValInput.click()
@@ -1690,7 +1993,10 @@ try {
   assert((await kvPopup.innerText()).includes('{{e2e_token}}'), '#366 KV Value 输入 {{e2e_t 应展示 {{e2e_token}} 候选')
   await kvValInput.press('Enter')
   await kvPopup.waitFor({ state: 'hidden', timeout: 5000 })
-  assert((await kvValInput.inputValue()) === 'Bearer {{e2e_token}}', `#366 Enter 选中后应补全为 Bearer {{e2e_token}}，实际：${await kvValInput.inputValue()}`)
+  assert(
+    (await kvValInput.inputValue()) === 'Bearer {{e2e_token}}',
+    `#366 Enter 选中后应补全为 Bearer {{e2e_token}}，实际：${await kvValInput.inputValue()}`,
+  )
 
   // #367 KvJsonEditor 点击「添加项」应立即展示并保留空白草稿行
   await headerField.getByRole('button', { name: '添加项', exact: true }).click()
@@ -1705,7 +2011,10 @@ try {
   const bodyPopup = bodyField.locator('[role="listbox"][aria-label="环境变量候选"]')
   await bodyPopup.waitFor({ state: 'visible', timeout: 5000 })
   const bodyPopupText = await bodyPopup.innerText()
-  assert(bodyPopupText.includes('{{e2e_token}}') && bodyPopupText.includes('{{e2e_secret}}'), `#366 Body 候选应包含环境变量：${bodyPopupText}`)
+  assert(
+    bodyPopupText.includes('{{e2e_token}}') && bodyPopupText.includes('{{e2e_secret}}'),
+    `#366 Body 候选应包含环境变量：${bodyPopupText}`,
+  )
   assert(!bodyPopupText.includes('super-secret-value'), '#366 敏感环境变量候选不应泄露明文')
   await bodyTextarea.press('Escape')
   await bodyPopup.waitFor({ state: 'hidden', timeout: 5000 })
@@ -1714,7 +2023,10 @@ try {
   await bodyPopup.waitFor({ state: 'visible', timeout: 5000 })
   await bodyPopup.getByRole('option', { name: /\{\{e2e_token\}\}/ }).click()
   await bodyPopup.waitFor({ state: 'hidden', timeout: 5000 })
-  assert((await bodyTextarea.inputValue()) === '{"token":"{{e2e_token}}', `#366 点击候选后 Body 应补全变量，实际：${await bodyTextarea.inputValue()}`)
+  assert(
+    (await bodyTextarea.inputValue()) === '{"token":"{{e2e_token}}',
+    `#366 点击候选后 Body 应补全变量，实际：${await bodyTextarea.inputValue()}`,
+  )
 
   // #369 & #370 引用变量解析预览条（已定义值展示 + 未定义变量警示 + 点击一键补齐调试变量）
   await bodyTextarea.fill('{"token":"{{e2e_token}}","missing":"{{e2e_unknown}}"}')
@@ -1722,14 +2034,22 @@ try {
   await bodyPreviewStrip.waitFor({ state: 'visible', timeout: 5000 })
   const bodyPreviewText = await bodyPreviewStrip.innerText()
   assert(bodyPreviewText.includes('tok-from-env-42'), `#369 预览条应展示已定义变量解析值：${bodyPreviewText}`)
-  const missingChipBtn = bodyPreviewStrip.locator('button.tp-var-preview-chip.is-missing', { hasText: '{{e2e_unknown}}' })
+  const missingChipBtn = bodyPreviewStrip.locator('button.tp-var-preview-chip.is-missing', {
+    hasText: '{{e2e_unknown}}',
+  })
   assert((await missingChipBtn.count()) === 1, '#369/#370 预览条应渲染可点击的未定义变量补齐按钮')
   await missingChipBtn.click()
   const varsField = debugDrawer.locator('.tp-field').filter({ hasText: '变量（可选）' }).first()
   const addedVarKeyInput = varsField.getByLabel('键名 1')
   await addedVarKeyInput.waitFor({ state: 'visible', timeout: 5000 })
-  assert((await addedVarKeyInput.inputValue()) === 'e2e_unknown', `#370 点击未定义芯片后应在调试变量表预填 e2e_unknown，实际：${await addedVarKeyInput.inputValue()}`)
-  assert((await bodyPreviewStrip.locator('.tp-var-preview-chip.is-missing').count()) === 0, '#370 补齐后未定义警示应自动转为已定义状态')
+  assert(
+    (await addedVarKeyInput.inputValue()) === 'e2e_unknown',
+    `#370 点击未定义芯片后应在调试变量表预填 e2e_unknown，实际：${await addedVarKeyInput.inputValue()}`,
+  )
+  assert(
+    (await bodyPreviewStrip.locator('.tp-var-preview-chip.is-missing').count()) === 0,
+    '#370 补齐后未定义警示应自动转为已定义状态',
+  )
   await debugDrawer.locator('.tp-dialog-close').click()
   await debugDrawer.waitFor({ state: 'hidden', timeout: 10000 })
   console.log('✓ E2E 25: 接口调试 cURL 导入、KV 空行草稿、{{ 自动补全、解析预览与未定义一键补齐通过')
@@ -1781,7 +2101,10 @@ try {
   )
   const afterCasesList = await api('/tp/api/cases?limit=200')
   const afterA = (afterCasesList.items || []).find((c) => c.id === revCaseA.item.id)
-  assert(afterA && afterA.review === 'passed' && afterA.status === 'confirmed', `T3 连续评审后用例 A 应落库为评审通过，实际：${JSON.stringify(afterA)}`)
+  assert(
+    afterA && afterA.review === 'passed' && afterA.status === 'confirmed',
+    `T3 连续评审后用例 A 应落库为评审通过，实际：${JSON.stringify(afterA)}`,
+  )
   await revDrawer.locator('.tp-dialog-close').click()
   await revDrawer.waitFor({ state: 'hidden', timeout: 10000 })
   console.log('✓ E2E 26: 用例工作台「通过并下一条」连续评审自动切换并持久化通过')
@@ -1833,7 +2156,10 @@ try {
   await wfDrawer.waitFor({ state: 'visible', timeout: 10000 })
   await wfDrawer.locator('.tp-step-waterfall').first().waitFor({ state: 'visible', timeout: 10000 })
   assert((await wfDrawer.locator('.tp-step-waterfall').count()) === 2, 'T4 运行抽屉应为 2 个步骤渲染耗时瀑布条')
-  assert((await wfDrawer.locator('.tp-step-waterfall-fill.is-fail').count()) === 1, 'T4 失败步骤耗时条应带 is-fail 高亮')
+  assert(
+    (await wfDrawer.locator('.tp-step-waterfall-fill.is-fail').count()) === 1,
+    'T4 失败步骤耗时条应带 is-fail 高亮',
+  )
   const failOnlyBtn = wfDrawer.locator('[data-testid="run-steps-failed-only"]')
   await failOnlyBtn.waitFor({ state: 'visible', timeout: 10000 })
   await failOnlyBtn.click()
@@ -1881,10 +2207,17 @@ try {
   await dragCard.dragTo(inProgressCol)
   const patchRes = await patchPromise
   assert(patchRes.status() === 200, `T5 看板拖拽流转应调用 PATCH 返回 200，实际 ${patchRes.status()}`)
-  await inProgressCol.locator('.tp-kanban-card').filter({ hasText: dragDefectId }).first().waitFor({ state: 'visible', timeout: 10000 })
+  await inProgressCol
+    .locator('.tp-kanban-card')
+    .filter({ hasText: dragDefectId })
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
   const afterDefectsList = await api('/tp/api/defects?limit=200')
   const afterDefect = (afterDefectsList.items || []).find((d) => d.id === dragDefectId)
-  assert(afterDefect && afterDefect.status === 'in_progress', `T5 拖拽后缺陷状态应持久化为 in_progress，实际：${JSON.stringify(afterDefect)}`)
+  assert(
+    afterDefect && afterDefect.status === 'in_progress',
+    `T5 拖拽后缺陷状态应持久化为 in_progress，实际：${JSON.stringify(afterDefect)}`,
+  )
   console.log('✓ E2E 28: 缺陷看板卡片拖拽流转状态并持久化通过')
 
   // ── 用例 29：#368 压测场景表单目标 URL 支持 {{ 环境变量自动补全与解析预览 ────
@@ -1893,7 +2226,9 @@ try {
   await page.getByRole('button', { name: '新建场景', exact: true }).first().click()
   const perfAcDrawer = page.locator('.tp-drawer[role="dialog"]:visible').last()
   await perfAcDrawer.waitFor({ state: 'visible', timeout: 10000 })
-  const perfEnvTrigger = perfAcDrawer.locator('label', { hasText: '变量注入环境（可选）' }).locator('.tp-select-trigger')
+  const perfEnvTrigger = perfAcDrawer
+    .locator('label', { hasText: '变量注入环境（可选）' })
+    .locator('.tp-select-trigger')
   await perfEnvTrigger.click()
   const perfEnvMenu = perfAcDrawer.locator('.tp-select-menu')
   await perfEnvMenu.waitFor({ state: 'visible', timeout: 10000 })
@@ -1908,7 +2243,10 @@ try {
   assert((await perfAcPop.innerText()).includes('{{e2e_token}}'), '#368 压测目标 URL 应弹出环境变量候选')
   await perfUrlInput.press('Enter')
   await perfAcPop.waitFor({ state: 'hidden', timeout: 5000 })
-  assert((await perfUrlInput.inputValue()) === 'http://127.0.0.1/?t={{e2e_token}}', `#368 压测目标 URL 补全异常：${await perfUrlInput.inputValue()}`)
+  assert(
+    (await perfUrlInput.inputValue()) === 'http://127.0.0.1/?t={{e2e_token}}',
+    `#368 压测目标 URL 补全异常：${await perfUrlInput.inputValue()}`,
+  )
   const perfPreview = perfUrlLabel.locator('[aria-label="引用变量解析预览"]')
   await perfPreview.waitFor({ state: 'visible', timeout: 5000 })
   assert((await perfPreview.innerText()).includes('tok-from-env-42'), '#368 压测目标 URL 下方应展示变量解析预览')
@@ -1971,8 +2309,15 @@ try {
   )
   await condPop.getByRole('option', { name: /\{\{__loopIndex\}\}/ }).click()
   await condPop.waitFor({ state: 'hidden', timeout: 5000 })
-  assert((await condInput.inputValue()) === '{{__loopIndex}}', `#371 条件表达式补全异常：${await condInput.inputValue()}`)
-  const condPreview = acScDrawer.locator('.tp-field').filter({ hasText: '条件表达式' }).first().locator('[aria-label="引用变量解析预览"]')
+  assert(
+    (await condInput.inputValue()) === '{{__loopIndex}}',
+    `#371 条件表达式补全异常：${await condInput.inputValue()}`,
+  )
+  const condPreview = acScDrawer
+    .locator('.tp-field')
+    .filter({ hasText: '条件表达式' })
+    .first()
+    .locator('[aria-label="引用变量解析预览"]')
   await condPreview.waitFor({ state: 'visible', timeout: 5000 })
   assert((await condPreview.innerText()).includes('{{__loopIndex}}'), '#378 条件表达式下方应渲染变量解析预览条')
 
@@ -1982,22 +2327,28 @@ try {
   await step4Body.fill('{"tok":"{{step1_')
   const step4Pop = acScDrawer.locator('[role="listbox"][aria-label="环境变量候选"]').first()
   await step4Pop.waitFor({ state: 'visible', timeout: 5000 })
-  assert((await step4Pop.innerText()).includes('{{step1_tok}}'), '#371 第 4 步请求体应提示前置步骤提取变量 {{step1_tok}}')
+  assert(
+    (await step4Pop.innerText()).includes('{{step1_tok}}'),
+    '#371 第 4 步请求体应提示前置步骤提取变量 {{step1_tok}}',
+  )
   await step4Body.press('Enter')
   await step4Pop.waitFor({ state: 'hidden', timeout: 5000 })
-  assert((await step4Body.inputValue()) === '{"tok":"{{step1_tok}}', `#371 第 4 步请求体补全异常：${await step4Body.inputValue()}`)
+  assert(
+    (await step4Body.inputValue()) === '{"tok":"{{step1_tok}}',
+    `#371 第 4 步请求体补全异常：${await step4Body.inputValue()}`,
+  )
   // #376 节点流步骤请求体输入未定义变量并点击未定义芯片，验证跨页打开环境编辑并预填变量且自动聚焦 Value
   await step4Body.fill('{"missing":"{{scn_missing}}"}')
-  const scnMissingChip = acScDrawer.locator('button.tp-var-preview-chip.is-missing', { hasText: '{{scn_missing}}' }).first()
+  const scnMissingChip = acScDrawer
+    .locator('button.tp-var-preview-chip.is-missing', { hasText: '{{scn_missing}}' })
+    .first()
   await scnMissingChip.waitFor({ state: 'visible', timeout: 5000 })
   await scnMissingChip.click()
   await acScDrawer.waitFor({ state: 'hidden', timeout: 10000 })
   await page.locator('.tp-content input[value="scn_missing"]').first().waitFor({ state: 'visible', timeout: 10000 })
-  await page.waitForFunction(
-    () => document.activeElement?.getAttribute('data-var-value-for') === 'scn_missing',
-    null,
-    { timeout: 5000 },
-  )
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-var-value-for') === 'scn_missing', null, {
+    timeout: 5000,
+  })
   console.log('✓ E2E 30: 节点流步骤编排支持前置提取变量与 __loopIndex 补全，及未定义变量跨页预填聚焦通过')
 
   // ── 用例 31：#386 接口/Web/APP/性能四域环境、套件与运行记录隔离 ────
@@ -2030,13 +2381,19 @@ try {
   if ((await apiEnvBtn.count()) > 0) {
     await apiEnvBtn.click()
     const envMenuText = await page.locator('.tp-select-menu').last().innerText()
-    assert(!envMenuText.includes('E2E_ISO_WEB_ENV') && !envMenuText.includes('E2E_ISO_PERF_ENV'), `#386 接口环境下拉不应混入 Web/Perf 环境：${envMenuText}`)
+    assert(
+      !envMenuText.includes('E2E_ISO_WEB_ENV') && !envMenuText.includes('E2E_ISO_PERF_ENV'),
+      `#386 接口环境下拉不应混入 Web/Perf 环境：${envMenuText}`,
+    )
     await page.keyboard.press('Escape')
   }
   await clickSubmenu('测试报告')
   await page.waitForTimeout(400)
   const apiRunsApi = await api('/tp/api/runs?limit=50&excludeKind=web,app,perf')
-  assert((apiRunsApi.items || []).every((r) => !['web', 'app', 'perf'].includes(r.kind)), '#386 接口报告 excludeKind 接口过滤异常')
+  assert(
+    (apiRunsApi.items || []).every((r) => !['web', 'app', 'perf'].includes(r.kind)),
+    '#386 接口报告 excludeKind 接口过滤异常',
+  )
 
   await clickTopModule('性能测试')
   await clickSubmenu('快速开始')
@@ -2107,7 +2464,10 @@ try {
   await page.getByText('解析预览（CSV · 可导入 1 / 共 1 条').waitFor({ state: 'visible', timeout: 10000 })
   await page.getByRole('button', { name: '确认导入', exact: true }).click()
   await importArea.waitFor({ state: 'hidden', timeout: 10000 })
-  await page.locator('table.tp-table tbody tr', { hasText: e2eCaseTitle }).first().waitFor({ state: 'visible', timeout: 10000 })
+  await page
+    .locator('table.tp-table tbody tr', { hasText: e2eCaseTitle })
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
   const importedCasesResp = await api('/tp/api/cases?limit=200')
   for (const c of importedCasesResp?.items ?? []) {
     if (c.title === e2eCaseTitle) created.extraCaseIds.push(c.id)
@@ -2137,8 +2497,12 @@ try {
   await page.getByText('回归清单与批次').click()
   const readinessCard = page.getByTestId('release-readiness-card')
   await readinessCard.waitFor({ state: 'visible', timeout: 10000 })
-  await readinessCard.getByRole('button', { name: '导出 Markdown', exact: true }).waitFor({ state: 'visible', timeout: 5000 })
-  await readinessCard.getByRole('button', { name: '导出 HTML', exact: true }).waitFor({ state: 'visible', timeout: 5000 })
+  await readinessCard
+    .getByRole('button', { name: '导出 Markdown', exact: true })
+    .waitFor({ state: 'visible', timeout: 5000 })
+  await readinessCard
+    .getByRole('button', { name: '导出 HTML', exact: true })
+    .waitFor({ state: 'visible', timeout: 5000 })
   console.log('✓ E2E 35: 跨模块发版质量评估卡片（结论徽章与 Markdown/HTML 导出入口）通过')
 
   // E2E 36: 缺陷管理质量分布统计条（未关闭高危/阻断 + 反复重开）
@@ -2152,7 +2516,11 @@ try {
   // E2E 37: 缺陷详情抽屉「GitHub Issues 同步」卡片渲染与控件核验
   const e2eGhDefect = await api('/tp/api/defects', {
     method: 'POST',
-    body: JSON.stringify({ title: `E2E-GitHub同步验证-${Date.now()}`, severity: 'normal', description: '用于验证缺陷详情 GitHub Issues 同步卡片' }),
+    body: JSON.stringify({
+      title: `E2E-GitHub同步验证-${Date.now()}`,
+      severity: 'normal',
+      description: '用于验证缺陷详情 GitHub Issues 同步卡片',
+    }),
   })
   const e2eGhDefectId = e2eGhDefect?.item?.id
   if (e2eGhDefectId) created.defectIds.push(e2eGhDefectId)
@@ -2201,22 +2569,32 @@ try {
   console.log('✓ E2E 38: Web 套件多浏览器兼容性矩阵保存持久化与报告页统计条通过')
 
   const unexpectedConsoleErrors = filterExternalHostConsoleErrors(consoleErrors)
-  assert(unexpectedConsoleErrors.length === 0, `unexpected browser console errors:\n${unexpectedConsoleErrors.join('\n')}`)
+  assert(
+    unexpectedConsoleErrors.length === 0,
+    `unexpected browser console errors:\n${unexpectedConsoleErrors.join('\n')}`,
+  )
   console.log('ALL E2E PASSED (38/38, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
-    await api('/tp/api/settings', { method: 'PATCH', body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }) }).catch(() => {})
+    await api('/tp/api/settings', {
+      method: 'PATCH',
+      body: JSON.stringify({ modules: { defect: defectVisibilityBefore } }),
+    }).catch(() => {})
   }
   // 清理测试数据（按外键引用反序清理：缺陷 → 用例 → 测试点 → 待澄清 → 功能模块）
-  for (const rid of created.runIds) await api(`/tp/api/runs/${rid}?deleteArtifacts=1`, { method: 'DELETE' }).catch(() => {})
+  for (const rid of created.runIds)
+    await api(`/tp/api/runs/${rid}?deleteArtifacts=1`, { method: 'DELETE' }).catch(() => {})
   if (created.viewId) await api(`/tp/api/views/${created.viewId}`, { method: 'DELETE' }).catch(() => {})
   for (const did of created.defectIds) await api(`/tp/api/defects/${did}`, { method: 'DELETE' }).catch(() => {})
-  if (created.perfId) await api(`/tp/api/perf/scenarios/${created.perfId}/baseline`, { method: 'DELETE' }).catch(() => {})
+  if (created.perfId)
+    await api(`/tp/api/perf/scenarios/${created.perfId}/baseline`, { method: 'DELETE' }).catch(() => {})
   for (const cid of created.extraCaseIds) await api(`/tp/api/cases/${cid}`, { method: 'DELETE' }).catch(() => {})
   if (created.caseCreatedId) await api(`/tp/api/cases/${created.caseCreatedId}`, { method: 'DELETE' }).catch(() => {})
   if (created.coverageCaseId) await api(`/tp/api/cases/${created.coverageCaseId}`, { method: 'DELETE' }).catch(() => {})
-  if (created.case42ScenarioId) await api(`/tp/api/cases/${created.case42ScenarioId}`, { method: 'DELETE' }).catch(() => {})
-  if (created.case42InterfaceId) await api(`/tp/api/cases/${created.case42InterfaceId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.case42ScenarioId)
+    await api(`/tp/api/cases/${created.case42ScenarioId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.case42InterfaceId)
+    await api(`/tp/api/cases/${created.case42InterfaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.caseRefId) await api(`/tp/api/cases/${created.caseRefId}`, { method: 'DELETE' }).catch(() => {})
   if (created.tpAId) await api(`/tp/api/testpoints/${created.tpAId}`, { method: 'DELETE' }).catch(() => {})
   if (created.tpBId) await api(`/tp/api/testpoints/${created.tpBId}`, { method: 'DELETE' }).catch(() => {})
@@ -2226,16 +2604,20 @@ try {
   if (created.perfId) await api(`/tp/api/perf/scenarios/${created.perfId}`, { method: 'DELETE' }).catch(() => {})
   if (created.webId) await api(`/tp/api/webscripts/${created.webId}`, { method: 'DELETE' }).catch(() => {})
   if (created.acScenarioId) await api(`/tp/api/scenarios/${created.acScenarioId}`, { method: 'DELETE' }).catch(() => {})
-  if (created.failScenarioId) await api(`/tp/api/scenarios/${created.failScenarioId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.failScenarioId)
+    await api(`/tp/api/scenarios/${created.failScenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.scenarioId) await api(`/tp/api/scenarios/${created.scenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.failIfaceId) await api(`/tp/api/interfaces/${created.failIfaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.ifaceId) await api(`/tp/api/interfaces/${created.ifaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.isoWebSuiteId) await api(`/tp/api/suites/${created.isoWebSuiteId}`, { method: 'DELETE' }).catch(() => {})
-  if (created.isoWebEnvId) await api(`/tp/api/environments/${created.isoWebEnvId}`, { method: 'DELETE' }).catch(() => {})
-  if (created.isoPerfEnvId) await api(`/tp/api/environments/${created.isoPerfEnvId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.isoWebEnvId)
+    await api(`/tp/api/environments/${created.isoWebEnvId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.isoPerfEnvId)
+    await api(`/tp/api/environments/${created.isoPerfEnvId}`, { method: 'DELETE' }).catch(() => {})
   if (created.envId) await api(`/tp/api/environments/${created.envId}`, { method: 'DELETE' }).catch(() => {})
   if (created.dbId) await api(`/tp/api/db/connections/${created.dbId}`, { method: 'DELETE' }).catch(() => {})
-  if (created.offlineDbId) await api(`/tp/api/db/connections/${created.offlineDbId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.offlineDbId)
+    await api(`/tp/api/db/connections/${created.offlineDbId}`, { method: 'DELETE' }).catch(() => {})
   await browser.close().catch(() => {})
   stubServer.close()
   try {

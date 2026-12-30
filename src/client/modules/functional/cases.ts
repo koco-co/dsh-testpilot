@@ -46,11 +46,16 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
     buildAppScriptFromCaseAiTask,
     buildBatchWebScriptsAiTask,
   } = kit
-  const { runStatusLabel } = { runStatusLabel: (s: string) => ({ passed: '通过', failed: '失败', error: '异常', running: '运行中', queued: '排队中', canceled: '已取消' }[s] ?? s) }
+  const { runStatusLabel } = {
+    runStatusLabel: (s: string) =>
+      ({ passed: '通过', failed: '失败', error: '异常', running: '运行中', queued: '排队中', canceled: '已取消' })[s] ??
+      s,
+  }
 
   const REVIEW_LABEL: Record<string, string> = { pending: '待评审', passed: '评审通过', rejected: '评审不通过' }
   const PRIORITY_OPTIONS = ['P0', 'P1', 'P2', 'P3']
-  const { SharedStepPicker, StructuredStepsEditor, TableImportDrawer, SharedStepsDrawer } = createCasesAuxComponents(kit)
+  const { SharedStepPicker, StructuredStepsEditor, TableImportDrawer, SharedStepsDrawer } =
+    createCasesAuxComponents(kit)
   const { renderCasesOverlays } = createCasesDrawers(kit, {
     ReviewBadge,
     SharedStepPicker,
@@ -75,7 +80,9 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
       () => call('/tp/api/app/appium/status').catch(() => ({ status: { installed: false, serverRunning: false } })),
       [],
     )
-    const appExecCapable = Boolean(appiumStatusQuery.data?.status?.installed || appiumStatusQuery.data?.status?.serverRunning)
+    const appExecCapable = Boolean(
+      appiumStatusQuery.data?.status?.installed || appiumStatusQuery.data?.status?.serverRunning,
+    )
     const [contextChip, setContextChip] = useState<string | null>(null)
     const [notice, setNotice] = useState<string | null>(null)
     useEffect(() => {
@@ -131,16 +138,17 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
     const [batchExcluded, setBatchExcluded] = useState<Record<string, boolean>>({})
     const [batchDrawerOpen, setBatchDrawerOpen] = useState(false)
     const [sharedDrawerOpen, setSharedDrawerOpen] = useState(false)
-    const sharedStepsQuery = useLoad<{ items: Array<{ id: string; name: string; description: string; steps: string[]; updatedAt: string }> }>(
-      () => call('/tp/api/shared-steps').catch(() => ({ items: [] })),
-      [],
-    )
+    const sharedStepsQuery = useLoad<{
+      items: Array<{ id: string; name: string; description: string; steps: string[]; updatedAt: string }>
+    }>(() => call('/tp/api/shared-steps').catch(() => ({ items: [] })), [])
     const sharedStepsList = sharedStepsQuery.data?.items ?? []
     const [batchRetryPicked, setBatchRetryPicked] = useState<Record<string, boolean>>({})
     const [batchBusy, setBatchBusy] = useState(false)
     const [openRunId, setOpenRunId] = useState<string | null>(null)
 
-    const testpointsQuery = useLoad<{ items: Array<{ id: string; title: string; moduleId?: string | null; docId?: string | null }> }>(() => call('/tp/api/testpoints?limit=1000'), [])
+    const testpointsQuery = useLoad<{
+      items: Array<{ id: string; title: string; moduleId?: string | null; docId?: string | null }>
+    }>(() => call('/tp/api/testpoints?limit=1000'), [])
     const docsQuery = useLoad<{ items: Array<{ id: string; title: string }> }>(() => call('/tp/api/docs'), [])
     const batchesQuery = useLoad<{
       items: Array<{
@@ -150,13 +158,27 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
         status: 'active' | 'finished'
         createdAt: string
         counts: { total: number; generated: number; pending: number; unlinked: number }
-        entries: Array<{ caseId: string; title: string; webScriptId: string | null; state: 'generated' | 'pending' | 'unlinked' }>
+        entries: Array<{
+          caseId: string
+          title: string
+          webScriptId: string | null
+          state: 'generated' | 'pending' | 'unlinked'
+        }>
       }>
     }>(() => call('/tp/api/automation-batches'), [])
-    const webScriptsQuery = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/webscripts?limit=200'), [])
-    const appScriptsQuery = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/appscripts'), [])
+    const webScriptsQuery = useLoad<{ items: Array<{ id: string; name: string }> }>(
+      () => call('/tp/api/webscripts?limit=200'),
+      [],
+    )
+    const appScriptsQuery = useLoad<{ items: Array<{ id: string; name: string }> }>(
+      () => call('/tp/api/appscripts'),
+      [],
+    )
     const detailRuns = useLoad<{ items: Array<{ id: string; kind: string; status: string; startedAt: string }> }>(
-      () => (detailId ? call(`/tp/api/runs?caseId=${encodeURIComponent(detailId)}&limit=50`) : Promise.resolve({ items: [] })),
+      () =>
+        detailId
+          ? call(`/tp/api/runs?caseId=${encodeURIComponent(detailId)}&limit=50`)
+          : Promise.resolve({ items: [] }),
       [detailId],
     )
 
@@ -167,7 +189,14 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
       setTestPointFilter(payload.testPointId ?? '')
       setStatusFilter(payload.status ?? '')
       setPendingOnly(Boolean(payload.pendingOnly))
-      setContextChip(payload.label ?? (payload.testPointId ? `测试点 ${payload.testPointId}` : payload.moduleId ? `模块 ${payload.moduleId}` : null))
+      setContextChip(
+        payload.label ??
+          (payload.testPointId
+            ? `测试点 ${payload.testPointId}`
+            : payload.moduleId
+              ? `模块 ${payload.moduleId}`
+              : null),
+      )
       if (payload.openId) setDetailId(payload.openId)
     })
     usePageAction('functional:create-case', () => {
@@ -209,13 +238,30 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
       if (priorityFilter && item.priority !== priorityFilter) return false
       if (statusFilter && item.status !== statusFilter) return false
       if (reviewFilter && item.review !== reviewFilter) return false
-      if (automationFilter === 'web' && !(item.webScriptId || (item.linkedWebScripts?.length ?? 0) > 0 || item.kind === 'web')) return false
-      if (automationFilter === 'app' && !(item.appScriptId || (item.linkedAppScripts?.length ?? 0) > 0 || item.kind === 'app')) return false
-      if (automationFilter === 'unlinked' && Boolean(item.webScriptId || item.appScriptId || (item.linkedWebScripts?.length ?? 0) > 0 || (item.linkedAppScripts?.length ?? 0) > 0)) return false
+      if (
+        automationFilter === 'web' &&
+        !(item.webScriptId || (item.linkedWebScripts?.length ?? 0) > 0 || item.kind === 'web')
+      )
+        return false
+      if (
+        automationFilter === 'app' &&
+        !(item.appScriptId || (item.linkedAppScripts?.length ?? 0) > 0 || item.kind === 'app')
+      )
+        return false
+      if (
+        automationFilter === 'unlinked' &&
+        Boolean(
+          item.webScriptId ||
+          item.appScriptId ||
+          (item.linkedWebScripts?.length ?? 0) > 0 ||
+          (item.linkedAppScripts?.length ?? 0) > 0,
+        )
+      )
+        return false
       if (pendingOnly && !item.pendingUpdate) return false
       if (keyword) {
-        const modName = item.moduleId ? moduleMap.get(item.moduleId) ?? '' : ''
-        const tpTitle = item.testPointId ? tpMap.get(item.testPointId)?.title ?? '' : ''
+        const modName = item.moduleId ? (moduleMap.get(item.moduleId) ?? '') : ''
+        const tpTitle = item.testPointId ? (tpMap.get(item.testPointId)?.title ?? '') : ''
         const stepText = (item.structuredSteps ?? []).map((s) => `${s.action} ${s.expected}`).join(' ')
         const hay = [
           item.id,
@@ -237,7 +283,16 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
       return true
     })
     const pagedCases = usePaged(filtered)
-    const activeFilterCount = [query.trim(), moduleFilter, testPointFilter, priorityFilter, statusFilter, reviewFilter, automationFilter, pendingOnly ? 'p' : ''].filter(Boolean).length
+    const activeFilterCount = [
+      query.trim(),
+      moduleFilter,
+      testPointFilter,
+      priorityFilter,
+      statusFilter,
+      reviewFilter,
+      automationFilter,
+      pendingOnly ? 'p' : '',
+    ].filter(Boolean).length
 
     const selectedIds = Object.keys(picked).filter((id) => picked[id])
     const pageIds = pagedCases.items.map((c) => c.id)
@@ -285,7 +340,10 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
       setBusy(true)
       setError(null)
       try {
-        const res = await call(`/tp/api/cases/${encodeURIComponent(item.id)}/submit-review`, { method: 'POST', body: '{}' })
+        const res = await call(`/tp/api/cases/${encodeURIComponent(item.id)}/submit-review`, {
+          method: 'POST',
+          body: '{}',
+        })
         setNotice(`${item.id} AI 预评审完成：${res?.aiPreReview?.summary ?? '已更新'}`)
         list.reload()
       } catch (err) {
@@ -316,7 +374,12 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
         // 先退回草稿/待评审，确保 AI 能通过版本校验原地修订，且修订后必须重新走评审。
         const res = (await call(`/tp/api/cases/${encodeURIComponent(item.id)}`, {
           method: 'PATCH',
-          body: JSON.stringify({ review: 'pending', reviewStage: 'draft', status: 'draft', expectedVersion: item.version }),
+          body: JSON.stringify({
+            review: 'pending',
+            reviewStage: 'draft',
+            status: 'draft',
+            expectedVersion: item.version,
+          }),
         })) as { item?: CaseItem }
         if (!res?.item) throw new Error('退回待修订状态失败：未返回用例')
         list.reload()
@@ -367,7 +430,10 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
       setRejectReason('')
     }
 
-    const runBulkStatusOrModule = async (payload: { status?: 'confirmed' | 'deprecated'; moduleId?: string | null }, okMsg: string): Promise<void> => {
+    const runBulkStatusOrModule = async (
+      payload: { status?: 'confirmed' | 'deprecated'; moduleId?: string | null },
+      okMsg: string,
+    ): Promise<void> => {
       if (selectedIds.length === 0) return
       setBusy(true)
       setError(null)
@@ -386,15 +452,21 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
 
     const runBulkApprove = async (): Promise<void> => {
       if (selectedIds.length === 0) return
-      const ok = await confirmDialog(`确认对选中的 ${selectedIds.length} 条功能用例执行 L2 批量评审通过？通过后将自动确认生效并记录审批快照。`, {
-        title: 'L2 批量评审通过',
-        confirmLabel: '确认批量通过',
-      })
+      const ok = await confirmDialog(
+        `确认对选中的 ${selectedIds.length} 条功能用例执行 L2 批量评审通过？通过后将自动确认生效并记录审批快照。`,
+        {
+          title: 'L2 批量评审通过',
+          confirmLabel: '确认批量通过',
+        },
+      )
       if (!ok) return
       setBusy(true)
       setError(null)
       try {
-        const res = await call('/tp/api/cases/bulk-approve', { method: 'POST', body: JSON.stringify({ ids: selectedIds }) })
+        const res = await call('/tp/api/cases/bulk-approve', {
+          method: 'POST',
+          body: JSON.stringify({ ids: selectedIds }),
+        })
         setPicked({})
         setNotice(`已完成 L2 批量通过：${res?.approvedCount ?? selectedIds.length} 条用例已生效`)
         list.reload()
@@ -434,7 +506,9 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
       const targetMod = moduleFilter && moduleFilter !== '__none__' ? modules.find((m) => m.id === moduleFilter) : null
       try {
         await startTestModeAiTask({
-          title: targetMod ? `为功能模块「${targetMod.name}」生成结构化功能测试用例草稿` : '依据已确认业务规则与测试点生成结构化功能测试用例草稿',
+          title: targetMod
+            ? `为功能模块「${targetMod.name}」生成结构化功能测试用例草稿`
+            : '依据已确认业务规则与测试点生成结构化功能测试用例草稿',
           skill: 'requirement-design',
           context: [
             targetMod ? `目标模块：${targetMod.id} · ${targetMod.name}` : `当前工作区功能模块：${modules.length} 个`,
@@ -492,7 +566,7 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
       }
     }
 
-    const detail = detailId ? items.find((item) => item.id === detailId) ?? null : null
+    const detail = detailId ? (items.find((item) => item.id === detailId) ?? null) : null
     const scriptById = new Map((webScriptsQuery.data?.items ?? []).map((s) => [s.id, s]))
     const appScriptById = new Map((appScriptsQuery.data?.items ?? []).map((s) => [s.id, s]))
     const detailWebScript = detail?.webScriptId ? scriptById.get(detail.webScriptId) : undefined
@@ -533,7 +607,11 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
       await startTestModeAiTask(buildAppScriptFromCaseAiTask({ ...item, rebind }))
     }
 
-    const startBatchGenerate = async (targetCases: CaseItem[], batchName: string, docId: string | null): Promise<void> => {
+    const startBatchGenerate = async (
+      targetCases: CaseItem[],
+      batchName: string,
+      docId: string | null,
+    ): Promise<void> => {
       if (targetCases.length === 0 || batchBusy) return
       setBatchBusy(true)
       setError(null)
@@ -723,15 +801,35 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
             'h3',
             null,
             `用例（${filtered.length}${filtered.length !== items.length ? ` / ${items.length}` : ''}）`,
-            h(InfoTip, { text: '流转：草稿 → 提交 AI 预评审 → 已确认/评审通过（或打回修订）；仅已确认用例可生成或关联自动化脚本。' }),
+            h(InfoTip, {
+              text: '流转：草稿 → 提交 AI 预评审 → 已确认/评审通过（或打回修订）；仅已确认用例可生成或关联自动化脚本。',
+            }),
           ),
           h(
             'div',
             { className: 'tp-toolbar' },
             h('button', { type: 'button', className: 'tp-btn', onClick: () => setImportDrawerOpen(true) }, '表格导入'),
-            h('button', { type: 'button', className: 'tp-btn', onClick: () => setSharedDrawerOpen(true) }, sharedStepsList.length > 0 ? `共享步骤库（${sharedStepsList.length}）` : '共享步骤库'),
-            h('button', { type: 'button', className: 'tp-btn', onClick: () => { void openAiGenerateCases() } }, 'AI 生成用例'),
-            h('button', { type: 'button', className: 'tp-btn', onClick: () => setBatchDrawerOpen(true) }, activeBatchCount > 0 ? `生成 Web 自动化批次（${activeBatchCount}）` : '生成 Web 自动化批次'),
+            h(
+              'button',
+              { type: 'button', className: 'tp-btn', onClick: () => setSharedDrawerOpen(true) },
+              sharedStepsList.length > 0 ? `共享步骤库（${sharedStepsList.length}）` : '共享步骤库',
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tp-btn',
+                onClick: () => {
+                  void openAiGenerateCases()
+                },
+              },
+              'AI 生成用例',
+            ),
+            h(
+              'button',
+              { type: 'button', className: 'tp-btn', onClick: () => setBatchDrawerOpen(true) },
+              activeBatchCount > 0 ? `生成 Web 自动化批次（${activeBatchCount}）` : '生成 Web 自动化批次',
+            ),
             h(
               'button',
               {
@@ -784,25 +882,46 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
             },
             h('option', { value: '' }, '全部功能模块'),
             h('option', { value: '__none__' }, '未归类'),
-            ...modules.map((module) => h('option', { key: module.id, value: module.id }, `${module.name}（${module.id}）`)),
+            ...modules.map((module) =>
+              h('option', { key: module.id, value: module.id }, `${module.name}（${module.id}）`),
+            ),
           ),
           h(
             Select,
-            { className: 'tp-select', value: priorityFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setPriorityFilter(event.target.value), 'aria-label': '按优先级筛选' },
+            {
+              className: 'tp-select',
+              value: priorityFilter,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setPriorityFilter(event.target.value),
+              'aria-label': '按优先级筛选',
+            },
             h('option', { value: '' }, '全部优先级'),
             ...PRIORITY_OPTIONS.map((value) => h('option', { key: value, value }, value)),
           ),
           h(
             Select,
-            { className: 'tp-select', value: statusFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value), 'aria-label': '按状态筛选' },
+            {
+              className: 'tp-select',
+              value: statusFilter,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value),
+              'aria-label': '按状态筛选',
+            },
             h('option', { value: '' }, '全部状态'),
-            ...['draft', 'confirmed', 'deprecated'].map((value) => h('option', { key: value, value }, STATUS_LABEL[value] ?? value)),
+            ...['draft', 'confirmed', 'deprecated'].map((value) =>
+              h('option', { key: value, value }, STATUS_LABEL[value] ?? value),
+            ),
           ),
           h(
             Select,
-            { className: 'tp-select', value: reviewFilter, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setReviewFilter(event.target.value), 'aria-label': '按评审结论筛选' },
+            {
+              className: 'tp-select',
+              value: reviewFilter,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setReviewFilter(event.target.value),
+              'aria-label': '按评审结论筛选',
+            },
             h('option', { value: '' }, '全部评审结论'),
-            ...['pending', 'passed', 'rejected'].map((value) => h('option', { key: value, value }, REVIEW_LABEL[value] ?? value)),
+            ...['pending', 'passed', 'rejected'].map((value) =>
+              h('option', { key: value, value }, REVIEW_LABEL[value] ?? value),
+            ),
           ),
           h(
             Select,
@@ -821,7 +940,11 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
           h(
             'label',
             { className: 'tp-check-inline' },
-            h('input', { type: 'checkbox', checked: pendingOnly, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setPendingOnly(e.target.checked) }),
+            h('input', {
+              type: 'checkbox',
+              checked: pendingOnly,
+              onChange: (e: React.ChangeEvent<HTMLInputElement>) => setPendingOnly(e.target.checked),
+            }),
             h('span', null, '只看待更新'),
           ),
           contextChip
@@ -850,9 +973,35 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
         h(
           BatchBar,
           { selectedCount: selectedIds.length, onClear: () => setPicked({}) },
-          h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => void runBulkApprove() }, 'L2 批量通过'),
-          h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => void runBulkStatusOrModule({ status: 'confirmed' }, `已批量确认 ${selectedIds.length} 条用例`) }, '批量确认'),
-          h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => { setBatchMode('picked'); setBatchModalOpen(true) } }, '批量生成 Web'),
+          h(
+            'button',
+            { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => void runBulkApprove() },
+            'L2 批量通过',
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn tp-btn-sm',
+              disabled: busy,
+              onClick: () =>
+                void runBulkStatusOrModule({ status: 'confirmed' }, `已批量确认 ${selectedIds.length} 条用例`),
+            },
+            '批量确认',
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn tp-btn-sm',
+              disabled: busy,
+              onClick: () => {
+                setBatchMode('picked')
+                setBatchModalOpen(true)
+              },
+            },
+            '批量生成 Web',
+          ),
           h(
             Select,
             {
@@ -862,18 +1011,45 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
               onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
                 const next = e.target.value
                 setBatchModuleId(next)
-                if (next) void runBulkStatusOrModule({ moduleId: next === '__none__' ? null : next }, `已批量调整 ${selectedIds.length} 条用例的所属模块`)
+                if (next)
+                  void runBulkStatusOrModule(
+                    { moduleId: next === '__none__' ? null : next },
+                    `已批量调整 ${selectedIds.length} 条用例的所属模块`,
+                  )
               },
             },
             h('option', { value: '' }, '批量归属模块…'),
             h('option', { value: '__none__' }, '清除模块归属'),
             ...modules.map((m) => h('option', { key: m.id, value: m.id }, m.name)),
           ),
-          h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => void runBulkStatusOrModule({ status: 'deprecated' }, `已批量废弃 ${selectedIds.length} 条用例`) }, '批量废弃'),
-          h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => void runBulkDelete() }, '批量删除'),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn tp-btn-sm',
+              disabled: busy,
+              onClick: () =>
+                void runBulkStatusOrModule({ status: 'deprecated' }, `已批量废弃 ${selectedIds.length} 条用例`),
+            },
+            '批量废弃',
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn tp-btn-sm tp-btn-danger',
+              disabled: busy,
+              onClick: () => void runBulkDelete(),
+            },
+            '批量删除',
+          ),
         ),
         items.length === 0
-          ? h(Empty, { text: '暂无测试用例', hint: '新建结构化用例，或点击「AI 生成用例」基于测试点生成草稿。', action: h(Button, { onClick: () => setFormOpen(true) }, '新建用例') })
+          ? h(Empty, {
+              text: '暂无测试用例',
+              hint: '新建结构化用例，或点击「AI 生成用例」基于测试点生成草稿。',
+              action: h(Button, { onClick: () => setFormOpen(true) }, '新建用例'),
+            })
           : filtered.length === 0
             ? h(Empty, { text: '暂无匹配的测试用例', hint: '请调整搜索词或筛选条件。' })
             : h(
@@ -921,7 +1097,8 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
                           type: 'checkbox',
                           'aria-label': `选择用例 ${item.id}`,
                           checked: picked[item.id] === true,
-                          onChange: (e: React.ChangeEvent<HTMLInputElement>) => setPicked((prev) => ({ ...prev, [item.id]: e.target.checked })),
+                          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                            setPicked((prev) => ({ ...prev, [item.id]: e.target.checked })),
                         }),
                       ),
                       h('td', { className: 'tp-mono' }, item.id),
@@ -933,19 +1110,37 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
                           { className: 'tp-row-title-wrap' },
                           h(
                             'button',
-                            { type: 'button', className: 'tp-row-title-btn', title: item.title, onClick: () => setDetailId(item.id) },
+                            {
+                              type: 'button',
+                              className: 'tp-row-title-btn',
+                              title: item.title,
+                              onClick: () => setDetailId(item.id),
+                            },
                             h('span', { className: 'tp-row-title-text' }, item.title),
                           ),
-                          item.testPointId || (item.tags && item.tags.length > 0) || item.webScriptId || item.appScriptId
+                          item.testPointId ||
+                            (item.tags && item.tags.length > 0) ||
+                            item.webScriptId ||
+                            item.appScriptId
                             ? h(
                                 'div',
                                 { className: 'tp-row-sub-line' },
                                 item.testPointId
-                                  ? h('span', { className: 'tp-row-sub-clamp', title: testPointLabel(item.testPointId) }, `测试点：${tpInfo ? tpInfo.title : item.testPointId}`)
+                                  ? h(
+                                      'span',
+                                      { className: 'tp-row-sub-clamp', title: testPointLabel(item.testPointId) },
+                                      `测试点：${tpInfo ? tpInfo.title : item.testPointId}`,
+                                    )
                                   : null,
-                                ...(item.tags ?? []).slice(0, 2).map((tag, i) => h('span', { key: i, className: 'tp-pill tp-pill-gray' }, tag)),
-                                item.webScriptId ? h('span', { className: 'tp-mono' }, `Web:${item.webScriptId}`) : null,
-                                item.appScriptId ? h('span', { className: 'tp-mono' }, `APP:${item.appScriptId}`) : null,
+                                ...(item.tags ?? [])
+                                  .slice(0, 2)
+                                  .map((tag, i) => h('span', { key: i, className: 'tp-pill tp-pill-gray' }, tag)),
+                                item.webScriptId
+                                  ? h('span', { className: 'tp-mono' }, `Web:${item.webScriptId}`)
+                                  : null,
+                                item.appScriptId
+                                  ? h('span', { className: 'tp-mono' }, `APP:${item.appScriptId}`)
+                                  : null,
                               )
                             : null,
                         ),
@@ -973,7 +1168,13 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
                           'div',
                           { className: 'tp-flex-row tp-flex-wrap tp-gap-1 tp-justify-center' },
                           h(Badge, { status: item.status }),
-                          item.pendingUpdate ? h('span', { className: 'tp-pill tp-pill-amber', title: '上游变更待更新，暂禁转自动化' }, '待更新') : null,
+                          item.pendingUpdate
+                            ? h(
+                                'span',
+                                { className: 'tp-pill tp-pill-amber', title: '上游变更待更新，暂禁转自动化' },
+                                '待更新',
+                              )
+                            : null,
                         ),
                       ),
                       h(
@@ -983,7 +1184,13 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
                           'div',
                           { className: 'tp-flex-row tp-flex-wrap tp-gap-1 tp-justify-center' },
                           h(ReviewBadge, { review: item.review }),
-                          item.aiPreReview && item.review === 'pending' ? h('span', { className: 'tp-pill tp-pill-gray', title: item.aiPreReview.summary }, '已预审') : null,
+                          item.aiPreReview && item.review === 'pending'
+                            ? h(
+                                'span',
+                                { className: 'tp-pill tp-pill-gray', title: item.aiPreReview.summary },
+                                '已预审',
+                              )
+                            : null,
                         ),
                       ),
                       h(
@@ -1000,7 +1207,11 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
                                       ? 'tp-pill tp-pill-red'
                                       : 'tp-pill tp-pill-amber',
                               },
-                              item.aggregatedStatus === 'passed' ? '通过' : item.aggregatedStatus === 'failed' ? '失败' : '部分验证',
+                              item.aggregatedStatus === 'passed'
+                                ? '通过'
+                                : item.aggregatedStatus === 'failed'
+                                  ? '失败'
+                                  : '部分验证',
                             )
                           : h('span', { className: 'tp-entity-ref-empty' }, '—'),
                       ),
@@ -1013,35 +1224,109 @@ export function createCasesSection(kit: ClientKit, ReviewBadge: (props: { review
                           overflow: [
                             { label: '编辑', onClick: () => openEdit(item) },
                             { label: '克隆用例', onClick: () => cloneCase(item) },
-                            item.status === 'draft' ? { label: '确认生效', disabled: busy, onClick: () => { void patch(item.id, { status: 'confirmed' }, `已确认用例 ${item.id}`) } } : null,
-                            { label: '提交 AI 预评审', disabled: busy, onClick: () => { void submitPreReview(item) } },
-                            { label: '评审通过', disabled: busy || item.review === 'passed', onClick: () => { void patch(item.id, { review: 'passed', status: 'confirmed' }, `${item.id} 已评审通过`) } },
-                            { label: '打回修订', disabled: busy, onClick: () => { setRejectTarget(item); setRejectReason(item.rejectReason ?? '') } },
+                            item.status === 'draft'
+                              ? {
+                                  label: '确认生效',
+                                  disabled: busy,
+                                  onClick: () => {
+                                    void patch(item.id, { status: 'confirmed' }, `已确认用例 ${item.id}`)
+                                  },
+                                }
+                              : null,
+                            {
+                              label: '提交 AI 预评审',
+                              disabled: busy,
+                              onClick: () => {
+                                void submitPreReview(item)
+                              },
+                            },
+                            {
+                              label: '评审通过',
+                              disabled: busy || item.review === 'passed',
+                              onClick: () => {
+                                void patch(item.id, { review: 'passed', status: 'confirmed' }, `${item.id} 已评审通过`)
+                              },
+                            },
+                            {
+                              label: '打回修订',
+                              disabled: busy,
+                              onClick: () => {
+                                setRejectTarget(item)
+                                setRejectReason(item.rejectReason ?? '')
+                              },
+                            },
                             item.review === 'rejected'
-                              ? { label: '交 AI 修订', disabled: busy, onClick: () => { void startCaseRevisionAi(item) } }
+                              ? {
+                                  label: '交 AI 修订',
+                                  disabled: busy,
+                                  onClick: () => {
+                                    void startCaseRevisionAi(item)
+                                  },
+                                }
                               : null,
                             item.review === 'passed' || item.reviewStage === 'pending_review'
-                              ? { label: '撤回评审', disabled: busy, onClick: () => { void withdrawReview(item) } }
+                              ? {
+                                  label: '撤回评审',
+                                  disabled: busy,
+                                  onClick: () => {
+                                    void withdrawReview(item)
+                                  },
+                                }
                               : null,
-                            item.pendingUpdate ? { label: '确认无需修订', disabled: busy, onClick: () => { void confirmNoUpdateCase(item) } } : null,
+                            item.pendingUpdate
+                              ? {
+                                  label: '确认无需修订',
+                                  disabled: busy,
+                                  onClick: () => {
+                                    void confirmNoUpdateCase(item)
+                                  },
+                                }
+                              : null,
                             {
                               label: item.webScriptId ? '重新生成 Web' : '生成 Web',
                               disabled: item.status !== 'confirmed',
-                              title: item.status !== 'confirmed' ? '请先确认用例后再生成自动化脚本' : '生成 Web 自动化脚本',
-                              onClick: () => { void generateWebForCase(item) },
+                              title:
+                                item.status !== 'confirmed' ? '请先确认用例后再生成自动化脚本' : '生成 Web 自动化脚本',
+                              onClick: () => {
+                                void generateWebForCase(item)
+                              },
                             },
                             appExecCapable || Boolean(item.appScriptId)
                               ? {
                                   label: item.appScriptId ? '重新生成 APP' : '生成 APP',
                                   disabled: item.status !== 'confirmed',
-                                  title: item.status !== 'confirmed' ? '请先确认用例后再生成自动化脚本' : '生成 APP 自动化脚本',
-                                  onClick: () => { void generateAppForCase(item) },
+                                  title:
+                                    item.status !== 'confirmed'
+                                      ? '请先确认用例后再生成自动化脚本'
+                                      : '生成 APP 自动化脚本',
+                                  onClick: () => {
+                                    void generateAppForCase(item)
+                                  },
                                 }
                               : null,
                             item.status !== 'deprecated'
-                              ? { label: '标记废弃', disabled: busy, onClick: () => { void patch(item.id, { status: 'deprecated' }, `已废弃用例 ${item.id}`) } }
-                              : { label: '恢复草稿', disabled: busy, onClick: () => { void patch(item.id, { status: 'draft' }, `已恢复用例 ${item.id} 为草稿`) } },
-                            { label: '删除', danger: true, disabled: busy, onClick: () => { void removeCase(item) } },
+                              ? {
+                                  label: '标记废弃',
+                                  disabled: busy,
+                                  onClick: () => {
+                                    void patch(item.id, { status: 'deprecated' }, `已废弃用例 ${item.id}`)
+                                  },
+                                }
+                              : {
+                                  label: '恢复草稿',
+                                  disabled: busy,
+                                  onClick: () => {
+                                    void patch(item.id, { status: 'draft' }, `已恢复用例 ${item.id} 为草稿`)
+                                  },
+                                },
+                            {
+                              label: '删除',
+                              danger: true,
+                              disabled: busy,
+                              onClick: () => {
+                                void removeCase(item)
+                              },
+                            },
                           ],
                         }),
                       ),

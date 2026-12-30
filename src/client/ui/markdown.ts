@@ -7,7 +7,8 @@ import type React from 'react'
 
 type H = typeof React.createElement
 
-const INLINE_RE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(__[^_\n]+__)|(~~[^~\n]+~~)|(\*[^*\s][^*\n]*\*)|(\[[^\]\n]+\]\((?:https?:\/\/|\/|#)[^)\s]*\))/g
+const INLINE_RE =
+  /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(__[^_\n]+__)|(~~[^~\n]+~~)|(\*[^*\s][^*\n]*\*)|(\[[^\]\n]+\]\((?:https?:\/\/|\/|#)[^)\s]*\))/g
 
 /** 行内语法 → React 节点数组。 */
 export function renderInlineMarkdown(h: H, text: string, keyPrefix = 'i'): React.ReactNode[] {
@@ -31,7 +32,18 @@ export function renderInlineMarkdown(h: H, text: string, keyPrefix = 'i'): React
       const link = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/)
       if (link) {
         const external = /^https?:\/\//.test(link[2]!)
-        out.push(h('a', { key, className: 'tp-md-link', href: link[2], ...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {}) }, link[1]))
+        out.push(
+          h(
+            'a',
+            {
+              key,
+              className: 'tp-md-link',
+              href: link[2],
+              ...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {}),
+            },
+            link[1],
+          ),
+        )
       } else {
         out.push(token)
       }
@@ -48,8 +60,15 @@ const isUl = (s: string): boolean => /^\s*[-*+•]\s+/.test(s)
 const isOl = (s: string): boolean => /^\s*\d+[.、)]\s+/.test(s)
 const isQuote = (s: string): boolean => /^\s*>\s?/.test(s)
 const isHr = (s: string): boolean => /^\s*([-*_])(\s*\1){2,}\s*$/.test(s)
-const isTableSep = (s: string): boolean => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(s) && s.includes('-') && (s.includes('|') || false)
-const splitRow = (s: string): string[] => s.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim())
+const isTableSep = (s: string): boolean =>
+  /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(s) && s.includes('-') && (s.includes('|') || false)
+const splitRow = (s: string): string[] =>
+  s
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((c) => c.trim())
 
 /** 块级 Markdown → React 元素。 */
 export function renderMarkdown(h: H, text: string, options?: { empty?: string; compact?: boolean }): JSX.Element {
@@ -76,13 +95,25 @@ export function renderMarkdown(h: H, text: string, options?: { empty?: string; c
         i += 1
       }
       i += 1
-      nodes.push(h('pre', { key: nextKey(), className: 'tp-code tp-md-pre', ...(lang ? { 'data-lang': lang } : {}) }, code.join('\n')))
+      nodes.push(
+        h(
+          'pre',
+          { key: nextKey(), className: 'tp-code tp-md-pre', ...(lang ? { 'data-lang': lang } : {}) },
+          code.join('\n'),
+        ),
+      )
       continue
     }
     const heading = line.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/)
     if (heading) {
       const level = Math.min(heading[1]!.length, 4)
-      nodes.push(h(`h${level + 2}`, { key: nextKey(), className: `tp-md-h tp-md-h${level}` }, renderInlineMarkdown(h, heading[2]!, `h${key}-`)))
+      nodes.push(
+        h(
+          `h${level + 2}`,
+          { key: nextKey(), className: `tp-md-h tp-md-h${level}` },
+          renderInlineMarkdown(h, heading[2]!, `h${key}-`),
+        ),
+      )
       i += 1
       continue
     }
@@ -93,7 +124,9 @@ export function renderMarkdown(h: H, text: string, options?: { empty?: string; c
     }
     if (line.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1]!)) {
       const head = splitRow(line)
-      const aligns = splitRow(lines[i + 1]!).map((c) => (c.startsWith(':') && c.endsWith(':') ? 'center' : c.endsWith(':') ? 'right' : 'left'))
+      const aligns = splitRow(lines[i + 1]!).map((c) =>
+        c.startsWith(':') && c.endsWith(':') ? 'center' : c.endsWith(':') ? 'right' : 'left',
+      )
       i += 2
       const rows: string[][] = []
       while (i < lines.length && lines[i]!.trim() && lines[i]!.includes('|')) {
@@ -108,11 +141,37 @@ export function renderMarkdown(h: H, text: string, options?: { empty?: string; c
           h(
             'table',
             { className: 'tp-md-table' },
-            h('thead', null, h('tr', null, head.map((c, ci) => h('th', { key: ci, style: { textAlign: aligns[ci] ?? 'left' } }, renderInlineMarkdown(h, c, `${k}h${ci}-`))))),
+            h(
+              'thead',
+              null,
+              h(
+                'tr',
+                null,
+                head.map((c, ci) =>
+                  h(
+                    'th',
+                    { key: ci, style: { textAlign: aligns[ci] ?? 'left' } },
+                    renderInlineMarkdown(h, c, `${k}h${ci}-`),
+                  ),
+                ),
+              ),
+            ),
             h(
               'tbody',
               null,
-              rows.map((r, ri) => h('tr', { key: ri }, head.map((_, ci) => h('td', { key: ci, style: { textAlign: aligns[ci] ?? 'left' } }, renderInlineMarkdown(h, r[ci] ?? '', `${k}r${ri}c${ci}-`))))),
+              rows.map((r, ri) =>
+                h(
+                  'tr',
+                  { key: ri },
+                  head.map((_, ci) =>
+                    h(
+                      'td',
+                      { key: ci, style: { textAlign: aligns[ci] ?? 'left' } },
+                      renderInlineMarkdown(h, r[ci] ?? '', `${k}r${ri}c${ci}-`),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -125,7 +184,9 @@ export function renderMarkdown(h: H, text: string, options?: { empty?: string; c
         quote.push(lines[i]!.replace(/^\s*>\s?/, ''))
         i += 1
       }
-      nodes.push(h('blockquote', { key: nextKey(), className: 'tp-md-quote' }, renderMarkdown(h, quote.join('\n'), options)))
+      nodes.push(
+        h('blockquote', { key: nextKey(), className: 'tp-md-quote' }, renderMarkdown(h, quote.join('\n'), options)),
+      )
       continue
     }
     if (isUl(line) || isOl(line)) {
@@ -150,7 +211,15 @@ export function renderMarkdown(h: H, text: string, options?: { empty?: string; c
             return h(
               'li',
               { key: ii, className: task ? 'tp-md-task' : undefined },
-              task ? h('input', { type: 'checkbox', checked: task[1] !== ' ', readOnly: true, disabled: true, 'aria-hidden': true }) : null,
+              task
+                ? h('input', {
+                    type: 'checkbox',
+                    checked: task[1] !== ' ',
+                    readOnly: true,
+                    disabled: true,
+                    'aria-hidden': true,
+                  })
+                : null,
               renderInlineMarkdown(h, task ? task[2]! : item, `${k}l${ii}-`),
             )
           }),

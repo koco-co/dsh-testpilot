@@ -14,7 +14,12 @@ try {
   execFileSync('pnpm', ['pack', '--pack-destination', tmpDir], { stdio: 'pipe' })
   const tgz = join(tmpDir, `${pkg.name}-${pkg.version}.tgz`)
   const listOut = execFileSync('tar', ['-tzf', tgz], { encoding: 'utf8' })
-  const files = new Set(listOut.split('\n').map((line) => line.trim()).filter(Boolean))
+  const files = new Set(
+    listOut
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean),
+  )
 
   const required = [
     'package/package.json',

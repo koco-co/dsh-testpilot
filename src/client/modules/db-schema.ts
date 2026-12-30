@@ -66,34 +66,43 @@ export function createDbSchemaPage(kit: ClientKit) {
     })
 
     const items = connections.data?.items ?? []
-    const selectedId = items.some((i) => i.id === connectionId) ? connectionId : items[0]?.id ?? ''
+    const selectedId = items.some((i) => i.id === connectionId) ? connectionId : (items[0]?.id ?? '')
     const activeConn = items.find((i) => i.id === selectedId) ?? null
     const tables = useLoad<{ tables: DbTableRow[]; schemaName?: string; fetchedAt?: string }>(
-      () => (selectedId ? call(`/tp/api/db/connections/${selectedId}/tables`) : Promise.resolve({ tables: [] as DbTableRow[] })),
+      () =>
+        selectedId
+          ? call(`/tp/api/db/connections/${selectedId}/tables`)
+          : Promise.resolve({ tables: [] as DbTableRow[] }),
       [selectedId],
     )
     const allTableRows = tables.data?.tables ?? []
     const keyword = tableSearch.trim().toLowerCase()
-    const tableRows = keyword ? allTableRows.filter((r) => `${r.schema ?? ''} ${r.name}`.toLowerCase().includes(keyword)) : allTableRows
+    const tableRows = keyword
+      ? allTableRows.filter((r) => `${r.schema ?? ''} ${r.name}`.toLowerCase().includes(keyword))
+      : allTableRows
     const selectedTableObj = allTableRows.find((item) => item.name === tableName) ?? tableRows[0] ?? null
     const selectedTable = selectedTableObj?.name ?? ''
-    const selectedTableFull = selectedTableObj?.schema && selectedTableObj.schema !== 'main' ? `${selectedTableObj.schema}.${selectedTableObj.name}` : selectedTable
+    const selectedTableFull =
+      selectedTableObj?.schema && selectedTableObj.schema !== 'main'
+        ? `${selectedTableObj.schema}.${selectedTableObj.name}`
+        : selectedTable
 
-    const detail = useLoad<DbTableDetail>(
-      () => {
-        if (!selectedId || !selectedTable) return Promise.resolve({ name: '', columns: [], rows: [], rowCount: 0, page: 1, pageSize: 20, totalPages: 1 })
-        const qs = new URLSearchParams({ page: String(page), pageSize: '20' })
-        if (appliedFilter.col && appliedFilter.val) {
-          qs.set('filterColumn', appliedFilter.col)
-          qs.set('filterValue', appliedFilter.val)
-        }
-        return call(`/tp/api/db/connections/${selectedId}/tables/${encodeURIComponent(selectedTableFull)}?${qs.toString()}`)
-      },
-      [selectedId, selectedTableFull, page, appliedFilter.col, appliedFilter.val],
-    )
+    const detail = useLoad<DbTableDetail>(() => {
+      if (!selectedId || !selectedTable)
+        return Promise.resolve({ name: '', columns: [], rows: [], rowCount: 0, page: 1, pageSize: 20, totalPages: 1 })
+      const qs = new URLSearchParams({ page: String(page), pageSize: '20' })
+      if (appliedFilter.col && appliedFilter.val) {
+        qs.set('filterColumn', appliedFilter.col)
+        qs.set('filterValue', appliedFilter.val)
+      }
+      return call(
+        `/tp/api/db/connections/${selectedId}/tables/${encodeURIComponent(selectedTableFull)}?${qs.toString()}`,
+      )
+    }, [selectedId, selectedTableFull, page, appliedFilter.col, appliedFilter.val])
 
     const cols = detail.data?.columns ?? []
-    const effectiveFilterCol = filterColumn && cols.some((c) => c.name === filterColumn) ? filterColumn : cols[0]?.name ?? ''
+    const effectiveFilterCol =
+      filterColumn && cols.some((c) => c.name === filterColumn) ? filterColumn : (cols[0]?.name ?? '')
     const rows = detail.data?.rows ?? []
     const dataColumns = cols.length > 0 ? cols.map((c) => c.name) : rows.length > 0 ? Object.keys(rows[0]) : []
     const totalPages = detail.data?.totalPages ?? 1
@@ -134,7 +143,8 @@ export function createDbSchemaPage(kit: ClientKit) {
         return
       }
       const targetTable = mappingTable || selectedTableFull
-      const isOriginal = (m: DbFieldMapping): boolean => Boolean(mappingOriginal && m.table === mappingOriginal.table && m.column === mappingOriginal.column)
+      const isOriginal = (m: DbFieldMapping): boolean =>
+        Boolean(mappingOriginal && m.table === mappingOriginal.table && m.column === mappingOriginal.column)
       const duplicate = allMappings.some((m) => m.table === targetTable && m.column === mappingColumn && !isOriginal(m))
       if (duplicate) {
         setMappingError(`${mappingColumn} 已配置字段映射，请直接编辑该条记录`)
@@ -152,8 +162,14 @@ export function createDbSchemaPage(kit: ClientKit) {
           createdBy: 'human',
           updatedAt: new Date().toISOString(),
         }
-        const next = [...allMappings.filter((m) => !isOriginal(m) && !(m.table === targetTable && m.column === mappingColumn)), entry]
-        await call(`/tp/api/db/connections/${selectedId}`, { method: 'PATCH', body: JSON.stringify({ fieldMappings: next }) })
+        const next = [
+          ...allMappings.filter((m) => !isOriginal(m) && !(m.table === targetTable && m.column === mappingColumn)),
+          entry,
+        ]
+        await call(`/tp/api/db/connections/${selectedId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ fieldMappings: next }),
+        })
         setMappingOpen(false)
         connections.reload()
       } catch (error) {
@@ -163,11 +179,20 @@ export function createDbSchemaPage(kit: ClientKit) {
       }
     }
     const removeMapping = async (mapping: DbFieldMapping): Promise<void> => {
-      if (!(await confirmDialog(`删除字段映射「${mapping.businessName}」（${mapping.table}.${mapping.column}）？该操作不可撤销。`, { title: '删除字段映射', confirmLabel: '删除映射', danger: true }))) return
+      if (
+        !(await confirmDialog(
+          `删除字段映射「${mapping.businessName}」（${mapping.table}.${mapping.column}）？该操作不可撤销。`,
+          { title: '删除字段映射', confirmLabel: '删除映射', danger: true },
+        ))
+      )
+        return
       setPageError(null)
       try {
         const next = allMappings.filter((m) => !(m.table === mapping.table && m.column === mapping.column))
-        await call(`/tp/api/db/connections/${selectedId}`, { method: 'PATCH', body: JSON.stringify({ fieldMappings: next }) })
+        await call(`/tp/api/db/connections/${selectedId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ fieldMappings: next }),
+        })
         connections.reload()
       } catch (err) {
         setPageError(toErrorMessage(err))
@@ -182,7 +207,10 @@ export function createDbSchemaPage(kit: ClientKit) {
             ? { ...m, status: 'confirmed' as const, updatedAt: new Date().toISOString() }
             : m,
         )
-        await call(`/tp/api/db/connections/${selectedId}`, { method: 'PATCH', body: JSON.stringify({ fieldMappings: next }) })
+        await call(`/tp/api/db/connections/${selectedId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ fieldMappings: next }),
+        })
         connections.reload()
       } catch (err) {
         setPageError(toErrorMessage(err))
@@ -243,19 +271,35 @@ export function createDbSchemaPage(kit: ClientKit) {
               ? items.map((item) => h('option', { key: item.id, value: item.id }, `数据库 ${item.name}`))
               : h('option', { value: '' }, '暂无数据库连接'),
           ),
-          tables.data?.fetchedAt ? h('span', { className: 'tp-hint' }, `结构读取于 ${nowText(tables.data.fetchedAt)}`) : null,
+          tables.data?.fetchedAt
+            ? h('span', { className: 'tp-hint' }, `结构读取于 ${nowText(tables.data.fetchedAt)}`)
+            : null,
         ),
         h(
           'div',
           { className: 'tp-toolbar-actions' },
-          h(Button, { size: 'sm', onClick: () => { tables.reload(); detail.reload() } }, '重新读取'),
+          h(
+            Button,
+            {
+              size: 'sm',
+              onClick: () => {
+                tables.reload()
+                detail.reload()
+              },
+            },
+            '重新读取',
+          ),
         ),
       ),
       items.length === 0
         ? h(Empty, {
             text: '暂无数据库连接',
             hint: '请先在「数据库连接」新建 MySQL / PostgreSQL / SQLite 连接。',
-            action: h(Button, { variant: 'default', onClick: () => navigateWorkbench('db', 'connections') }, '去配置连接'),
+            action: h(
+              Button,
+              { variant: 'default', onClick: () => navigateWorkbench('db', 'connections') },
+              '去配置连接',
+            ),
           })
         : tables.error
           ? h(Empty, {
@@ -264,253 +308,451 @@ export function createDbSchemaPage(kit: ClientKit) {
               action: h(
                 'div',
                 { className: 'tp-row tp-gap-2' },
-                h(Button, { variant: 'default', onClick: () => { tables.reload(); detail.reload() } }, '重试'),
+                h(
+                  Button,
+                  {
+                    variant: 'default',
+                    onClick: () => {
+                      tables.reload()
+                      detail.reload()
+                    },
+                  },
+                  '重试',
+                ),
                 h(Button, { onClick: () => navigateWorkbench('db', 'connections') }, '检查连接'),
               ),
             })
-        : h(
-            'div',
-            { className: 'tp-db-explorer' },
-            h(
+          : h(
               'div',
-              { className: 'tp-db-tree-card' },
+              { className: 'tp-db-explorer' },
               h(
                 'div',
-                { className: 'tp-row tp-flex-between' },
-                h('strong', { className: 'tp-text-base' }, '数据表'),
-                h('span', { className: 'tp-hint' }, `${allTableRows.length} 张`),
-              ),
-              h('input', {
-                className: 'tp-input tp-w-full',
-                placeholder: '搜索表或字段',
-                value: tableSearch,
-                onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTableSearch(event.target.value),
-
-              }),
-              h('div', { className: 'tp-hint tp-text-sm tp-fw-500', style: { padding: '2px 4px' } }, `▾ ${schemaGroupName}`),
-              tables.loading
-                ? h('div', { className: 'tp-hint tp-p-2' }, '正在读取表结构…')
-                : tableRows.length === 0
-                  ? h('div', { className: 'tp-hint tp-p-2' }, '没有匹配的数据表')
-                  : h(
-                      'div',
-                      { className: 'tp-db-tree-list' },
-                      tableRows.map((row) =>
-                        h(
-                          'button',
-                          {
-                            key: `${row.schema ?? ''}.${row.name}`,
-                            type: 'button',
-                            className: `tp-db-tree-item${row.name === selectedTable ? ' tp-db-tree-item-active' : ''}`,
-                            onClick: () => selectTable(row.name),
-                          },
-                          h(
-                            'svg',
-                            { width: 13, height: 13, viewBox: '0 0 16 16', fill: 'none', style: { flex: '0 0 auto', opacity: 0.7 }, 'aria-hidden': 'true' },
-                            h('rect', { x: 2.2, y: 3, width: 11.6, height: 10, rx: 1.5, stroke: 'currentColor', strokeWidth: 1.2 }),
-                            h('path', { d: 'M2.2 6.5h11.6M6.5 6.5V13', stroke: 'currentColor', strokeWidth: 1.15 }),
-                          ),
-                          h('span', { className: 'tp-ellipsis' }, row.name),
-                        ),
-                      ),
-                    ),
-            ),
-            h(
-              'div',
-              { className: 'tp-stack tp-min-w-0' },
-              h(
-                'div',
-                { className: 'tp-tabs', role: 'tablist' },
-                h('button', { type: 'button', role: 'tab', 'aria-selected': activeTab === 'structure', className: `tp-tab${activeTab === 'structure' ? ' tp-tab-active' : ''}`, onClick: () => setActiveTab('structure') }, '结构'),
-                h('button', { type: 'button', role: 'tab', 'aria-selected': activeTab === 'data', className: `tp-tab${activeTab === 'data' ? ' tp-tab-active' : ''}`, onClick: () => setActiveTab('data') }, '数据'),
-                h('button', { type: 'button', role: 'tab', 'aria-selected': activeTab === 'mapping', className: `tp-tab${activeTab === 'mapping' ? ' tp-tab-active' : ''}`, onClick: () => setActiveTab('mapping') }, `字段映射（${tableMappings.length}）`),
-              ),
-              h(
-                'div',
-                { className: 'tp-panel' },
+                { className: 'tp-db-tree-card' },
                 h(
                   'div',
-                  { className: 'tp-panel-head' },
-                  h('h3', null, selectedTableFull || '请选择数据表'),
-                  h('span', { className: 'tp-hint' }, detail.data ? `共 ${detail.data.rowCount} 条记录 · ${cols.length} 个字段 · ${tableMappings.length} 条字段映射` : ''),
+                  { className: 'tp-row tp-flex-between' },
+                  h('strong', { className: 'tp-text-base' }, '数据表'),
+                  h('span', { className: 'tp-hint' }, `${allTableRows.length} 张`),
                 ),
-                activeTab === 'structure'
-                  ? cols.length === 0
-                    ? h(Empty, { text: detail.loading ? '正在加载字段定义…' : '选择左侧数据表查看结构' })
+                h('input', {
+                  className: 'tp-input tp-w-full',
+                  placeholder: '搜索表或字段',
+                  value: tableSearch,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTableSearch(event.target.value),
+                }),
+                h(
+                  'div',
+                  { className: 'tp-hint tp-text-sm tp-fw-500', style: { padding: '2px 4px' } },
+                  `▾ ${schemaGroupName}`,
+                ),
+                tables.loading
+                  ? h('div', { className: 'tp-hint tp-p-2' }, '正在读取表结构…')
+                  : tableRows.length === 0
+                    ? h('div', { className: 'tp-hint tp-p-2' }, '没有匹配的数据表')
                     : h(
-                        React.Fragment,
-                        null,
-                        h(
-                          TableFrame,
-                          {
-                            className: 'tp-table',
-                            tableId: 'db-schema-columns',
-                            columns: [
-                              { label: '字段名', width: '20%', align: 'left', narrow: 'primary' },
-                              { label: '类型', width: '16%', align: 'left', compact: true, narrow: 'secondary' },
-                              { label: '可空', width: '8%', align: 'center', compact: true, narrow: 'hidden' },
-                              { label: '主键', width: '8%', align: 'center', compact: true, narrow: 'badge' },
-                              { label: '默认值', width: '18%', align: 'left', narrow: 'hidden' },
-                              { label: '说明', width: '30%', align: 'left', narrow: 'secondary' },
-                            ],
-                          },
-                          h(
-                            'tbody',
-                            null,
-                            pagedCols.items.map((col, idx) => {
-                            const nullable = col.nullable !== undefined ? col.nullable : Number(col.notnull ?? 0) === 0
-                            const isPk = col.primaryKey !== undefined ? col.primaryKey : Number(col.pk ?? 0) > 0
-                            const defVal = col.defaultValue !== undefined ? col.defaultValue : col.dflt_value
-                            return h(
-                              'tr',
-                              { key: idx },
-                              h('td', { className: 'tp-mono' }, col.name),
-                              h('td', null, col.type || '—'),
-                              h('td', null, nullable ? '是' : '否'),
-                              h('td', null, isPk ? h('span', { className: 'tp-badge tp-badge-confirmed' }, 'PK') : '—'),
-                              h('td', { className: 'tp-mono' }, defVal === null || defVal === undefined ? '—' : String(defVal)),
-                              h('td', { className: 'tp-hint' }, col.comment || '—'),
-                            )
-                          }),
-                        ),
-                      ),
-                        h(Pager, { page: pagedCols.page, total: cols.length, onPage: pagedCols.setPage }),
-                      )
-                  : activeTab === 'mapping'
-                  ? h(
-                      'div',
-                      { className: 'tp-stack tp-px-4 tp-py-3' },
-                      h(
                         'div',
-                        { className: 'tp-row tp-flex-between tp-flex-wrap tp-gap-2' },
-                        h('span', { className: 'tp-hint' }, `共 ${tableMappings.length} 条 · 连接内合计 ${allMappings.length} 条；字段映射用于把数据库字段与业务字段名、用例断言字段对齐。`),
-                        h(
-                          'div',
-                          { className: 'tp-row tp-gap-1' },
-                          h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: cols.length === 0 || !activeConn, 'data-testid': 'db-ai-field-mappings', onClick: () => { void launchAiMappingDraft() } }, 'AI 生成字段映射草稿'),
-                          h(Button, { size: 'sm', variant: 'primary', disabled: cols.length === 0, onClick: openMappingCreate }, '新建字段映射'),
+                        { className: 'tp-db-tree-list' },
+                        tableRows.map((row) =>
+                          h(
+                            'button',
+                            {
+                              key: `${row.schema ?? ''}.${row.name}`,
+                              type: 'button',
+                              className: `tp-db-tree-item${row.name === selectedTable ? ' tp-db-tree-item-active' : ''}`,
+                              onClick: () => selectTable(row.name),
+                            },
+                            h(
+                              'svg',
+                              {
+                                width: 13,
+                                height: 13,
+                                viewBox: '0 0 16 16',
+                                fill: 'none',
+                                style: { flex: '0 0 auto', opacity: 0.7 },
+                                'aria-hidden': 'true',
+                              },
+                              h('rect', {
+                                x: 2.2,
+                                y: 3,
+                                width: 11.6,
+                                height: 10,
+                                rx: 1.5,
+                                stroke: 'currentColor',
+                                strokeWidth: 1.2,
+                              }),
+                              h('path', { d: 'M2.2 6.5h11.6M6.5 6.5V13', stroke: 'currentColor', strokeWidth: 1.15 }),
+                            ),
+                            h('span', { className: 'tp-ellipsis' }, row.name),
+                          ),
                         ),
                       ),
-                      cols.length === 0
-                        ? h(Empty, { text: '请先选择左侧数据表' })
-                        : tableMappings.length === 0
-                          ? h(Empty, {
-                              text: '当前数据表暂无字段映射',
-                              hint: '建立映射后，可在 SQL 查询与 AI 生成 SQL 时按业务字段名理解表结构。',
-                              action: h(Button, { onClick: openMappingCreate }, '新建字段映射'),
-                            })
-                          : h(
-                              React.Fragment,
+              ),
+              h(
+                'div',
+                { className: 'tp-stack tp-min-w-0' },
+                h(
+                  'div',
+                  { className: 'tp-tabs', role: 'tablist' },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      role: 'tab',
+                      'aria-selected': activeTab === 'structure',
+                      className: `tp-tab${activeTab === 'structure' ? ' tp-tab-active' : ''}`,
+                      onClick: () => setActiveTab('structure'),
+                    },
+                    '结构',
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      role: 'tab',
+                      'aria-selected': activeTab === 'data',
+                      className: `tp-tab${activeTab === 'data' ? ' tp-tab-active' : ''}`,
+                      onClick: () => setActiveTab('data'),
+                    },
+                    '数据',
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      role: 'tab',
+                      'aria-selected': activeTab === 'mapping',
+                      className: `tp-tab${activeTab === 'mapping' ? ' tp-tab-active' : ''}`,
+                      onClick: () => setActiveTab('mapping'),
+                    },
+                    `字段映射（${tableMappings.length}）`,
+                  ),
+                ),
+                h(
+                  'div',
+                  { className: 'tp-panel' },
+                  h(
+                    'div',
+                    { className: 'tp-panel-head' },
+                    h('h3', null, selectedTableFull || '请选择数据表'),
+                    h(
+                      'span',
+                      { className: 'tp-hint' },
+                      detail.data
+                        ? `共 ${detail.data.rowCount} 条记录 · ${cols.length} 个字段 · ${tableMappings.length} 条字段映射`
+                        : '',
+                    ),
+                  ),
+                  activeTab === 'structure'
+                    ? cols.length === 0
+                      ? h(Empty, { text: detail.loading ? '正在加载字段定义…' : '选择左侧数据表查看结构' })
+                      : h(
+                          React.Fragment,
+                          null,
+                          h(
+                            TableFrame,
+                            {
+                              className: 'tp-table',
+                              tableId: 'db-schema-columns',
+                              columns: [
+                                { label: '字段名', width: '20%', align: 'left', narrow: 'primary' },
+                                { label: '类型', width: '16%', align: 'left', compact: true, narrow: 'secondary' },
+                                { label: '可空', width: '8%', align: 'center', compact: true, narrow: 'hidden' },
+                                { label: '主键', width: '8%', align: 'center', compact: true, narrow: 'badge' },
+                                { label: '默认值', width: '18%', align: 'left', narrow: 'hidden' },
+                                { label: '说明', width: '30%', align: 'left', narrow: 'secondary' },
+                              ],
+                            },
+                            h(
+                              'tbody',
                               null,
-                              h(
-                                TableFrame,
-                                {
-                                  className: 'tp-table',
-                                  tableId: 'db-schema-mappings',
-                                  columns: [
-                                    { label: '字段', width: '18%', align: 'left', narrow: 'secondary' },
-                                    { label: '业务字段名', width: '24%', align: 'left', narrow: 'primary' },
-                                    { label: '映射说明', width: '28%', align: 'left', narrow: 'hidden' },
-                                    { label: '更新时间', width: '15%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
-                                    { label: '操作', width: '15%', align: 'center' },
-                                  ],
-                                },
-                                h(
-                                  'tbody',
-                                  null,
-                                  pagedMappings.items.map((mapping) => h(
+                              pagedCols.items.map((col, idx) => {
+                                const nullable =
+                                  col.nullable !== undefined ? col.nullable : Number(col.notnull ?? 0) === 0
+                                const isPk = col.primaryKey !== undefined ? col.primaryKey : Number(col.pk ?? 0) > 0
+                                const defVal = col.defaultValue !== undefined ? col.defaultValue : col.dflt_value
+                                return h(
                                   'tr',
-                                  { key: `${mapping.table}.${mapping.column}` },
-                                  h('td', { className: 'tp-mono' }, mapping.column),
-                                  h('td', null,
-                                    h('div', { className: 'tp-row tp-items-center tp-gap-1' },
-                                      h('strong', null, mapping.businessName),
-                                      mapping.status === 'draft' ? h('span', { className: 'tp-pill tp-pill-amber' }, 'AI 草稿') : null,
-                                    ),
-                                  ),
-                                  h('td', null, mapping.description || '—'),
-                                  h('td', { className: 'tp-nowrap tp-hint' }, mapping.updatedAt ? nowText(mapping.updatedAt) : '—'),
+                                  { key: idx },
+                                  h('td', { className: 'tp-mono' }, col.name),
+                                  h('td', null, col.type || '—'),
+                                  h('td', null, nullable ? '是' : '否'),
                                   h(
                                     'td',
-                                    { className: 'tp-table-actions' },
-                                    h(RowActions, {
-                                      direct: [
-                                        ...(mapping.status === 'draft' ? [{ label: '确认', onClick: () => { void confirmMappingDraft(mapping) } }] : []),
-                                        { label: '编辑', onClick: () => openMappingEdit(mapping) },
-                                      ],
-                                      overflow: [{ label: '删除', danger: true, onClick: () => { void removeMapping(mapping) } }],
-                                    }),
+                                    null,
+                                    isPk ? h('span', { className: 'tp-badge tp-badge-confirmed' }, 'PK') : '—',
                                   ),
-                                )),
+                                  h(
+                                    'td',
+                                    { className: 'tp-mono' },
+                                    defVal === null || defVal === undefined ? '—' : String(defVal),
+                                  ),
+                                  h('td', { className: 'tp-hint' }, col.comment || '—'),
+                                )
+                              }),
+                            ),
+                          ),
+                          h(Pager, { page: pagedCols.page, total: cols.length, onPage: pagedCols.setPage }),
+                        )
+                    : activeTab === 'mapping'
+                      ? h(
+                          'div',
+                          { className: 'tp-stack tp-px-4 tp-py-3' },
+                          h(
+                            'div',
+                            { className: 'tp-row tp-flex-between tp-flex-wrap tp-gap-2' },
+                            h(
+                              'span',
+                              { className: 'tp-hint' },
+                              `共 ${tableMappings.length} 条 · 连接内合计 ${allMappings.length} 条；字段映射用于把数据库字段与业务字段名、用例断言字段对齐。`,
+                            ),
+                            h(
+                              'div',
+                              { className: 'tp-row tp-gap-1' },
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'tp-btn tp-btn-sm',
+                                  disabled: cols.length === 0 || !activeConn,
+                                  'data-testid': 'db-ai-field-mappings',
+                                  onClick: () => {
+                                    void launchAiMappingDraft()
+                                  },
+                                },
+                                'AI 生成字段映射草稿',
+                              ),
+                              h(
+                                Button,
+                                {
+                                  size: 'sm',
+                                  variant: 'primary',
+                                  disabled: cols.length === 0,
+                                  onClick: openMappingCreate,
+                                },
+                                '新建字段映射',
                               ),
                             ),
-                              h(Pager, { page: pagedMappings.page, total: tableMappings.length, onPage: pagedMappings.setPage }),
-                            ),
-                    )
-                  : h(
-                      'div',
-                      { className: 'tp-stack tp-px-4 tp-py-3' },
-                      h(
-                        'div',
-                        { className: 'tp-row tp-items-center' },
-                        h(
-                          Select,
-                          {
-                            value: effectiveFilterCol,
-                            onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setFilterColumn(event.target.value),
-                            'aria-label': '筛选字段',
-                          },
-                          cols.map((c) => h('option', { key: c.name, value: c.name }, c.name)),
-                        ),
-                        h('input', {
-                          className: 'tp-input',
-                          'data-no-search-icon': '1',
-                          value: filterInput,
-                          onChange: (event: React.ChangeEvent<HTMLInputElement>) => setFilterInput(event.target.value),
-                          onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
-                            if (event.key === 'Enter') {
-                              setPage(1)
-                              setAppliedFilter({ col: effectiveFilterCol, val: filterInput.trim() })
-                            }
-                          },
-                          placeholder: '字段等于…',
-                          style: { width: 220 },
-                        }),
-                        h(Button, { size: 'sm', disabled: detail.loading || !detail.data, onClick: () => { setPage(1); setAppliedFilter({ col: effectiveFilterCol, val: filterInput.trim() }) } }, '筛选'),
-                        appliedFilter.val
-                          ? h(Button, { size: 'sm', onClick: () => { setFilterInput(''); setAppliedFilter({ col: '', val: '' }); setPage(1) } }, '重置')
-                          : null,
-                        h(Button, { size: 'sm', disabled: detail.loading || Boolean(tables.error), onClick: () => detail.reload() }, '刷新数据'),
-                      ),
-                      detail.loading
-                        ? h(Empty, { text: '加载数据中…' })
-                        : rows.length === 0
-                          ? h(Empty, { text: '暂无数据记录' })
-                          : h(
-                              TableFrame,
-                              {
-                                className: 'tp-table',
-                                tableId: 'db-schema-preview',
-                                narrowMode: 'table',
-                                columns: dataColumns.map((col) => ({ label: col, align: 'left' as const })),
-                              },
-                              h('tbody', null, rows.map((row, rIdx) => h('tr', { key: rIdx }, dataColumns.map((col) => h('td', { key: col, className: 'tp-mono' }, renderDbValue(row[col])))))),
-                            ),
-                      h(
-                        'div',
-                        { className: 'tp-row tp-flex-between tp-pt-2', style: { position: 'relative', zIndex: 1 } },
-                        h('span', { className: 'tp-hint' }, `第 ${page} / ${totalPages} 页 · 共 ${detail.data?.rowCount ?? 0} 条`),
-                        h(
+                          ),
+                          cols.length === 0
+                            ? h(Empty, { text: '请先选择左侧数据表' })
+                            : tableMappings.length === 0
+                              ? h(Empty, {
+                                  text: '当前数据表暂无字段映射',
+                                  hint: '建立映射后，可在 SQL 查询与 AI 生成 SQL 时按业务字段名理解表结构。',
+                                  action: h(Button, { onClick: openMappingCreate }, '新建字段映射'),
+                                })
+                              : h(
+                                  React.Fragment,
+                                  null,
+                                  h(
+                                    TableFrame,
+                                    {
+                                      className: 'tp-table',
+                                      tableId: 'db-schema-mappings',
+                                      columns: [
+                                        { label: '字段', width: '18%', align: 'left', narrow: 'secondary' },
+                                        { label: '业务字段名', width: '24%', align: 'left', narrow: 'primary' },
+                                        { label: '映射说明', width: '28%', align: 'left', narrow: 'hidden' },
+                                        {
+                                          label: '更新时间',
+                                          width: '15%',
+                                          align: 'right',
+                                          optional: true,
+                                          compact: true,
+                                          narrow: 'hidden',
+                                        },
+                                        { label: '操作', width: '15%', align: 'center' },
+                                      ],
+                                    },
+                                    h(
+                                      'tbody',
+                                      null,
+                                      pagedMappings.items.map((mapping) =>
+                                        h(
+                                          'tr',
+                                          { key: `${mapping.table}.${mapping.column}` },
+                                          h('td', { className: 'tp-mono' }, mapping.column),
+                                          h(
+                                            'td',
+                                            null,
+                                            h(
+                                              'div',
+                                              { className: 'tp-row tp-items-center tp-gap-1' },
+                                              h('strong', null, mapping.businessName),
+                                              mapping.status === 'draft'
+                                                ? h('span', { className: 'tp-pill tp-pill-amber' }, 'AI 草稿')
+                                                : null,
+                                            ),
+                                          ),
+                                          h('td', null, mapping.description || '—'),
+                                          h(
+                                            'td',
+                                            { className: 'tp-nowrap tp-hint' },
+                                            mapping.updatedAt ? nowText(mapping.updatedAt) : '—',
+                                          ),
+                                          h(
+                                            'td',
+                                            { className: 'tp-table-actions' },
+                                            h(RowActions, {
+                                              direct: [
+                                                ...(mapping.status === 'draft'
+                                                  ? [
+                                                      {
+                                                        label: '确认',
+                                                        onClick: () => {
+                                                          void confirmMappingDraft(mapping)
+                                                        },
+                                                      },
+                                                    ]
+                                                  : []),
+                                                { label: '编辑', onClick: () => openMappingEdit(mapping) },
+                                              ],
+                                              overflow: [
+                                                {
+                                                  label: '删除',
+                                                  danger: true,
+                                                  onClick: () => {
+                                                    void removeMapping(mapping)
+                                                  },
+                                                },
+                                              ],
+                                            }),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  h(Pager, {
+                                    page: pagedMappings.page,
+                                    total: tableMappings.length,
+                                    onPage: pagedMappings.setPage,
+                                  }),
+                                ),
+                        )
+                      : h(
                           'div',
-                          { className: 'tp-row' },
-                          h(Button, { size: 'sm', disabled: page <= 1, onClick: () => setPage((p) => Math.max(1, p - 1)) }, '上一页'),
-                          h(Button, { size: 'sm', disabled: page >= totalPages, onClick: () => setPage((p) => Math.min(totalPages, p + 1)) }, '下一页'),
+                          { className: 'tp-stack tp-px-4 tp-py-3' },
+                          h(
+                            'div',
+                            { className: 'tp-row tp-items-center' },
+                            h(
+                              Select,
+                              {
+                                value: effectiveFilterCol,
+                                onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                  setFilterColumn(event.target.value),
+                                'aria-label': '筛选字段',
+                              },
+                              cols.map((c) => h('option', { key: c.name, value: c.name }, c.name)),
+                            ),
+                            h('input', {
+                              className: 'tp-input',
+                              'data-no-search-icon': '1',
+                              value: filterInput,
+                              onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                setFilterInput(event.target.value),
+                              onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+                                if (event.key === 'Enter') {
+                                  setPage(1)
+                                  setAppliedFilter({ col: effectiveFilterCol, val: filterInput.trim() })
+                                }
+                              },
+                              placeholder: '字段等于…',
+                              style: { width: 220 },
+                            }),
+                            h(
+                              Button,
+                              {
+                                size: 'sm',
+                                disabled: detail.loading || !detail.data,
+                                onClick: () => {
+                                  setPage(1)
+                                  setAppliedFilter({ col: effectiveFilterCol, val: filterInput.trim() })
+                                },
+                              },
+                              '筛选',
+                            ),
+                            appliedFilter.val
+                              ? h(
+                                  Button,
+                                  {
+                                    size: 'sm',
+                                    onClick: () => {
+                                      setFilterInput('')
+                                      setAppliedFilter({ col: '', val: '' })
+                                      setPage(1)
+                                    },
+                                  },
+                                  '重置',
+                                )
+                              : null,
+                            h(
+                              Button,
+                              {
+                                size: 'sm',
+                                disabled: detail.loading || Boolean(tables.error),
+                                onClick: () => detail.reload(),
+                              },
+                              '刷新数据',
+                            ),
+                          ),
+                          detail.loading
+                            ? h(Empty, { text: '加载数据中…' })
+                            : rows.length === 0
+                              ? h(Empty, { text: '暂无数据记录' })
+                              : h(
+                                  TableFrame,
+                                  {
+                                    className: 'tp-table',
+                                    tableId: 'db-schema-preview',
+                                    narrowMode: 'table',
+                                    columns: dataColumns.map((col) => ({ label: col, align: 'left' as const })),
+                                  },
+                                  h(
+                                    'tbody',
+                                    null,
+                                    rows.map((row, rIdx) =>
+                                      h(
+                                        'tr',
+                                        { key: rIdx },
+                                        dataColumns.map((col) =>
+                                          h('td', { key: col, className: 'tp-mono' }, renderDbValue(row[col])),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                          h(
+                            'div',
+                            { className: 'tp-row tp-flex-between tp-pt-2', style: { position: 'relative', zIndex: 1 } },
+                            h(
+                              'span',
+                              { className: 'tp-hint' },
+                              `第 ${page} / ${totalPages} 页 · 共 ${detail.data?.rowCount ?? 0} 条`,
+                            ),
+                            h(
+                              'div',
+                              { className: 'tp-row' },
+                              h(
+                                Button,
+                                { size: 'sm', disabled: page <= 1, onClick: () => setPage((p) => Math.max(1, p - 1)) },
+                                '上一页',
+                              ),
+                              h(
+                                Button,
+                                {
+                                  size: 'sm',
+                                  disabled: page >= totalPages,
+                                  onClick: () => setPage((p) => Math.min(totalPages, p + 1)),
+                                },
+                                '下一页',
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
+                ),
               ),
             ),
-          ),
       mappingOpen
         ? h(
             Drawer,
@@ -526,7 +768,17 @@ export function createDbSchemaPage(kit: ClientKit) {
                   'div',
                   { className: 'tp-drawer-foot-group' },
                   h(Button, { onClick: () => setMappingOpen(false) }, '取消'),
-                  h(Button, { variant: 'primary', disabled: mappingBusy, onClick: () => { void saveMapping() } }, mappingBusy ? '保存中…' : '保存'),
+                  h(
+                    Button,
+                    {
+                      variant: 'primary',
+                      disabled: mappingBusy,
+                      onClick: () => {
+                        void saveMapping()
+                      },
+                    },
+                    mappingBusy ? '保存中…' : '保存',
+                  ),
                 ),
               ),
             },
@@ -539,8 +791,17 @@ export function createDbSchemaPage(kit: ClientKit) {
                 { label: '字段' },
                 h(
                   Select,
-                  { className: 'tp-input', value: mappingColumn, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => { setMappingColumn(event.target.value); setMappingError('') } },
-                  cols.map((col) => h('option', { key: col.name, value: col.name }, `${col.name}${col.type ? ` · ${col.type}` : ''}`)),
+                  {
+                    className: 'tp-input',
+                    value: mappingColumn,
+                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+                      setMappingColumn(event.target.value)
+                      setMappingError('')
+                    },
+                  },
+                  cols.map((col) =>
+                    h('option', { key: col.name, value: col.name }, `${col.name}${col.type ? ` · ${col.type}` : ''}`),
+                  ),
                 ),
               ),
               h(
@@ -550,7 +811,10 @@ export function createDbSchemaPage(kit: ClientKit) {
                   className: `tp-input${mappingError === '请填写业务字段名' ? ' tp-input-err' : ''}`,
                   value: mappingName,
                   placeholder: '例如：订单金额',
-                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => { setMappingName(event.target.value); setMappingError('') },
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                    setMappingName(event.target.value)
+                    setMappingError('')
+                  },
                 }),
               ),
               h(
@@ -568,7 +832,6 @@ export function createDbSchemaPage(kit: ClientKit) {
         : null,
     )
   }
-
 
   return { DbSchemaPage }
 }

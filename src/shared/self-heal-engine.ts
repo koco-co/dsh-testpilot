@@ -59,19 +59,28 @@ export interface SelfHealResult {
 }
 
 const norm = (s: string | undefined | null): string =>
-  (s ?? '').trim().toLowerCase().replace(/[\s_-]+/g, '')
+  (s ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, '')
 
-const normText = (s: string | undefined | null): string =>
-  (s ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
+const normText = (s: string | undefined | null): string => (s ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
 
 const isRealServerOrLogicError = (errorText: string, statusCode?: number): boolean => {
   if (typeof statusCode === 'number' && statusCode >= 500) return true
-  return /HTTP 5\d\d|Internal Server Error|502 Bad Gateway|503 Service|business_mismatch|期望值.*实际值/i.test(errorText)
+  return /HTTP 5\d\d|Internal Server Error|502 Bad Gateway|503 Service|business_mismatch|期望值.*实际值/i.test(
+    errorText,
+  )
 }
 
 function healWebLocator(input: SelfHealInput): SelfHealResult {
   if (isRealServerOrLogicError(input.errorText)) {
-    return { healed: false, strategy: 'reject_real_bug', confidence: 0, reason: '属于服务端或业务逻辑异常，非定位器漂移' }
+    return {
+      healed: false,
+      strategy: 'reject_real_bug',
+      confidence: 0,
+      reason: '属于服务端或业务逻辑异常，非定位器漂移',
+    }
   }
   const candidates = (input.domCandidates ?? []).filter((c) => c.visible !== false)
   if (candidates.length === 0) {
@@ -89,16 +98,32 @@ function healWebLocator(input: SelfHealInput): SelfHealResult {
     } else if (intent.ariaLabel && c.ariaLabel && normText(intent.ariaLabel) === normText(c.ariaLabel)) {
       score = 0.92
       strategy = 'web_aria_label_match'
-    } else if (intent.role && intent.text && c.role && c.text && norm(intent.role) === norm(c.role) && normText(intent.text) === normText(c.text)) {
+    } else if (
+      intent.role &&
+      intent.text &&
+      c.role &&
+      c.text &&
+      norm(intent.role) === norm(c.role) &&
+      normText(intent.text) === normText(c.text)
+    ) {
       score = 0.9
       strategy = 'web_role_text_match'
     } else if (intent.placeholder && c.placeholder && normText(intent.placeholder) === normText(c.placeholder)) {
       score = 0.86
       strategy = 'web_placeholder_match'
-    } else if (intent.text && c.text && normText(intent.text) === normText(c.text) && (!intent.tag || !c.tag || norm(intent.tag) === norm(c.tag))) {
+    } else if (
+      intent.text &&
+      c.text &&
+      normText(intent.text) === normText(c.text) &&
+      (!intent.tag || !c.tag || norm(intent.tag) === norm(c.tag))
+    ) {
       score = 0.82
       strategy = 'web_text_tag_match'
-    } else if (intent.testId && c.testId && (norm(c.testId).includes(norm(intent.testId)) || norm(intent.testId).includes(norm(c.testId)))) {
+    } else if (
+      intent.testId &&
+      c.testId &&
+      (norm(c.testId).includes(norm(intent.testId)) || norm(intent.testId).includes(norm(c.testId)))
+    ) {
       score = 0.76
       strategy = 'web_testid_fuzzy'
     } else if (intent.ariaLabel && c.ariaLabel && normText(c.ariaLabel).includes(normText(intent.ariaLabel))) {
@@ -111,7 +136,12 @@ function healWebLocator(input: SelfHealInput): SelfHealResult {
   }
 
   if (!best || best.score < 0.72) {
-    return { healed: false, strategy: 'below_threshold', confidence: best?.score ?? 0, reason: '未在页面中找到置信度足够的替代定位器' }
+    return {
+      healed: false,
+      strategy: 'below_threshold',
+      confidence: best?.score ?? 0,
+      reason: '未在页面中找到置信度足够的替代定位器',
+    }
   }
   const patchedTarget = best.candidate.selector
   const patchedSource = input.source ? input.source.split(input.brokenTarget).join(patchedTarget) : undefined
@@ -127,7 +157,12 @@ function healWebLocator(input: SelfHealInput): SelfHealResult {
 
 function healAppLocator(input: SelfHealInput): SelfHealResult {
   if (isRealServerOrLogicError(input.errorText)) {
-    return { healed: false, strategy: 'reject_real_bug', confidence: 0, reason: '属于服务端或应用崩溃异常，非控件定位器漂移' }
+    return {
+      healed: false,
+      strategy: 'reject_real_bug',
+      confidence: 0,
+      reason: '属于服务端或应用崩溃异常，非控件定位器漂移',
+    }
   }
   const nodes = (input.uiTreeCandidates ?? []).filter((n) => n.enabled !== false)
   if (nodes.length === 0) {
@@ -151,7 +186,8 @@ function healAppLocator(input: SelfHealInput): SelfHealResult {
       strategy = 'app_content_desc_match'
       locator = `~${node.contentDesc}`
     } else if (intent.text && node.text && normText(intent.text) === normText(node.text)) {
-      const classBonus = intent.className && node.className && norm(intent.className) === norm(node.className) ? 0.05 : 0
+      const classBonus =
+        intent.className && node.className && norm(intent.className) === norm(node.className) ? 0.05 : 0
       const clickBonus = node.clickable ? 0.04 : 0
       score = 0.82 + classBonus + clickBonus
       strategy = 'app_text_semantic_match'
@@ -173,7 +209,12 @@ function healAppLocator(input: SelfHealInput): SelfHealResult {
   }
 
   if (!best || best.score < 0.75) {
-    return { healed: false, strategy: 'below_threshold', confidence: best?.score ?? 0, reason: '控件树中未找到可替代的语义控件' }
+    return {
+      healed: false,
+      strategy: 'below_threshold',
+      confidence: best?.score ?? 0,
+      reason: '控件树中未找到可替代的语义控件',
+    }
   }
   const patchedSource = input.source ? input.source.split(input.brokenTarget).join(best.locator) : undefined
   return {
@@ -189,13 +230,22 @@ function healAppLocator(input: SelfHealInput): SelfHealResult {
 function healApiContract(input: SelfHealInput): SelfHealResult {
   const ctx = input.apiContext ?? {}
   if (isRealServerOrLogicError(input.errorText, ctx.statusCode)) {
-    return { healed: false, strategy: 'reject_real_bug', confidence: 0, reason: '属于接口 5xx 故障或业务数值错误，不应自愈改写断言' }
+    return {
+      healed: false,
+      strategy: 'reject_real_bug',
+      confidence: 0,
+      reason: '属于接口 5xx 故障或业务数值错误，不应自愈改写断言',
+    }
   }
   const broken = input.brokenTarget.trim()
 
   // 1. 路径版本升级或小幅路径迁移（如 /api/v1/orders -> /api/v2/orders）
   if (broken.startsWith('/') && Array.isArray(ctx.availablePaths) && ctx.availablePaths.length > 0) {
-    const stripVer = (p: string) => p.replace(/\/v\d+(?=\/|$)/gi, '').replace(/\/+$/, '').toLowerCase()
+    const stripVer = (p: string) =>
+      p
+        .replace(/\/v\d+(?=\/|$)/gi, '')
+        .replace(/\/+$/, '')
+        .toLowerCase()
     const targetCore = stripVer(broken)
     const matchedPath = ctx.availablePaths.find((p) => stripVer(p) === targetCore && p !== broken)
     if (matchedPath) {
@@ -248,7 +298,12 @@ function healApiContract(input: SelfHealInput): SelfHealResult {
     }
   }
 
-  return { healed: false, strategy: 'unmatched_contract_change', confidence: 0, reason: '无法从契约快照中确定唯一等价路径或字段' }
+  return {
+    healed: false,
+    strategy: 'unmatched_contract_change',
+    confidence: 0,
+    reason: '无法从契约快照中确定唯一等价路径或字段',
+  }
 }
 
 export function healFailureCandidate(input: SelfHealInput): SelfHealResult {

@@ -90,7 +90,8 @@ async function main() {
     'x-tp-ui-nonce': boot.uiNonce || '',
     'content-type': 'application/json',
   }
-  const withWs = (path) => `${BASE}${path}${path.includes('?') ? '&' : '?'}workspaceId=${encodeURIComponent(WORKSPACE_ID)}`
+  const withWs = (path) =>
+    `${BASE}${path}${path.includes('?') ? '&' : '?'}workspaceId=${encodeURIComponent(WORKSPACE_ID)}`
 
   async function apiGet(path) {
     const res = await fetch(withWs(path), { headers })
@@ -176,7 +177,9 @@ async function main() {
       matchesBefore(c.updatedAt || c.createdAt),
   )
 
-  const delScns = scns.filter((s) => !protectedScnIds.has(s.id) && matchesPrefix(s.name) && matchesBefore(s.updatedAt || s.createdAt))
+  const delScns = scns.filter(
+    (s) => !protectedScnIds.has(s.id) && matchesPrefix(s.name) && matchesBefore(s.updatedAt || s.createdAt),
+  )
   const delScnIds = new Set(delScns.map((s) => s.id))
   // 保留节点流引用的接口也必须保护
   for (const s of scns) {
@@ -187,14 +190,25 @@ async function main() {
   }
 
   const delIfaces = ifaces.filter(
-    (i) => !protectedIfaceIds.has(i.id) && (matchesPrefix(i.name) || isE2eUrl(i.path)) && matchesBefore(i.updatedAt || i.createdAt),
+    (i) =>
+      !protectedIfaceIds.has(i.id) &&
+      (matchesPrefix(i.name) || isE2eUrl(i.path)) &&
+      matchesBefore(i.updatedAt || i.createdAt),
   )
   const delIfaceIds = new Set(delIfaces.map((i) => i.id))
 
-  const delWebs = webScripts.filter((w) => !protectedWebIds.has(w.id) && matchesPrefix(w.name) && matchesBefore(w.updatedAt || w.createdAt))
-  const delApps = appScripts.filter((a) => !protectedAppIds.has(a.id) && matchesPrefix(a.name) && matchesBefore(a.updatedAt || a.createdAt))
-  const delPerfs = perfScns.filter((p) => (matchesPrefix(p.name) || isE2eUrl(p.url)) && matchesBefore(p.updatedAt || p.createdAt))
-  const delEnvs = envs.filter((e) => !protectedEnvIds.has(e.id) && matchesPrefix(e.name) && matchesBefore(e.updatedAt || e.createdAt))
+  const delWebs = webScripts.filter(
+    (w) => !protectedWebIds.has(w.id) && matchesPrefix(w.name) && matchesBefore(w.updatedAt || w.createdAt),
+  )
+  const delApps = appScripts.filter(
+    (a) => !protectedAppIds.has(a.id) && matchesPrefix(a.name) && matchesBefore(a.updatedAt || a.createdAt),
+  )
+  const delPerfs = perfScns.filter(
+    (p) => (matchesPrefix(p.name) || isE2eUrl(p.url)) && matchesBefore(p.updatedAt || p.createdAt),
+  )
+  const delEnvs = envs.filter(
+    (e) => !protectedEnvIds.has(e.id) && matchesPrefix(e.name) && matchesBefore(e.updatedAt || e.createdAt),
+  )
 
   const delRuns = allRuns.filter((r) => {
     if (protectedRunIds.has(r.id)) return false
@@ -208,24 +222,78 @@ async function main() {
   })
 
   const plan = [
-    { label: 'runs', items: delRuns, total: allRuns.length, sample: (x) => `${x.id} (${x.kind}) ${String(x.request?.url || '').slice(0, 48)}`, del: (x) => `/tp/api/runs/${encodeURIComponent(x.id)}${DELETE_ARTIFACTS ? '?deleteArtifacts=1' : ''}` },
-    { label: 'cases', items: delCases, total: cases.length, sample: (x) => `${x.id} ${x.title}`, del: (x) => `/tp/api/cases/${encodeURIComponent(x.id)}` },
-    { label: 'scenarios', items: delScns, total: scns.length, sample: (x) => `${x.id} ${x.name}`, del: (x) => `/tp/api/scenarios/${encodeURIComponent(x.id)}` },
-    { label: 'interfaces', items: delIfaces, total: ifaces.length, sample: (x) => `${x.id} ${x.method} ${x.path} (${x.name})`, del: (x) => `/tp/api/interfaces/${encodeURIComponent(x.id)}` },
-    { label: 'webscripts', items: delWebs, total: webScripts.length, sample: (x) => `${x.id} ${x.name}`, del: (x) => `/tp/api/webscripts/${encodeURIComponent(x.id)}` },
-    { label: 'appscripts', items: delApps, total: appScripts.length, sample: (x) => `${x.id} ${x.name}`, del: (x) => `/tp/api/appscripts/${encodeURIComponent(x.id)}` },
-    { label: 'perf/scenarios', items: delPerfs, total: perfScns.length, sample: (x) => `${x.id} ${x.name}`, del: (x) => `/tp/api/perf/scenarios/${encodeURIComponent(x.id)}` },
-    { label: 'environments', items: delEnvs, total: envs.length, sample: (x) => `${x.id} (${x.scope || 'api'}) ${x.name}`, del: (x) => `/tp/api/environments/${encodeURIComponent(x.id)}` },
+    {
+      label: 'runs',
+      items: delRuns,
+      total: allRuns.length,
+      sample: (x) => `${x.id} (${x.kind}) ${String(x.request?.url || '').slice(0, 48)}`,
+      del: (x) => `/tp/api/runs/${encodeURIComponent(x.id)}${DELETE_ARTIFACTS ? '?deleteArtifacts=1' : ''}`,
+    },
+    {
+      label: 'cases',
+      items: delCases,
+      total: cases.length,
+      sample: (x) => `${x.id} ${x.title}`,
+      del: (x) => `/tp/api/cases/${encodeURIComponent(x.id)}`,
+    },
+    {
+      label: 'scenarios',
+      items: delScns,
+      total: scns.length,
+      sample: (x) => `${x.id} ${x.name}`,
+      del: (x) => `/tp/api/scenarios/${encodeURIComponent(x.id)}`,
+    },
+    {
+      label: 'interfaces',
+      items: delIfaces,
+      total: ifaces.length,
+      sample: (x) => `${x.id} ${x.method} ${x.path} (${x.name})`,
+      del: (x) => `/tp/api/interfaces/${encodeURIComponent(x.id)}`,
+    },
+    {
+      label: 'webscripts',
+      items: delWebs,
+      total: webScripts.length,
+      sample: (x) => `${x.id} ${x.name}`,
+      del: (x) => `/tp/api/webscripts/${encodeURIComponent(x.id)}`,
+    },
+    {
+      label: 'appscripts',
+      items: delApps,
+      total: appScripts.length,
+      sample: (x) => `${x.id} ${x.name}`,
+      del: (x) => `/tp/api/appscripts/${encodeURIComponent(x.id)}`,
+    },
+    {
+      label: 'perf/scenarios',
+      items: delPerfs,
+      total: perfScns.length,
+      sample: (x) => `${x.id} ${x.name}`,
+      del: (x) => `/tp/api/perf/scenarios/${encodeURIComponent(x.id)}`,
+    },
+    {
+      label: 'environments',
+      items: delEnvs,
+      total: envs.length,
+      sample: (x) => `${x.id} (${x.scope || 'api'}) ${x.name}`,
+      del: (x) => `/tp/api/environments/${encodeURIComponent(x.id)}`,
+    },
   ]
 
   console.log(`工作区：${WORKSPACE_ID} | 模式：${APPLY ? 'APPLY（实际删除）' : 'DRY-RUN（仅预览）'}`)
-  console.log(`匹配前缀：${PREFIXES.join(', ')}${BEFORE_RAW ? ` | 早于：${BEFORE_RAW}` : ''}${DELETE_ARTIFACTS ? ' | 同步清理磁盘产物' : ''}`)
-  console.log(`受保护引用：runs=${protectedRunIds.size} scenarios=${protectedScnIds.size} interfaces=${protectedIfaceIds.size} envs=${protectedEnvIds.size}`)
+  console.log(
+    `匹配前缀：${PREFIXES.join(', ')}${BEFORE_RAW ? ` | 早于：${BEFORE_RAW}` : ''}${DELETE_ARTIFACTS ? ' | 同步清理磁盘产物' : ''}`,
+  )
+  console.log(
+    `受保护引用：runs=${protectedRunIds.size} scenarios=${protectedScnIds.size} interfaces=${protectedIfaceIds.size} envs=${protectedEnvIds.size}`,
+  )
   console.log('---')
   let totalMatched = 0
   for (const group of plan) {
     totalMatched += group.items.length
-    console.log(`${group.label}: 命中 ${group.items.length} / 总计 ${group.total}（保留 ${group.total - group.items.length}）`)
+    console.log(
+      `${group.label}: 命中 ${group.items.length} / 总计 ${group.total}（保留 ${group.total - group.items.length}）`,
+    )
     for (const s of group.items.slice(0, 5)) {
       console.log(`  - ${group.sample(s)}`)
     }

@@ -170,7 +170,10 @@ export function createCommonComponents(deps: {
   }
 
   /** 长列表分页：每页条数取全局设置，筛选结果或每页条数变化时回到第 1 页。 */
-  function usePaged<T>(items: T[], _legacyPageSize?: number): { page: number; setPage: (page: number) => void; items: T[]; pageCount: number } {
+  function usePaged<T>(
+    items: T[],
+    _legacyPageSize?: number,
+  ): { page: number; setPage: (page: number) => void; items: T[]; pageCount: number } {
     const pageSize = usePageSize()
     const [page, setPage] = React.useState(1)
     const pageCount = Math.max(1, Math.ceil(items.length / pageSize))
@@ -199,7 +202,12 @@ export function createCommonComponents(deps: {
     return out
   }
 
-  function Pager(props: { page: number; total: number; pageSize?: number; onPage: (page: number) => void }): JSX.Element | null {
+  function Pager(props: {
+    page: number
+    total: number
+    pageSize?: number
+    onPage: (page: number) => void
+  }): JSX.Element | null {
     const globalSize = usePageSize()
     const pageSize = props.pageSize ?? globalSize
     const pageCount = Math.max(1, Math.ceil(props.total / pageSize))
@@ -223,7 +231,10 @@ export function createCommonComponents(deps: {
       return () => {
         if (!table?.isConnected || table.getAttribute('data-tp-rowcount') !== 'pager') return
         table.removeAttribute('data-tp-rowcount')
-        table.setAttribute('aria-rowcount', String((table.tHead?.rows.length ?? 0) + table.querySelectorAll('tbody tr').length))
+        table.setAttribute(
+          'aria-rowcount',
+          String((table.tHead?.rows.length ?? 0) + table.querySelectorAll('tbody tr').length),
+        )
       }
     }, [props.page, props.total, pageSize])
     // 总数不超过最小档位时无需分页
@@ -245,7 +256,17 @@ export function createCommonComponents(deps: {
       h(
         'div',
         { className: 'tp-pager-nav' },
-        h('button', { type: 'button', className: 'tp-pager-btn', disabled: page <= 1, 'aria-label': '上一页', onClick: () => props.onPage(page - 1) }, '‹'),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tp-pager-btn',
+            disabled: page <= 1,
+            'aria-label': '上一页',
+            onClick: () => props.onPage(page - 1),
+          },
+          '‹',
+        ),
         ...buildPageList(page, pageCount).map((n, i) =>
           n === null
             ? h('span', { key: `e${i}`, className: 'tp-pager-ellipsis' }, '…')
@@ -261,7 +282,17 @@ export function createCommonComponents(deps: {
                 String(n),
               ),
         ),
-        h('button', { type: 'button', className: 'tp-pager-btn', disabled: page >= pageCount, 'aria-label': '下一页', onClick: () => props.onPage(page + 1) }, '›'),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tp-pager-btn',
+            disabled: page >= pageCount,
+            'aria-label': '下一页',
+            onClick: () => props.onPage(page + 1),
+          },
+          '›',
+        ),
       ),
       props.pageSize === undefined
         ? h(
@@ -302,7 +333,12 @@ export function createCommonComponents(deps: {
     )
   }
 
-  function Field(props: { label: string; hint?: string; error?: string | null; children?: React.ReactNode }): JSX.Element {
+  function Field(props: {
+    label: string
+    hint?: string
+    error?: string | null
+    children?: React.ReactNode
+  }): JSX.Element {
     const errId = React.useId()
     const control =
       props.error && React.isValidElement(props.children)
@@ -336,7 +372,8 @@ export function createCommonComponents(deps: {
       const maxLeft = Math.max(8, window.innerWidth - popRect.width - 8)
       const left = Math.min(Math.max(hostRect.left, 8), maxLeft)
       const below = hostRect.bottom + 8
-      const top = below + popRect.height > window.innerHeight - 8 ? Math.max(8, hostRect.top - popRect.height - 8) : below
+      const top =
+        below + popRect.height > window.innerHeight - 8 ? Math.max(8, hostRect.top - popRect.height - 8) : below
       pop.style.left = `${Math.round(left)}px`
       pop.style.top = `${Math.round(top)}px`
     }
@@ -381,7 +418,8 @@ export function createCommonComponents(deps: {
     size?: 'sm' | 'md'
   }): JSX.Element {
     const variant = props.variant ?? 'default'
-    const classes = 'tp-btn' + (variant === 'primary' ? ' tp-btn-primary' : '') + (props.size === 'sm' ? ' tp-btn-sm' : '')
+    const classes =
+      'tp-btn' + (variant === 'primary' ? ' tp-btn-primary' : '') + (props.size === 'sm' ? ' tp-btn-sm' : '')
     return h(
       'button',
       { type: 'button', className: classes, onClick: () => navigateWorkbench(props.moduleId, props.pageId) },
@@ -398,13 +436,27 @@ export function createCommonComponents(deps: {
       'div',
       { className: 'tp-quick-links' },
       props.hint ? h('span', { className: 'tp-hint' }, props.hint) : null,
-      props.links.map((link) => h(NavButton, { key: link.moduleId + ':' + link.pageId, moduleId: link.moduleId, pageId: link.pageId, size: 'sm' }, link.label)),
+      props.links.map((link) =>
+        h(
+          NavButton,
+          { key: link.moduleId + ':' + link.pageId, moduleId: link.moduleId, pageId: link.pageId, size: 'sm' },
+          link.label,
+        ),
+      ),
     )
   }
 
   /** 页面级头部：标题 + 实验性标签（已验收模块传 moduleId 或 experimental={false} 隐藏）+ 右侧快捷按钮组。 */
-  function PageHead(props: { title: string; subtitle?: string; tooltip?: string; actions?: React.ReactNode; experimental?: boolean; moduleId?: string }): JSX.Element {
-    const showExp = props.experimental !== undefined ? props.experimental : !(props.moduleId && STABLE_MODULES.has(props.moduleId))
+  function PageHead(props: {
+    title: string
+    subtitle?: string
+    tooltip?: string
+    actions?: React.ReactNode
+    experimental?: boolean
+    moduleId?: string
+  }): JSX.Element {
+    const showExp =
+      props.experimental !== undefined ? props.experimental : !(props.moduleId && STABLE_MODULES.has(props.moduleId))
     return h(
       'div',
       { className: 'tp-content-head tp-page-head' },
@@ -423,7 +475,13 @@ export function createCommonComponents(deps: {
   }
 
   /** 通用快速开始步骤引导（卡片网格直接展示，顶部说明与各步骤介绍通过 InfoTip tooltip 呈现，不显示「推荐路径」文案）。 */
-  function QuickStartGrid(props: { cards: QuickStartCardDef[]; title?: string; subtitle?: string; defaultCollapsed?: boolean; primaryFirst?: boolean }): JSX.Element {
+  function QuickStartGrid(props: {
+    cards: QuickStartCardDef[]
+    title?: string
+    subtitle?: string
+    defaultCollapsed?: boolean
+    primaryFirst?: boolean
+  }): JSX.Element {
     const [collapsed, setCollapsed] = useState(Boolean(props.defaultCollapsed))
     const touchedRef = React.useRef(false)
     React.useEffect(() => {
@@ -461,7 +519,11 @@ export function createCommonComponents(deps: {
             props.cards.map((card, idx) =>
               h(
                 'div',
-                { key: idx, className: `tp-qs-step-item${idx === 0 ? ' tp-qs-step-item-first' : ''}`, role: 'listitem' },
+                {
+                  key: idx,
+                  className: `tp-qs-step-item${idx === 0 ? ' tp-qs-step-item-first' : ''}`,
+                  role: 'listitem',
+                },
                 h(
                   'div',
                   { className: 'tp-qs-step-main' },
@@ -480,10 +542,37 @@ export function createCommonComponents(deps: {
                       'div',
                       { className: 'tp-qs-step-actions' },
                       idx === 0
-                        ? h(Button, { size: 'sm', variant: props.primaryFirst === false ? 'default' : 'primary', disabled: card.disabled, onClick: card.onClick }, card.cta.replace(/\s*→$/, ''))
-                        : h('button', { type: 'button', className: 'tp-qs-step-link', disabled: card.disabled, onClick: card.onClick }, card.cta.replace(/\s*→$/, '')),
+                        ? h(
+                            Button,
+                            {
+                              size: 'sm',
+                              variant: props.primaryFirst === false ? 'default' : 'primary',
+                              disabled: card.disabled,
+                              onClick: card.onClick,
+                            },
+                            card.cta.replace(/\s*→$/, ''),
+                          )
+                        : h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tp-qs-step-link',
+                              disabled: card.disabled,
+                              onClick: card.onClick,
+                            },
+                            card.cta.replace(/\s*→$/, ''),
+                          ),
                       card.extraAction
-                        ? h('button', { type: 'button', className: 'tp-qs-aux-link', disabled: card.extraAction.disabled, onClick: card.extraAction.onClick }, card.extraAction.label)
+                        ? h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tp-qs-aux-link',
+                              disabled: card.extraAction.disabled,
+                              onClick: card.extraAction.onClick,
+                            },
+                            card.extraAction.label,
+                          )
                         : null,
                     ),
                   ),
@@ -496,7 +585,11 @@ export function createCommonComponents(deps: {
   }
 
   /** 组件层：CSV 导入按钮（隐藏 file input，解析成数据行后交给调用方填充 JSON）。 */
-  function CsvImportButton(props: { onRows: (rows: Array<Record<string, string>>) => void; onError: (message: string | null) => void; disabled?: boolean }): JSX.Element {
+  function CsvImportButton(props: {
+    onRows: (rows: Array<Record<string, string>>) => void
+    onError: (message: string | null) => void
+    disabled?: boolean
+  }): JSX.Element {
     return h(
       'label',
       { className: 'tp-btn tp-btn-sm tp-file-btn', title: '导入 CSV：第一行是表头，每行生成一组 {{变量}}' },
@@ -555,7 +648,14 @@ export function createCommonComponents(deps: {
         { className: 'tp-alert-main' },
         h(
           'svg',
-          { className: 'tp-alert-ico', width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+          {
+            className: 'tp-alert-ico',
+            width: 16,
+            height: 16,
+            viewBox: '0 0 16 16',
+            fill: 'none',
+            'aria-hidden': 'true',
+          },
           h('circle', { cx: 8, cy: 8, r: 6.5, stroke: 'currentColor', strokeWidth: 1.4 }),
           h('path', { d: 'M8 4.8v3.8', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }),
           h('circle', { cx: 8, cy: 11.2, r: 0.9, fill: 'currentColor' }),
@@ -595,7 +695,11 @@ export function createCommonComponents(deps: {
         h('span', null, props.label),
         h('span', { className: 'tp-mono' }, `${props.current} / ${props.total}`),
       ),
-      h('div', { className: 'tp-progress' }, h('div', { className: 'tp-progress-fill', style: { width: `${percent}%` } })),
+      h(
+        'div',
+        { className: 'tp-progress' },
+        h('div', { className: 'tp-progress-fill', style: { width: `${percent}%` } }),
+      ),
     )
   }
 

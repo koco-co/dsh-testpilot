@@ -65,11 +65,7 @@ export function filterVarSuggestions(suggestions: EnvVarSuggestion[], query: str
 }
 
 /** 将匹配的 `{{prefix` 替换为 `{{key}}`（若光标后已有 `}}` 则避免重复闭合）。 */
-export function applyVarSuggestion(
-  text: string,
-  match: VarTokenMatch,
-  key: string,
-): { value: string; cursor: number } {
+export function applyVarSuggestion(text: string, match: VarTokenMatch, key: string): { value: string; cursor: number } {
   const after = text.slice(match.end)
   const tail = after.startsWith('}}') ? after.slice(2) : after
   const inserted = `{{${key}}}`
@@ -102,7 +98,7 @@ export function collectEnvVarSuggestions(
     for (const entry of env.variables ?? []) {
       const key = entry.key.trim()
       if (!key) continue
-      const preview = entry.secret ? (entry.masked || '••••••') : truncatePreview(entry.value ?? '')
+      const preview = entry.secret ? entry.masked || '••••••' : truncatePreview(entry.value ?? '')
       map.set(key, {
         key,
         preview: preview || '（空值）',
@@ -301,7 +297,8 @@ export function createVarAutocomplete(kit: ClientKit) {
     }
 
     const handleKeyUp = (event: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === 'Escape') return
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === 'Escape')
+        return
       syncCursor(event.currentTarget)
     }
 

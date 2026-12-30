@@ -11,7 +11,10 @@ interface RunDetailKit {
   ErrorBanner: any
   startTestModeAiTask: (task: any) => Promise<string>
   buildFailureTriageAiTask: (run: RunRecord) => any
-  confirmDialog: (message: string, options?: { title?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean }) => Promise<boolean>
+  confirmDialog: (
+    message: string,
+    options?: { title?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean },
+  ) => Promise<boolean>
   downloadFile: (filename: string, content: string | Blob, mime: string) => void
 }
 
@@ -22,7 +25,8 @@ interface RunDetailKit {
  * RunDrawer 传入的运行记录，并把归因后的最新记录回传给抽屉。
  */
 export function createRunDetailSection(kit: RunDetailKit) {
-  const { h, useState, call, DrawerSection, ErrorBanner, startTestModeAiTask, buildFailureTriageAiTask, downloadFile } = kit
+  const { h, useState, call, DrawerSection, ErrorBanner, startTestModeAiTask, buildFailureTriageAiTask, downloadFile } =
+    kit
 
   function AnalysisPanel({ analysis }: { analysis: RunAnalysis }): JSX.Element {
     const evidence = analysis.evidence ?? []
@@ -33,7 +37,12 @@ export function createRunDetailSection(kit: RunDetailKit) {
       'div',
       { className: 'tp-analysis-panel' },
       h('div', { className: 'tp-analysis-title' }, '失败归因'),
-      h('div', { className: 'tp-analysis-cause' }, '归类：', h('span', { className: `tp-cause tp-cause-${cause}` }, causeLabel)),
+      h(
+        'div',
+        { className: 'tp-analysis-cause' },
+        '归类：',
+        h('span', { className: `tp-cause tp-cause-${cause}` }, causeLabel),
+      ),
       analysis.summary ? h('p', { className: 'tp-analysis-summary' }, analysis.summary) : null,
       h(
         'div',
@@ -46,7 +55,11 @@ export function createRunDetailSection(kit: RunDetailKit) {
         { className: 'tp-analysis-block' },
         h('h5', null, '证据'),
         evidence.length > 0
-          ? h('ul', { className: 'tp-analysis-list' }, evidence.map((item, index) => h('li', { key: index }, item)))
+          ? h(
+              'ul',
+              { className: 'tp-analysis-list' },
+              evidence.map((item, index) => h('li', { key: index }, item)),
+            )
           : h('div', { className: 'tp-analysis-muted' }, '没有可引用的证据。'),
       ),
       h(
@@ -54,7 +67,11 @@ export function createRunDetailSection(kit: RunDetailKit) {
         { className: 'tp-analysis-block' },
         h('h5', null, '建议'),
         suggestions.length > 0
-          ? h('ul', { className: 'tp-analysis-list' }, suggestions.map((item, index) => h('li', { key: index }, item)))
+          ? h(
+              'ul',
+              { className: 'tp-analysis-list' },
+              suggestions.map((item, index) => h('li', { key: index }, item)),
+            )
           : h('div', { className: 'tp-analysis-muted' }, '暂无排查建议。'),
       ),
       h('div', { className: 'tp-analysis-foot' }, `由 ${analysis.model} 生成，仅基于执行证据`),
@@ -70,14 +87,22 @@ export function createRunDetailSection(kit: RunDetailKit) {
     const [pendingVerifyRunId, setPendingVerifyRunId] = useState<string | null>(null)
     const run = props.run as RunRecord
     const analysis = run.analysis ?? null
-    const runExt = run as RunRecord & { isTrialRun?: boolean; selfHealCopyOf?: string | null; selfHealVerified?: boolean }
+    const runExt = run as RunRecord & {
+      isTrialRun?: boolean
+      selfHealCopyOf?: string | null
+      selfHealVerified?: boolean
+    }
     const activeVerifyRunId = pendingVerifyRunId ?? (runExt.isTrialRun && runExt.selfHealCopyOf ? run.id : null)
 
     if (run.status === 'passed' && !activeVerifyRunId) {
       return h(
         DrawerSection,
         { title: 'AI 失败归因与自愈' },
-        h('div', { className: 'tp-analysis-muted' }, runExt.selfHealVerified ? '该记录为 L2 确认生效后的「自愈验证」正式运行，已通过' : '通过的运行无需归因'),
+        h(
+          'div',
+          { className: 'tp-analysis-muted' },
+          runExt.selfHealVerified ? '该记录为 L2 确认生效后的「自愈验证」正式运行，已通过' : '通过的运行无需归因',
+        ),
         healNotice ? h('div', { className: 'tp-success tp-mt-2' }, healNotice) : null,
         h(ErrorBanner, { error }),
       )
@@ -105,7 +130,9 @@ export function createRunDetailSection(kit: RunDetailKit) {
         const data = await call(`/tp/api/runs/${encodeURIComponent(run.id)}/self-heal`, { method: 'POST' })
         const vid = String(data.verifyRun?.id ?? '')
         if (vid) setPendingVerifyRunId(vid)
-        setHealNotice(`副本自愈复跑已通过（第 ${data.attempt}/${data.maxRetries} 次，验证运行 ${vid}），请点击「L2 确认生效」转为首条正式运行。`)
+        setHealNotice(
+          `副本自愈复跑已通过（第 ${data.attempt}/${data.maxRetries} 次，验证运行 ${vid}），请点击「L2 确认生效」转为首条正式运行。`,
+        )
       } catch (err) {
         setError(toErrorMessage(err))
       } finally {
@@ -119,10 +146,14 @@ export function createRunDetailSection(kit: RunDetailKit) {
       setError(null)
       setHealNotice(null)
       try {
-        const data = await call(`/tp/api/runs/${encodeURIComponent(activeVerifyRunId)}/self-heal/apply`, { method: 'POST' })
+        const data = await call(`/tp/api/runs/${encodeURIComponent(activeVerifyRunId)}/self-heal/apply`, {
+          method: 'POST',
+        })
         setPendingVerifyRunId(null)
         const recomputed = Array.isArray(data.recomputedCases) ? data.recomputedCases.length : 0
-        setHealNotice(`已 L2 确认自愈新版本生效，${activeVerifyRunId} 已转为「自愈验证」正式运行${recomputed > 0 ? `并重算 ${recomputed} 条关联用例聚合状态` : ''}；如需撤销可随时点击「一键回退旧版」。`)
+        setHealNotice(
+          `已 L2 确认自愈新版本生效，${activeVerifyRunId} 已转为「自愈验证」正式运行${recomputed > 0 ? `并重算 ${recomputed} 条关联用例聚合状态` : ''}；如需撤销可随时点击「一键回退旧版」。`,
+        )
         if (data.item) props.onChange(data.item as RunRecord)
       } catch (err) {
         setError(toErrorMessage(err))
@@ -171,7 +202,9 @@ export function createRunDetailSection(kit: RunDetailKit) {
               {
                 className: 'tp-btn',
                 disabled: busy || healBusy,
-                onClick: () => { void triggerSelfHeal() },
+                onClick: () => {
+                  void triggerSelfHeal()
+                },
                 title: '在不覆盖已确认原版的前提下产出修复副本并复跑验证（受自愈上限 N 次约束）',
               },
               healBusy ? '自愈复跑中…' : '发起副本自愈',
@@ -183,7 +216,9 @@ export function createRunDetailSection(kit: RunDetailKit) {
               {
                 className: 'tp-btn tp-btn-primary',
                 disabled: healBusy,
-                onClick: () => { void applySelfHeal() },
+                onClick: () => {
+                  void applySelfHeal()
+                },
                 title: 'L2 人工确认自愈副本生效为新版本，并将验证记录转为首条自愈验证正式运行',
               },
               healBusy ? '确认生效中…' : 'L2 确认生效（转自愈验证）',
@@ -196,13 +231,19 @@ export function createRunDetailSection(kit: RunDetailKit) {
                 className: 'tp-btn tp-btn-danger',
                 'data-testid': 'self-heal-rollback-btn',
                 disabled: healBusy,
-                onClick: () => { void rollbackSelfHeal() },
+                onClick: () => {
+                  void rollbackSelfHeal()
+                },
                 title: '恢复自愈生效前保留的历史版本快照',
               },
               healBusy ? '回退中…' : '一键回退旧版',
             )
           : run.selfHealRolledBack
-            ? h('span', { className: 'tp-pill tp-pill-gray', 'data-testid': 'self-heal-rolled-back-badge' }, '已回退旧版')
+            ? h(
+                'span',
+                { className: 'tp-pill tp-pill-gray', 'data-testid': 'self-heal-rolled-back-badge' },
+                '已回退旧版',
+              )
             : null,
         h(
           'button',
@@ -248,9 +289,17 @@ export function createRunDetailSection(kit: RunDetailKit) {
           const binary = window.atob(String(data.contentBase64 ?? ''))
           const bytes = new Uint8Array(binary.length)
           for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
-          downloadFile(String(data.filename ?? `${run.id}.pdf`), new Blob([bytes], { type: 'application/pdf' }), 'application/pdf')
+          downloadFile(
+            String(data.filename ?? `${run.id}.pdf`),
+            new Blob([bytes], { type: 'application/pdf' }),
+            'application/pdf',
+          )
         } else {
-          downloadFile(String(data.filename ?? `${run.id}.${format}`), String(data.content ?? ''), String(data.contentType ?? 'text/plain'))
+          downloadFile(
+            String(data.filename ?? `${run.id}.${format}`),
+            String(data.content ?? ''),
+            String(data.contentType ?? 'text/plain'),
+          )
         }
       } catch (err) {
         setError(toErrorMessage(err))
@@ -272,9 +321,13 @@ export function createRunDetailSection(kit: RunDetailKit) {
           ),
         ),
       ),
-      h('div', { className: 'tp-hint' }, run.kind === 'web'
-        ? '报告包含执行步骤、失败原因、截图与 trace 证据；PDF 由宿主用系统 Chrome 渲染（需本机安装 Google Chrome）。'
-        : '报告包含请求/响应、断言明细、执行步骤与 AI 归因；PDF 由宿主用系统 Chrome 渲染（需本机安装 Google Chrome）。'),
+      h(
+        'div',
+        { className: 'tp-hint' },
+        run.kind === 'web'
+          ? '报告包含执行步骤、失败原因、截图与 trace 证据；PDF 由宿主用系统 Chrome 渲染（需本机安装 Google Chrome）。'
+          : '报告包含请求/响应、断言明细、执行步骤与 AI 归因；PDF 由宿主用系统 Chrome 渲染（需本机安装 Google Chrome）。',
+      ),
       h(ErrorBanner, { error }),
     )
   }

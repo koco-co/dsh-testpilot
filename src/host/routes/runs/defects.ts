@@ -8,14 +8,28 @@ import {
   type Suite,
   type Run,
   DEFECT_STATUS,
-} from "../../../shared/entities.js"
-import { DEFAULT_PROJECT_ID, DEFECT_TRANSITIONS, HttpError, assertVersionMatch, createdByOf, formatZodIssue, getGlobalSecurityLimits, nextVersion, nowIso, paginateItems, readJson, send, sortItems } from "../../core/http.js"
-import { createRouter, defineRoute } from "../../core/router.js"
-import { toErrorMessage } from "../../../shared/utils.js"
-import { collect, nextEntityId } from "../../core/storage.js"
-import type { RouteContext } from "../../core/route-context.js"
-import { deriveDefectFromRun } from "../../core/reports.js"
-import { createRunAppSuiteScripts } from "./shared.js"
+} from '../../../shared/entities.js'
+import {
+  DEFAULT_PROJECT_ID,
+  DEFECT_TRANSITIONS,
+  HttpError,
+  assertVersionMatch,
+  createdByOf,
+  formatZodIssue,
+  getGlobalSecurityLimits,
+  nextVersion,
+  nowIso,
+  paginateItems,
+  readJson,
+  send,
+  sortItems,
+} from '../../core/http.js'
+import { createRouter, defineRoute } from '../../core/router.js'
+import { toErrorMessage } from '../../../shared/utils.js'
+import { collect, nextEntityId } from '../../core/storage.js'
+import type { RouteContext } from '../../core/route-context.js'
+import { deriveDefectFromRun } from '../../core/reports.js'
+import { createRunAppSuiteScripts } from './shared.js'
 
 const dispatchDefectsRoutes = createRouter([
   defineRoute({
@@ -36,8 +50,9 @@ const dispatchDefectsRoutes = createRouter([
         '',
         '| 编号 | 标题 | 严重级 | 状态 | 关联运行 | 更新时间 |',
         '| --- | --- | --- | --- | --- | --- |',
-        ...sorted.map((item) =>
-          `| ${item.id} | ${item.title.replace(/\|/g, '\\|')} | ${label[item.severity] ?? item.severity} | ${item.status} | ${item.runId ?? '-'} | ${item.updatedAt} |`,
+        ...sorted.map(
+          (item) =>
+            `| ${item.id} | ${item.title.replace(/\|/g, '\\|')} | ${label[item.severity] ?? item.severity} | ${item.status} | ${item.runId ?? '-'} | ${item.updatedAt} |`,
         ),
         '',
         '## 明细',
@@ -50,7 +65,12 @@ const dispatchDefectsRoutes = createRouter([
           ...(item.description ? [`- 描述：${item.description}`] : []),
           ...(item.expected ? [`- 预期：${item.expected}`] : []),
           ...(item.actual ? [`- 实际：${item.actual}`] : []),
-          ...(item.steps.length > 0 ? ['- 复现步骤：', ...item.steps.map((step, index) => `  ${index + 1}. ${step.replace(/^\s*\d+[.、)]\s+/, '')}`)] : []),
+          ...(item.steps.length > 0
+            ? [
+                '- 复现步骤：',
+                ...item.steps.map((step, index) => `  ${index + 1}. ${step.replace(/^\s*\d+[.、)]\s+/, '')}`),
+              ]
+            : []),
           '',
         ]),
       ]
@@ -70,7 +90,7 @@ const dispatchDefectsRoutes = createRouter([
     guard: 'read',
     handler: async ({ rc }) => {
       const { res } = rc
-      const { probeGitHubStatus } = await import("../../github-sync.js")
+      const { probeGitHubStatus } = await import('../../github-sync.js')
       const status = await probeGitHubStatus()
       send(res, 200, { ok: true, ...status })
     },
@@ -122,7 +142,7 @@ const dispatchDefectsRoutes = createRouter([
       const { req, res, domain, tableOf } = rc
       const { runs, defects } = rc.tables
       const body = (await readJson(req).catch(() => ({}))) as { runIds?: string[]; batchRunId?: string }
-      const { clusterFailedRuns, checkDefectDedup } = await import("../../../shared/defect-triage.js")
+      const { clusterFailedRuns, checkDefectDedup } = await import('../../../shared/defect-triage.js')
       let targetRuns: Run[] = []
       if (Array.isArray(body.runIds) && body.runIds.length > 0) {
         for (const rid of body.runIds.slice(0, 200)) {
@@ -184,10 +204,15 @@ const dispatchDefectsRoutes = createRouter([
     handler: async ({ rc }) => {
       const { req, res, domain } = rc
       const { defects } = rc.tables
-      const body = (await readJson(req)) as { title?: string; similarSignature?: string; webScriptId?: string; appScriptId?: string }
+      const body = (await readJson(req)) as {
+        title?: string
+        similarSignature?: string
+        webScriptId?: string
+        appScriptId?: string
+      }
       const limits = await getGlobalSecurityLimits(domain)
       const all = await collect(defects)
-      const { checkDefectDedup } = await import("../../../shared/defect-triage.js")
+      const { checkDefectDedup } = await import('../../../shared/defect-triage.js')
       const result = checkDefectDedup(body, all, limits.defectDedupWindowDays)
       send(res, 200, { ok: true, ...result })
     },
@@ -206,7 +231,8 @@ const dispatchDefectsRoutes = createRouter([
       if (!d) throw new HttpError(404, `缺陷不存在：${id}`)
       const body = (await readJson(req).catch(() => ({}))) as { repo?: unknown; mode?: unknown }
       const mode = body.mode === 'push' || body.mode === 'pull' ? body.mode : 'auto'
-      const { probeGitHubStatus, createGitHubIssue, fetchGitHubIssueState, isValidGitHubRepo } = await import("../../github-sync.js")
+      const { probeGitHubStatus, createGitHubIssue, fetchGitHubIssueState, isValidGitHubRepo } =
+        await import('../../github-sync.js')
       const ghStatus = await probeGitHubStatus()
       if (!ghStatus.available || !ghStatus.authenticated) {
         throw new HttpError(503, ghStatus.error ?? 'GitHub CLI（gh）未就绪，请先安装并执行 gh auth login')
@@ -276,7 +302,11 @@ const dispatchDefectsRoutes = createRouter([
         version: nextVersion(d),
       }
       await defects.put(id, updated)
-      await writeAudit('defect.sync_github', id, `pull ${remote.repo}#${remote.number} state=${remote.state} local=${nextStatus}`).catch(() => undefined)
+      await writeAudit(
+        'defect.sync_github',
+        id,
+        `pull ${remote.repo}#${remote.number} state=${remote.state} local=${nextStatus}`,
+      ).catch(() => undefined)
       send(res, 200, { ok: true, action: 'pulled', item: updated, issue: remote })
     },
   }),
@@ -305,7 +335,8 @@ const dispatchDefectsRoutes = createRouter([
         browsers?: unknown
       }
       const origRun = d.runId ? ((await runs.get(d.runId)) ?? null) : null
-      const envIdArg = typeof body?.environmentId === 'string' && body.environmentId.trim() ? body.environmentId.trim() : ''
+      const envIdArg =
+        typeof body?.environmentId === 'string' && body.environmentId.trim() ? body.environmentId.trim() : ''
       const resolveEnvId = async (): Promise<string> => {
         if (envIdArg) return envIdArg
         if (origRun?.environmentId) return origRun.environmentId
@@ -314,12 +345,11 @@ const dispatchDefectsRoutes = createRouter([
         throw new HttpError(422, '复测缺少可用测试环境（environmentId），请先配置测试环境')
       }
 
-      const webFromRun =
-        origRun?.kind === 'web' ? /^web:\/\/([^/?#]+)/.exec(origRun.request.url)?.[1] ?? null : null
+      const webFromRun = origRun?.kind === 'web' ? (/^web:\/\/([^/?#]+)/.exec(origRun.request.url)?.[1] ?? null) : null
       const webScriptId = d.webScriptId ?? webFromRun ?? d.linkedWebScripts?.[0] ?? null
       const appScriptId = d.appScriptId ?? origRun?.app?.scriptId ?? d.linkedAppScripts?.[0] ?? null
       const scenarioFromRun =
-        origRun?.kind === 'scenario' ? /^scenario:\/\/([^/?#]+)/.exec(origRun.request.url)?.[1] ?? null : null
+        origRun?.kind === 'scenario' ? (/^scenario:\/\/([^/?#]+)/.exec(origRun.request.url)?.[1] ?? null) : null
       const scenarioId = scenarioFromRun ?? d.linkedScenarios?.[0] ?? null
       const interfaceId = origRun?.interfaceId ?? null
 
@@ -354,7 +384,8 @@ const dispatchDefectsRoutes = createRouter([
         }
         const list = await runAppSuiteScripts(syntheticSuite, {
           deviceId: (typeof body?.deviceId === 'string' && body.deviceId.trim()) || origRun?.app?.deviceId || undefined,
-          appiumUrl: (typeof body?.appiumUrl === 'string' && body.appiumUrl.trim()) || origRun?.app?.appiumUrl || undefined,
+          appiumUrl:
+            (typeof body?.appiumUrl === 'string' && body.appiumUrl.trim()) || origRun?.app?.appiumUrl || undefined,
           appProfileId: typeof body?.appProfileId === 'string' ? body.appProfileId : undefined,
           credentialId: typeof body?.credentialId === 'string' ? body.credentialId : undefined,
         })
@@ -402,7 +433,9 @@ const dispatchDefectsRoutes = createRouter([
       const nextStatus: Defect['status'] = outcome === 'failed' ? 'open' : 'resolved'
       const updated: Defect = { ...d, status: nextStatus, retestRunIds: nextRetestIds, updatedAt: at }
       await defects.put(id, updated)
-      await writeAudit('defect.retest', id, `run=${retestRunId} outcome=${outcome} nextStatus=${nextStatus}`).catch(() => undefined)
+      await writeAudit('defect.retest', id, `run=${retestRunId} outcome=${outcome} nextStatus=${nextStatus}`).catch(
+        () => undefined,
+      )
       send(res, 200, {
         ok: true,
         retestRunId,
@@ -430,7 +463,7 @@ const dispatchDefectsRoutes = createRouter([
         if (!run) throw new HttpError(404, `运行记录不存在：${runId}`)
         if (run.defectId) throw new HttpError(409, `该运行已关联缺陷：${run.defectId}`)
       }
-      const iface = run?.interfaceId ? (await interfaces.get(run.interfaceId)) ?? null : null
+      const iface = run?.interfaceId ? ((await interfaces.get(run.interfaceId)) ?? null) : null
       const derived = run ? deriveDefectFromRun(run, iface) : null
       const at = nowIso()
       const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'bug')
@@ -517,7 +550,10 @@ const dispatchDefectsRoutes = createRouter([
         if (!allowed.includes(next)) {
           throw new HttpError(422, `缺陷状态不能从 ${existing.status} 直接变为 ${next}`)
         }
-        if ((existing.status === 'resolved' || existing.status === 'closed') && (next === 'open' || next === 'in_progress')) {
+        if (
+          (existing.status === 'resolved' || existing.status === 'closed') &&
+          (next === 'open' || next === 'in_progress')
+        ) {
           nextReopenCount = (existing.reopenCount ?? 0) + 1
         }
       }

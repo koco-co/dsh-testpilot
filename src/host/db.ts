@@ -11,13 +11,7 @@ import mysql from 'mysql2/promise'
 import pg from 'pg'
 import { HttpError, checkTargetUrlStrict, getGlobalSecurityLimits } from './core/http.js'
 import type { AllowlistRuleInput } from '../shared/target-url.js'
-import {
-  assertReadOnlySql,
-  checkSqliteFile,
-  listSqliteTables,
-  runSqlite,
-  type SqlResult,
-} from './sqlite.js'
+import { assertReadOnlySql, checkSqliteFile, listSqliteTables, runSqlite, type SqlResult } from './sqlite.js'
 
 export type DbKind = 'sqlite' | 'mysql' | 'postgresql'
 
@@ -215,11 +209,17 @@ async function withMysql<T>(config: DbConnectConfig, fn: (conn: mysql.Connection
   try {
     return await fn(conn)
   } finally {
-    await conn.end().catch(() => { /* 连接关闭失败不影响查询结果 */ })
+    await conn.end().catch(() => {
+      /* 连接关闭失败不影响查询结果 */
+    })
   }
 }
 
-async function withPg<T>(config: DbConnectConfig, fn: (client: pg.Client) => Promise<T>, timeoutMs = QUERY_TIMEOUT_MS): Promise<T> {
+async function withPg<T>(
+  config: DbConnectConfig,
+  fn: (client: pg.Client) => Promise<T>,
+  timeoutMs = QUERY_TIMEOUT_MS,
+): Promise<T> {
   const remote = validateRemoteConfig(config)
   await assertDbTargetAllowed(config)
   const client = new pg.Client({
@@ -235,7 +235,9 @@ async function withPg<T>(config: DbConnectConfig, fn: (client: pg.Client) => Pro
   try {
     return await fn(client)
   } finally {
-    await client.end().catch(() => { /* 连接关闭失败不影响查询结果 */ })
+    await client.end().catch(() => {
+      /* 连接关闭失败不影响查询结果 */
+    })
   }
 }
 
@@ -267,7 +269,11 @@ export async function listDbTables(config: DbConnectConfig): Promise<{
         fetchedAt,
         tables: list.map((r) => ({
           name: String(r.name ?? ''),
-          type: String(r.type ?? 'BASE TABLE').toLowerCase().includes('view') ? 'view' : 'table',
+          type: String(r.type ?? 'BASE TABLE')
+            .toLowerCase()
+            .includes('view')
+            ? 'view'
+            : 'table',
           schema: String(r.schema_name ?? dbName),
         })),
       }
@@ -279,7 +285,11 @@ export async function listDbTables(config: DbConnectConfig): Promise<{
     )
     const tables = res.rows.map((r) => ({
       name: String(r.name ?? ''),
-      type: String(r.type ?? '').toLowerCase().includes('view') ? 'view' : 'table',
+      type: String(r.type ?? '')
+        .toLowerCase()
+        .includes('view')
+        ? 'view'
+        : 'table',
       schema: String(r.schema_name ?? 'public'),
     }))
     return {
@@ -380,10 +390,11 @@ export async function describeDbTable(
       const params = validFilterCol && filterValue !== '' ? [filterValue] : []
       const [countRows] = await conn.query(`SELECT COUNT(*) AS total FROM ${fullTable}${whereSql}`, params)
       const rowCount = Number((Array.isArray(countRows) ? (countRows[0] as Record<string, unknown>) : {})?.total ?? 0)
-      const [dataRows] = await conn.query(
-        `SELECT * FROM ${fullTable}${whereSql} LIMIT ? OFFSET ?`,
-        [...params, pageSize, offset],
-      )
+      const [dataRows] = await conn.query(`SELECT * FROM ${fullTable}${whereSql} LIMIT ? OFFSET ?`, [
+        ...params,
+        pageSize,
+        offset,
+      ])
       return {
         name: table,
         schema,
@@ -425,7 +436,8 @@ export async function describeDbTable(
     }))
     const validFilterCol = filterColumn && columns.some((c) => c.name === filterColumn) ? filterColumn : ''
     const fullTable = `${quotePgIdent(schema)}.${quotePgIdent(table)}`
-    const whereSql = validFilterCol && filterValue !== '' ? ` WHERE CAST(${quotePgIdent(validFilterCol)} AS TEXT) = $1` : ''
+    const whereSql =
+      validFilterCol && filterValue !== '' ? ` WHERE CAST(${quotePgIdent(validFilterCol)} AS TEXT) = $1` : ''
     const params: unknown[] = validFilterCol && filterValue !== '' ? [filterValue] : []
     const countRes = await client.query(`SELECT COUNT(*) AS total FROM ${fullTable}${whereSql}`, params)
     const rowCount = Number(countRes.rows[0]?.total ?? 0)
@@ -475,7 +487,10 @@ export async function runDbQuery(
     return await Promise.race([
       runSqlite(full, bindSqliteParams(sql, params), limit),
       new Promise<SqlResult>((_, reject) =>
-        setTimeout(() => reject(new Error(`SQLite 查询超时（>${Math.round(effectiveTimeoutMs / 1000)}s）`)), effectiveTimeoutMs),
+        setTimeout(
+          () => reject(new Error(`SQLite 查询超时（>${Math.round(effectiveTimeoutMs / 1000)}s）`)),
+          effectiveTimeoutMs,
+        ),
       ),
     ])
   }
@@ -487,7 +502,10 @@ export async function runDbQuery(
       const [rows] = await Promise.race([
         conn.query(safeSql, params),
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error(`MySQL 查询超时（>${Math.round(effectiveTimeoutMs / 1000)}s）`)), effectiveTimeoutMs),
+          setTimeout(
+            () => reject(new Error(`MySQL 查询超时（>${Math.round(effectiveTimeoutMs / 1000)}s）`)),
+            effectiveTimeoutMs,
+          ),
         ),
       ])
       const list = Array.isArray(rows) ? (rows as Array<Record<string, unknown>>) : []
@@ -500,27 +518,33 @@ export async function runDbQuery(
     })
   }
 
-  return withPg(config, async (client) => {
-    await client.query('BEGIN TRANSACTION READ ONLY')
-    try {
-      // 若用户输入 ? 占位符，兼容转换为 PostgreSQL $1/$2...（跳过字面量与注释）
-      let pgSql = applySafeSelectLimit(sql, limit)
-      if (params.length > 0 && !/\$\d+/.test(pgSql) && pgSql.includes('?')) {
-        let idx = 0
-        pgSql = replaceSqlPlaceholders(pgSql, () => `$${++idx}`)
+  return withPg(
+    config,
+    async (client) => {
+      await client.query('BEGIN TRANSACTION READ ONLY')
+      try {
+        // 若用户输入 ? 占位符，兼容转换为 PostgreSQL $1/$2...（跳过字面量与注释）
+        let pgSql = applySafeSelectLimit(sql, limit)
+        if (params.length > 0 && !/\$\d+/.test(pgSql) && pgSql.includes('?')) {
+          let idx = 0
+          pgSql = replaceSqlPlaceholders(pgSql, () => `$${++idx}`)
+        }
+        const res = await client.query(pgSql, params)
+        const list = res.rows as Array<Record<string, unknown>>
+        await client.query('COMMIT')
+        return {
+          rows: list.slice(0, limit),
+          rowCount: list.length,
+          ms: Date.now() - started,
+          sql,
+        }
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {
+          /* 事务回滚失败时连接即将释放，可忽略 */
+        })
+        throw err
       }
-      const res = await client.query(pgSql, params)
-      const list = res.rows as Array<Record<string, unknown>>
-      await client.query('COMMIT')
-      return {
-        rows: list.slice(0, limit),
-        rowCount: list.length,
-        ms: Date.now() - started,
-        sql,
-      }
-    } catch (err) {
-      await client.query('ROLLBACK').catch(() => { /* 事务回滚失败时连接即将释放，可忽略 */ })
-      throw err
-    }
-  }, effectiveTimeoutMs)
+    },
+    effectiveTimeoutMs,
+  )
 }

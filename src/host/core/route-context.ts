@@ -97,7 +97,10 @@ export interface AiServices {
     label: string
   }) => Promise<T>
   analyzeRun: (run: Run) => Promise<RunAnalysis>
-  resolveTeamCaseSpec: (workspaceId: string, requestedId?: string) => Promise<{ spec: CaseSpec; from: 'requested' | 'latest' } | null>
+  resolveTeamCaseSpec: (
+    workspaceId: string,
+    requestedId?: string,
+  ) => Promise<{ spec: CaseSpec; from: 'requested' | 'latest' } | null>
   generateCasesForInterface: (
     iface: Interface,
     input: { count?: number; focus?: string; caseSpecId?: string },
@@ -111,7 +114,11 @@ export interface AiServices {
 }
 
 export interface ExecutionServices {
-  scenarioWithFixture: (scenario: Scenario, workspaceId?: string, env?: Environment) => Promise<{ scenario: Scenario; teardownSteps: ScenarioStep[] }>
+  scenarioWithFixture: (
+    scenario: Scenario,
+    workspaceId?: string,
+    env?: Environment,
+  ) => Promise<{ scenario: Scenario; teardownSteps: ScenarioStep[] }>
   createDbAssertRunner: (workspaceId: string) => (req: DbAssertRequest) => Promise<DbAssertOutcome>
   executeScenarioAndRecord: (
     scenario: Scenario,
@@ -189,9 +196,21 @@ export interface WorkspaceAndArtifactServices {
   resolveSourceDir: (workspaceId: string) => Promise<string>
   readRunsConfig: () => Promise<{ artifactsDir: string }>
   saveRunsConfig: (next: { artifactsDir: string }) => Promise<{ artifactsDir: string }>
-  resolveArtifactPaths: (workspaceId: string) => Promise<{ root: string; source: 'env' | 'setting' | 'workspace' | 'legacy'; legacyRoot: string; workspaceRoot: string | null }>
-  normalizeArtifactsDir: (raw: string, workspaceId: string) => Promise<{ ok: true; value: string } | { ok: false; error: string }>
-  describeRunArtifacts: (workspaceId: string, runId: string, recordDir?: string | null) => Promise<{ dir: string; exists: boolean; legacy: boolean; root: string; pinned: boolean }>
+  resolveArtifactPaths: (workspaceId: string) => Promise<{
+    root: string
+    source: 'env' | 'setting' | 'workspace' | 'legacy'
+    legacyRoot: string
+    workspaceRoot: string | null
+  }>
+  normalizeArtifactsDir: (
+    raw: string,
+    workspaceId: string,
+  ) => Promise<{ ok: true; value: string } | { ok: false; error: string }>
+  describeRunArtifacts: (
+    workspaceId: string,
+    runId: string,
+    recordDir?: string | null,
+  ) => Promise<{ dir: string; exists: boolean; legacy: boolean; root: string; pinned: boolean }>
   revealInFileManager: (dir: string) => Promise<void>
 }
 
@@ -211,21 +230,24 @@ export interface AndroidServices {
 }
 
 export interface GenerationTrackingServices {
-  recordGenerated: (kind: AiGenerationKind, ids: string[], meta?: { op?: 'create' | 'update'; model?: string; skill?: string; promptVersion?: string }) => Promise<void>
+  recordGenerated: (
+    kind: AiGenerationKind,
+    ids: string[],
+    meta?: { op?: 'create' | 'update'; model?: string; skill?: string; promptVersion?: string },
+  ) => Promise<void>
   describeGeneration: (
     record: GenerationRecord,
   ) => Promise<{ pending: { rules: number; points: number; clarifications: number }; total: number }>
 }
 
-export type RouteServices =
-  & EnvironmentServices
-  & AiServices
-  & ExecutionServices
-  & PerfServices
-  & SchedulerServices
-  & WorkspaceAndArtifactServices
-  & AndroidServices
-  & GenerationTrackingServices
+export type RouteServices = EnvironmentServices &
+  AiServices &
+  ExecutionServices &
+  PerfServices &
+  SchedulerServices &
+  WorkspaceAndArtifactServices &
+  AndroidServices &
+  GenerationTrackingServices
 
 export interface RouteContext {
   req: IncomingMessage

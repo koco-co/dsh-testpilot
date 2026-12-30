@@ -42,7 +42,9 @@ export function createAppOverviewSection(kit: ClientKit) {
   function AppReportsPage(): JSX.Element {
     const scripts = useLoad<{ items: AppScriptItem[] }>(() => call('/tp/api/appscripts'), [])
     const suites = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites?kind=app'), [])
-    const runs = useLoad<{ items: Array<{ id: string; status: string; startedAt: string; request?: { url?: string } }> }>(() => call('/tp/api/runs?kind=app&limit=100'), [])
+    const runs = useLoad<{
+      items: Array<{ id: string; status: string; startedAt: string; request?: { url?: string } }>
+    }>(() => call('/tp/api/runs?kind=app&limit=100'), [])
     const [openRunId, setOpenRunId] = useState<string | null>(null)
     const [runQuery, setRunQuery] = useState('')
     const scriptItems = scripts.data?.items ?? []
@@ -58,7 +60,9 @@ export function createAppOverviewSection(kit: ClientKit) {
       return `${run.id} ${run.status} ${sid} ${sname}`.toLowerCase().includes(kw)
     })
     const pagedRuns = usePaged(filteredRuns)
-    const covered = scriptItems.filter((script) => suiteItems.some((suite) => suite.appScriptIds.includes(script.id))).length
+    const covered = scriptItems.filter((script) =>
+      suiteItems.some((suite) => suite.appScriptIds.includes(script.id)),
+    ).length
 
     return h(
       'div',
@@ -68,7 +72,21 @@ export function createAppOverviewSection(kit: ClientKit) {
         moduleId: 'app',
         title: '测试报告',
         subtitle: 'APP 运行记录与报告；每次执行都会保留日志、步骤与证据，便于复盘与导出。',
-        actions: h('div', { className: 'tp-table-actions' }, h(Button, { onClick: () => { scripts.reload(); suites.reload(); runs.reload() } }, '刷新')),
+        actions: h(
+          'div',
+          { className: 'tp-table-actions' },
+          h(
+            Button,
+            {
+              onClick: () => {
+                scripts.reload()
+                suites.reload()
+                runs.reload()
+              },
+            },
+            '刷新',
+          ),
+        ),
       }),
       h(
         'div',
@@ -80,7 +98,15 @@ export function createAppOverviewSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, `运行记录（${filteredRuns.length}${filteredRuns.length !== runItems.length ? `/${runItems.length}` : ''}）`)),
+        h(
+          'div',
+          { className: 'tp-panel-head' },
+          h(
+            'h3',
+            null,
+            `运行记录（${filteredRuns.length}${filteredRuns.length !== runItems.length ? `/${runItems.length}` : ''}）`,
+          ),
+        ),
         h(
           FilterBar,
           { activeCount: runQuery ? 1 : 0, onReset: () => setRunQuery('') },
@@ -110,23 +136,34 @@ export function createAppOverviewSection(kit: ClientKit) {
                     { label: '运行', width: '16%', align: 'left', compact: true, narrow: 'secondary' },
                     { label: '脚本', width: '34%', align: 'left', narrow: 'primary' },
                     { label: '状态', width: '14%', align: 'center', compact: true, narrow: 'badge' },
-                    { label: '开始时间', width: '20%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                    {
+                      label: '开始时间',
+                      width: '20%',
+                      align: 'right',
+                      optional: true,
+                      compact: true,
+                      narrow: 'hidden',
+                    },
                     { label: '操作', width: '16%', align: 'center' },
                   ],
                 },
-                h('tbody', null, pagedRuns.items.map((run) => {
-                  const url = run.request?.url ?? ''
-                  const sid = url.startsWith('app://') ? url.slice('app://'.length) : ''
-                  return h(
-                    'tr',
-                    { key: run.id },
-                    h('td', { className: 'tp-mono' }, run.id),
-                    h('td', null, sid ? h(EntityRef, { id: sid, name: scriptById.get(sid) ?? sid }) : '—'),
-                    h('td', null, h(Badge, { status: run.status })),
-                    h('td', { className: 'tp-hint' }, nowText(run.startedAt)),
-                    h('td', null, h(Button, { size: 'sm', onClick: () => setOpenRunId(run.id) }, '查看')),
-                  )
-                })),
+                h(
+                  'tbody',
+                  null,
+                  pagedRuns.items.map((run) => {
+                    const url = run.request?.url ?? ''
+                    const sid = url.startsWith('app://') ? url.slice('app://'.length) : ''
+                    return h(
+                      'tr',
+                      { key: run.id },
+                      h('td', { className: 'tp-mono' }, run.id),
+                      h('td', null, sid ? h(EntityRef, { id: sid, name: scriptById.get(sid) ?? sid }) : '—'),
+                      h('td', null, h(Badge, { status: run.status })),
+                      h('td', { className: 'tp-hint' }, nowText(run.startedAt)),
+                      h('td', null, h(Button, { size: 'sm', onClick: () => setOpenRunId(run.id) }, '查看')),
+                    )
+                  }),
+                ),
               ),
         h(Pager, { page: pagedRuns.page, total: filteredRuns.length, onPage: pagedRuns.setPage }),
       ),
@@ -134,9 +171,18 @@ export function createAppOverviewSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-panel' },
-        h('div', { className: 'tp-panel-head' }, h('h3', null, '资产就绪度'), h('span', { className: 'tp-hint' }, `${covered}/${scriptItems.length} 个脚本已纳入套件`)),
+        h(
+          'div',
+          { className: 'tp-panel-head' },
+          h('h3', null, '资产就绪度'),
+          h('span', { className: 'tp-hint' }, `${covered}/${scriptItems.length} 个脚本已纳入套件`),
+        ),
         scriptItems.length === 0
-          ? h(Empty, { text: '暂无 APP 脚本资产', hint: '先新建 Appium / WebdriverIO 脚本。', action: h(NavButton, { moduleId: 'app', pageId: 'cases', variant: 'default' }, '新建脚本') })
+          ? h(Empty, {
+              text: '暂无 APP 脚本资产',
+              hint: '先新建 Appium / WebdriverIO 脚本。',
+              action: h(NavButton, { moduleId: 'app', pageId: 'cases', variant: 'default' }, '新建脚本'),
+            })
           : h(
               TableFrame,
               {
@@ -153,44 +199,61 @@ export function createAppOverviewSection(kit: ClientKit) {
                     align: 'center',
                     compact: true,
                     narrow: 'badge',
-                    header: h('span', null, '执行状态', h(InfoTip, { text: '展示最近一次运行结果，未执行时显示「未执行」。' })),
+                    header: h(
+                      'span',
+                      null,
+                      '执行状态',
+                      h(InfoTip, { text: '展示最近一次运行结果，未执行时显示「未执行」。' }),
+                    ),
                   },
                 ],
               },
-              h('tbody', null, scriptItems.map((script) => {
-                const inSuites = suiteItems.filter((suite) => suite.appScriptIds.includes(script.id))
-                const latestRun = runItems.find((r) => r.request?.url === `app://${script.id}`) ?? null
-                return h(
-                  'tr',
-                  { key: script.id },
-                  h('td', { className: 'tp-mono' }, script.id),
-                  h('td', { className: 'tp-ellipsis', title: script.name }, script.name),
-                  h('td', null, script.platform === 'ios' ? 'iOS' : 'Android'),
-                  h(
-                    'td',
-                    null,
-                    inSuites.length === 0
-                      ? h('span', { className: 'tp-hint' }, '—')
-                      : h(
-                          'div',
-                          { className: 'tp-flex-row tp-gap-1 tp-flex-wrap' },
-                          inSuites.map((suite) => h(EntityRef, { key: suite.id, id: suite.id, name: suite.name })),
-                        ),
-                  ),
-                  h(
-                    'td',
-                    null,
-                    latestRun
-                      ? h(
-                          'div',
-                          { className: 'tp-flex-row tp-gap-1' },
-                          h(Badge, { status: latestRun.status }),
-                          h('button', { type: 'button', className: 'tp-link tp-mono', onClick: () => setOpenRunId(latestRun.id) }, latestRun.id),
-                        )
-                      : h('span', { className: 'tp-hint' }, '未执行'),
-                  ),
-                )
-              })),
+              h(
+                'tbody',
+                null,
+                scriptItems.map((script) => {
+                  const inSuites = suiteItems.filter((suite) => suite.appScriptIds.includes(script.id))
+                  const latestRun = runItems.find((r) => r.request?.url === `app://${script.id}`) ?? null
+                  return h(
+                    'tr',
+                    { key: script.id },
+                    h('td', { className: 'tp-mono' }, script.id),
+                    h('td', { className: 'tp-ellipsis', title: script.name }, script.name),
+                    h('td', null, script.platform === 'ios' ? 'iOS' : 'Android'),
+                    h(
+                      'td',
+                      null,
+                      inSuites.length === 0
+                        ? h('span', { className: 'tp-hint' }, '—')
+                        : h(
+                            'div',
+                            { className: 'tp-flex-row tp-gap-1 tp-flex-wrap' },
+                            inSuites.map((suite) => h(EntityRef, { key: suite.id, id: suite.id, name: suite.name })),
+                          ),
+                    ),
+                    h(
+                      'td',
+                      null,
+                      latestRun
+                        ? h(
+                            'div',
+                            { className: 'tp-flex-row tp-gap-1' },
+                            h(Badge, { status: latestRun.status }),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tp-link tp-mono',
+                                onClick: () => setOpenRunId(latestRun.id),
+                              },
+                              latestRun.id,
+                            ),
+                          )
+                        : h('span', { className: 'tp-hint' }, '未执行'),
+                    ),
+                  )
+                }),
+              ),
             ),
       ),
     )
@@ -201,9 +264,18 @@ export function createAppOverviewSection(kit: ClientKit) {
     const scripts = useLoad<{ items: AppScriptItem[] }>(() => call('/tp/api/appscripts'), [])
     const flows = useLoad<{ items: AppFlowItem[] }>(() => call('/tp/api/appflows'), [])
     const suites = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites?kind=app'), [])
-    const toolchain = useLoad<{ toolchain: AndroidToolchainView } | null>(() => call('/tp/api/android/toolchain').catch(() => null), [])
-    const avds = useLoad<{ avds: AndroidAvdsCatalogView } | null>(() => call('/tp/api/android/avds').catch(() => null), [])
-    const sessions = useLoad<{ sessions: AndroidSessionView[] } | null>(() => call('/tp/api/android/sessions').catch(() => null), [])
+    const toolchain = useLoad<{ toolchain: AndroidToolchainView } | null>(
+      () => call('/tp/api/android/toolchain').catch(() => null),
+      [],
+    )
+    const avds = useLoad<{ avds: AndroidAvdsCatalogView } | null>(
+      () => call('/tp/api/android/avds').catch(() => null),
+      [],
+    )
+    const sessions = useLoad<{ sessions: AndroidSessionView[] } | null>(
+      () => call('/tp/api/android/sessions').catch(() => null),
+      [],
+    )
 
     const refresh = (): void => {
       devices.reload()
@@ -224,17 +296,22 @@ export function createAppOverviewSection(kit: ClientKit) {
     const tc = toolchain.data?.toolchain ?? null
     const sdkReady = Boolean(tc?.java.compatible && tc?.sdk.adb && tc?.sdk.emulator && tc?.sdk.sdkmanager)
     const avdList = avds.data?.avds?.avds ?? []
-    const runningSessionCount = (sessions.data?.sessions ?? []).filter((s) => s.state === 'online' || s.state === 'booting').length
+    const runningSessionCount = (sessions.data?.sessions ?? []).filter(
+      (s) => s.state === 'online' || s.state === 'booting',
+    ).length
     const envStatusText = !tc
       ? '探测中…'
       : sdkReady
-        ? (runningSessionCount > 0 ? `${avdList.length} AVD · ${runningSessionCount} 运行中` : `SDK 就绪 · ${avdList.length} AVD`)
+        ? runningSessionCount > 0
+          ? `${avdList.length} AVD · ${runningSessionCount} 运行中`
+          : `SDK 就绪 · ${avdList.length} AVD`
         : tc.java.compatible
           ? 'SDK 待安装'
           : 'JDK 待配置'
 
     const readyBatchCount = suiteItems.filter(
-      (suite) => suite.appScriptIds.length > 0 && suite.appScriptIds.every((id) => scriptItems.some((s) => s.id === id)),
+      (suite) =>
+        suite.appScriptIds.length > 0 && suite.appScriptIds.every((id) => scriptItems.some((s) => s.id === id)),
     ).length
 
     return h(
@@ -298,7 +375,8 @@ export function createAppOverviewSection(kit: ClientKit) {
               void startTestModeAiTask({
                 title: '请协助梳理移动端 APP 的测试场景与自动化脚本草稿：',
                 skill: 'app-automation',
-                instruction: '请依据 `app-automation` 技能的脚本与测试设计规范完成规划，具体要求如下：\n\n1. **场景覆盖**：重点覆盖核心业务路径、弱网与断网异常以及系统权限场景。\n2. **草稿沉淀**：将建议补充的测试点与脚本保存为草稿，等待人工评审。',
+                instruction:
+                  '请依据 `app-automation` 技能的脚本与测试设计规范完成规划，具体要求如下：\n\n1. **场景覆盖**：重点覆盖核心业务路径、弱网与断网异常以及系统权限场景。\n2. **草稿沉淀**：将建议补充的测试点与脚本保存为草稿，等待人工评审。',
                 context: `- 已登记设备：${deviceItems.length} 台（在线 ${onlineDeviceCount} 台）\n- 本机 AVD：${avdList.length} 个（运行中 ${runningSessionCount} 台）\n- 已有 APP 脚本：${scriptItems.length} 条`,
               })
             },
@@ -323,7 +401,9 @@ export function createAppOverviewSection(kit: ClientKit) {
         h(StatCard, { label: '公共流程', value: flowItems.length }),
         h(StatCard, { label: '串行套件', value: suiteItems.length }),
       ),
-      h('div', { className: 'tp-qs-aux tp-mt-1' },
+      h(
+        'div',
+        { className: 'tp-qs-aux tp-mt-1' },
         h('span', { className: 'tp-hint' }, '更多配置与统计：'),
         h(NavButton, { size: 'sm', moduleId: 'testsuite', pageId: 'traceability' }, '查看追溯矩阵'),
         h(NavButton, { size: 'sm', moduleId: 'app', pageId: 'device-workbench' }, '打开设备工作台'),

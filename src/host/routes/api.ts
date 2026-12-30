@@ -1,9 +1,9 @@
 /** Host 路由模块：api（按业务子域拆分后的聚合分发入口，#466）。 */
-import type { RouteContext } from "../core/route-context.js"
-import { handleApiEnvironmentRoutes } from "./api/environments.js"
-import { handleApiInterfaceRoutes } from "./api/interfaces-import.js"
-import { handleApiScenarioRoutes } from "./api/scenarios.js"
-import { handleApiExecutionRoutes } from "./api/execution.js"
+import type { RouteContext } from '../core/route-context.js'
+import { handleApiEnvironmentRoutes } from './api/environments.js'
+import { handleApiInterfaceRoutes } from './api/interfaces-import.js'
+import { handleApiScenarioRoutes } from './api/scenarios.js'
+import { handleApiExecutionRoutes } from './api/execution.js'
 
 export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
   if (await handleApiEnvironmentRoutes(rc)) return true

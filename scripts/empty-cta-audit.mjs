@@ -37,7 +37,11 @@ for (const file of walkFiles(CLIENT_DIR)) {
   function scanAction(node) {
     if (ts.isPropertyAssignment(node)) {
       const name = node.name.getText(sf)
-      if (name === 'variant' && ts.isStringLiteral(node.initializer) && DISALLOWED_VARIANTS.has(node.initializer.text)) {
+      if (
+        name === 'variant' &&
+        ts.isStringLiteral(node.initializer) &&
+        DISALLOWED_VARIANTS.has(node.initializer.text)
+      ) {
         const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1
         violations.push(`${relative}:${line} Empty action 使用 variant:'${node.initializer.text}'`)
       }
@@ -80,4 +84,6 @@ if (violations.length) {
   for (const violation of violations) console.error(`  - ${violation}`)
   process.exit(1)
 }
-console.log(`✓ 空状态 CTA 审计通过：${emptyCount} 个 Empty，${actionCount} 个 action；全部为次级样式，无 primary/danger。`)
+console.log(
+  `✓ 空状态 CTA 审计通过：${emptyCount} 个 Empty，${actionCount} 个 action；全部为次级样式，无 primary/danger。`,
+)

@@ -19,7 +19,7 @@ export function buildOpenapi(port) {
         get: {
           summary: '健康检查',
           tags: ['系统'],
-          responses: { '200': json('ok', { ok: { type: 'boolean' }, service: { type: 'string' } }) },
+          responses: { 200: json('ok', { ok: { type: 'boolean' }, service: { type: 'string' } }) },
         },
       },
       '/api/auth/login': {
@@ -39,12 +39,15 @@ export function buildOpenapi(port) {
             },
           },
           responses: {
-            '200': json('登录成功', {
+            200: json('登录成功', {
               token: { type: 'string' },
               username: { type: 'string' },
-              user: { type: 'object', properties: { id: { type: 'integer' }, name: { type: 'string' }, role: { type: 'string' } } },
+              user: {
+                type: 'object',
+                properties: { id: { type: 'integer' }, name: { type: 'string' }, role: { type: 'string' } },
+              },
             }),
-            '401': { description: '用户名或密码错误' },
+            401: { description: '用户名或密码错误' },
           },
         },
       },
@@ -54,8 +57,12 @@ export function buildOpenapi(port) {
           tags: ['用户'],
           parameters: [{ name: 'token', in: 'header', required: true, schema: { type: 'string' } }],
           responses: {
-            '200': json('当前用户', { username: { type: 'string' }, nickname: { type: 'string' }, level: { type: 'string' } }),
-            '401': { description: '缺少或无效的令牌' },
+            200: json('当前用户', {
+              username: { type: 'string' },
+              nickname: { type: 'string' },
+              level: { type: 'string' },
+            }),
+            401: { description: '缺少或无效的令牌' },
           },
         },
       },
@@ -64,7 +71,7 @@ export function buildOpenapi(port) {
           summary: '商品列表',
           tags: ['商品'],
           responses: {
-            '200': json('商品列表', {
+            200: json('商品列表', {
               items: {
                 type: 'array',
                 items: {
@@ -87,13 +94,13 @@ export function buildOpenapi(port) {
           tags: ['商品'],
           parameters: [{ name: 'product_id', in: 'path', required: true, schema: { type: 'string' } }],
           responses: {
-            '200': json('商品详情', {
+            200: json('商品详情', {
               product_id: { type: 'string' },
               name: { type: 'string' },
               price: { type: 'number' },
               stock: { type: 'integer' },
             }),
-            '404': { description: '商品不存在' },
+            404: { description: '商品不存在' },
           },
         },
       },
@@ -115,7 +122,7 @@ export function buildOpenapi(port) {
             },
           },
           responses: {
-            '200': json('已加入购物车', {
+            200: json('已加入购物车', {
               cart_item_id: { type: 'string' },
               product_id: { type: 'string' },
               quantity: { type: 'integer' },
@@ -128,7 +135,7 @@ export function buildOpenapi(port) {
           summary: '商品分类列表',
           tags: ['商品'],
           responses: {
-            '200': json('分类列表', {
+            200: json('分类列表', {
               items: {
                 type: 'array',
                 items: { type: 'object', properties: { category_id: { type: 'string' }, name: { type: 'string' } } },
@@ -142,7 +149,7 @@ export function buildOpenapi(port) {
           summary: '退出登录',
           tags: ['认证'],
           parameters: [{ name: 'token', in: 'header', required: true, schema: { type: 'string' } }],
-          responses: { '200': json('已退出', { ok: { type: 'boolean' }, username: { type: 'string' } }) },
+          responses: { 200: json('已退出', { ok: { type: 'boolean' }, username: { type: 'string' } }) },
         },
       },
       '/api/auth/refresh': {
@@ -157,7 +164,7 @@ export function buildOpenapi(port) {
               },
             },
           },
-          responses: { '200': json('新令牌', { token: { type: 'string' }, expires_in: { type: 'integer' } }) },
+          responses: { 200: json('新令牌', { token: { type: 'string' }, expires_in: { type: 'integer' } }) },
         },
       },
       '/api/user/addresses': {
@@ -166,12 +173,16 @@ export function buildOpenapi(port) {
           tags: ['用户'],
           parameters: [{ name: 'token', in: 'header', required: true, schema: { type: 'string' } }],
           responses: {
-            '200': json('地址列表', {
+            200: json('地址列表', {
               items: {
                 type: 'array',
                 items: {
                   type: 'object',
-                  properties: { address_id: { type: 'string' }, contact: { type: 'string' }, detail: { type: 'string' } },
+                  properties: {
+                    address_id: { type: 'string' },
+                    contact: { type: 'string' },
+                    detail: { type: 'string' },
+                  },
                 },
               },
             }),
@@ -194,7 +205,7 @@ export function buildOpenapi(port) {
               },
             },
           },
-          responses: { '200': json('地址已更新', { address_id: { type: 'string' }, contact: { type: 'string' } }) },
+          responses: { 200: json('地址已更新', { address_id: { type: 'string' }, contact: { type: 'string' } }) },
         },
       },
       '/api/cart': {
@@ -203,12 +214,16 @@ export function buildOpenapi(port) {
           tags: ['购物车'],
           parameters: [{ name: 'token', in: 'header', required: true, schema: { type: 'string' } }],
           responses: {
-            '200': json('购物车', {
+            200: json('购物车', {
               items: {
                 type: 'array',
                 items: {
                   type: 'object',
-                  properties: { cart_item_id: { type: 'string' }, product_id: { type: 'string' }, quantity: { type: 'integer' } },
+                  properties: {
+                    cart_item_id: { type: 'string' },
+                    product_id: { type: 'string' },
+                    quantity: { type: 'integer' },
+                  },
                 },
               },
             }),
@@ -223,7 +238,7 @@ export function buildOpenapi(port) {
             { name: 'token', in: 'header', required: true, schema: { type: 'string' } },
             { name: 'product_id', in: 'path', required: true, schema: { type: 'string' } },
           ],
-          responses: { '200': json('已移除', { removed: { type: 'boolean' }, product_id: { type: 'string' } }) },
+          responses: { 200: json('已移除', { removed: { type: 'boolean' }, product_id: { type: 'string' } }) },
         },
       },
       '/api/orders/{order_no}': {
@@ -235,13 +250,13 @@ export function buildOpenapi(port) {
             { name: 'order_no', in: 'path', required: true, schema: { type: 'string' } },
           ],
           responses: {
-            '200': json('订单详情', {
+            200: json('订单详情', {
               order_no: { type: 'string' },
               status: { type: 'string' },
               total: { type: 'number' },
               product_id: { type: 'string' },
             }),
-            '404': { description: '订单不存在' },
+            404: { description: '订单不存在' },
           },
         },
       },
@@ -253,7 +268,7 @@ export function buildOpenapi(port) {
             { name: 'token', in: 'header', required: true, schema: { type: 'string' } },
             { name: 'order_no', in: 'path', required: true, schema: { type: 'string' } },
           ],
-          responses: { '200': json('已取消', { order_no: { type: 'string' }, status: { type: 'string' } }) },
+          responses: { 200: json('已取消', { order_no: { type: 'string' }, status: { type: 'string' } }) },
         },
       },
       '/api/reviews': {
@@ -262,12 +277,16 @@ export function buildOpenapi(port) {
           tags: ['评价'],
           parameters: [{ name: 'product_id', in: 'query', required: false, schema: { type: 'string' } }],
           responses: {
-            '200': json('评价列表', {
+            200: json('评价列表', {
               items: {
                 type: 'array',
                 items: {
                   type: 'object',
-                  properties: { review_id: { type: 'string' }, product_id: { type: 'string' }, rating: { type: 'integer' } },
+                  properties: {
+                    review_id: { type: 'string' },
+                    product_id: { type: 'string' },
+                    rating: { type: 'integer' },
+                  },
                 },
               },
             }),
@@ -283,13 +302,17 @@ export function buildOpenapi(port) {
               'application/json': {
                 schema: {
                   type: 'object',
-                  properties: { product_id: { type: 'string' }, rating: { type: 'integer' }, content: { type: 'string' } },
+                  properties: {
+                    product_id: { type: 'string' },
+                    rating: { type: 'integer' },
+                    content: { type: 'string' },
+                  },
                   required: ['product_id', 'rating'],
                 },
               },
             },
           },
-          responses: { '200': json('评价已创建', { review_id: { type: 'string' }, product_id: { type: 'string' } }) },
+          responses: { 200: json('评价已创建', { review_id: { type: 'string' }, product_id: { type: 'string' } }) },
         },
       },
       '/api/search': {
@@ -298,7 +321,7 @@ export function buildOpenapi(port) {
           tags: ['商品'],
           parameters: [{ name: 'q', in: 'query', required: true, schema: { type: 'string' } }],
           responses: {
-            '200': json('搜索结果', {
+            200: json('搜索结果', {
               total: { type: 'integer' },
               items: {
                 type: 'array',
@@ -314,7 +337,7 @@ export function buildOpenapi(port) {
           tags: ['订单'],
           parameters: [{ name: 'token', in: 'header', required: true, schema: { type: 'string' } }],
           responses: {
-            '200': json('订单列表', {
+            200: json('订单列表', {
               total: { type: 'integer' },
               items: {
                 type: 'array',
@@ -348,7 +371,7 @@ export function buildOpenapi(port) {
             },
           },
           responses: {
-            '200': json('订单已创建', {
+            200: json('订单已创建', {
               order_id: { type: 'string' },
               product_id: { type: 'string' },
               status: { type: 'string' },

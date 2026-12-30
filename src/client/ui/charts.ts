@@ -41,7 +41,12 @@ export function createChartComponents(deps: {
 }) {
   const { h, Skeleton, Empty } = deps
 
-  function StatCard(props: { label: string; value: string | number; hint?: string; accent?: 'brand' | 'success' | 'warning' | 'danger' | 'info' }): JSX.Element {
+  function StatCard(props: {
+    label: string
+    value: string | number
+    hint?: string
+    accent?: 'brand' | 'success' | 'warning' | 'danger' | 'info'
+  }): JSX.Element {
     const cls = props.accent ? `tp-card tp-card-accent-${props.accent}` : 'tp-card'
     return h(
       'div',
@@ -52,7 +57,13 @@ export function createChartComponents(deps: {
     )
   }
 
-  function RunTrendPanel(props: { title: string; days: TrendDay[]; loading: boolean; emptyText: string; spanDays: number }): JSX.Element {
+  function RunTrendPanel(props: {
+    title: string
+    days: TrendDay[]
+    loading: boolean
+    emptyText: string
+    spanDays: number
+  }): JSX.Element {
     const { days, loading } = props
     const trendTotal = days.reduce((sum, day) => sum + day.passed + day.failed, 0)
     const trendMax = Math.max(1, ...days.map((day) => day.passed + day.failed))
@@ -70,8 +81,18 @@ export function createChartComponents(deps: {
               h(
                 'div',
                 { className: 'tp-legend' },
-                h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-pass' }), `通过 ${days.reduce((sum, day) => sum + day.passed, 0)}`),
-                h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-fail' }), `失败 ${days.reduce((sum, day) => sum + day.failed, 0)}`),
+                h(
+                  'span',
+                  { className: 'tp-legend-item' },
+                  h('span', { className: 'tp-legend-dot tp-legend-dot-pass' }),
+                  `通过 ${days.reduce((sum, day) => sum + day.passed, 0)}`,
+                ),
+                h(
+                  'span',
+                  { className: 'tp-legend-item' },
+                  h('span', { className: 'tp-legend-dot tp-legend-dot-fail' }),
+                  `失败 ${days.reduce((sum, day) => sum + day.failed, 0)}`,
+                ),
               ),
               h(
                 'div',
@@ -83,7 +104,11 @@ export function createChartComponents(deps: {
                   const failPx = Math.max(0, stackPx - passPx)
                   return h(
                     'div',
-                    { key: day.key, className: 'tp-bar-col', title: `${day.key}：通过 ${day.passed}，失败 ${day.failed}` },
+                    {
+                      key: day.key,
+                      className: 'tp-bar-col',
+                      title: `${day.key}：通过 ${day.passed}，失败 ${day.failed}`,
+                    },
                     h('div', { className: 'tp-bar-total' }, total > 0 ? String(total) : ''),
                     h(
                       'div',
@@ -106,7 +131,15 @@ export function createChartComponents(deps: {
   }
 
   /** 结果分布 donut：通过/失败占比，接口概览与 Web 概览共用。 */
-  function ResultDonutPanel(props: { title: string; total: number; passed: number; failed: number; loading: boolean; emptyText: string; unitLabel?: string }): JSX.Element {
+  function ResultDonutPanel(props: {
+    title: string
+    total: number
+    passed: number
+    failed: number
+    loading: boolean
+    emptyText: string
+    unitLabel?: string
+  }): JSX.Element {
     const { total, passed, failed } = props
     const passRatio = total > 0 ? passed / total : 0
     const failRatio = total > 0 ? failed / total : 0
@@ -126,7 +159,14 @@ export function createChartComponents(deps: {
               h(
                 'svg',
                 { width: 132, height: 132, viewBox: '0 0 132 132', role: 'img', 'aria-label': props.title },
-                h('circle', { cx: 66, cy: 66, r: donutRadius, fill: 'none', stroke: 'var(--tp-bg-table-head)', strokeWidth: 14 }),
+                h('circle', {
+                  cx: 66,
+                  cy: 66,
+                  r: donutRadius,
+                  fill: 'none',
+                  stroke: 'var(--tp-bg-table-head)',
+                  strokeWidth: 14,
+                }),
                 failed > 0
                   ? h('circle', {
                       cx: 66,
@@ -153,14 +193,39 @@ export function createChartComponents(deps: {
                       transform: 'rotate(-90 66 66)',
                     })
                   : null,
-                h('text', { x: 66, y: 64, textAnchor: 'middle', fontSize: 'var(--tp-fs-lg)', fontWeight: 600, fill: 'var(--tp-text-primary)' }, String(total)),
-                h('text', { x: 66, y: 82, textAnchor: 'middle', fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-secondary)' }, props.unitLabel ?? '已完成回放'),
+                h(
+                  'text',
+                  {
+                    x: 66,
+                    y: 64,
+                    textAnchor: 'middle',
+                    fontSize: 'var(--tp-fs-lg)',
+                    fontWeight: 600,
+                    fill: 'var(--tp-text-primary)',
+                  },
+                  String(total),
+                ),
+                h(
+                  'text',
+                  { x: 66, y: 82, textAnchor: 'middle', fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-secondary)' },
+                  props.unitLabel ?? '已完成回放',
+                ),
               ),
               h(
                 'div',
                 { className: 'tp-donut-legend' },
-                h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-pass' }), `通过 ${passed}`),
-                h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-fail' }), `失败 ${failed}`),
+                h(
+                  'span',
+                  { className: 'tp-legend-item' },
+                  h('span', { className: 'tp-legend-dot tp-legend-dot-pass' }),
+                  `通过 ${passed}`,
+                ),
+                h(
+                  'span',
+                  { className: 'tp-legend-item' },
+                  h('span', { className: 'tp-legend-dot tp-legend-dot-fail' }),
+                  `失败 ${failed}`,
+                ),
                 h('div', { className: 'tp-hint' }, `通过率 ${formatPercent(total > 0 ? passRatio : null)}`),
               ),
             ),

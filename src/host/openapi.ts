@@ -97,7 +97,13 @@ const isSensitiveKey = (key: string): boolean => SENSITIVE_KEYS.has(key.toLowerC
 /** 从 JSON Schema 读取基础类型；未知类型返回 undefined，避免把任意值写进接口定义。 */
 function schemaTypeOf(schema: Record<string, unknown>): ImportedParam['type'] {
   const rawType = text(schema.type)
-  if (rawType === 'string' || rawType === 'number' || rawType === 'integer' || rawType === 'boolean' || rawType === 'array') {
+  if (
+    rawType === 'string' ||
+    rawType === 'number' ||
+    rawType === 'integer' ||
+    rawType === 'boolean' ||
+    rawType === 'array'
+  ) {
     return rawType
   }
   if (rawType === 'object' || schema.properties !== undefined) return 'object'
@@ -117,7 +123,12 @@ function sanitizeSample(value: unknown): unknown {
 }
 
 /** 媒体类型优先级：JSON > urlencoded > multipart > 首项。 */
-const MEDIA_PRIORITY = ['application/json', 'application/*+json', 'application/x-www-form-urlencoded', 'multipart/form-data']
+const MEDIA_PRIORITY = [
+  'application/json',
+  'application/*+json',
+  'application/x-www-form-urlencoded',
+  'multipart/form-data',
+]
 
 interface RequestContent {
   contentType: string
@@ -131,7 +142,12 @@ function requestContentOf(doc: Record<string, unknown>, op: Record<string, unkno
   const keys = Object.keys(content)
   if (keys.length === 0) return null
   let picked = MEDIA_PRIORITY.map((value) => keys.find((key) => key.toLowerCase() === value)).find(Boolean)
-  if (!picked) picked = keys.find((key) => /json/i.test(key)) ?? keys.find((key) => /x-www-form-urlencoded/i.test(key)) ?? keys.find((key) => /multipart/i.test(key)) ?? keys[0]
+  if (!picked)
+    picked =
+      keys.find((key) => /json/i.test(key)) ??
+      keys.find((key) => /x-www-form-urlencoded/i.test(key)) ??
+      keys.find((key) => /multipart/i.test(key)) ??
+      keys[0]
   if (!picked) return null
   return { contentType: picked, media: asRecord(content[picked]) }
 }
@@ -145,7 +161,10 @@ function formFieldsOf(doc: Record<string, unknown>, media: Record<string, unknow
     if (out.length >= 50) break
     const child = mergeSchema(doc, rawChild)
     const item = mergeSchema(doc, child.items)
-    const isFile = text(child.format) === 'binary' || text(item.format) === 'binary' || child.type === 'string' && text(child.format) === 'binary'
+    const isFile =
+      text(child.format) === 'binary' ||
+      text(item.format) === 'binary' ||
+      (child.type === 'string' && text(child.format) === 'binary')
     out.push({ name, type: isFile ? 'file' : 'text', required: required.includes(name) })
   }
   return out
@@ -173,7 +192,12 @@ function formBodyExampleOf(doc: Record<string, unknown>, media: Record<string, u
 function resolveRef(doc: Record<string, unknown>, node: unknown, _depth = 0): unknown {
   let current = node
   let guard = 0
-  while (current && typeof current === 'object' && typeof (current as Record<string, unknown>).$ref === 'string' && guard < 8) {
+  while (
+    current &&
+    typeof current === 'object' &&
+    typeof (current as Record<string, unknown>).$ref === 'string' &&
+    guard < 8
+  ) {
     guard += 1
     const ref = (current as Record<string, unknown>).$ref as string
     if (!ref.startsWith('#/')) return {}
@@ -207,13 +231,7 @@ function mergeSchema(doc: Record<string, unknown>, schema: unknown, depth = 0): 
 }
 
 /** 收集 schema 顶层属性名；对象/数组的属性向下展开一层（`a.b` / `items[].id`）。 */
-function collectFields(
-  doc: Record<string, unknown>,
-  schema: unknown,
-  prefix: string,
-  out: string[],
-  depth = 0,
-): void {
+function collectFields(doc: Record<string, unknown>, schema: unknown, prefix: string, out: string[], depth = 0): void {
   if (out.length >= MAX_FIELDS) return
   const raw = asRecord(resolveRef(doc, schema))
   const props = asRecord(mergeSchema(doc, raw).properties)
@@ -455,7 +473,8 @@ function collectResponseExamples(doc: Record<string, unknown>, op: Record<string
 function collectResponseFields(doc: Record<string, unknown>, op: Record<string, unknown>): string[] {
   const responses = asRecord(op.responses)
   const candidates = Object.keys(responses).sort((a, b) => {
-    const rank = (code: string): number => (code === '200' ? 0 : code === '201' ? 1 : /^2\d\d$/.test(code) ? 2 : code === 'default' ? 3 : 4)
+    const rank = (code: string): number =>
+      code === '200' ? 0 : code === '201' ? 1 : /^2\d\d$/.test(code) ? 2 : code === 'default' ? 3 : 4
     return rank(a) - rank(b)
   })
   for (const code of candidates) {
@@ -501,7 +520,11 @@ function collectErrorCodes(doc: Record<string, unknown>, op: Record<string, unkn
 }
 
 /** OpenAPI 3 server URL 的路径部分；operation/path/root 三级 servers 按优先级覆盖。 */
-function serverPathPrefix(doc: Record<string, unknown>, item: Record<string, unknown>, op: Record<string, unknown>): string {
+function serverPathPrefix(
+  doc: Record<string, unknown>,
+  item: Record<string, unknown>,
+  op: Record<string, unknown>,
+): string {
   const opServers = asArray(op.servers)
   const itemServers = asArray(item.servers)
   const servers = opServers.length > 0 ? opServers : itemServers.length > 0 ? itemServers : asArray(doc.servers)
@@ -572,7 +595,11 @@ export function parseOpenApi(content: string, meta?: { fileName?: string }): Imp
         formData: formRequest && request ? formFieldsOf(doc, request.media) : undefined,
         body: bodyExampleOf(doc, op),
         headers: auth.headers,
-        docSource: { title: text(info.title) || 'OpenAPI', version: text(info.version) || undefined, fileName: meta?.fileName || undefined },
+        docSource: {
+          title: text(info.title) || 'OpenAPI',
+          version: text(info.version) || undefined,
+          fileName: meta?.fileName || undefined,
+        },
       })
     }
     if (Object.keys(item).filter((key) => !METHODS.includes(key as (typeof METHODS)[number])).length > 0) {

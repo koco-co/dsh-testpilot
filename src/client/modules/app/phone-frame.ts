@@ -37,7 +37,8 @@ export function createAndroidPhoneComponents(kit: ClientKit) {
     const interactive = props.interactive ?? false
     const frame = props.frame
     const imgSrc = props.streamUrl || (frame ? 'data:' + frame.mimeType + ';base64,' + frame.imageBase64 : null)
-    const bezelClass = 'tp-phone-bezel' + (compact ? ' is-compact' : ' is-workbench') + (interactive ? ' is-interactive' : '')
+    const bezelClass =
+      'tp-phone-bezel' + (compact ? ' is-compact' : ' is-workbench') + (interactive ? ' is-interactive' : '')
 
     return h(
       'div',
@@ -65,7 +66,11 @@ export function createAndroidPhoneComponents(kit: ClientKit) {
                 onPointerUp: props.onPointerUp,
                 onPointerCancel: props.onPointerCancel,
               })
-            : h('div', { className: 'tp-phone-placeholder', title: props.placeholderText ?? '等待画面' }, compact && (props.placeholderText ?? '').length > 10 ? '未连接' : (props.placeholderText ?? '等待画面')),
+            : h(
+                'div',
+                { className: 'tp-phone-placeholder', title: props.placeholderText ?? '等待画面' },
+                compact && (props.placeholderText ?? '').length > 10 ? '未连接' : (props.placeholderText ?? '等待画面'),
+              ),
       ),
       h('div', { className: 'tp-phone-chin', 'aria-hidden': true }, h('span', { className: 'tp-phone-homebar' })),
     )
@@ -89,7 +94,9 @@ export function createAndroidPhoneComponents(kit: ClientKit) {
 
       const poll = async (): Promise<void> => {
         try {
-          const result = (await call('/tp/api/android/screen?serial=' + encodeURIComponent(serial))) as { screen: AndroidScreenView }
+          const result = (await call('/tp/api/android/screen?serial=' + encodeURIComponent(serial))) as {
+            screen: AndroidScreenView
+          }
           if (cancelled) return
           if (result.screen.available) {
             lastFrameRef.current = result.screen
@@ -105,7 +112,9 @@ export function createAndroidPhoneComponents(kit: ClientKit) {
           setStatusText('连接设备画面中…')
         } finally {
           if (!cancelled) {
-            timer = setTimeout(() => { void poll() }, pollMs)
+            timer = setTimeout(() => {
+              void poll()
+            }, pollMs)
           }
         }
       }

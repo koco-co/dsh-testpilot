@@ -57,7 +57,10 @@ function mergeSchemas(schemas: Array<Record<string, unknown>>): Record<string, u
     const allProps: Record<string, Array<Record<string, unknown>>> = {}
     const keyCount = new Map<string, number>()
     for (const s of schemas) {
-      const props = (s.properties && typeof s.properties === 'object' ? s.properties : {}) as Record<string, Record<string, unknown>>
+      const props = (s.properties && typeof s.properties === 'object' ? s.properties : {}) as Record<
+        string,
+        Record<string, unknown>
+      >
       for (const [k, v] of Object.entries(props)) {
         if (!allProps[k]) allProps[k] = []
         allProps[k].push(v)

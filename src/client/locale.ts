@@ -162,7 +162,8 @@ export const dictionaries = {
     pageWebOverview: 'Quick Start',
     pageWebEnv: 'Environments',
     pageWebCases: 'Automation Cases',
-    pageWebCasesSub: 'Maintain web automation steps as Playwright scripts; screenshots and traces are kept after each run',
+    pageWebCasesSub:
+      'Maintain web automation steps as Playwright scripts; screenshots and traces are kept after each run',
     pageWebSuites: 'Test Suites',
     pageWebFlows: 'Shared Flows & States',
     pageWebReports: 'Test Reports',
@@ -202,20 +203,29 @@ export const dictionaries = {
     groupPerfExecute: 'Execution & Analysis',
     groupDbWorkbench: 'Database Workbench',
     groupDefectWorkbench: 'Defect Workbench',
-    pageTestsuiteOverviewSub: 'Project test asset overview, recent AI write batches, and background schedule alerts for hidden modules.',
+    pageTestsuiteOverviewSub:
+      'Project test asset overview, recent AI write batches, and background schedule alerts for hidden modules.',
     pageTestsuiteDocsSub: 'Upload or paste requirement documents as the confirmed source for test points and cases.',
     pageTestsuiteExperienceSub: 'Capture reusable testing notes and lessons learned for future test design.',
-    pageTestsuiteFunctionModulesSub: 'Functional modules extracted from requirements with read-only rule, test point, and case rollups.',
-    pageTestsuiteBusinessRulesSub: 'Primary registry of business rules organized by module for test design and coverage audits.',
-    pageTestsuiteTestpointsSub: 'Primary registry of test points with verification dimensions, priorities, and module links.',
-    pageTestsuiteCaseSpecsSub: 'Upload sample cases so AI extracts draft specifications, versioned per family after confirmation.',
-    pageTestsuiteCasesSub: 'Maintain structured functional cases by module with AI pre-review, L2 bulk approval, and revision.',
+    pageTestsuiteFunctionModulesSub:
+      'Functional modules extracted from requirements with read-only rule, test point, and case rollups.',
+    pageTestsuiteBusinessRulesSub:
+      'Primary registry of business rules organized by module for test design and coverage audits.',
+    pageTestsuiteTestpointsSub:
+      'Primary registry of test points with verification dimensions, priorities, and module links.',
+    pageTestsuiteCaseSpecsSub:
+      'Upload sample cases so AI extracts draft specifications, versioned per family after confirmation.',
+    pageTestsuiteCasesSub:
+      'Maintain structured functional cases by module with AI pre-review, L2 bulk approval, and revision.',
     pageTestsuiteClarificationsSub: 'Track open requirement questions and clarification status so nothing is missed.',
-    pageTestsuiteChangeImpactSub: 'Source repo settings, AI change impact analysis, regression checklists, and multi-platform batch summaries.',
-    pageTestsuiteTraceabilitySub: 'Tabbed view of module coverage audits, requirement coverage, and end-to-end traceability matrices.',
+    pageTestsuiteChangeImpactSub:
+      'Source repo settings, AI change impact analysis, regression checklists, and multi-platform batch summaries.',
+    pageTestsuiteTraceabilitySub:
+      'Tabbed view of module coverage audits, requirement coverage, and end-to-end traceability matrices.',
     pageTestsuiteSettingsDataSub: 'Project table stats, backup & restore, and global AI write batches and audit logs.',
     pageApiOverviewSub: 'View API case execution trends, interface coverage, and recent batch shortcuts.',
-    pageApiInterfacesSub: 'Maintain multi-format API definitions, import logs, and split-pane single-endpoint debugging.',
+    pageApiInterfacesSub:
+      'Maintain multi-format API definitions, import logs, and split-pane single-endpoint debugging.',
     pageApiDependencyGraphSub: 'Trace data flow from response fields to downstream request parameters.',
     pageApiCasesSub: 'Unified workbench for single-endpoint checks and multi-API business flow scenarios.',
     pageApiFixturesSub: 'Manage setup and teardown fixtures for scenario orchestration.',
@@ -239,7 +249,8 @@ export const dictionaries = {
     pageAppReportsSub: 'APP execution records, device screenshot evidence, and test reports.',
     pagePerfOverviewSub: 'Quick start for load testing with recent runs and monitoring trends.',
     pagePerfEnvironmentsSub: 'Reuse API environments as load testing targets.',
-    pagePerfCollectorsSub: 'Prometheus-compatible data sources: configure collectors, run PromQL, and save metric panels.',
+    pagePerfCollectorsSub:
+      'Prometheus-compatible data sources: configure collectors, run PromQL, and save metric panels.',
     pagePerfDatasetsSub: 'Load datasets that rotate variables per request row across CSV or JSON data.',
     pagePerfScenariosSub: 'Built-in HTTP load scenarios: target endpoint, concurrency, and duration.',
     pagePerfPlansSub: 'Schedule load scenarios by cron or trigger a one-off run and view the report.',

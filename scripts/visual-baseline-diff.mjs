@@ -244,7 +244,9 @@ function parseArgs(argv) {
 function main() {
   const opts = parseArgs(process.argv.slice(2))
   if (!opts.currentDir) {
-    console.error('用法: node scripts/visual-baseline-diff.mjs --baseline-dir <dir> --current-dir <dir> [--diff-dir <dir>] [--threshold 0.5] [--json <file>] [--fail-on-diff] [--update]')
+    console.error(
+      '用法: node scripts/visual-baseline-diff.mjs --baseline-dir <dir> --current-dir <dir> [--diff-dir <dir>] [--threshold 0.5] [--json <file>] [--fail-on-diff] [--update]',
+    )
     process.exit(2)
   }
 

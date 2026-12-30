@@ -2,8 +2,21 @@
 
 import { randomBytes } from 'node:crypto'
 import { sourceConfig, type AuditLogRecord } from '../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, nowIso, readWorkspaceDirectory, repoDir, type WorkspaceRegistryLike } from '../core/http.js'
-import { SOURCE_CONFIG_KEY, createScopedDomain, type Domain, type SettingsRow, type SourceConfig } from '../core/storage.js'
+import {
+  DEFAULT_PROJECT_ID,
+  HttpError,
+  nowIso,
+  readWorkspaceDirectory,
+  repoDir,
+  type WorkspaceRegistryLike,
+} from '../core/http.js'
+import {
+  SOURCE_CONFIG_KEY,
+  createScopedDomain,
+  type Domain,
+  type SettingsRow,
+  type SourceConfig,
+} from '../core/storage.js'
 
 export function createAuditWriter(getDomain: () => Domain | null) {
   return async (

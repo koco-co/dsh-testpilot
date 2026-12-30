@@ -28,12 +28,37 @@ export interface TargetUrlCheck {
 }
 
 const PUBLIC_SUFFIX_ONLY = new Set([
-  'com', 'cn', 'net', 'org', 'io', 'gov', 'edu', 'co', 'me', 'app', 'dev', 'ai', 'vip', 'xyz', 'top',
-  'com.cn', 'net.cn', 'org.cn', 'gov.cn', 'edu.cn', 'co.uk', 'co.jp', 'com.hk', 'com.tw',
+  'com',
+  'cn',
+  'net',
+  'org',
+  'io',
+  'gov',
+  'edu',
+  'co',
+  'me',
+  'app',
+  'dev',
+  'ai',
+  'vip',
+  'xyz',
+  'top',
+  'com.cn',
+  'net.cn',
+  'org.cn',
+  'gov.cn',
+  'edu.cn',
+  'co.uk',
+  'co.jp',
+  'com.hk',
+  'com.tw',
 ])
 
 function normalizeHost(raw: string): string {
-  return raw.trim().toLowerCase().replace(/^\[|\]$/g, '')
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
 }
 
 export function ipv4ToInt(ip: string): number | null {
@@ -96,13 +121,7 @@ const PRIVATE_OR_RESERVED_IPV4_CIDRS = [
   '240.0.0.0/4',
 ]
 
-const PRIVATE_OR_RESERVED_IPV6_CIDRS = [
-  '::/128',
-  '::1/128',
-  'fc00::/7',
-  'fe80::/10',
-  'ff00::/8',
-]
+const PRIVATE_OR_RESERVED_IPV6_CIDRS = ['::/128', '::1/128', 'fc00::/7', 'fe80::/10', 'ff00::/8']
 
 export function isPrivateOrReservedIp(ip: string): boolean {
   const clean = normalizeHost(ip)
@@ -127,7 +146,7 @@ export function isLoopbackIp(ip: string): boolean {
   if (clean === '::1' || clean === 'localhost') return true
   const v4 = ipv4ToInt(clean)
   if (v4 !== null) {
-    return (v4 >>> 24) === 127
+    return v4 >>> 24 === 127
   }
   return false
 }
@@ -150,7 +169,7 @@ function matchIpv6Cidr(ip: string, cidr: string): boolean {
   const netVal = expandIpv6(net)
   if (ipVal === null || netVal === null || !Number.isInteger(prefix) || prefix < 0 || prefix > 128) return false
   const shift = BigInt(128 - prefix)
-  return (ipVal >> shift) === (netVal >> shift)
+  return ipVal >> shift === netVal >> shift
 }
 
 function matchDomainPattern(hostname: string, pattern: string): boolean {

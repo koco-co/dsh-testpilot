@@ -7,7 +7,6 @@ import { DOC_NORMALIZED_KEYS } from '../utils.js'
 export { CASE_SPEC_FIELD_KEYS, CASE_SPEC_FIELD_LABELS } from '../case-spec-fields.js'
 export { DOC_NORMALIZED_KEYS, DOC_NORMALIZED_LABELS } from '../utils.js'
 
-
 // 全局启用 Zod v4 中文校验文案，避免缺参/类型错误/枚举不匹配等场景向用户裸露英文原始错误。
 z.config(z.locales.zhCN())
 
@@ -106,11 +105,22 @@ export const docSchema = z.object({
   id: z.string().regex(/^DOC-\d{3,}$/),
   projectId: z.string(),
   /** 引用的功能级共享步骤 ID 列表（SSTEP-###，#445）。 */
-  sharedStepIds: z.array(z.string().regex(/^SSTEP-\d{3,}$/)).max(20).optional(),
+  sharedStepIds: z
+    .array(z.string().regex(/^SSTEP-\d{3,}$/))
+    .max(20)
+    .optional(),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
-  webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
+  webScriptId: z
+    .string()
+    .regex(/^WEB-\d{3,}$/)
+    .nullable()
+    .optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
-  appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
+  appScriptId: z
+    .string()
+    .regex(/^APP-\d{3,}$/)
+    .nullable()
+    .optional(),
   /** 一对多跨端自动化脚本关联（PRD 3.3）。 */
   linkedScenarios: z.array(z.string().regex(/^SCN-\d{3,}$/)).optional(),
   linkedWebScripts: z.array(z.string().regex(/^WEB-\d{3,}$/)).optional(),
@@ -135,7 +145,11 @@ export const docSchema = z.object({
   /** 迭代需求标记（#99）。 */
   isIteration: z.boolean().default(false),
   /** 迭代需求来源文档（可选）。 */
-  sourceDocId: z.string().regex(/^DOC-\d{3,}$/).nullable().default(null),
+  sourceDocId: z
+    .string()
+    .regex(/^DOC-\d{3,}$/)
+    .nullable()
+    .default(null),
   ...meta,
   /** 规范化版本：每次确认 +1。 */
   version: z.number().int().nonnegative().default(0),
@@ -146,13 +160,28 @@ export const testPointSchema = z.object({
   projectId: z.string(),
   docId: z.string().nullable(),
   /** 关联功能模块（v1.8 覆盖率口径用）。 */
-  moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().default(null),
+  moduleId: z
+    .string()
+    .regex(/^MOD-\d{3,}$/)
+    .nullable()
+    .default(null),
   /** 引用的功能级共享步骤 ID 列表（SSTEP-###，#445）。 */
-  sharedStepIds: z.array(z.string().regex(/^SSTEP-\d{3,}$/)).max(20).optional(),
+  sharedStepIds: z
+    .array(z.string().regex(/^SSTEP-\d{3,}$/))
+    .max(20)
+    .optional(),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
-  webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
+  webScriptId: z
+    .string()
+    .regex(/^WEB-\d{3,}$/)
+    .nullable()
+    .optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
-  appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
+  appScriptId: z
+    .string()
+    .regex(/^APP-\d{3,}$/)
+    .nullable()
+    .optional(),
   /** 一对多跨端自动化脚本关联（PRD 3.3）。 */
   linkedScenarios: z.array(z.string().regex(/^SCN-\d{3,}$/)).optional(),
   linkedWebScripts: z.array(z.string().regex(/^WEB-\d{3,}$/)).optional(),
@@ -174,23 +203,50 @@ export const testCaseSchema = z.object({
   projectId: z.string(),
   testPointId: z.string().nullable(),
   /** 功能测试模块（MOD-###）；接口/Web 用例为 null。 */
-  moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().default(null),
+  moduleId: z
+    .string()
+    .regex(/^MOD-\d{3,}$/)
+    .nullable()
+    .default(null),
   /** 来源接口（API-###）：接口生成用例回链到接口详情；功能/Web 用例为 null。 */
-  interfaceId: z.string().regex(/^API-\d{3,}$/).nullable().default(null),
+  interfaceId: z
+    .string()
+    .regex(/^API-\d{3,}$/)
+    .nullable()
+    .default(null),
   /** 来源节点流（SCN-###）：按场景生成的用例回链；单接口/手工用例为 null。 */
-  scenarioId: z.string().regex(/^SCN-\d{3,}$/).nullable().default(null),
+  scenarioId: z
+    .string()
+    .regex(/^SCN-\d{3,}$/)
+    .nullable()
+    .default(null),
   /** 生成用例时应用的团队用例规范（CSPEC-###）；未绑定团队规范时为 null。 */
-  caseSpecId: z.string().regex(/^CSPEC-\d{3,}$/).nullable().default(null),
+  caseSpecId: z
+    .string()
+    .regex(/^CSPEC-\d{3,}$/)
+    .nullable()
+    .default(null),
   /** 生成用例时应用的规范版本；0 表示使用内置规范。 */
   caseSpecVersion: z.number().int().nonnegative().default(0),
   /** 生成用例时团队规范实际覆盖的字段键（CASE_SPEC_FIELD_KEYS 子集）；空数组表示未应用团队规范或全部回退内置规范（v1.19 #112）。 */
   caseSpecCoveredFields: z.array(z.enum(CASE_SPEC_FIELD_KEYS)).max(CASE_SPEC_FIELD_KEYS.length).default([]),
   /** 引用的功能级共享步骤 ID 列表（SSTEP-###，#445）。 */
-  sharedStepIds: z.array(z.string().regex(/^SSTEP-\d{3,}$/)).max(20).optional(),
+  sharedStepIds: z
+    .array(z.string().regex(/^SSTEP-\d{3,}$/))
+    .max(20)
+    .optional(),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
-  webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
+  webScriptId: z
+    .string()
+    .regex(/^WEB-\d{3,}$/)
+    .nullable()
+    .optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
-  appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
+  appScriptId: z
+    .string()
+    .regex(/^APP-\d{3,}$/)
+    .nullable()
+    .optional(),
   /** 一对多跨端自动化脚本关联（PRD 3.3）。 */
   linkedScenarios: z.array(z.string().regex(/^SCN-\d{3,}$/)).optional(),
   linkedWebScripts: z.array(z.string().regex(/^WEB-\d{3,}$/)).optional(),
@@ -204,26 +260,33 @@ export const testCaseSchema = z.object({
   testData: z.string().max(4000).optional(),
   tags: z.array(z.string().max(40)).max(20).optional(),
   steps: z.array(z.string().max(500)).max(100),
-  structuredSteps: z.array(z.object({ seq: z.number().int().min(1), action: z.string().max(500), expected: z.string().max(500) })).max(100).optional(),
+  structuredSteps: z
+    .array(z.object({ seq: z.number().int().min(1), action: z.string().max(500), expected: z.string().max(500) }))
+    .max(100)
+    .optional(),
   status: CASE_STATUS,
   /** 评审结论：待评审 / 评审通过 / 评审不通过。 */
   review: CASE_REVIEW.default('pending'),
   reviewStage: z.enum(['draft', 'pending_review', 'approved', 'rejected', 'deprecated']).optional(),
   rejectReason: z.string().max(1000).optional(),
-  aiPreReview: z.object({
-    coverageOk: z.boolean(),
-    noDuplicate: z.boolean(),
-    specCompliant: z.boolean(),
-    summary: z.string().max(1000),
-    at: z.string(),
-  }).optional(),
-  lastApprovedSnapshot: z.object({
-    title: z.string(),
-    preconditions: z.string().optional(),
-    testData: z.string().optional(),
-    steps: z.array(z.string()),
-    approvedAt: z.string(),
-  }).optional(),
+  aiPreReview: z
+    .object({
+      coverageOk: z.boolean(),
+      noDuplicate: z.boolean(),
+      specCompliant: z.boolean(),
+      summary: z.string().max(1000),
+      at: z.string(),
+    })
+    .optional(),
+  lastApprovedSnapshot: z
+    .object({
+      title: z.string(),
+      preconditions: z.string().optional(),
+      testData: z.string().optional(),
+      steps: z.array(z.string()),
+      approvedAt: z.string(),
+    })
+    .optional(),
   ...meta,
 })
 
@@ -243,13 +306,28 @@ export const functionModuleSchema = z.object({
 export const businessRuleSchema = z.object({
   id: z.string().regex(/^BR-\d{3,}$/),
   projectId: z.string(),
-  moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().default(null),
+  moduleId: z
+    .string()
+    .regex(/^MOD-\d{3,}$/)
+    .nullable()
+    .default(null),
   /** 引用的功能级共享步骤 ID 列表（SSTEP-###，#445）。 */
-  sharedStepIds: z.array(z.string().regex(/^SSTEP-\d{3,}$/)).max(20).optional(),
+  sharedStepIds: z
+    .array(z.string().regex(/^SSTEP-\d{3,}$/))
+    .max(20)
+    .optional(),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
-  webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
+  webScriptId: z
+    .string()
+    .regex(/^WEB-\d{3,}$/)
+    .nullable()
+    .optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
-  appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
+  appScriptId: z
+    .string()
+    .regex(/^APP-\d{3,}$/)
+    .nullable()
+    .optional(),
   /** 一对多跨端自动化脚本关联（PRD 3.3）。 */
   linkedScenarios: z.array(z.string().regex(/^SCN-\d{3,}$/)).optional(),
   linkedWebScripts: z.array(z.string().regex(/^WEB-\d{3,}$/)).optional(),
@@ -340,15 +418,48 @@ export const workspaceSettingsSchema = z.object({
   version: z.number().int().optional(),
 })
 
-
 export const ID_WIDTH = 3
 
 export function formatId(
   prefix:
-    | 'PROJ' | 'DOC' | 'TP' | 'CASE' | 'MOD' | 'BR' | 'API' | 'ENV' | 'SCN'
-    | 'RUN' | 'BUG' | 'WEB' | 'FIX' | 'SUITE' | 'PLAN' | 'CLAR' | 'DB' | 'FLOW'
-    | 'PERF' | 'DEV' | 'APP' | 'EXP' | 'SQL' | 'PDATA' | 'PPLAN' | 'PCOLL' | 'AFLOW' | 'CSPEC' | 'CSUG' | 'AIGEN' | 'AICALL' | 'VIEW' | 'ABATCH' | 'PBASE' | 'CSRC' | 'CIMP',
-  n: number): string {
+    | 'PROJ'
+    | 'DOC'
+    | 'TP'
+    | 'CASE'
+    | 'MOD'
+    | 'BR'
+    | 'API'
+    | 'ENV'
+    | 'SCN'
+    | 'RUN'
+    | 'BUG'
+    | 'WEB'
+    | 'FIX'
+    | 'SUITE'
+    | 'PLAN'
+    | 'CLAR'
+    | 'DB'
+    | 'FLOW'
+    | 'PERF'
+    | 'DEV'
+    | 'APP'
+    | 'EXP'
+    | 'SQL'
+    | 'PDATA'
+    | 'PPLAN'
+    | 'PCOLL'
+    | 'AFLOW'
+    | 'CSPEC'
+    | 'CSUG'
+    | 'AIGEN'
+    | 'AICALL'
+    | 'VIEW'
+    | 'ABATCH'
+    | 'PBASE'
+    | 'CSRC'
+    | 'CIMP',
+  n: number,
+): string {
   return `${prefix}-${String(n).padStart(ID_WIDTH, '0')}`
 }
 

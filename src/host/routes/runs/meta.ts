@@ -4,14 +4,14 @@ import {
   type AiGenerationKind,
   type AiInvocation,
   type ListViewRecord,
-} from "../../../shared/entities.js"
-import { DEFAULT_PROJECT_ID, HttpError, nowIso, paginateItems, readJson, send } from "../../core/http.js"
-import { createRouter, defineRoute } from "../../core/router.js"
-import { collect, nextEntityId } from "../../core/storage.js"
-import type { RouteContext } from "../../core/route-context.js"
-import { redactSessionId } from "../../../shared/redact.js"
-import { redactText } from "../../redact.js"
-import { toErrorMessage } from "../../../shared/utils.js"
+} from '../../../shared/entities.js'
+import { DEFAULT_PROJECT_ID, HttpError, nowIso, paginateItems, readJson, send } from '../../core/http.js'
+import { createRouter, defineRoute } from '../../core/router.js'
+import { collect, nextEntityId } from '../../core/storage.js'
+import type { RouteContext } from '../../core/route-context.js'
+import { redactSessionId } from '../../../shared/redact.js'
+import { redactText } from '../../redact.js'
+import { toErrorMessage } from '../../../shared/utils.js'
 
 const dispatchRunsMetaRoutes = createRouter([
   defineRoute({
@@ -30,7 +30,10 @@ const dispatchRunsMetaRoutes = createRouter([
       const inv: AiInvocation = {
         id,
         projectId: activeProjectId,
-        sessionId: typeof raw?.sessionId === 'string' ? raw.sessionId.slice(0, 120) : String(req.headers['x-tp-session'] ?? '').slice(0, 120),
+        sessionId:
+          typeof raw?.sessionId === 'string'
+            ? raw.sessionId.slice(0, 120)
+            : String(req.headers['x-tp-session'] ?? '').slice(0, 120),
         source: raw?.source === 'session' || raw?.source === 'route' ? raw.source : 'tool',
         ...(typeof raw?.toolName === 'string' ? { toolName: raw.toolName.slice(0, 120) } : {}),
         ...(typeof raw?.route === 'string' ? { route: raw.route.slice(0, 240) } : {}),
@@ -72,7 +75,11 @@ const dispatchRunsMetaRoutes = createRouter([
       }
       await invTable.put(id, inv)
       if (raw?.isWrite === true) {
-        await writeAudit('ai.tool_write', inv.toolName ?? inv.route ?? id, `session=${redactSessionId(inv.sessionId) || 'unknown'} status=${inv.status}`).catch(() => undefined)
+        await writeAudit(
+          'ai.tool_write',
+          inv.toolName ?? inv.route ?? id,
+          `session=${redactSessionId(inv.sessionId) || 'unknown'} status=${inv.status}`,
+        ).catch(() => undefined)
       }
       send(res, 201, { ok: true, item: { ...inv, sessionId: redactSessionId(inv.sessionId) } })
     },
@@ -117,7 +124,9 @@ const dispatchRunsMetaRoutes = createRouter([
           removed += 1
         }
       }
-      await writeAudit('ai.invocations_prune', activeProjectId, `清理 ${days} 天前记录共 ${removed} 条`).catch(() => undefined)
+      await writeAudit('ai.invocations_prune', activeProjectId, `清理 ${days} 天前记录共 ${removed} 条`).catch(
+        () => undefined,
+      )
       send(res, 200, { ok: true, removed, retentionDays: days })
     },
   }),
@@ -153,26 +162,39 @@ const dispatchRunsMetaRoutes = createRouter([
         if (!batch) throw new HttpError(404, `生成批次不存在：${genId}`)
         const body = (await readJson(req)) as { action?: unknown; assetIds?: unknown }
         const action = op === 'undo' ? 'undo' : body.action === 'reject' ? 'reject' : 'accept'
-        const targetIds = Array.isArray(body.assetIds) && body.assetIds.length > 0
-          ? new Set(body.assetIds.map((x) => String(x)))
-          : null
+        const targetIds =
+          Array.isArray(body.assetIds) && body.assetIds.length > 0 ? new Set(body.assetIds.map((x) => String(x))) : null
 
         const tableForKind = (k: AiGenerationKind) => {
           switch (k) {
-            case 'rule': return tableOf<Record<string, unknown>>('businessrules')
-            case 'point': return tableOf<Record<string, unknown>>('testpoints')
-            case 'clarification': return tableOf<Record<string, unknown>>('clarifications')
-            case 'testcase': return tableOf<Record<string, unknown>>('cases')
-            case 'scenario': return tableOf<Record<string, unknown>>('scenarios')
-            case 'webscript': return tableOf<Record<string, unknown>>('webscripts')
-            case 'perfscenario': return tableOf<Record<string, unknown>>('perfscenarios')
-            case 'caseSpec': return tableOf<Record<string, unknown>>('casespecs')
-            case 'docNormalize': return tableOf<Record<string, unknown>>('docs')
-            case 'defect': return tableOf<Record<string, unknown>>('defects')
+            case 'rule':
+              return tableOf<Record<string, unknown>>('businessrules')
+            case 'point':
+              return tableOf<Record<string, unknown>>('testpoints')
+            case 'clarification':
+              return tableOf<Record<string, unknown>>('clarifications')
+            case 'testcase':
+              return tableOf<Record<string, unknown>>('cases')
+            case 'scenario':
+              return tableOf<Record<string, unknown>>('scenarios')
+            case 'webscript':
+              return tableOf<Record<string, unknown>>('webscripts')
+            case 'perfscenario':
+              return tableOf<Record<string, unknown>>('perfscenarios')
+            case 'caseSpec':
+              return tableOf<Record<string, unknown>>('casespecs')
+            case 'docNormalize':
+              return tableOf<Record<string, unknown>>('docs')
+            case 'defect':
+              return tableOf<Record<string, unknown>>('defects')
           }
         }
 
-        const rollbackLog: Array<{ table: ReturnType<typeof tableOf<Record<string, unknown>>>; id: string; prev: Record<string, unknown> }> = []
+        const rollbackLog: Array<{
+          table: ReturnType<typeof tableOf<Record<string, unknown>>>
+          id: string
+          prev: Record<string, unknown>
+        }> = []
         const at = nowIso()
         const nextItemStatus = action === 'accept' ? 'accepted' : action === 'reject' ? 'rejected' : 'draft'
         try {
@@ -185,10 +207,20 @@ const dispatchRunsMetaRoutes = createRouter([
               rollbackLog.push({ table: tbl, id: entry.assetId, prev: existing })
               const nextEntityStatus =
                 entry.assetType === 'clarification'
-                  ? (action === 'accept' ? 'closed' : 'open')
+                  ? action === 'accept'
+                    ? 'closed'
+                    : 'open'
                   : entry.assetType === 'defect'
-                    ? (action === 'accept' ? 'in_progress' : action === 'reject' ? 'closed' : 'open')
-                    : (action === 'accept' ? 'confirmed' : action === 'reject' ? 'deprecated' : 'draft')
+                    ? action === 'accept'
+                      ? 'in_progress'
+                      : action === 'reject'
+                        ? 'closed'
+                        : 'open'
+                    : action === 'accept'
+                      ? 'confirmed'
+                      : action === 'reject'
+                        ? 'deprecated'
+                        : 'draft'
               if ('status' in existing) {
                 await tbl.put(entry.assetId, { ...existing, status: nextEntityStatus, updatedAt: at })
               }
@@ -197,7 +229,11 @@ const dispatchRunsMetaRoutes = createRouter([
           )
           const updatedBatch: AiGeneration = { ...batch, items: updatedItems, updatedAt: at }
           await aiGensTable.put(batch.id, updatedBatch)
-          await writeAudit(`ai.generation_${action}`, batch.id, `处理 ${targetIds ? targetIds.size : batch.items.length} 条草稿`).catch(() => undefined)
+          await writeAudit(
+            `ai.generation_${action}`,
+            batch.id,
+            `处理 ${targetIds ? targetIds.size : batch.items.length} 条草稿`,
+          ).catch(() => undefined)
           send(res, 200, { ok: true, item: updatedBatch })
         } catch (error) {
           for (const rec of rollbackLog) {
@@ -257,7 +293,8 @@ const dispatchRunsMetaRoutes = createRouter([
       const pageKey = typeof raw?.pageKey === 'string' ? raw.pageKey.trim().slice(0, 80) : ''
       const name = typeof raw?.name === 'string' ? raw.name.trim().slice(0, 60) : ''
       if (!pageKey || !name) throw new HttpError(422, '缺少 pageKey 或视图名称 name')
-      const queryJson = typeof raw?.query === 'object' && raw.query !== null ? JSON.stringify(raw.query).slice(0, 4_000) : '{}'
+      const queryJson =
+        typeof raw?.query === 'object' && raw.query !== null ? JSON.stringify(raw.query).slice(0, 4_000) : '{}'
       const sort = typeof raw?.sort === 'string' ? raw.sort.trim().slice(0, 60) : ''
       const isDefault = Boolean(raw?.isDefault)
       const at = nowIso()
@@ -266,7 +303,17 @@ const dispatchRunsMetaRoutes = createRouter([
         for (const v of existing) await listViewsTable.put(v.id, { ...v, isDefault: false, updatedAt: at })
       }
       const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'view')
-      const item: ListViewRecord = { id, projectId: activeProjectId, pageKey, name, queryJson, sort, isDefault, createdAt: at, updatedAt: at }
+      const item: ListViewRecord = {
+        id,
+        projectId: activeProjectId,
+        pageKey,
+        name,
+        queryJson,
+        sort,
+        isDefault,
+        createdAt: at,
+        updatedAt: at,
+      }
       await listViewsTable.put(id, item)
       send(res, 201, { ok: true, item })
     },
@@ -288,13 +335,18 @@ const dispatchRunsMetaRoutes = createRouter([
       const at = nowIso()
       const nextIsDefault = raw?.isDefault === undefined ? existing.isDefault : Boolean(raw.isDefault)
       if (nextIsDefault && !existing.isDefault) {
-        const others = (await collect(listViewsTable)).filter((v) => v.pageKey === existing.pageKey && v.id !== id && v.isDefault)
+        const others = (await collect(listViewsTable)).filter(
+          (v) => v.pageKey === existing.pageKey && v.id !== id && v.isDefault,
+        )
         for (const v of others) await listViewsTable.put(v.id, { ...v, isDefault: false, updatedAt: at })
       }
       const next: ListViewRecord = {
         ...existing,
         name: typeof raw?.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 60) : existing.name,
-        queryJson: typeof raw?.query === 'object' && raw.query !== null ? JSON.stringify(raw.query).slice(0, 4_000) : existing.queryJson,
+        queryJson:
+          typeof raw?.query === 'object' && raw.query !== null
+            ? JSON.stringify(raw.query).slice(0, 4_000)
+            : existing.queryJson,
         sort: typeof raw?.sort === 'string' ? raw.sort.trim().slice(0, 60) : existing.sort,
         isDefault: nextIsDefault,
         updatedAt: at,

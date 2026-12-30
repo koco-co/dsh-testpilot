@@ -6,12 +6,7 @@ import type { ClientKit } from '../../kit.js'
 import { isDefectModuleVisible } from '../../workbench-config.js'
 import { DEFECT_SEVERITY_LABEL, DEFECT_STATUS_LABEL } from '../defect.js'
 import type { DefectRecord } from '../defect.js'
-import {
-  FUNCTIONAL_ACTIONS,
-  type FunctionalFilterPayload,
-  type SourceOverviewItem,
-  type RunRecord,
-} from './types.js'
+import { FUNCTIONAL_ACTIONS, type FunctionalFilterPayload, type SourceOverviewItem, type RunRecord } from './types.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createKnowledgeSection(kit: ClientKit) {
@@ -89,7 +84,10 @@ export function createKnowledgeSection(kit: ClientKit) {
     const [selectedVersion, setSelectedVersion] = useState('')
     const source = useLoad<SourceOverviewItem>(() => call('/tp/api/source/overview'), [])
     const modules = useLoad<{ items: KnowledgeModuleItem[] }>(() => call('/tp/api/function-modules'), [])
-    const webScripts = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/webscripts?limit=200').catch(() => ({ items: [] })), [])
+    const webScripts = useLoad<{ items: Array<{ id: string; name: string }> }>(
+      () => call('/tp/api/webscripts?limit=200').catch(() => ({ items: [] })),
+      [],
+    )
     const batchRuns = useLoad<{
       items: Array<{
         id: string
@@ -129,10 +127,15 @@ export function createKnowledgeSection(kit: ClientKit) {
           app: { total: number; passed: number; passRate: number; latestStatus: string | null }
         }
         performance: { recentCount: number; passedCount: number; failedCount: number; latestStatus: string | null }
-        defects: { openTotal: number; blockingCount: number; blockingItems: Array<{ id: string; title: string; severity: string; status: string }> }
+        defects: {
+          openTotal: number
+          blockingCount: number
+          blockingItems: Array<{ id: string; title: string; severity: string; status: string }>
+        }
       }
     }>(
-      () => call(`/tp/api/release-readiness${milestoneFilter ? `?milestone=${encodeURIComponent(milestoneFilter)}` : ''}`),
+      () =>
+        call(`/tp/api/release-readiness${milestoneFilter ? `?milestone=${encodeURIComponent(milestoneFilter)}` : ''}`),
       [milestoneFilter],
     )
     const readiness = readinessQuery.data?.report ?? null
@@ -140,13 +143,21 @@ export function createKnowledgeSection(kit: ClientKit) {
       try {
         const qs = new URLSearchParams({ format, envelope: '1' })
         if (milestoneFilter) qs.set('milestone', milestoneFilter)
-        const res = (await call(`/tp/api/release-readiness?${qs.toString()}`)) as { content?: string; filename?: string; contentType?: string }
+        const res = (await call(`/tp/api/release-readiness?${qs.toString()}`)) as {
+          content?: string
+          filename?: string
+          contentType?: string
+        }
         const text = String(res?.content ?? '')
-        const blob = new Blob([text], { type: res?.contentType ?? (format === 'html' ? 'text/html;charset=utf-8' : 'text/markdown;charset=utf-8') })
+        const blob = new Blob([text], {
+          type: res?.contentType ?? (format === 'html' ? 'text/html;charset=utf-8' : 'text/markdown;charset=utf-8'),
+        })
         const href = URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.href = href
-        a.download = res?.filename ?? `release-readiness${milestoneFilter ? `-${milestoneFilter}` : ''}.${format === 'html' ? 'html' : 'md'}`
+        a.download =
+          res?.filename ??
+          `release-readiness${milestoneFilter ? `-${milestoneFilter}` : ''}.${format === 'html' ? 'html' : 'md'}`
         document.body.appendChild(a)
         a.click()
         a.remove()
@@ -166,7 +177,13 @@ export function createKnowledgeSection(kit: ClientKit) {
     const [regConfirmBusy, setRegConfirmBusy] = useState(false)
     const [regPlan, setRegPlan] = useState<{
       affectedCases?: Array<{ id: string; title: string; moduleId: string | null; pendingUpdate: boolean }>
-      candidates?: Array<{ id: string; name: string; domain: 'api' | 'web' | 'app'; status: 'confirmed' | 'draft'; selectable: boolean }>
+      candidates?: Array<{
+        id: string
+        name: string
+        domain: 'api' | 'web' | 'app'
+        status: 'confirmed' | 'draft'
+        selectable: boolean
+      }>
       confirmedIds?: string[]
       skippedDraftIds?: string[]
       confirmedWebIds: string[]
@@ -182,7 +199,14 @@ export function createKnowledgeSection(kit: ClientKit) {
         credentialId?: string
         counts: { total: number; passed: number; failed: number; canceled: number; interrupted: number }
       }
-      childRuns: Array<{ id: string; kind: string; status: string; target: string; error: string | null; startedAt: string }>
+      childRuns: Array<{
+        id: string
+        kind: string
+        status: string
+        target: string
+        error: string | null
+        startedAt: string
+      }>
     } | null>(null)
     const [batchDetailLoading, setBatchDetailLoading] = useState(false)
     const [batchTriageBusy, setBatchTriageBusy] = useState(false)
@@ -204,7 +228,9 @@ export function createKnowledgeSection(kit: ClientKit) {
       setError(null)
       setRegNotice(null)
       try {
-        const changedFiles = (source.data?.status ?? []).map((line) => line.replace(/^[A-Z? ]+\s+/, '').trim()).filter(Boolean)
+        const changedFiles = (source.data?.status ?? [])
+          .map((line) => line.replace(/^[A-Z? ]+\s+/, '').trim())
+          .filter(Boolean)
         const res = (await call('/tp/api/source/regression-plan', {
           method: 'POST',
           body: JSON.stringify({
@@ -289,7 +315,9 @@ export function createKnowledgeSection(kit: ClientKit) {
           body: JSON.stringify({ scriptIds: selectedScripts, ...(milestone ? { milestone } : {}) }),
         })) as { credentialId?: string; batch?: { id: string } }
         const bid = res.batch?.id ?? ''
-        setRegNotice(`已签发 L2 凭证 ${res.credentialId ?? ''} 并完成跨端回归批次 ${bid}${milestone ? `（里程碑 ${milestone}）` : ''}，下方「批次汇总视图」可直接查看各端状态并跳转本域报告。`)
+        setRegNotice(
+          `已签发 L2 凭证 ${res.credentialId ?? ''} 并完成跨端回归批次 ${bid}${milestone ? `（里程碑 ${milestone}）` : ''}，下方「批次汇总视图」可直接查看各端状态并跳转本域报告。`,
+        )
         batchRuns.reload()
         if (bid) void openBatchSummary(bid)
       } catch (err) {
@@ -308,7 +336,10 @@ export function createKnowledgeSection(kit: ClientKit) {
       setError(null)
       setConfigMsg('')
       try {
-        const data = (await call('/tp/api/source/config', { method: 'PATCH', body: JSON.stringify({ sourceDir: dirDraft.trim() }) })) as { sourceDir?: string }
+        const data = (await call('/tp/api/source/config', {
+          method: 'PATCH',
+          body: JSON.stringify({ sourceDir: dirDraft.trim() }),
+        })) as { sourceDir?: string }
         setConfigMsg('源码目录已保存：' + (data.sourceDir ?? dirDraft.trim()))
         source.reload()
       } catch (err) {
@@ -338,7 +369,10 @@ export function createKnowledgeSection(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        const data = await call('/tp/api/source/analyze', { method: 'POST', body: JSON.stringify({ hint: hint.trim() ? hint.trim() : undefined, commit: selectedCommit?.hash }) })
+        const data = await call('/tp/api/source/analyze', {
+          method: 'POST',
+          body: JSON.stringify({ hint: hint.trim() ? hint.trim() : undefined, commit: selectedCommit?.hash }),
+        })
         setAnalysis(data as SourceAnalyzeResult)
       } catch (err) {
         setError(toErrorMessage(err))
@@ -350,8 +384,12 @@ export function createKnowledgeSection(kit: ClientKit) {
     const commits = sourceReady ? (source.data?.commits ?? []) : []
     const selectedCommit = commits.find((commit) => commit.hash === selectedVersion) ?? commits[0] ?? null
     const moduleItems = modules.data?.items ?? []
-    const analysisText = analysis ? [analysis.summary].concat(analysis.risks, analysis.testSuggestions, hint.trim() ? [hint.trim()] : []).join(' ') : ''
-    const affected = analysis ? moduleItems.filter((mod) => analysisText.indexOf(mod.name) >= 0 || analysisText.indexOf(mod.id) >= 0) : []
+    const analysisText = analysis
+      ? [analysis.summary].concat(analysis.risks, analysis.testSuggestions, hint.trim() ? [hint.trim()] : []).join(' ')
+      : ''
+    const affected = analysis
+      ? moduleItems.filter((mod) => analysisText.indexOf(mod.name) >= 0 || analysisText.indexOf(mod.id) >= 0)
+      : []
     const latest = commits[0] ?? null
 
     return h(
@@ -382,9 +420,17 @@ export function createKnowledgeSection(kit: ClientKit) {
           'div',
           { className: 'tp-toolbar' },
           sourceReady && source.data
-            ? h('span', { className: 'tp-hint tp-mono' }, `${source.data.branch}${source.data.baseline ? ` · 基线 ${source.data.baseline.slice(0, 8)}` : ''}`)
+            ? h(
+                'span',
+                { className: 'tp-hint tp-mono' },
+                `${source.data.branch}${source.data.baseline ? ` · 基线 ${source.data.baseline.slice(0, 8)}` : ''}`,
+              )
             : h('span', { className: 'tp-pill tp-pill-amber' }, '源码未配置'),
-          h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: source.loading, onClick: () => source.reload() }, source.loading ? '刷新中…' : '刷新'),
+          h(
+            'button',
+            { type: 'button', className: 'tp-btn tp-btn-sm', disabled: source.loading, onClick: () => source.reload() },
+            source.loading ? '刷新中…' : '刷新',
+          ),
         ),
       ),
 
@@ -399,7 +445,13 @@ export function createKnowledgeSection(kit: ClientKit) {
                 'div',
                 { className: 'tp-panel-head' },
                 h('h3', null, 'AI 变更影响分析'),
-                h('span', { className: 'tp-hint' }, selectedCommit ? `已选 ${selectedCommit.hash.slice(0, 8)} · 基于所选提交相对其父提交的 diff` : '暂无可分析的源码版本'),
+                h(
+                  'span',
+                  { className: 'tp-hint' },
+                  selectedCommit
+                    ? `已选 ${selectedCommit.hash.slice(0, 8)} · 基于所选提交相对其父提交的 diff`
+                    : '暂无可分析的源码版本',
+                ),
               ),
               h(
                 'div',
@@ -410,24 +462,43 @@ export function createKnowledgeSection(kit: ClientKit) {
                   h(
                     Field,
                     { label: '源码版本' },
-                    h(Select, {
-                      'aria-label': '源码版本',
-                      className: 'tp-select',
-                      value: selectedCommit?.hash ?? '',
-                      disabled: commits.length === 0,
-                      title: '选择用于分析变更影响的提交',
-                      style: { minWidth: 0, width: '100%', flex: '1 1 200px' },
-                      onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
-                        setSelectedVersion(event.target.value)
-                        setAnalysis(null)
+                    h(
+                      Select,
+                      {
+                        'aria-label': '源码版本',
+                        className: 'tp-select',
+                        value: selectedCommit?.hash ?? '',
+                        disabled: commits.length === 0,
+                        title: '选择用于分析变更影响的提交',
+                        style: { minWidth: 0, width: '100%', flex: '1 1 200px' },
+                        onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+                          setSelectedVersion(event.target.value)
+                          setAnalysis(null)
+                        },
                       },
-                    }, ...commits.map((commit) => h('option', { key: commit.hash, value: commit.hash }, `${commit.hash} · ${commit.date} · ${commit.subject}`))),
+                      ...commits.map((commit) =>
+                        h(
+                          'option',
+                          { key: commit.hash, value: commit.hash },
+                          `${commit.hash} · ${commit.date} · ${commit.subject}`,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
                 h(
                   'div',
                   { className: 'tp-field-flex-lg' },
-                  h(Field, { label: '补充说明（可选）' }, h('input', { className: 'tp-input', value: hint, placeholder: '例如重点关注订单与支付链路', onChange: (event: React.ChangeEvent<HTMLInputElement>) => setHint(event.target.value) })),
+                  h(
+                    Field,
+                    { label: '补充说明（可选）' },
+                    h('input', {
+                      className: 'tp-input',
+                      value: hint,
+                      placeholder: '例如重点关注订单与支付链路',
+                      onChange: (event: React.ChangeEvent<HTMLInputElement>) => setHint(event.target.value),
+                    }),
+                  ),
                 ),
                 h(
                   'button',
@@ -435,13 +506,23 @@ export function createKnowledgeSection(kit: ClientKit) {
                     type: 'button',
                     className: 'tp-btn tp-btn-primary',
                     disabled: busy || !selectedCommit,
-                    title: !sourceReady ? '请先到「仓库与基线」登记 Git 仓库目录' : !selectedCommit ? '当前仓库暂无可分析的提交' : undefined,
-                    onClick: () => { void analyze() },
+                    title: !sourceReady
+                      ? '请先到「仓库与基线」登记 Git 仓库目录'
+                      : !selectedCommit
+                        ? '当前仓库暂无可分析的提交'
+                        : undefined,
+                    onClick: () => {
+                      void analyze()
+                    },
                   },
                   busy ? '分析中…' : '分析变更影响',
                 ),
                 !sourceReady
-                  ? h('button', { type: 'button', className: 'tp-btn', onClick: () => setActiveTab('config') }, '去配置源码目录')
+                  ? h(
+                      'button',
+                      { type: 'button', className: 'tp-btn', onClick: () => setActiveTab('config') },
+                      '去配置源码目录',
+                    )
                   : null,
               ),
               analysis
@@ -449,11 +530,39 @@ export function createKnowledgeSection(kit: ClientKit) {
                     'div',
                     { className: 'tp-analysis-panel' },
                     h('p', { className: 'tp-analysis-summary' }, analysis.summary),
-                    h('div', { className: 'tp-analysis-block' }, h('h5', null, '风险'), h('ul', { className: 'tp-analysis-list' }, analysis.risks.map((item, index) => h('li', { key: index }, item)))),
-                    h('div', { className: 'tp-analysis-block' }, h('h5', null, '建议补充的测试'), h('ul', { className: 'tp-analysis-list' }, analysis.testSuggestions.map((item, index) => h('li', { key: index }, item)))),
-                    h('div', { className: 'tp-analysis-foot' }, `分析模型：${analysis.model}${analysis.range ? ` · 分析范围：${analysis.range}` : ''} · 结果只读，不回写用例`),
+                    h(
+                      'div',
+                      { className: 'tp-analysis-block' },
+                      h('h5', null, '风险'),
+                      h(
+                        'ul',
+                        { className: 'tp-analysis-list' },
+                        analysis.risks.map((item, index) => h('li', { key: index }, item)),
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { className: 'tp-analysis-block' },
+                      h('h5', null, '建议补充的测试'),
+                      h(
+                        'ul',
+                        { className: 'tp-analysis-list' },
+                        analysis.testSuggestions.map((item, index) => h('li', { key: index }, item)),
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { className: 'tp-analysis-foot' },
+                      `分析模型：${analysis.model}${analysis.range ? ` · 分析范围：${analysis.range}` : ''} · 结果只读，不回写用例`,
+                    ),
                   )
-                : h('div', { className: 'tp-analysis-muted' }, sourceReady ? '选择源码版本后点击「分析变更影响」，查看该提交相对其父提交的变更摘要、风险与建议补充的测试。' : '当前工作区源码不可用，请先切换到「仓库与基线」登记 Git 目录。'),
+                : h(
+                    'div',
+                    { className: 'tp-analysis-muted' },
+                    sourceReady
+                      ? '选择源码版本后点击「分析变更影响」，查看该提交相对其父提交的变更摘要、风险与建议补充的测试。'
+                      : '当前工作区源码不可用，请先切换到「仓库与基线」登记 Git 目录。',
+                  ),
             ),
             h(
               'div',
@@ -494,11 +603,21 @@ export function createKnowledgeSection(kit: ClientKit) {
                                 direct: [
                                   {
                                     label: '测试点',
-                                    onClick: () => requestPageAction('testsuite', 'testpoints', FUNCTIONAL_ACTIONS.filterTestpoints, { moduleId: mod.id, label: `受影响模块：${mod.name}` }),
+                                    onClick: () =>
+                                      requestPageAction(
+                                        'testsuite',
+                                        'testpoints',
+                                        FUNCTIONAL_ACTIONS.filterTestpoints,
+                                        { moduleId: mod.id, label: `受影响模块：${mod.name}` },
+                                      ),
                                   },
                                   {
                                     label: '用例',
-                                    onClick: () => requestPageAction('testsuite', 'cases', FUNCTIONAL_ACTIONS.filterCases, { moduleId: mod.id, label: `受影响模块：${mod.name}` }),
+                                    onClick: () =>
+                                      requestPageAction('testsuite', 'cases', FUNCTIONAL_ACTIONS.filterCases, {
+                                        moduleId: mod.id,
+                                        label: `受影响模块：${mod.name}`,
+                                      }),
                                   },
                                 ],
                               }),
@@ -521,7 +640,12 @@ export function createKnowledgeSection(kit: ClientKit) {
               h(
                 'div',
                 { className: 'tp-panel-head' },
-                h('h3', null, '变更精准回归（合并 L2 确认与批次汇总）', h(InfoTip, { text: '自动过滤草稿脚本，经人工 L2 确认后生成跨端回归批次。' })),
+                h(
+                  'h3',
+                  null,
+                  '变更精准回归（合并 L2 确认与批次汇总）',
+                  h(InfoTip, { text: '自动过滤草稿脚本，经人工 L2 确认后生成跨端回归批次。' }),
+                ),
                 h(
                   'div',
                   { className: 'tp-row tp-gap-2 tp-flex-wrap' },
@@ -533,7 +657,18 @@ export function createKnowledgeSection(kit: ClientKit) {
                     'aria-label': '回归版本里程碑',
                     onChange: (event: React.ChangeEvent<HTMLInputElement>) => setMilestoneDraft(event.target.value),
                   }),
-                  h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: regPlanBusy, onClick: () => { void buildRegressionPlan() } }, regPlanBusy ? '计算中…' : '生成回归计划'),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn tp-btn-sm',
+                      disabled: regPlanBusy,
+                      onClick: () => {
+                        void buildRegressionPlan()
+                      },
+                    },
+                    regPlanBusy ? '计算中…' : '生成回归计划',
+                  ),
                   h(
                     'button',
                     {
@@ -541,14 +676,26 @@ export function createKnowledgeSection(kit: ClientKit) {
                       className: 'tp-btn tp-btn-sm tp-btn-primary',
                       disabled: regConfirmBusy || !regPlan,
                       title: !regPlan ? '请先点击「生成回归计划」筛选已确认脚本' : undefined,
-                      onClick: () => { void confirmRegressionBatch() },
+                      onClick: () => {
+                        void confirmRegressionBatch()
+                      },
                     },
                     regConfirmBusy ? '确认中…' : `合并 L2 确认触发回归（${selectedScripts.length}）`,
                   ),
-                  h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => navigateWorkbench('api', 'reports') }, '批次汇总报告 →'),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn tp-btn-sm',
+                      onClick: () => navigateWorkbench('api', 'reports'),
+                    },
+                    '批次汇总报告 →',
+                  ),
                 ),
               ),
-              regNotice ? h('div', { className: 'tp-callout tp-callout-info tp-mx-4 tp-mb-3' }, h('span', null, regNotice)) : null,
+              regNotice
+                ? h('div', { className: 'tp-callout tp-callout-info tp-mx-4 tp-mb-3' }, h('span', null, regNotice))
+                : null,
               regPlan
                 ? h(
                     'div',
@@ -556,10 +703,22 @@ export function createKnowledgeSection(kit: ClientKit) {
                     h(
                       'div',
                       { className: 'tp-flex-row tp-flex-wrap tp-gap-2' },
-                      h('span', { className: 'tp-pill tp-pill-green' }, `已确认候选 ${(regPlan.confirmedIds ?? regPlan.confirmedWebIds).length}`),
-                      h('span', { className: 'tp-pill tp-pill-amber' }, `草稿置灰 ${(regPlan.skippedDraftIds ?? regPlan.skippedDraftWebIds).length}`),
+                      h(
+                        'span',
+                        { className: 'tp-pill tp-pill-green' },
+                        `已确认候选 ${(regPlan.confirmedIds ?? regPlan.confirmedWebIds).length}`,
+                      ),
+                      h(
+                        'span',
+                        { className: 'tp-pill tp-pill-amber' },
+                        `草稿置灰 ${(regPlan.skippedDraftIds ?? regPlan.skippedDraftWebIds).length}`,
+                      ),
                       (regPlan.affectedCases?.length ?? 0) > 0
-                        ? h('span', { className: 'tp-pill tp-pill-amber' }, `受影响用例已标待更新 ${regPlan.affectedCases?.length ?? 0}`)
+                        ? h(
+                            'span',
+                            { className: 'tp-pill tp-pill-amber' },
+                            `受影响用例已标待更新 ${regPlan.affectedCases?.length ?? 0}`,
+                          )
                         : null,
                     ),
                     (regPlan.affectedCases?.length ?? 0) > 0
@@ -575,7 +734,11 @@ export function createKnowledgeSection(kit: ClientKit) {
                               {
                                 type: 'button',
                                 className: 'tp-btn tp-btn-sm',
-                                onClick: () => requestPageAction('testsuite', 'cases', FUNCTIONAL_ACTIONS.filterCases, { pendingOnly: true, label: '变更受影响待更新用例' }),
+                                onClick: () =>
+                                  requestPageAction('testsuite', 'cases', FUNCTIONAL_ACTIONS.filterCases, {
+                                    pendingOnly: true,
+                                    label: '变更受影响待更新用例',
+                                  }),
                               },
                               '前往处理待更新用例 →',
                             ),
@@ -583,7 +746,10 @@ export function createKnowledgeSection(kit: ClientKit) {
                           h(
                             'div',
                             { className: 'tp-hint tp-mt-1' },
-                            (regPlan.affectedCases ?? []).slice(0, 8).map((c) => `${c.id} ${c.title}`).join('；'),
+                            (regPlan.affectedCases ?? [])
+                              .slice(0, 8)
+                              .map((c) => `${c.id} ${c.title}`)
+                              .join('；'),
                           ),
                         )
                       : null,
@@ -607,18 +773,28 @@ export function createKnowledgeSection(kit: ClientKit) {
                                 checked: cand.selectable && selectedScripts.includes(cand.id),
                                 onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
                                   if (!cand.selectable) return
-                                  setSelectedScripts((prev) => (e.target.checked ? Array.from(new Set([...prev, cand.id])) : prev.filter((id) => id !== cand.id)))
+                                  setSelectedScripts((prev) =>
+                                    e.target.checked
+                                      ? Array.from(new Set([...prev, cand.id]))
+                                      : prev.filter((id) => id !== cand.id),
+                                  )
                                 },
                               }),
                               h('span', { className: 'tp-pill tp-pill-gray' }, domainLabel),
                               h(EntityRef, { id: cand.id, name: cand.name || webScriptMap.get(cand.id) || null }),
-                              !cand.selectable ? h('span', { className: 'tp-pill tp-pill-amber' }, '草稿不可勾选') : null,
+                              !cand.selectable
+                                ? h('span', { className: 'tp-pill tp-pill-amber' }, '草稿不可勾选')
+                                : null,
                             )
                           }),
                         )
                       : h('div', { className: 'tp-hint' }, '当前工作区暂无可纳入精准回归的自动化脚本。'),
                   )
-                : h('div', { className: 'tp-hint tp-px-4 tp-pb-3' }, '点击「生成回归计划」按变更上限筛选已确认跨端脚本，草稿脚本自动置灰不可勾选。'),
+                : h(
+                    'div',
+                    { className: 'tp-hint tp-px-4 tp-pb-3' },
+                    '点击「生成回归计划」按变更上限筛选已确认跨端脚本，草稿脚本自动置灰不可勾选。',
+                  ),
               readiness
                 ? h(
                     'div',
@@ -629,31 +805,83 @@ export function createKnowledgeSection(kit: ClientKit) {
                       h(
                         'div',
                         { className: 'tp-row tp-gap-2 tp-flex-wrap' },
-                        h('strong', null, `跨模块发版质量评估${readiness.milestone ? ` · ${readiness.milestone}` : '（全工作区）'}`),
+                        h(
+                          'strong',
+                          null,
+                          `跨模块发版质量评估${readiness.milestone ? ` · ${readiness.milestone}` : '（全工作区）'}`,
+                        ),
                         h(
                           'span',
                           {
                             className: `tp-pill ${readiness.decision === 'READY' ? 'tp-pill-green' : readiness.decision === 'CONDITIONAL' ? 'tp-pill-amber' : 'tp-pill-red'}`,
                           },
-                          readiness.decision === 'READY' ? '建议放行 (READY)' : readiness.decision === 'CONDITIONAL' ? '有条件放行 (CONDITIONAL)' : '禁止放行 (BLOCKED)',
+                          readiness.decision === 'READY'
+                            ? '建议放行 (READY)'
+                            : readiness.decision === 'CONDITIONAL'
+                              ? '有条件放行 (CONDITIONAL)'
+                              : '禁止放行 (BLOCKED)',
                         ),
                       ),
                       h(
                         'div',
                         { className: 'tp-row tp-gap-1 tp-flex-wrap' },
-                        h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => readinessQuery.reload() }, '刷新评估'),
-                        h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { void exportReadinessReport('markdown') } }, '导出 Markdown'),
-                        h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { void exportReadinessReport('html') } }, '导出 HTML'),
+                        h(
+                          'button',
+                          { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => readinessQuery.reload() },
+                          '刷新评估',
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tp-btn tp-btn-sm',
+                            onClick: () => {
+                              void exportReadinessReport('markdown')
+                            },
+                          },
+                          '导出 Markdown',
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tp-btn tp-btn-sm',
+                            onClick: () => {
+                              void exportReadinessReport('html')
+                            },
+                          },
+                          '导出 HTML',
+                        ),
                       ),
                     ),
                     h(
                       'div',
                       { className: 'tp-row tp-gap-3 tp-flex-wrap tp-text-sm tp-mb-1' },
-                      h('span', null, `回归批次：${readiness.regression.passed}/${readiness.regression.total}（${readiness.regression.passRate}%）`),
-                      h('span', null, `接口自动化：${readiness.automation.api.passed}/${readiness.automation.api.total}（${readiness.automation.api.passRate}%）`),
-                      h('span', null, `Web 自动化：${readiness.automation.web.passed}/${readiness.automation.web.total}（${readiness.automation.web.passRate}%）`),
-                      h('span', null, `性能压测：${readiness.performance.passedCount}/${readiness.performance.recentCount}`),
-                      h('span', null, `高危阻塞缺陷：${readiness.defects.blockingCount} / 未关闭 ${readiness.defects.openTotal}`),
+                      h(
+                        'span',
+                        null,
+                        `回归批次：${readiness.regression.passed}/${readiness.regression.total}（${readiness.regression.passRate}%）`,
+                      ),
+                      h(
+                        'span',
+                        null,
+                        `接口自动化：${readiness.automation.api.passed}/${readiness.automation.api.total}（${readiness.automation.api.passRate}%）`,
+                      ),
+                      h(
+                        'span',
+                        null,
+                        `Web 自动化：${readiness.automation.web.passed}/${readiness.automation.web.total}（${readiness.automation.web.passRate}%）`,
+                      ),
+                      h(
+                        'span',
+                        null,
+                        `性能压测：${readiness.performance.passedCount}/${readiness.performance.recentCount}`,
+                      ),
+                      h(
+                        'span',
+                        null,
+                        `高危阻塞缺陷：${readiness.defects.blockingCount} / 未关闭 ${readiness.defects.openTotal}`,
+                      ),
                     ),
                     h(
                       'ul',
@@ -680,8 +908,14 @@ export function createKnowledgeSection(kit: ClientKit) {
                         `全部（${allRegressionBatches.length}）`,
                       ),
                       regressionMilestones.map((ms) => {
-                        const readinessText = ms.readiness === 'blocked' ? '有阻塞' : ms.readiness === 'in_progress' ? '进行中' : '可放行'
-                        const pillCls = ms.readiness === 'blocked' ? 'tp-pill-red' : ms.readiness === 'in_progress' ? 'tp-pill-amber' : 'tp-pill-green'
+                        const readinessText =
+                          ms.readiness === 'blocked' ? '有阻塞' : ms.readiness === 'in_progress' ? '进行中' : '可放行'
+                        const pillCls =
+                          ms.readiness === 'blocked'
+                            ? 'tp-pill-red'
+                            : ms.readiness === 'in_progress'
+                              ? 'tp-pill-amber'
+                              : 'tp-pill-green'
                         return h(
                           'button',
                           {
@@ -709,7 +943,14 @@ export function createKnowledgeSection(kit: ClientKit) {
                         { label: '范围', width: '12%', align: 'center', compact: true, narrow: 'hidden' },
                         { label: '状态', width: '12%', align: 'center', compact: true, narrow: 'badge' },
                         { label: '通过/总数', width: '12%', align: 'right', compact: true, narrow: 'secondary' },
-                        { label: '创建时间', width: '16%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                        {
+                          label: '创建时间',
+                          width: '16%',
+                          align: 'right',
+                          optional: true,
+                          compact: true,
+                          narrow: 'hidden',
+                        },
                         { label: '操作', width: '18%', align: 'center' },
                       ],
                     },
@@ -721,15 +962,33 @@ export function createKnowledgeSection(kit: ClientKit) {
                           'tr',
                           { key: b.id },
                           h('td', { className: 'tp-mono' }, b.id),
-                          h('td', null, b.milestone ? h('span', { className: 'tp-pill tp-pill-gray' }, b.milestone) : '—'),
+                          h(
+                            'td',
+                            null,
+                            b.milestone ? h('span', { className: 'tp-pill tp-pill-gray' }, b.milestone) : '—',
+                          ),
                           h('td', null, b.scope ?? 'cross_end'),
                           h('td', null, h(Badge, { status: b.status })),
-                          h('td', { className: 'tp-mono' }, `${b.counts?.passed ?? 0}/${b.counts?.total ?? b.childRunIds.length}`),
+                          h(
+                            'td',
+                            { className: 'tp-mono' },
+                            `${b.counts?.passed ?? 0}/${b.counts?.total ?? b.childRunIds.length}`,
+                          ),
                           h('td', { className: 'tp-mono' }, nowText(b.createdAt)),
                           h(
                             'td',
                             null,
-                            h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => { void openBatchSummary(b.id) } }, selectedBatchId === b.id ? '刷新汇总' : '页内批次汇总'),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tp-btn tp-btn-sm',
+                                onClick: () => {
+                                  void openBatchSummary(b.id)
+                                },
+                              },
+                              selectedBatchId === b.id ? '刷新汇总' : '页内批次汇总',
+                            ),
                           ),
                         ),
                       ),
@@ -754,14 +1013,26 @@ export function createKnowledgeSection(kit: ClientKit) {
                             className: 'tp-btn tp-btn-sm',
                             'data-testid': 'regression-batch-ai-triage',
                             disabled: batchTriageBusy,
-                            onClick: () => { void triggerBatchAiTriage(selectedBatchId) },
+                            onClick: () => {
+                              void triggerBatchAiTriage(selectedBatchId)
+                            },
                           },
                           batchTriageBusy ? '归因中…' : '批次级 AI 归因',
                         ),
-                        h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setSelectedBatchId(null) }, '收起'),
+                        h(
+                          'button',
+                          { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setSelectedBatchId(null) },
+                          '收起',
+                        ),
                       ),
                     ),
-                    batchTriageSummary ? h('div', { className: 'tp-callout tp-callout-info tp-mt-2' }, h('span', null, batchTriageSummary)) : null,
+                    batchTriageSummary
+                      ? h(
+                          'div',
+                          { className: 'tp-callout tp-callout-info tp-mt-2' },
+                          h('span', null, batchTriageSummary),
+                        )
+                      : null,
                     batchDetailLoading
                       ? h('div', { className: 'tp-hint tp-mt-2' }, '正在加载批次子运行汇总…')
                       : batchDetail
@@ -771,11 +1042,33 @@ export function createKnowledgeSection(kit: ClientKit) {
                             h(
                               'div',
                               { className: 'tp-flex-row tp-flex-wrap tp-gap-2' },
-                              h('span', { className: 'tp-pill tp-pill-gray' }, `总数 ${batchDetail.batch.counts.total}`),
-                              h('span', { className: 'tp-pill tp-pill-green' }, `通过 ${batchDetail.batch.counts.passed}`),
-                              h('span', { className: 'tp-pill tp-pill-red' }, `失败 ${batchDetail.batch.counts.failed}`),
-                              h('span', { className: 'tp-pill tp-pill-amber' }, `取消 ${batchDetail.batch.counts.canceled} / 中断 ${batchDetail.batch.counts.interrupted}`),
-                              batchDetail.batch.credentialId ? h('span', { className: 'tp-hint tp-mono' }, `L2 凭证 ${batchDetail.batch.credentialId}`) : null,
+                              h(
+                                'span',
+                                { className: 'tp-pill tp-pill-gray' },
+                                `总数 ${batchDetail.batch.counts.total}`,
+                              ),
+                              h(
+                                'span',
+                                { className: 'tp-pill tp-pill-green' },
+                                `通过 ${batchDetail.batch.counts.passed}`,
+                              ),
+                              h(
+                                'span',
+                                { className: 'tp-pill tp-pill-red' },
+                                `失败 ${batchDetail.batch.counts.failed}`,
+                              ),
+                              h(
+                                'span',
+                                { className: 'tp-pill tp-pill-amber' },
+                                `取消 ${batchDetail.batch.counts.canceled} / 中断 ${batchDetail.batch.counts.interrupted}`,
+                              ),
+                              batchDetail.batch.credentialId
+                                ? h(
+                                    'span',
+                                    { className: 'tp-hint tp-mono' },
+                                    `L2 凭证 ${batchDetail.batch.credentialId}`,
+                                  )
+                                : null,
                             ),
                             batchDetail.childRuns.length === 0
                               ? h('div', { className: 'tp-hint' }, '该批次暂无子运行记录。')
@@ -785,7 +1078,13 @@ export function createKnowledgeSection(kit: ClientKit) {
                                     className: 'tp-table',
                                     tableId: 'functional-regression-child-runs',
                                     columns: [
-                                      { label: '子运行', width: '16%', align: 'left', compact: true, narrow: 'secondary' },
+                                      {
+                                        label: '子运行',
+                                        width: '16%',
+                                        align: 'left',
+                                        compact: true,
+                                        narrow: 'secondary',
+                                      },
                                       { label: '端域', width: '16%', align: 'center', compact: true, narrow: 'hidden' },
                                       { label: '目标', width: '34%', align: 'left', narrow: 'primary' },
                                       { label: '状态', width: '14%', align: 'center', compact: true, narrow: 'badge' },
@@ -800,7 +1099,15 @@ export function createKnowledgeSection(kit: ClientKit) {
                                         'tr',
                                         { key: cr.id },
                                         h('td', { className: 'tp-mono' }, cr.id),
-                                        h('td', null, cr.kind === 'web' ? 'Web 自动化' : cr.kind === 'app' ? 'APP 自动化' : '接口自动化'),
+                                        h(
+                                          'td',
+                                          null,
+                                          cr.kind === 'web'
+                                            ? 'Web 自动化'
+                                            : cr.kind === 'app'
+                                              ? 'APP 自动化'
+                                              : '接口自动化',
+                                        ),
                                         h('td', { className: 'tp-mono' }, cr.target),
                                         h('td', null, h(Badge, { status: cr.status })),
                                         h(
@@ -845,7 +1152,18 @@ export function createKnowledgeSection(kit: ClientKit) {
                 placeholder: '源码目录（留空则使用当前测试工作区路径）',
                 onChange: (event: React.ChangeEvent<HTMLInputElement>) => setDirDraft(event.target.value),
               }),
-              h('button', { type: 'button', className: 'tp-btn', disabled: configBusy, onClick: () => { void saveSourceDir() } }, configBusy ? '保存中…' : '保存目录'),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn',
+                  disabled: configBusy,
+                  onClick: () => {
+                    void saveSourceDir()
+                  },
+                },
+                configBusy ? '保存中…' : '保存目录',
+              ),
               h(
                 'button',
                 {
@@ -853,7 +1171,9 @@ export function createKnowledgeSection(kit: ClientKit) {
                   className: 'tp-btn tp-btn-primary',
                   disabled: configBusy || !sourceReady,
                   title: !sourceReady ? '请先登记有效 Git 仓库目录' : undefined,
-                  onClick: () => { void saveBaseline() },
+                  onClick: () => {
+                    void saveBaseline()
+                  },
                 },
                 configBusy ? '保存中…' : '保存 HEAD 为基线',
               ),
@@ -869,9 +1189,17 @@ export function createKnowledgeSection(kit: ClientKit) {
                       { className: 'tp-kv' },
                       h(Kv, { label: '仓库' }, h('span', { title: source.data.repo }, shortRepoPath(source.data.repo))),
                       h(Kv, { label: '分支' }, source.data.branch),
-                      h(Kv, { label: '当前基线' }, source.data.baseline ? source.data.baseline.slice(0, 10) : '未设置（默认分析最近一次提交）'),
+                      h(
+                        Kv,
+                        { label: '当前基线' },
+                        source.data.baseline ? source.data.baseline.slice(0, 10) : '未设置（默认分析最近一次提交）',
+                      ),
                       h(Kv, { label: '工作区变更' }, `${source.data.status.length} 个文件`),
-                      h(Kv, { label: '最新提交' }, latest ? `${latest.hash} · ${latest.date} · ${latest.subject}` : '暂无提交'),
+                      h(
+                        Kv,
+                        { label: '最新提交' },
+                        latest ? `${latest.hash} · ${latest.date} · ${latest.subject}` : '暂无提交',
+                      ),
                     ),
                     commits.length > 0
                       ? h(
@@ -881,7 +1209,14 @@ export function createKnowledgeSection(kit: ClientKit) {
                             tableId: 'functional-source-commits',
                             columns: [
                               { label: '提交', width: '14%', align: 'left', compact: true, narrow: 'secondary' },
-                              { label: '日期', width: '16%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                              {
+                                label: '日期',
+                                width: '16%',
+                                align: 'right',
+                                optional: true,
+                                compact: true,
+                                narrow: 'hidden',
+                              },
                               { label: '作者', width: '16%', align: 'left', narrow: 'secondary' },
                               { label: '说明', width: '40%', align: 'left', narrow: 'primary' },
                               { label: '操作', width: '14%', align: 'center' },
@@ -907,7 +1242,9 @@ export function createKnowledgeSection(kit: ClientKit) {
                                       type: 'button',
                                       className: 'tp-btn tp-btn-sm',
                                       disabled: configBusy,
-                                      onClick: () => { void saveBaseline(commit.hash) },
+                                      onClick: () => {
+                                        void saveBaseline(commit.hash)
+                                      },
                                     },
                                     '设为基线',
                                   ),
@@ -918,7 +1255,10 @@ export function createKnowledgeSection(kit: ClientKit) {
                         )
                       : null,
                   )
-                : h(Empty, { text: '源码不可用', hint: `${source.data?.reason || source.error || '当前工作区不是 Git 仓库或未登记源码目录'}；可在上方填写 Git 仓库路径并保存。` }),
+                : h(Empty, {
+                    text: '源码不可用',
+                    hint: `${source.data?.reason || source.error || '当前工作区不是 Git 仓库或未登记源码目录'}；可在上方填写 Git 仓库路径并保存。`,
+                  }),
           )
         : null,
     )
@@ -948,33 +1288,72 @@ export function createKnowledgeSection(kit: ClientKit) {
     const defectItems = defects.data?.items ?? []
     const moduleItems = modules.data?.items ?? []
     const caseCountByModule: Record<string, number> = {}
-    moduleItems.forEach((mod) => { caseCountByModule[mod.id] = mod.caseCount })
+    moduleItems.forEach((mod) => {
+      caseCountByModule[mod.id] = mod.caseCount
+    })
     const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000
     const entries: RegressionListEntry[] = []
     if (isDefectModuleVisible()) {
       defectItems.forEach((defect) => {
         if (defect.status === 'closed') return
-        entries.push({ key: 'defect:' + defect.id, kind: '缺陷', objectId: defect.id, title: defect.title, moduleId: '', reason: '未关闭（' + DEFECT_STATUS_LABEL[defect.status] + '）：' + (DEFECT_SEVERITY_LABEL[defect.severity] ?? defect.severity) + (defect.runId ? ' · 关联运行 ' + defect.runId : '') })
+        entries.push({
+          key: 'defect:' + defect.id,
+          kind: '缺陷',
+          objectId: defect.id,
+          title: defect.title,
+          moduleId: '',
+          reason:
+            '未关闭（' +
+            DEFECT_STATUS_LABEL[defect.status] +
+            '）：' +
+            (DEFECT_SEVERITY_LABEL[defect.severity] ?? defect.severity) +
+            (defect.runId ? ' · 关联运行 ' + defect.runId : ''),
+        })
       })
     }
     runItems.forEach((run) => {
       if (run.status !== 'failed' && run.status !== 'error') return
       const started = Date.parse(run.startedAt)
       if (Number.isFinite(started) && started < cutoff) return
-      entries.push({ key: 'run:' + run.id, kind: '运行', objectId: run.id, title: run.request.method + ' ' + run.request.url, moduleId: '', reason: '最近执行 ' + statusMeta(run.status).label + (run.error ? '：' + run.error.slice(0, 80) : '') })
+      entries.push({
+        key: 'run:' + run.id,
+        kind: '运行',
+        objectId: run.id,
+        title: run.request.method + ' ' + run.request.url,
+        moduleId: '',
+        reason: '最近执行 ' + statusMeta(run.status).label + (run.error ? '：' + run.error.slice(0, 80) : ''),
+      })
     })
     tpItems.forEach((tp) => {
       if (tp.status !== 'confirmed') return
       if ((caseCountByModule[tp.moduleId ?? ''] ?? 0) > 0) return
-      entries.push({ key: 'tp:' + tp.id, kind: '测试点', objectId: tp.id, title: tp.title, moduleId: tp.moduleId ?? '', reason: '所在模块还没有测试用例，回归时需人工确认' })
+      entries.push({
+        key: 'tp:' + tp.id,
+        kind: '测试点',
+        objectId: tp.id,
+        title: tp.title,
+        moduleId: tp.moduleId ?? '',
+        reason: '所在模块还没有测试用例，回归时需人工确认',
+      })
     })
     ruleItems.forEach((rule) => {
       if (rule.status !== 'confirmed') return
       if ((caseCountByModule[rule.moduleId ?? ''] ?? 0) > 0) return
-      entries.push({ key: 'rule:' + rule.id, kind: '业务规则', objectId: rule.id, title: rule.title, moduleId: rule.moduleId ?? '', reason: '所在模块还没有测试用例，规则未被覆盖' })
+      entries.push({
+        key: 'rule:' + rule.id,
+        kind: '业务规则',
+        objectId: rule.id,
+        title: rule.title,
+        moduleId: rule.moduleId ?? '',
+        reason: '所在模块还没有测试用例，规则未被覆盖',
+      })
     })
     const kinds = entries.map((item) => item.kind).filter((value, index, list) => list.indexOf(value) === index)
-    const filtered = entries.filter((item) => (kindFilter ? item.kind === kindFilter : true) && (moduleFilter ? (item.moduleId || 'none') === moduleFilter : true))
+    const filtered = entries.filter(
+      (item) =>
+        (kindFilter ? item.kind === kindFilter : true) &&
+        (moduleFilter ? (item.moduleId || 'none') === moduleFilter : true),
+    )
     const pagedEntries = usePaged(filtered)
     const moduleName = (id: string): string => {
       if (!id) return '—'
@@ -984,13 +1363,27 @@ export function createKnowledgeSection(kit: ClientKit) {
     return h(
       'div',
       { className: 'tp-stack' },
-      h(ErrorBanner, { error: testpoints.error ?? rules.error ?? runs.error ?? (isDefectModuleVisible() ? defects.error : null) ?? modules.error }),
+      h(ErrorBanner, {
+        error:
+          testpoints.error ??
+          rules.error ??
+          runs.error ??
+          (isDefectModuleVisible() ? defects.error : null) ??
+          modules.error,
+      }),
       h(
         'div',
         { className: 'tp-grid' },
         h(StatCard, { label: '回归条目', value: entries.length }),
-        isDefectModuleVisible() ? h(StatCard, { label: '未关闭缺陷', value: defectItems.filter((item) => item.status !== 'closed').length }) : null,
-        h(StatCard, { label: '失败运行', value: runItems.filter((item) => (item.status === 'failed' || item.status === 'error') && Date.parse(item.startedAt) >= cutoff).length }),
+        isDefectModuleVisible()
+          ? h(StatCard, { label: '未关闭缺陷', value: defectItems.filter((item) => item.status !== 'closed').length })
+          : null,
+        h(StatCard, {
+          label: '失败运行',
+          value: runItems.filter(
+            (item) => (item.status === 'failed' || item.status === 'error') && Date.parse(item.startedAt) >= cutoff,
+          ).length,
+        }),
         h(StatCard, { label: '未覆盖测试点', value: entries.filter((item) => item.kind === '测试点').length }),
       ),
       h(
@@ -999,23 +1392,67 @@ export function createKnowledgeSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, '回归清单（' + filtered.length + '）', h(InfoTip, { text: isDefectModuleVisible() ? '只读派生：聚合未关闭缺陷、近 14 天失败运行及无用例模块已确认资产。' : '只读派生：聚合近 14 天失败运行及无用例模块已确认资产。' })),
+          h(
+            'h3',
+            null,
+            '回归清单（' + filtered.length + '）',
+            h(InfoTip, {
+              text: isDefectModuleVisible()
+                ? '只读派生：聚合未关闭缺陷、近 14 天失败运行及无用例模块已确认资产。'
+                : '只读派生：聚合近 14 天失败运行及无用例模块已确认资产。',
+            }),
+          ),
           h(
             'div',
             { className: 'tp-row tp-gap-2' },
-            h(Select, { value: kindFilter, 'aria-label': '按类型筛选', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setKindFilter(event.target.value) }, h('option', { value: '' }, '全部类型'), kinds.map((kind) => h('option', { key: kind, value: kind }, kind))),
             h(
               Select,
-              { value: moduleFilter, 'aria-label': '按模块筛选', onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleFilter(event.target.value) },
+              {
+                value: kindFilter,
+                'aria-label': '按类型筛选',
+                onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setKindFilter(event.target.value),
+              },
+              h('option', { value: '' }, '全部类型'),
+              kinds.map((kind) => h('option', { key: kind, value: kind }, kind)),
+            ),
+            h(
+              Select,
+              {
+                value: moduleFilter,
+                'aria-label': '按模块筛选',
+                onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setModuleFilter(event.target.value),
+              },
               h('option', { value: '' }, '全部模块'),
               h('option', { value: 'none' }, '未关联模块'),
               moduleItems.map((mod) => h('option', { key: mod.id, value: mod.id }, mod.name)),
             ),
-            h('button', { className: 'tp-btn', onClick: () => { testpoints.reload(); rules.reload(); runs.reload(); defects.reload(); modules.reload() } }, '刷新'),
+            h(
+              'button',
+              {
+                className: 'tp-btn',
+                onClick: () => {
+                  testpoints.reload()
+                  rules.reload()
+                  runs.reload()
+                  defects.reload()
+                  modules.reload()
+                },
+              },
+              '刷新',
+            ),
           ),
         ),
         filtered.length === 0
-          ? h(Empty, { text: entries.length === 0 && tpItems.length === 0 && moduleItems.length === 0 ? '还没有测试点与功能模块，暂无可回归的条目。' : entries.length === 0 ? (isDefectModuleVisible() ? '当前没有需要回归的条目：缺陷全已关闭、最近 14 天没有失败运行，测试点与规则都有用例覆盖。' : '当前没有需要回归的条目：最近 14 天没有失败运行，测试点与规则都有用例覆盖。') : '当前筛选条件下没有条目，试试切换类型或模块。' })
+          ? h(Empty, {
+              text:
+                entries.length === 0 && tpItems.length === 0 && moduleItems.length === 0
+                  ? '还没有测试点与功能模块，暂无可回归的条目。'
+                  : entries.length === 0
+                    ? isDefectModuleVisible()
+                      ? '当前没有需要回归的条目：缺陷全已关闭、最近 14 天没有失败运行，测试点与规则都有用例覆盖。'
+                      : '当前没有需要回归的条目：最近 14 天没有失败运行，测试点与规则都有用例覆盖。'
+                    : '当前筛选条件下没有条目，试试切换类型或模块。',
+            })
           : h(
               TableFrame,
               {
@@ -1038,9 +1475,21 @@ export function createKnowledgeSection(kit: ClientKit) {
                     { key: item.key },
                     h('td', { className: 'tp-nowrap' }, h('span', { className: 'tp-pill' }, item.kind)),
                     h('td', { className: 'tp-mono tp-nowrap' }, item.objectId),
-                    h('td', { className: 'tp-col-title' }, h('div', { className: 'tp-clamp-2', title: item.title }, item.title)),
-                    h('td', { className: 'tp-hint tp-ellipsis', title: moduleName(item.moduleId) }, moduleName(item.moduleId)),
-                    h('td', { className: 'tp-hint' }, h('div', { className: 'tp-clamp-2', title: item.reason }, item.reason)),
+                    h(
+                      'td',
+                      { className: 'tp-col-title' },
+                      h('div', { className: 'tp-clamp-2', title: item.title }, item.title),
+                    ),
+                    h(
+                      'td',
+                      { className: 'tp-hint tp-ellipsis', title: moduleName(item.moduleId) },
+                      moduleName(item.moduleId),
+                    ),
+                    h(
+                      'td',
+                      { className: 'tp-hint' },
+                      h('div', { className: 'tp-clamp-2', title: item.reason }, item.reason),
+                    ),
                   ),
                 ),
               ),
@@ -1051,7 +1500,6 @@ export function createKnowledgeSection(kit: ClientKit) {
   }
 
   /** APP 自动化「快速开始」：新手引导 + 资产概览。 */
-
 
   return { ChangeImpactPage, RegressionPage }
 }

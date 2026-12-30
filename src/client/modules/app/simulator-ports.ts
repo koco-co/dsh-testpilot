@@ -29,7 +29,9 @@ export function createPortForwardingPanel(kit: ClientKit) {
       const targetSerial = (serialOverride ?? portSerial).trim()
       setPortBusy(true)
       try {
-        const res = (await call(`/tp/api/android/ports${targetSerial ? `?serial=${encodeURIComponent(targetSerial)}` : ''}`)) as {
+        const res = (await call(
+          `/tp/api/android/ports${targetSerial ? `?serial=${encodeURIComponent(targetSerial)}` : ''}`,
+        )) as {
           reverse?: Array<{ serial: string; local: string; remote: string }>
           forward?: Array<{ serial: string; local: string; remote: string }>
         }
@@ -92,7 +94,18 @@ export function createPortForwardingPanel(kit: ClientKit) {
         'div',
         { className: 'tp-panel-head' },
         h('h3', null, '端口转发（adb reverse / forward）'),
-        h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: portBusy, onClick: () => { void refreshPorts() } }, portBusy ? '刷新中…' : '刷新规则'),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tp-btn tp-btn-sm',
+            disabled: portBusy,
+            onClick: () => {
+              void refreshPorts()
+            },
+          },
+          portBusy ? '刷新中…' : '刷新规则',
+        ),
       ),
       h(
         'div',
@@ -111,7 +124,8 @@ export function createPortForwardingPanel(kit: ClientKit) {
             className: 'tp-select',
             value: portDirection,
             'aria-label': '端口转发方向',
-            onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setPortDirection(event.target.value as 'reverse' | 'forward'),
+            onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+              setPortDirection(event.target.value as 'reverse' | 'forward'),
           },
           h('option', { value: 'reverse' }, 'reverse（手机访问电脑端口）'),
           h('option', { value: 'forward' }, 'forward（电脑访问手机端口）'),
@@ -132,11 +146,26 @@ export function createPortForwardingPanel(kit: ClientKit) {
           'aria-label': '设备端口',
           onChange: (event: React.ChangeEvent<HTMLInputElement>) => setPortRemote(event.target.value),
         }),
-        h('button', { type: 'button', className: 'tp-btn tp-btn-sm', disabled: portBusy, onClick: () => { void addPortRule() } }, '添加转发'),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tp-btn tp-btn-sm',
+            disabled: portBusy,
+            onClick: () => {
+              void addPortRule()
+            },
+          },
+          '添加转发',
+        ),
       ),
       portMsg ? h('div', { className: 'tp-hint tp-px-4 tp-pb-3' }, portMsg) : null,
       portRules.reverse.length === 0 && portRules.forward.length === 0
-        ? h('div', { className: 'tp-hint tp-px-4 tp-pb-3' }, '暂无活动端口转发规则；可将宿主机 7801 或后端端口 reverse 到设备，方便移动端直连本机服务与 Mock。')
+        ? h(
+            'div',
+            { className: 'tp-hint tp-px-4 tp-pb-3' },
+            '暂无活动端口转发规则；可将宿主机 7801 或后端端口 reverse 到设备，方便移动端直连本机服务与 Mock。',
+          )
         : h(
             TableFrame,
             {
@@ -162,7 +191,22 @@ export function createPortForwardingPanel(kit: ClientKit) {
                   h('td', null, h('span', { className: 'tp-pill tp-pill-gray' }, r.dir)),
                   h('td', { className: 'tp-mono' }, r.serial),
                   h('td', { className: 'tp-mono' }, `${r.local} → ${r.remote}`),
-                  h('td', null, h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: portBusy, onClick: () => { void removePortRule(r.dir, r.serial, r.local) } }, '移除')),
+                  h(
+                    'td',
+                    null,
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'tp-btn tp-btn-sm tp-btn-danger',
+                        disabled: portBusy,
+                        onClick: () => {
+                          void removePortRule(r.dir, r.serial, r.local)
+                        },
+                      },
+                      '移除',
+                    ),
+                  ),
                 ),
               ),
             ),

@@ -107,20 +107,18 @@ export async function dumpAndroidUiTree(
   env?: NodeJS.ProcessEnv,
   maxNodes = DEFAULT_MAX_NODES,
 ): Promise<DumpAndroidUiTreeResult> {
-  const dump = await execTextCommand(
-    adbPath,
-    ['-s', serial, 'shell', 'uiautomator', 'dump', ANDROID_UI_DUMP_PATH],
-    { timeoutMs: 12_000, env },
-  )
+  const dump = await execTextCommand(adbPath, ['-s', serial, 'shell', 'uiautomator', 'dump', ANDROID_UI_DUMP_PATH], {
+    timeoutMs: 12_000,
+    env,
+  })
   if (dump.code !== 0) {
     const reason = (dump.stderr || dump.stdout || 'uiautomator dump 执行失败').trim()
     throw new Error(`抓取设备控件树失败：${reason}`)
   }
-  const read = await execTextCommand(
-    adbPath,
-    ['-s', serial, 'exec-out', 'cat', ANDROID_UI_DUMP_PATH],
-    { timeoutMs: 8_000, env },
-  )
+  const read = await execTextCommand(adbPath, ['-s', serial, 'exec-out', 'cat', ANDROID_UI_DUMP_PATH], {
+    timeoutMs: 8_000,
+    env,
+  })
   // 清理设备端临时文件，不阻塞主返回
   void execTextCommand(adbPath, ['-s', serial, 'shell', 'rm', '-f', ANDROID_UI_DUMP_PATH], {
     timeoutMs: 3_000,

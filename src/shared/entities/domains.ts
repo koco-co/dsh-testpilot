@@ -6,7 +6,16 @@ import { ASSERTION_TYPE, HTTP_METHOD, meta, RUN_STATUS } from './base.js'
 import { runStepSchema, SCRIPT_SYNC_STATUS, TRIAGE_CONCLUSION, WEB_BROWSER } from './api.js'
 
 export const DEFECT_SEVERITY = z.enum(['blocker', 'critical', 'normal', 'minor'])
-export const DEFECT_STATUS = z.enum(['draft', 'open', 'in_progress', 'resolved', 'closed', 'rejected', 'duplicate', 'cannot_reproduce'])
+export const DEFECT_STATUS = z.enum([
+  'draft',
+  'open',
+  'in_progress',
+  'resolved',
+  'closed',
+  'rejected',
+  'duplicate',
+  'cannot_reproduce',
+])
 
 /** 失败三因归类：用例问题 / 环境问题 / 产品缺陷。 */
 export const ANALYSIS_CAUSE = z.enum(['case', 'env', 'product'])
@@ -27,13 +36,28 @@ export const runAnalysisSchema = z.object({
 export const defectSchema = z.object({
   id: z.string().regex(/^BUG-\d{3,}$/),
   projectId: z.string(),
-  runId: z.string().regex(/^RUN-\d{3,}$/).nullable().default(null),
+  runId: z
+    .string()
+    .regex(/^RUN-\d{3,}$/)
+    .nullable()
+    .default(null),
   /** 引用的功能级共享步骤 ID 列表（SSTEP-###，#445）。 */
-  sharedStepIds: z.array(z.string().regex(/^SSTEP-\d{3,}$/)).max(20).optional(),
+  sharedStepIds: z
+    .array(z.string().regex(/^SSTEP-\d{3,}$/))
+    .max(20)
+    .optional(),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
-  webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
+  webScriptId: z
+    .string()
+    .regex(/^WEB-\d{3,}$/)
+    .nullable()
+    .optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
-  appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
+  appScriptId: z
+    .string()
+    .regex(/^APP-\d{3,}$/)
+    .nullable()
+    .optional(),
   /** 一对多跨端自动化脚本关联（PRD 3.3）。 */
   linkedScenarios: z.array(z.string().regex(/^SCN-\d{3,}$/)).optional(),
   linkedWebScripts: z.array(z.string().regex(/^WEB-\d{3,}$/)).optional(),
@@ -78,12 +102,24 @@ export const perfScenarioSchema = z.object({
   body: z.string().max(200_000).nullable().default(null),
   vus: z.number().int().min(1).max(500).default(5),
   rampUpSec: z.number().int().min(0).max(600).default(0),
-  scenarioId: z.string().regex(/^SCN-\d{3,}$/).nullable().optional(),
+  scenarioId: z
+    .string()
+    .regex(/^SCN-\d{3,}$/)
+    .nullable()
+    .optional(),
   durationSec: z.number().int().min(1).max(120).default(10),
   /** 绑定的压测数据集（v1.13）：请求按数据行轮换替换 {{key}} 占位符。 */
-  datasetId: z.string().regex(/^PDATA-\d{3,}$/).nullable().default(null),
+  datasetId: z
+    .string()
+    .regex(/^PDATA-\d{3,}$/)
+    .nullable()
+    .default(null),
   /** 变量注入环境（#113）：请求头、请求体与 URL 中的 {{变量}} 从该环境解析，密钥变量运行时读取 DSH credentials。 */
-  environmentId: z.string().regex(/^ENV-\d{3,}$/).nullable().default(null),
+  environmentId: z
+    .string()
+    .regex(/^ENV-\d{3,}$/)
+    .nullable()
+    .default(null),
   /** 场景状态（#83）：AI 生成的场景先落草稿，人工确认后才允许开始压测。 */
   status: z.enum(['draft', 'confirmed']).default('confirmed'),
   /** 场景来源（#83）：manual 为人工登记，ai 为 AI 生成。 */
@@ -97,7 +133,12 @@ export const perfScenarioSchema = z.object({
       degradeThresholdPct: z.number().min(1).max(200).optional(),
     })
     .optional(),
-  meta: z.object({ createdAt: z.string(), updatedAt: z.string(), createdBy: z.enum(['human', 'ai']).default('human'), version: z.number().int().min(1).optional() }),
+  meta: z.object({
+    createdAt: z.string(),
+    updatedAt: z.string(),
+    createdBy: z.enum(['human', 'ai']).default('human'),
+    version: z.number().int().min(1).optional(),
+  }),
 })
 export const perfScenarioCreate = z.object({
   name: z.string().trim().min(1).max(120),
@@ -108,10 +149,22 @@ export const perfScenarioCreate = z.object({
   body: z.string().max(200_000).nullable().optional(),
   vus: z.number().int().min(1).max(500).optional(),
   rampUpSec: z.number().int().min(0).max(600).optional(),
-  scenarioId: z.string().regex(/^SCN-\d{3,}$/).nullable().optional(),
+  scenarioId: z
+    .string()
+    .regex(/^SCN-\d{3,}$/)
+    .nullable()
+    .optional(),
   durationSec: z.number().int().min(1).max(120).optional(),
-  datasetId: z.string().regex(/^PDATA-\d{3,}$/).nullable().optional(),
-  environmentId: z.string().regex(/^ENV-\d{3,}$/).nullable().optional(),
+  datasetId: z
+    .string()
+    .regex(/^PDATA-\d{3,}$/)
+    .nullable()
+    .optional(),
+  environmentId: z
+    .string()
+    .regex(/^ENV-\d{3,}$/)
+    .nullable()
+    .optional(),
   status: z.enum(['draft', 'confirmed']).optional(),
   source: z.enum(['manual', 'ai']).optional(),
   sla: z
@@ -132,10 +185,22 @@ export const perfScenarioPatch = z.object({
   body: z.string().max(200_000).nullable().optional(),
   vus: z.number().int().min(1).max(500).optional(),
   rampUpSec: z.number().int().min(0).max(600).optional(),
-  scenarioId: z.string().regex(/^SCN-\d{3,}$/).nullable().optional(),
+  scenarioId: z
+    .string()
+    .regex(/^SCN-\d{3,}$/)
+    .nullable()
+    .optional(),
   durationSec: z.number().int().min(1).max(120).optional(),
-  datasetId: z.string().regex(/^PDATA-\d{3,}$/).nullable().optional(),
-  environmentId: z.string().regex(/^ENV-\d{3,}$/).nullable().optional(),
+  datasetId: z
+    .string()
+    .regex(/^PDATA-\d{3,}$/)
+    .nullable()
+    .optional(),
+  environmentId: z
+    .string()
+    .regex(/^ENV-\d{3,}$/)
+    .nullable()
+    .optional(),
   sla: z
     .object({
       maxP95Ms: z.number().positive().max(60_000).optional(),
@@ -179,7 +244,11 @@ export const perfPlanSchema = z.object({
   paused: z.boolean().default(false).optional(),
   authCredentialId: z.string().nullable().default(null).optional(),
   lastRunAt: z.string().nullable().default(null),
-  lastRunId: z.string().regex(/^RUN-\d{3,}$/).nullable().default(null),
+  lastRunId: z
+    .string()
+    .regex(/^RUN-\d{3,}$/)
+    .nullable()
+    .default(null),
   lastError: z.string().max(500).nullable().default(null),
   /** 计划本身的最后修改时间（与 meta.updatedAt 同步，便于列表排序）。 */
   updatedAt: z.string().optional(),
@@ -195,7 +264,10 @@ export const perfPlanCreate = z.object({
 })
 export const perfPlanPatch = z.object({
   name: z.string().trim().min(1).max(120).optional(),
-  scenarioId: z.string().regex(/^PERF-\d{3,}$/).optional(),
+  scenarioId: z
+    .string()
+    .regex(/^PERF-\d{3,}$/)
+    .optional(),
   cron: z.string().trim().min(1).max(120).optional(),
   enabled: z.boolean().optional(),
   paused: z.boolean().optional(),
@@ -240,7 +312,6 @@ export const perfCollectorPatch = z.object({
   panels: z.array(perfCollectorPanelSchema).max(12).optional(),
 })
 export type PerfCollector = z.infer<typeof perfCollectorSchema>
-
 
 /** 单次压测汇总（写入 Run.perf）。分位数与逐秒序列为 v1.9 新增，全部 optional 以兼容旧运行记录。 */
 export const perfSeriesPointSchema = z.object({
@@ -355,11 +426,24 @@ export const appScriptSchema = z.object({
   description: z.string().max(500).default(''),
   source: z.string().max(200_000).default(''),
   /** 来源功能用例（CASE-###，#189）。 */
-  sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
+  sourceCaseId: z
+    .string()
+    .regex(/^CASE-\d{3,}$/)
+    .nullable()
+    .optional(),
   status: z.enum(['draft', 'confirmed', 'deprecated']).optional(),
   syncStatus: SCRIPT_SYNC_STATUS.optional(),
-  lastRunId: z.string().regex(/^RUN-\d{3,}$/).nullable().default(null),
-  meta: z.object({ createdAt: z.string(), updatedAt: z.string(), createdBy: z.enum(['human', 'ai']).default('human'), version: z.number().int().min(1).optional() }),
+  lastRunId: z
+    .string()
+    .regex(/^RUN-\d{3,}$/)
+    .nullable()
+    .default(null),
+  meta: z.object({
+    createdAt: z.string(),
+    updatedAt: z.string(),
+    createdBy: z.enum(['human', 'ai']).default('human'),
+    version: z.number().int().min(1).optional(),
+  }),
 })
 export const appScriptCreate = z.object({
   name: z.string().trim().min(1).max(120),
@@ -367,7 +451,11 @@ export const appScriptCreate = z.object({
   description: z.string().max(500).optional(),
   source: z.string().max(200_000).optional(),
   status: z.enum(['draft', 'confirmed', 'deprecated']).optional(),
-  sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
+  sourceCaseId: z
+    .string()
+    .regex(/^CASE-\d{3,}$/)
+    .nullable()
+    .optional(),
   rebind: z.boolean().optional(),
 })
 export const appScriptPatch = z.object({
@@ -406,8 +494,16 @@ export const webRunAuditSchema = z.object({
   scriptId: z.string().regex(/^WEB-\d{3,}$/),
   scriptName: z.string().max(120),
   scriptCreator: z.enum(['human', 'ai']),
-  sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
-  batchId: z.string().regex(/^ABATCH-\d{3,}$/).nullable().optional(),
+  sourceCaseId: z
+    .string()
+    .regex(/^CASE-\d{3,}$/)
+    .nullable()
+    .optional(),
+  batchId: z
+    .string()
+    .regex(/^ABATCH-\d{3,}$/)
+    .nullable()
+    .optional(),
   permissionMode: z.literal('vm-isolated'),
   networkAccessed: z.boolean(),
 })
@@ -419,7 +515,11 @@ export const runSchema = z.object({
   interfaceId: z.string().nullable(),
   environmentId: z.string().nullable(),
   /** 来源功能用例快照（CASE-###，#187）。 */
-  sourceCaseId: z.string().regex(/^CASE-\d{3,}$/).nullable().optional(),
+  sourceCaseId: z
+    .string()
+    .regex(/^CASE-\d{3,}$/)
+    .nullable()
+    .optional(),
   dataRow: z
     .object({ name: z.string().max(120), index: z.number().int().min(1) })
     .nullable()
@@ -467,14 +567,22 @@ export const runSchema = z.object({
     .object({
       deviceId: z.string().nullable().default(null),
       appiumUrl: z.string().max(300).default(''),
-      scriptId: z.string().regex(/^APP-\d{3,}$/).nullable().default(null),
+      scriptId: z
+        .string()
+        .regex(/^APP-\d{3,}$/)
+        .nullable()
+        .default(null),
       appPackage: z.string().max(200).optional(),
       appActivity: z.string().max(200).optional(),
     })
     .nullable()
     .optional(),
   /** 一键建缺陷后回填的缺陷编号。 */
-  defectId: z.string().regex(/^BUG-\d{3,}$/).nullable().default(null),
+  defectId: z
+    .string()
+    .regex(/^BUG-\d{3,}$/)
+    .nullable()
+    .default(null),
   /** AI 失败归因结果（人工触发，仅引用执行证据）。 */
   analysis: runAnalysisSchema.nullable().default(null),
   /** P1-1：父批次运行、试跑、套件重试与偶发、自愈验证及三分类归因结论（含人工覆写审计）。 */
@@ -503,4 +611,3 @@ export const runSchema = z.object({
 })
 
 /* ---------- 输入（host 写入白名单） ---------- */
-

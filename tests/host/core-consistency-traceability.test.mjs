@@ -58,9 +58,27 @@ test('consistency: 清理悬空映射、修剪套件、禁用失联计划并回�
       'PLAN-OK': { id: 'PLAN-OK', suiteId: 'SUITE-1', environmentId: 'ENV-1', enabled: true },
     },
     runs: {
-      'RUN-ACTIVE': { id: 'RUN-ACTIVE', status: 'running', heartbeatAt: staleIso, createdAt: staleIso, updatedAt: staleIso },
-      'RUN-FRESH': { id: 'RUN-FRESH', status: 'running', heartbeatAt: freshIso, createdAt: freshIso, updatedAt: freshIso },
-      'RUN-STALE': { id: 'RUN-STALE', status: 'running', heartbeatAt: staleIso, createdAt: staleIso, updatedAt: staleIso },
+      'RUN-ACTIVE': {
+        id: 'RUN-ACTIVE',
+        status: 'running',
+        heartbeatAt: staleIso,
+        createdAt: staleIso,
+        updatedAt: staleIso,
+      },
+      'RUN-FRESH': {
+        id: 'RUN-FRESH',
+        status: 'running',
+        heartbeatAt: freshIso,
+        createdAt: freshIso,
+        updatedAt: freshIso,
+      },
+      'RUN-STALE': {
+        id: 'RUN-STALE',
+        status: 'running',
+        heartbeatAt: staleIso,
+        createdAt: staleIso,
+        updatedAt: staleIso,
+      },
       'RUN-NO-END': { id: 'RUN-NO-END', status: 'passed', createdAt: staleIso, updatedAt: staleIso },
     },
   })
@@ -104,10 +122,26 @@ test('traceability: 聚合状态、试跑忽略、需求变更传播与待更新
     },
     appscripts: {},
     runs: {
-      'RUN-1': { id: 'RUN-1', status: 'passed', createdAt: '2026-01-01T00:00:00Z', request: { url: 'scenario://SCN-PASS' } },
+      'RUN-1': {
+        id: 'RUN-1',
+        status: 'passed',
+        createdAt: '2026-01-01T00:00:00Z',
+        request: { url: 'scenario://SCN-PASS' },
+      },
       // 更新的试跑失败不应覆盖正式通过结果
-      'RUN-TRIAL': { id: 'RUN-TRIAL', status: 'failed', isTrialRun: true, createdAt: '2026-01-02T00:00:00Z', request: { url: 'scenario://SCN-PASS' } },
-      'RUN-WEB-FAIL': { id: 'RUN-WEB-FAIL', status: 'failed', createdAt: '2026-01-01T00:00:00Z', request: { url: 'web://WEB-FAIL' } },
+      'RUN-TRIAL': {
+        id: 'RUN-TRIAL',
+        status: 'failed',
+        isTrialRun: true,
+        createdAt: '2026-01-02T00:00:00Z',
+        request: { url: 'scenario://SCN-PASS' },
+      },
+      'RUN-WEB-FAIL': {
+        id: 'RUN-WEB-FAIL',
+        status: 'failed',
+        createdAt: '2026-01-01T00:00:00Z',
+        request: { url: 'web://WEB-FAIL' },
+      },
     },
     testpoints: {
       'TP-1': { id: 'TP-1', docId: 'DOC-1', moduleId: 'MOD-1', pendingUpdate: false },
@@ -117,14 +151,30 @@ test('traceability: 聚合状态、试跑忽略、需求变更传播与待更新
     },
     cases: {
       'CASE-UNLINKED': { id: 'CASE-UNLINKED', linkedScenarios: ['SCN-DRAFT'] },
-      'CASE-PASS': { id: 'CASE-PASS', testPointId: 'TP-1', moduleId: 'MOD-1', scenarioId: 'SCN-PASS', aggregatedStatus: 'incomplete' },
+      'CASE-PASS': {
+        id: 'CASE-PASS',
+        testPointId: 'TP-1',
+        moduleId: 'MOD-1',
+        scenarioId: 'SCN-PASS',
+        aggregatedStatus: 'incomplete',
+      },
       'CASE-FAIL': { id: 'CASE-FAIL', webScriptId: 'WEB-FAIL', aggregatedStatus: 'passed' },
     },
   })
 
-  assert.equal((await traceability.computeCaseAggregatedStatus(tableOf, await tableOf('cases').get('CASE-UNLINKED'))).aggregatedStatus, 'unlinked')
-  assert.equal((await traceability.computeCaseAggregatedStatus(tableOf, await tableOf('cases').get('CASE-PASS'))).aggregatedStatus, 'passed')
-  assert.equal((await traceability.computeCaseAggregatedStatus(tableOf, await tableOf('cases').get('CASE-FAIL'))).aggregatedStatus, 'failed')
+  assert.equal(
+    (await traceability.computeCaseAggregatedStatus(tableOf, await tableOf('cases').get('CASE-UNLINKED')))
+      .aggregatedStatus,
+    'unlinked',
+  )
+  assert.equal(
+    (await traceability.computeCaseAggregatedStatus(tableOf, await tableOf('cases').get('CASE-PASS'))).aggregatedStatus,
+    'passed',
+  )
+  assert.equal(
+    (await traceability.computeCaseAggregatedStatus(tableOf, await tableOf('cases').get('CASE-FAIL'))).aggregatedStatus,
+    'failed',
+  )
 
   // 无阻断 -> 传播需求修订后产生阻断并把用例聚合态退回 incomplete
   assert.equal(await traceability.findPendingUpdateBlocker(tableOf, { testPointId: 'TP-1', moduleId: 'MOD-1' }), null)
@@ -135,14 +185,26 @@ test('traceability: 聚合状态、试跑忽略、需求变更传播与待更新
   assert.equal((await tableOf('cases').get('CASE-PASS')).aggregatedStatus, 'incomplete')
 
   // syncStatus 传播跳过 draft，并遵循 onlyFrom 过滤
-  const sync1 = await traceability.propagateCaseSyncStatus(tableOf, await tableOf('cases').get('CASE-PASS'), 'pending_sync')
+  const sync1 = await traceability.propagateCaseSyncStatus(
+    tableOf,
+    await tableOf('cases').get('CASE-PASS'),
+    'pending_sync',
+  )
   assert.deepEqual(sync1, { scenarios: 1, webScripts: 0, appScripts: 0 })
   assert.equal((await tableOf('scenarios').get('SCN-PASS')).syncStatus, 'pending_sync')
-  const syncSkip = await traceability.propagateCaseSyncStatus(tableOf, await tableOf('cases').get('CASE-PASS'), 'synced', { onlyFrom: 'upstream_warning' })
+  const syncSkip = await traceability.propagateCaseSyncStatus(
+    tableOf,
+    await tableOf('cases').get('CASE-PASS'),
+    'synced',
+    { onlyFrom: 'upstream_warning' },
+  )
   assert.deepEqual(syncSkip, { scenarios: 0, webScripts: 0, appScripts: 0 })
 
   // recomputeCasesForRun 忽略非脚本 URL，且回写变化的关联用例
-  assert.deepEqual(await traceability.recomputeCasesForRun(tableOf, { id: 'R0', request: { url: 'http://127.0.0.1/api' } }), [])
+  assert.deepEqual(
+    await traceability.recomputeCasesForRun(tableOf, { id: 'R0', request: { url: 'http://127.0.0.1/api' } }),
+    [],
+  )
   const recomputed = await traceability.recomputeCasesForRun(tableOf, await tableOf('runs').get('RUN-WEB-FAIL'))
   assert.deepEqual(recomputed, [{ caseId: 'CASE-FAIL', aggregatedStatus: 'failed' }])
   assert.equal((await tableOf('cases').get('CASE-FAIL')).aggregatedStatus, 'failed')

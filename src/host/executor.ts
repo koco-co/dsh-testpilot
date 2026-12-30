@@ -84,8 +84,15 @@ function isBinaryContentType(raw: string): boolean {
   if (/^text\//.test(lower)) return false
   if (lower === 'application/json' || lower.endsWith('+json')) return false
   if (lower === 'application/xml' || lower === 'text/xml' || lower.endsWith('+xml')) return false
-  if (lower === 'application/x-www-form-urlencoded' || lower === 'application/javascript' || lower === 'application/ld+json') return false
-  return /^(image\/|video\/|audio\/|application\/(octet-stream|pdf|zip|gzip|x-tar|x-7z-compressed|vnd\.|msword|vnd\.|protobuf))/.test(lower)
+  if (
+    lower === 'application/x-www-form-urlencoded' ||
+    lower === 'application/javascript' ||
+    lower === 'application/ld+json'
+  )
+    return false
+  return /^(image\/|video\/|audio\/|application\/(octet-stream|pdf|zip|gzip|x-tar|x-7z-compressed|vnd\.|msword|vnd\.|protobuf))/.test(
+    lower,
+  )
 }
 
 const hasHeader = (headers: Record<string, string>, name: string): boolean =>
@@ -128,10 +135,16 @@ async function buildMultipartBody(spec: ExecRequest): Promise<FormData> {
       const info = await stat(filePath).catch(() => null)
       if (!info || !info.isFile()) throw new Error(`文件字段「${field.name}」的路径不是有效文件：${filePath}`)
       if (info.size > MAX_UPLOAD_BYTES) {
-        throw new Error(`文件字段「${field.name}」超过 ${MAX_UPLOAD_BYTES / 1024 / 1024}MB 上限（${Math.ceil(info.size / 1024)}KB）`)
+        throw new Error(
+          `文件字段「${field.name}」超过 ${MAX_UPLOAD_BYTES / 1024 / 1024}MB 上限（${Math.ceil(info.size / 1024)}KB）`,
+        )
       }
       const data = await readFile(filePath)
-      form.append(field.name, new Blob([data], { type: MIME_BY_EXT[extname(filePath).toLowerCase()] ?? 'application/octet-stream' }), basename(filePath))
+      form.append(
+        field.name,
+        new Blob([data], { type: MIME_BY_EXT[extname(filePath).toLowerCase()] ?? 'application/octet-stream' }),
+        basename(filePath),
+      )
       continue
     }
     if (raw === undefined) {
@@ -147,7 +160,6 @@ async function buildMultipartBody(spec: ExecRequest): Promise<FormData> {
   }
   return form
 }
-
 
 export function assertUrlAllowed(rawUrl: string, allowlist: AllowlistRuleInput[] = []): URL {
   const check = checkTargetUrl(rawUrl, allowlist)
@@ -201,7 +213,11 @@ function deepEqual(a: unknown, b: unknown): boolean {
     const keysA = Object.keys(a as Record<string, unknown>)
     const keysB = Object.keys(b as Record<string, unknown>)
     if (keysA.length !== keysB.length) return false
-    return keysA.every((k) => Object.prototype.hasOwnProperty.call(b, k) && deepEqual((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+    return keysA.every(
+      (k) =>
+        Object.prototype.hasOwnProperty.call(b, k) &&
+        deepEqual((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]),
+    )
   }
   return false
 }
@@ -225,7 +241,12 @@ export function evaluateAssertions(
       switch (assertion.type) {
         case 'status': {
           const ok = input.status === Number(assertion.expected)
-          return { ...base, ok, actual: input.status, message: ok ? `状态码 ${input.status}` : `期望 ${assertion.expected}，实际 ${input.status}` }
+          return {
+            ...base,
+            ok,
+            actual: input.status,
+            message: ok ? `状态码 ${input.status}` : `期望 ${assertion.expected}，实际 ${input.status}`,
+          }
         }
         case 'jsonpath': {
           if (!assertion.path) throw new Error('jsonpath 断言缺少 path')
@@ -236,7 +257,9 @@ export function evaluateAssertions(
             ...base,
             ok,
             actual,
-            message: ok ? `${assertion.path} 匹配` : `${assertion.path} 期望 ${preview(assertion.expected)}，实际 ${preview(actual)}`,
+            message: ok
+              ? `${assertion.path} 匹配`
+              : `${assertion.path} 期望 ${preview(assertion.expected)}，实际 ${preview(actual)}`,
           }
         }
         case 'not_equals': {
@@ -248,7 +271,9 @@ export function evaluateAssertions(
             ...base,
             ok,
             actual,
-            message: ok ? `${assertion.path} 不等于 ${preview(assertion.expected)}` : `${assertion.path} 意外等于 ${preview(assertion.expected)}`,
+            message: ok
+              ? `${assertion.path} 不等于 ${preview(assertion.expected)}`
+              : `${assertion.path} 意外等于 ${preview(assertion.expected)}`,
           }
         }
         case 'exists': {
@@ -277,7 +302,12 @@ export function evaluateAssertions(
           const actualNum = typeof actual === 'number' ? actual : Number(actual)
           const expectedNum = Number(assertion.expected)
           if (!Number.isFinite(actualNum) || !Number.isFinite(expectedNum)) {
-            return { ...base, ok: false, actual, message: `${assertion.path} 无法进行数值比较（实际 ${preview(actual)}）` }
+            return {
+              ...base,
+              ok: false,
+              actual,
+              message: `${assertion.path} 无法进行数值比较（实际 ${preview(actual)}）`,
+            }
           }
           const ok =
             assertion.type === 'gt'
@@ -287,12 +317,15 @@ export function evaluateAssertions(
                 : assertion.type === 'gte'
                   ? actualNum >= expectedNum
                   : actualNum <= expectedNum
-          const op = assertion.type === 'gt' ? '>' : assertion.type === 'lt' ? '<' : assertion.type === 'gte' ? '≥' : '≤'
+          const op =
+            assertion.type === 'gt' ? '>' : assertion.type === 'lt' ? '<' : assertion.type === 'gte' ? '≥' : '≤'
           return {
             ...base,
             ok,
             actual: actualNum,
-            message: ok ? `${assertion.path} (${actualNum}) ${op} ${expectedNum}` : `${assertion.path} 实际 ${actualNum}，不满足 ${op} ${expectedNum}`,
+            message: ok
+              ? `${assertion.path} (${actualNum}) ${op} ${expectedNum}`
+              : `${assertion.path} 实际 ${actualNum}，不满足 ${op} ${expectedNum}`,
           }
         }
         case 'header': {
@@ -314,7 +347,10 @@ export function evaluateAssertions(
         case 'regex': {
           const pattern = String(assertion.expected ?? '')
           const re = new RegExp(pattern)
-          const target = assertion.path && input.bodyJson !== undefined ? String(evalJsonPath(input.bodyJson, assertion.path) ?? '') : input.bodyText
+          const target =
+            assertion.path && input.bodyJson !== undefined
+              ? String(evalJsonPath(input.bodyJson, assertion.path) ?? '')
+              : input.bodyText
           const ok = re.test(target)
           return {
             ...base,
@@ -326,12 +362,22 @@ export function evaluateAssertions(
         case 'contains': {
           const needle = String(assertion.expected)
           const ok = input.bodyText.includes(needle)
-          return { ...base, ok, actual: ok ? needle : preview(input.bodyText), message: ok ? `响应包含 ${needle}` : `响应不包含 ${needle}` }
+          return {
+            ...base,
+            ok,
+            actual: ok ? needle : preview(input.bodyText),
+            message: ok ? `响应包含 ${needle}` : `响应不包含 ${needle}`,
+          }
         }
         case 'max_ms': {
           const limit = Number(assertion.expected)
           const ok = input.ms <= limit
-          return { ...base, ok, actual: Math.round(input.ms), message: ok ? `${Math.round(input.ms)}ms ≤ ${limit}ms` : `耗时 ${Math.round(input.ms)}ms 超过 ${limit}ms` }
+          return {
+            ...base,
+            ok,
+            actual: Math.round(input.ms),
+            message: ok ? `${Math.round(input.ms)}ms ≤ ${limit}ms` : `耗时 ${Math.round(input.ms)}ms 超过 ${limit}ms`,
+          }
         }
         case 'schema': {
           if (input.bodyJson === undefined) throw new Error('响应不是 JSON，无法做 schema 断言')
@@ -347,7 +393,9 @@ export function evaluateAssertions(
           return {
             ...base,
             ok,
-            actual: ok ? 'valid' : (validate.errors ?? []).map((item) => `${item.instancePath || '/'} ${item.message}`).join('; '),
+            actual: ok
+              ? 'valid'
+              : (validate.errors ?? []).map((item) => `${item.instancePath || '/'} ${item.message}`).join('; '),
             message: ok
               ? `${scopeLabel}JSON Schema 校验通过`
               : `${scopeLabel}JSON Schema 不匹配：${(validate.errors ?? []).map((item) => `${item.instancePath || '/'} ${item.message}`).join('; ')}`,
@@ -378,7 +426,8 @@ export function applyExtracts(
         const match = new RegExp(rule.expr).exec(input.bodyText)
         if (match) value = match[1] ?? match[0]
       }
-      if (value !== undefined && value !== null) out[rule.name] = typeof value === 'string' ? value : JSON.stringify(value)
+      if (value !== undefined && value !== null)
+        out[rule.name] = typeof value === 'string' ? value : JSON.stringify(value)
     } catch {
       // 提取失败不阻断断言，由报告中的缺失体现
     }
@@ -494,7 +543,9 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
         const redirCheck = await checkTargetUrlStrict(nextUrl.toString(), spec.allowlist ?? [])
         if (!redirCheck.ok) {
           await res.body?.cancel().catch(() => undefined)
-          throw new Error(`HTTP 重定向目标（${nextUrl.toString()}）未在当前工作区白名单内，已拦截防绕过：${redirCheck.message}`)
+          throw new Error(
+            `HTTP 重定向目标（${nextUrl.toString()}）未在当前工作区白名单内，已拦截防绕过：${redirCheck.message}`,
+          )
         }
         await res.body?.cancel().catch(() => undefined)
         if (nextUrl.origin !== currentUrl.origin) {
@@ -505,7 +556,11 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
             }
           }
         }
-        if ((res.status === 301 || res.status === 302 || res.status === 303) && currentMethod !== 'GET' && currentMethod !== 'HEAD') {
+        if (
+          (res.status === 301 || res.status === 302 || res.status === 303) &&
+          currentMethod !== 'GET' &&
+          currentMethod !== 'HEAD'
+        ) {
           currentMethod = 'GET'
           currentBody = undefined
           for (const key of Object.keys(currentHeaders)) {
@@ -548,15 +603,17 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
     } else if (message.includes('aborted') || message.includes('TimeoutError')) {
       error = `请求超时（${timeoutMs}ms）`
       errorDetail = message
-    }
-    else {
+    } else {
       let hostHint: string | undefined
       try {
         hostHint = new URL(spec.url).host
       } catch {
         hostHint = undefined
       }
-      const described = describeHostError(err, { target: hostHint, fallback: '请求执行失败，请检查目标服务地址与网络状态' })
+      const described = describeHostError(err, {
+        target: hostHint,
+        fallback: '请求执行失败，请检查目标服务地址与网络状态',
+      })
       error = described.message
       errorDetail = described.detail
     }
@@ -570,7 +627,10 @@ export async function executeApi(spec: ExecRequest, signal?: AbortSignal): Promi
     bodyJson = undefined
   }
 
-  const assertions = status === null ? [] : evaluateAssertions(spec.assertions ?? [], { status, ms, bodyText, bodyJson, responseHeaders })
+  const assertions =
+    status === null
+      ? []
+      : evaluateAssertions(spec.assertions ?? [], { status, ms, bodyText, bodyJson, responseHeaders })
   const extracted = status === null ? {} : applyExtracts(spec.extracts ?? [], { bodyText, bodyJson, responseHeaders })
   const ok =
     error === null &&

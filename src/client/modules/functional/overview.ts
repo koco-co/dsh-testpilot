@@ -36,8 +36,25 @@ interface HiddenPlanAlertItem {
 
 interface HiddenPlanAlertsData {
   hiddenModules: HiddenPlanModuleId[]
-  totals: { plans: number; running: number; failed: number; autoPaused: number; missedPlans: number; missedRuns: number; attention: number }
-  modules: Array<{ moduleId: HiddenPlanModuleId; moduleName: string; planCount: number; runningCount: number; failedCount: number; missedPlanCount: number; missedRunCount: number; attentionCount: number }>
+  totals: {
+    plans: number
+    running: number
+    failed: number
+    autoPaused: number
+    missedPlans: number
+    missedRuns: number
+    attention: number
+  }
+  modules: Array<{
+    moduleId: HiddenPlanModuleId
+    moduleName: string
+    planCount: number
+    runningCount: number
+    failedCount: number
+    missedPlanCount: number
+    missedRunCount: number
+    attentionCount: number
+  }>
   items: HiddenPlanAlertItem[]
   generatedAt: string
 }
@@ -92,14 +109,18 @@ export function createOverviewSection(kit: ClientKit) {
     const xAt = (index: number): number => padL + (days.length <= 1 ? plotW / 2 : (index * plotW) / (days.length - 1))
     const yAt = (value: number): number => padT + plotH - (value / yMax) * plotH
     const tickValues = [0, yMax / 2, yMax]
-    const pointsOf = (pick: (day: { passed: number; failed: number }) => number): string => days.map((day, index) => `${xAt(index)},${yAt(pick(day))}`).join(' ')
+    const pointsOf = (pick: (day: { passed: number; failed: number }) => number): string =>
+      days.map((day, index) => `${xAt(index)},${yAt(pick(day))}`).join(' ')
     const areaOf = (pick: (day: { passed: number; failed: number }) => number): string => {
       if (days.length === 0) return ''
       const baseline = padT + plotH
       const pts = days.map((day, index) => `${xAt(index)},${yAt(pick(day))}`).join(' ')
       return `${xAt(0)},${baseline} ${pts} ${xAt(days.length - 1)},${baseline}`
     }
-    const peakIndex = days.reduce((best, day, index) => (day.passed + day.failed > days[best].passed + days[best].failed ? index : best), 0)
+    const peakIndex = days.reduce(
+      (best, day, index) => (day.passed + day.failed > days[best].passed + days[best].failed ? index : best),
+      0,
+    )
     const peak = days[peakIndex]
     const totalPassed = days.reduce((sum, day) => sum + day.passed, 0)
     const totalFailed = days.reduce((sum, day) => sum + day.failed, 0)
@@ -110,8 +131,18 @@ export function createOverviewSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-legend' },
-        h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-pass' }), `通过 ${totalPassed}`),
-        h('span', { className: 'tp-legend-item' }, h('span', { className: 'tp-legend-dot tp-legend-dot-fail' }), `失败 ${totalFailed}`),
+        h(
+          'span',
+          { className: 'tp-legend-item' },
+          h('span', { className: 'tp-legend-dot tp-legend-dot-pass' }),
+          `通过 ${totalPassed}`,
+        ),
+        h(
+          'span',
+          { className: 'tp-legend-item' },
+          h('span', { className: 'tp-legend-dot tp-legend-dot-fail' }),
+          `失败 ${totalFailed}`,
+        ),
       ),
       h(
         'svg',
@@ -119,7 +150,8 @@ export function createOverviewSection(kit: ClientKit) {
           viewBox: `0 0 ${width} ${height}`,
           role: 'img',
           'aria-label': `近 ${days.length} 天运行趋势：通过 ${totalPassed} 次，失败 ${totalFailed} 次，${peakText}`,
-          className: 'tp-w-full tp-block', style: { height: 'auto' },
+          className: 'tp-w-full tp-block',
+          style: { height: 'auto' },
         },
         tickValues.map((tick) =>
           h(
@@ -134,7 +166,17 @@ export function createOverviewSection(kit: ClientKit) {
               strokeWidth: 1,
               strokeDasharray: tick === 0 ? undefined : '3 4',
             }),
-            h('text', { x: padL - 8, y: yAt(tick) + 3.5, textAnchor: 'end', fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-tertiary)' }, String(Math.round(tick))),
+            h(
+              'text',
+              {
+                x: padL - 8,
+                y: yAt(tick) + 3.5,
+                textAnchor: 'end',
+                fontSize: 'var(--tp-fs-sm)',
+                fill: 'var(--tp-text-tertiary)',
+              },
+              String(Math.round(tick)),
+            ),
           ),
         ),
         h('line', {
@@ -164,16 +206,54 @@ export function createOverviewSection(kit: ClientKit) {
         ),
         h('polygon', { points: areaOf((day) => day.passed), fill: 'url(#tpTrendPassGrad)' }),
         h('polygon', { points: areaOf((day) => day.failed), fill: 'url(#tpTrendFailGrad)' }),
-        h('polyline', { points: pointsOf((day) => day.passed), fill: 'none', stroke: 'var(--tp-chart-pass)', strokeWidth: 2, strokeLinejoin: 'round', strokeLinecap: 'round' }),
-        h('polyline', { points: pointsOf((day) => day.failed), fill: 'none', stroke: 'var(--tp-chart-fail)', strokeWidth: 2, strokeLinejoin: 'round', strokeLinecap: 'round' }),
+        h('polyline', {
+          points: pointsOf((day) => day.passed),
+          fill: 'none',
+          stroke: 'var(--tp-chart-pass)',
+          strokeWidth: 2,
+          strokeLinejoin: 'round',
+          strokeLinecap: 'round',
+        }),
+        h('polyline', {
+          points: pointsOf((day) => day.failed),
+          fill: 'none',
+          stroke: 'var(--tp-chart-fail)',
+          strokeWidth: 2,
+          strokeLinejoin: 'round',
+          strokeLinecap: 'round',
+        }),
         days.map((day, index) =>
           h(
             'g',
             { key: day.date },
             h('title', null, `${day.date}：通过 ${day.passed} 次，失败 ${day.failed} 次`),
-            h('circle', { cx: xAt(index), cy: yAt(day.passed), r: 3.2, fill: 'var(--tp-chart-pass)', stroke: 'var(--tp-bg-card)', strokeWidth: 1.4 }),
-            h('circle', { cx: xAt(index), cy: yAt(day.failed), r: 3.2, fill: 'var(--tp-chart-fail)', stroke: 'var(--tp-bg-card)', strokeWidth: 1.4 }),
-            h('text', { x: xAt(index), y: height - 8, textAnchor: 'middle', fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-tertiary)' }, day.date.slice(5)),
+            h('circle', {
+              cx: xAt(index),
+              cy: yAt(day.passed),
+              r: 3.2,
+              fill: 'var(--tp-chart-pass)',
+              stroke: 'var(--tp-bg-card)',
+              strokeWidth: 1.4,
+            }),
+            h('circle', {
+              cx: xAt(index),
+              cy: yAt(day.failed),
+              r: 3.2,
+              fill: 'var(--tp-chart-fail)',
+              stroke: 'var(--tp-bg-card)',
+              strokeWidth: 1.4,
+            }),
+            h(
+              'text',
+              {
+                x: xAt(index),
+                y: height - 8,
+                textAnchor: 'middle',
+                fontSize: 'var(--tp-fs-sm)',
+                fill: 'var(--tp-text-tertiary)',
+              },
+              day.date.slice(5),
+            ),
           ),
         ),
         h('text', { x: padL, y: padT - 2, fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-tertiary)' }, peakText),
@@ -186,10 +266,16 @@ export function createOverviewSection(kit: ClientKit) {
     const sharedSettings = getSharedSettingsSnap()
     const overview = useLoad<OverviewData>(() => call('/tp/api/overview'), [sharedSettings.data])
     const docs = useLoad<{ items: DocItem[] }>(() => call('/tp/api/docs'), [])
-    const aiBatches = useLoad<{ items: Array<{ id: string; skill: string; objectType: string; totalCount: number; status: string; createdAt: string }> }>(
-      () => call('/tp/api/ai-batches').catch(() => ({ items: [] })),
-      [],
-    )
+    const aiBatches = useLoad<{
+      items: Array<{
+        id: string
+        skill: string
+        objectType: string
+        totalCount: number
+        status: string
+        createdAt: string
+      }>
+    }>(() => call('/tp/api/ai-batches').catch(() => ({ items: [] })), [])
     const [recordsOpen, setRecordsOpen] = useState(false)
     const [openRunId, setOpenRunId] = useState<string | null>(null)
     const [aiBusy, setAiBusy] = useState(false)
@@ -202,7 +288,8 @@ export function createOverviewSection(kit: ClientKit) {
     const modules = overview.data?.modules ?? []
     const recentRuns = overview.data?.recentRuns ?? []
     const recentAiBatches = (aiBatches.data?.items ?? []).slice(0, 3)
-    const hiddenPlanAlerts = (overview.data as (OverviewData & { hiddenPlanAlerts?: HiddenPlanAlertsData }) | null)?.hiddenPlanAlerts
+    const hiddenPlanAlerts = (overview.data as (OverviewData & { hiddenPlanAlerts?: HiddenPlanAlertsData }) | null)
+      ?.hiddenPlanAlerts
     const docItems = docs.data?.items ?? []
     const openClarifications = counts?.openClarifications ?? 0
     const draftRules = progress ? progress.rules.total - progress.rules.confirmed : 0
@@ -237,7 +324,8 @@ export function createOverviewSection(kit: ClientKit) {
         const mod = MODULES.find((item) => item.id === moduleId)
         // 隐藏父模块会同步关闭其全部子菜单；经提醒恢复时一并复位，避免只剩「执行计划」可见。
         const submenusPatch: Record<string, null> = {}
-        for (const page of mod?.groups.flatMap((group) => group.items) ?? []) submenusPatch[submenuKey(moduleId, page.id)] = null
+        for (const page of mod?.groups.flatMap((group) => group.items) ?? [])
+          submenusPatch[submenuKey(moduleId, page.id)] = null
         const patch = { modules: { [moduleHostKey(moduleId)]: true }, submenus: submenusPatch }
         const data = await call('/tp/api/settings', { method: 'PATCH', body: JSON.stringify(patch) })
         const current = getSharedSettingsSnap().data ?? normalizeSettings(undefined)
@@ -245,7 +333,11 @@ export function createOverviewSection(kit: ClientKit) {
           modules: { ...current.modules, ...patch.modules },
           submenus: { ...current.submenus },
         })
-        publishSharedSettings({ data: data?.settings ? normalizeSettings(data.settings) : fallback, flash: '已恢复模块显示', error: null })
+        publishSharedSettings({
+          data: data?.settings ? normalizeSettings(data.settings) : fallback,
+          flash: '已恢复模块显示',
+          error: null,
+        })
         navigateWorkbench(moduleId, 'plans')
         overview.reload()
       } catch (err) {
@@ -265,13 +357,19 @@ export function createOverviewSection(kit: ClientKit) {
         subtitle: '聚焦功能测试全流程：从需求文档拆解业务规则、测试点与功能用例，并在下方查看当前设计进度。',
         actions: [
           h(Button, { key: 'refresh', size: 'sm', onClick: refreshAll, title: '重新拉取功能测试资产与文档' }, '刷新'),
-          h(Button, {
-            key: 'organize',
-            size: 'sm',
-            onClick: () => { void organize() },
-            disabled: aiBusy,
-            title: '新开测试模式会话并预填提示词，把需求文档拆解为业务规则与测试点草稿',
-          }, aiBusy ? '准备中…' : '整理需求'),
+          h(
+            Button,
+            {
+              key: 'organize',
+              size: 'sm',
+              onClick: () => {
+                void organize()
+              },
+              disabled: aiBusy,
+              title: '新开测试模式会话并预填提示词，把需求文档拆解为业务规则与测试点草稿',
+            },
+            aiBusy ? '准备中…' : '整理需求',
+          ),
           h(ActionMenu, {
             key: 'more',
             label: '更多',
@@ -283,7 +381,9 @@ export function createOverviewSection(kit: ClientKit) {
           h(NavButton, { key: 'testpoints', moduleId: 'testsuite', pageId: 'testpoints', size: 'sm' }, '查看测试点'),
         ],
       }),
-      aiSessionId ? h('div', { className: 'tp-hint' }, '已打开测试模式新会话并预填好提示词，你可以在输入框审阅或补充要求后发送。') : null,
+      aiSessionId
+        ? h('div', { className: 'tp-hint' }, '已打开测试模式新会话并预填好提示词，你可以在输入框审阅或补充要求后发送。')
+        : null,
       h(QuickStartGrid, {
         subtitle: '可任选入口；测试设计以需求为主，代码分析仅作辅助参考。',
         cards: [
@@ -302,7 +402,9 @@ export function createOverviewSection(kit: ClientKit) {
             status: (counts?.testpoints ?? 0) > 0 ? `已有 ${counts?.testpoints ?? 0} 个测试点` : '待整理',
             cta: '打开测试模式 →',
             disabled: aiBusy,
-            onClick: () => { void organize() },
+            onClick: () => {
+              void organize()
+            },
           },
           {
             title: '校准用例规范',
@@ -326,13 +428,24 @@ export function createOverviewSection(kit: ClientKit) {
         'div',
         { className: 'tp-qs-aux' },
         h('span', { className: 'tp-qs-aux-label' }, '辅助分析（可选）'),
-        h('button', { type: 'button', className: 'tp-qs-aux-link', onClick: () => navigateWorkbench('testsuite', 'change-impact') }, '查看代码变更影响'),
         h(
           'button',
           {
             type: 'button',
             className: 'tp-qs-aux-link',
-            onClick: () => requestPageAction('testsuite', 'change-impact', FUNCTIONAL_ACTIONS.openChangeImpact, { tab: 'regression' }),
+            onClick: () => navigateWorkbench('testsuite', 'change-impact'),
+          },
+          '查看代码变更影响',
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tp-qs-aux-link',
+            onClick: () =>
+              requestPageAction('testsuite', 'change-impact', FUNCTIONAL_ACTIONS.openChangeImpact, {
+                tab: 'regression',
+              }),
           },
           '整理回归清单',
         ),
@@ -342,7 +455,10 @@ export function createOverviewSection(kit: ClientKit) {
               {
                 type: 'button',
                 className: 'tp-qs-aux-link',
-                onClick: () => requestPageAction('testsuite', 'settings-data', FUNCTIONAL_ACTIONS.openSettingsData, { tab: 'batches' }),
+                onClick: () =>
+                  requestPageAction('testsuite', 'settings-data', FUNCTIONAL_ACTIONS.openSettingsData, {
+                    tab: 'batches',
+                  }),
               },
               `近期 AI 写入批次（${aiBatches.data?.items?.length ?? recentAiBatches.length}）`,
             )
@@ -370,7 +486,13 @@ export function createOverviewSection(kit: ClientKit) {
                 { className: 'tp-hint tp-m-0' },
                 '以下模块已从左侧隐藏，但其中仍有启用中的定时 / 压测计划会在后台触发。请恢复模块查看与管理，或到计划页暂停这些计划；校验失败被自动暂停的计划与最近失败也会保留在这里。',
               ),
-              restoreHiddenError ? h('div', { className: 'tp-error tp-text-sm', 'data-tp-restore-error': 'true' }, `恢复模块失败：${restoreHiddenError}`) : null,
+              restoreHiddenError
+                ? h(
+                    'div',
+                    { className: 'tp-error tp-text-sm', 'data-tp-restore-error': 'true' },
+                    `恢复模块失败：${restoreHiddenError}`,
+                  )
+                : null,
               hiddenPlanAlerts.items.map((item) =>
                 h(
                   'div',
@@ -387,24 +509,46 @@ export function createOverviewSection(kit: ClientKit) {
                     h('span', { className: 'tp-badge tp-badge-deprecated' }, item.moduleName),
                     h('strong', { className: 'tp-text-base' }, item.planName),
                     h('span', { className: 'tp-mono tp-hint' }, item.planId),
-                    item.missed ? h('span', { className: 'tp-badge tp-badge-failed' }, item.missedCountCapped ? `已错过 ${item.missedCount}+ 次` : `已错过 ${item.missedCount} 次`) : null,
+                    item.missed
+                      ? h(
+                          'span',
+                          { className: 'tp-badge tp-badge-failed' },
+                          item.missedCountCapped ? `已错过 ${item.missedCount}+ 次` : `已错过 ${item.missedCount} 次`,
+                        )
+                      : null,
                     item.failed ? h('span', { className: 'tp-badge tp-badge-failed' }, '最近运行失败') : null,
                     item.inconsistent ? h('span', { className: 'tp-badge tp-badge-rejected' }, '状态不一致') : null,
                     item.scheduleError ? h('span', { className: 'tp-badge tp-badge-failed' }, '调度条件未满足') : null,
-                    !item.running && item.autoPaused ? h('span', { className: 'tp-badge tp-badge-rejected' }, '已自动暂停') : null,
+                    !item.running && item.autoPaused
+                      ? h('span', { className: 'tp-badge tp-badge-rejected' }, '已自动暂停')
+                      : null,
                   ),
                   h(
                     'div',
                     { className: 'tp-flex-row tp-gap-3 tp-flex-wrap tp-text-sm' },
                     h('span', { className: 'tp-hint' }, `cron ${item.cron}`),
                     item.running
-                      ? h('span', { className: 'tp-hint' }, item.nextRunAt ? `下次触发 ${nowText(item.nextRunAt)}` : '下次触发时间未知')
-                      : h('span', { className: 'tp-hint' }, item.autoPaused ? '已自动暂停，不会自动恢复' : '已暂停，不再后台运行'),
-                    h('span', { className: 'tp-hint' }, item.lastRunAt ? `最近运行 ${nowText(item.lastRunAt)}` : '尚无运行记录'),
+                      ? h(
+                          'span',
+                          { className: 'tp-hint' },
+                          item.nextRunAt ? `下次触发 ${nowText(item.nextRunAt)}` : '下次触发时间未知',
+                        )
+                      : h(
+                          'span',
+                          { className: 'tp-hint' },
+                          item.autoPaused ? '已自动暂停，不会自动恢复' : '已暂停，不再后台运行',
+                        ),
+                    h(
+                      'span',
+                      { className: 'tp-hint' },
+                      item.lastRunAt ? `最近运行 ${nowText(item.lastRunAt)}` : '尚无运行记录',
+                    ),
                     item.suiteName ? h('span', { className: 'tp-hint' }, `套件 ${item.suiteName}`) : null,
                     item.scenarioName ? h('span', { className: 'tp-hint' }, `场景 ${item.scenarioName}`) : null,
                   ),
-                  item.lastError ? h('div', { className: 'tp-error tp-text-sm tp-m-0 tp-break-word' }, `最近错误：${item.lastError}`) : null,
+                  item.lastError
+                    ? h('div', { className: 'tp-error tp-text-sm tp-m-0 tp-break-word' }, `最近错误：${item.lastError}`)
+                    : null,
                   item.missed
                     ? h(
                         'div',
@@ -412,16 +556,29 @@ export function createOverviewSection(kit: ClientKit) {
                         `按 cron 推算，自 ${item.missedSince ? nowText(item.missedSince) : '上次运行/启停'} 起有 ${item.missedCount}${item.missedCountCapped ? '+' : ''} 次到达触发时间但未见运行记录（可能被暂停、错过或宿主未启动）。`,
                       )
                     : null,
-                  item.scheduleError ? h('div', { className: 'tp-hint tp-m-0 tp-text-sm' }, `调度检查：${item.scheduleError}`) : null,
+                  item.scheduleError
+                    ? h('div', { className: 'tp-hint tp-m-0 tp-text-sm' }, `调度检查：${item.scheduleError}`)
+                    : null,
                   h(
                     'div',
                     { className: 'tp-flex-row tp-flex-wrap', style: { marginTop: 2 } },
                     h(
                       Button,
-                      { size: 'sm', variant: 'primary', disabled: restoringHiddenModule !== null, onClick: () => { void restoreHiddenModule(item.moduleId) } },
+                      {
+                        size: 'sm',
+                        variant: 'primary',
+                        disabled: restoringHiddenModule !== null,
+                        onClick: () => {
+                          void restoreHiddenModule(item.moduleId)
+                        },
+                      },
                       restoringHiddenModule === item.moduleId ? '正在恢复…' : '恢复模块并查看计划',
                     ),
-                    h(Button, { size: 'sm', onClick: () => navigateWorkbench('settings', 'general') }, '去设置恢复模块'),
+                    h(
+                      Button,
+                      { size: 'sm', onClick: () => navigateWorkbench('settings', 'general') },
+                      '去设置恢复模块',
+                    ),
                   ),
                 ),
               ),
@@ -449,11 +606,29 @@ export function createOverviewSection(kit: ClientKit) {
             { className: 'tp-progress-body' },
             progress
               ? [
-                  h(ProgressRow, { key: 'rules', label: '已确认业务规则', current: progress.rules.confirmed, total: progress.rules.total }),
-                  h(ProgressRow, { key: 'tps', label: '已确认测试点', current: progress.testpoints.confirmed, total: progress.testpoints.total }),
-                  h(ProgressRow, { key: 'cases', label: '已确认测试用例', current: progress.cases.confirmed, total: progress.cases.total }),
+                  h(ProgressRow, {
+                    key: 'rules',
+                    label: '已确认业务规则',
+                    current: progress.rules.confirmed,
+                    total: progress.rules.total,
+                  }),
+                  h(ProgressRow, {
+                    key: 'tps',
+                    label: '已确认测试点',
+                    current: progress.testpoints.confirmed,
+                    total: progress.testpoints.total,
+                  }),
+                  h(ProgressRow, {
+                    key: 'cases',
+                    label: '已确认测试用例',
+                    current: progress.cases.confirmed,
+                    total: progress.cases.total,
+                  }),
                 ]
-              : h(Empty, { text: overview.loading ? '加载中…' : '暂无进度数据', hint: overview.loading ? undefined : '加载失败时可点击右上角「刷新」重试。' }),
+              : h(Empty, {
+                  text: overview.loading ? '加载中…' : '暂无进度数据',
+                  hint: overview.loading ? undefined : '加载失败时可点击右上角「刷新」重试。',
+                }),
           ),
         ),
         h(
@@ -472,10 +647,34 @@ export function createOverviewSection(kit: ClientKit) {
               'div',
               { className: 'tp-grid-2' },
               [
-                { label: '待确认测试点', count: draftTps, pageId: 'testpoints', action: FUNCTIONAL_ACTIONS.filterTestpoints, payload: { status: 'draft', label: '仅看待确认测试点' } },
-                { label: '待确认用例', count: draftCases, pageId: 'cases', action: FUNCTIONAL_ACTIONS.filterCases, payload: { status: 'draft', label: '仅看待确认用例' } },
-                { label: '草稿业务规则', count: draftRules, pageId: 'business-rules', action: FUNCTIONAL_ACTIONS.filterRules, payload: { status: 'draft', label: '仅看草稿业务规则' } },
-                { label: '待澄清事项', count: openClarifications, pageId: 'clarifications', action: FUNCTIONAL_ACTIONS.filterClarifications, payload: { status: 'open', label: '仅看待澄清事项' } },
+                {
+                  label: '待确认测试点',
+                  count: draftTps,
+                  pageId: 'testpoints',
+                  action: FUNCTIONAL_ACTIONS.filterTestpoints,
+                  payload: { status: 'draft', label: '仅看待确认测试点' },
+                },
+                {
+                  label: '待确认用例',
+                  count: draftCases,
+                  pageId: 'cases',
+                  action: FUNCTIONAL_ACTIONS.filterCases,
+                  payload: { status: 'draft', label: '仅看待确认用例' },
+                },
+                {
+                  label: '草稿业务规则',
+                  count: draftRules,
+                  pageId: 'business-rules',
+                  action: FUNCTIONAL_ACTIONS.filterRules,
+                  payload: { status: 'draft', label: '仅看草稿业务规则' },
+                },
+                {
+                  label: '待澄清事项',
+                  count: openClarifications,
+                  pageId: 'clarifications',
+                  action: FUNCTIONAL_ACTIONS.filterClarifications,
+                  payload: { status: 'open', label: '仅看待澄清事项' },
+                },
               ].map((metric) =>
                 h(
                   'button',
@@ -486,7 +685,14 @@ export function createOverviewSection(kit: ClientKit) {
                     onClick: () => requestPageAction('testsuite', metric.pageId, metric.action, metric.payload),
                   },
                   h('span', { className: 'tp-metric-tile-label' }, metric.label),
-                  h('strong', { className: metric.count > 0 ? 'tp-metric-tile-val tp-metric-tile-val-accent' : 'tp-metric-tile-val' }, String(metric.count)),
+                  h(
+                    'strong',
+                    {
+                      className:
+                        metric.count > 0 ? 'tp-metric-tile-val tp-metric-tile-val-accent' : 'tp-metric-tile-val',
+                    },
+                    String(metric.count),
+                  ),
                 ),
               ),
             ),
@@ -494,7 +700,11 @@ export function createOverviewSection(kit: ClientKit) {
               ? h(
                   'div',
                   { className: 'tp-divider-top tp-flex-col tp-gap-1' },
-                  h('div', { className: 'tp-text-sm tp-text-secondary tp-fw-500' }, `最近失败运行（${failedRuns.length}）`),
+                  h(
+                    'div',
+                    { className: 'tp-text-sm tp-text-secondary tp-fw-500' },
+                    `最近失败运行（${failedRuns.length}）`,
+                  ),
                   failedRuns.slice(0, 3).map((run) =>
                     h(
                       'button',
@@ -504,7 +714,13 @@ export function createOverviewSection(kit: ClientKit) {
                         className: 'tp-run-mini-row',
                         onClick: () => setOpenRunId(run.id),
                       },
-                      h('span', { className: 'tp-inline-flex tp-gap-2' }, h('span', { className: 'tp-mono' }, run.id), h('span', { className: 'tp-hint' }, run.kind), h(Badge, { status: run.status })),
+                      h(
+                        'span',
+                        { className: 'tp-inline-flex tp-gap-2' },
+                        h('span', { className: 'tp-mono' }, run.id),
+                        h('span', { className: 'tp-hint' }, run.kind),
+                        h(Badge, { status: run.status }),
+                      ),
                       h('span', { className: 'tp-hint' }, nowText(run.startedAt)),
                     ),
                   ),
@@ -559,10 +775,25 @@ export function createOverviewSection(kit: ClientKit) {
                   h(
                     'tr',
                     { key: module.id },
-                    h('td', null, h(EntityRef, { id: module.id, name: module.name, onClick: () => requestPageAction('testsuite', 'function-modules', FUNCTIONAL_ACTIONS.filterModules, { openId: module.id }) })),
+                    h(
+                      'td',
+                      null,
+                      h(EntityRef, {
+                        id: module.id,
+                        name: module.name,
+                        onClick: () =>
+                          requestPageAction('testsuite', 'function-modules', FUNCTIONAL_ACTIONS.filterModules, {
+                            openId: module.id,
+                          }),
+                      }),
+                    ),
                     h('td', { className: 'tp-mono', 'data-label': '业务规则' }, String(module.ruleCount)),
                     h('td', { className: 'tp-mono', 'data-label': '测试点' }, String(module.testpointCount ?? 0)),
-                    h('td', { className: 'tp-mono', 'data-label': '待澄清' }, String(module.openClarificationCount ?? 0)),
+                    h(
+                      'td',
+                      { className: 'tp-mono', 'data-label': '待澄清' },
+                      String(module.openClarificationCount ?? 0),
+                    ),
                     h('td', null, h(Badge, { status: module.status })),
                     h(
                       'td',
@@ -571,7 +802,11 @@ export function createOverviewSection(kit: ClientKit) {
                         Button,
                         {
                           size: 'sm',
-                          onClick: () => requestPageAction('testsuite', 'testpoints', FUNCTIONAL_ACTIONS.filterTestpoints, { moduleId: module.id, label: `模块：${module.name}` }),
+                          onClick: () =>
+                            requestPageAction('testsuite', 'testpoints', FUNCTIONAL_ACTIONS.filterTestpoints, {
+                              moduleId: module.id,
+                              label: `模块：${module.name}`,
+                            }),
                         },
                         '查看测试点',
                       ),
@@ -602,7 +837,8 @@ export function createOverviewSection(kit: ClientKit) {
           (() => {
             const trend = overview.data?.runsTrend ?? []
             const totals = trend.reduce((sum: number, day: any) => sum + day.passed + day.failed, 0)
-            if (trend.length === 0 || totals === 0) return h(Empty, { text: '近 7 天暂无运行记录，执行用例或接口回放后这里会出现趋势。' })
+            if (trend.length === 0 || totals === 0)
+              return h(Empty, { text: '近 7 天暂无运行记录，执行用例或接口回放后这里会出现趋势。' })
             return h(TrendLineChart, { days: trend })
           })(),
         ),
@@ -629,7 +865,16 @@ export function createOverviewSection(kit: ClientKit) {
                       'div',
                       { key: row.key, className: 'tp-sev-row' },
                       h('span', { className: 'tp-sev-name' }, row.label),
-                      h('div', { className: 'tp-sev-bar' }, h('div', { style: { width: String(Math.round(((severity[row.key] ?? 0) / total) * 100)) + '%', background: row.color } })),
+                      h(
+                        'div',
+                        { className: 'tp-sev-bar' },
+                        h('div', {
+                          style: {
+                            width: String(Math.round(((severity[row.key] ?? 0) / total) * 100)) + '%',
+                            background: row.color,
+                          },
+                        }),
+                      ),
                       h('span', { className: 'tp-sev-num' }, String(severity[row.key] ?? 0)),
                     ),
                   ),
@@ -653,7 +898,10 @@ export function createOverviewSection(kit: ClientKit) {
               ],
             },
             docItems.length === 0
-              ? h(Empty, { text: '暂无需求文档', hint: '在「项目文档」粘贴 PRD 或上传文件，再用「整理需求」生成草稿。' })
+              ? h(Empty, {
+                  text: '暂无需求文档',
+                  hint: '在「项目文档」粘贴 PRD 或上传文件，再用「整理需求」生成草稿。',
+                })
               : h(
                   TableFrame,
                   {
@@ -664,30 +912,38 @@ export function createOverviewSection(kit: ClientKit) {
                       { label: '标题', width: '44%', align: 'left', narrow: 'primary' },
                       { label: '格式', width: '12%', align: 'center', compact: true, narrow: 'hidden' },
                       { label: '状态', width: '12%', align: 'center', compact: true, narrow: 'badge' },
-                      { label: '更新时间', width: '18%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                      {
+                        label: '更新时间',
+                        width: '18%',
+                        align: 'right',
+                        optional: true,
+                        compact: true,
+                        narrow: 'hidden',
+                      },
                     ],
                   },
                   h(
                     'tbody',
                     null,
-                    docItems.slice(0, 20).map((doc) =>
-                      h(
-                        'tr',
-                        { key: doc.id },
-                        h('td', { className: 'tp-mono' }, doc.id),
-                        h('td', null, doc.title),
-                        h('td', { className: 'tp-hint' }, doc.format),
-                        h('td', null, h(Badge, { status: doc.status })),
-                        h('td', { className: 'tp-hint' }, nowText(doc.updatedAt)),
+                    docItems
+                      .slice(0, 20)
+                      .map((doc) =>
+                        h(
+                          'tr',
+                          { key: doc.id },
+                          h('td', { className: 'tp-mono' }, doc.id),
+                          h('td', null, doc.title),
+                          h('td', { className: 'tp-hint' }, doc.format),
+                          h('td', null, h(Badge, { status: doc.status })),
+                          h('td', { className: 'tp-hint' }, nowText(doc.updatedAt)),
+                        ),
                       ),
-                    ),
                   ),
                 ),
           )
         : null,
     )
   }
-
 
   return { OverviewTab }
 }

@@ -10,9 +10,7 @@ export interface EnvironmentSecretsService {
   resolveEnvironment: (env: Environment) => Promise<Environment>
 }
 
-export function createEnvironmentSecretsService(deps: {
-  credentials?: CredentialFacility
-}): EnvironmentSecretsService {
+export function createEnvironmentSecretsService(deps: { credentials?: CredentialFacility }): EnvironmentSecretsService {
   const credentialName = (environmentId: string, key: string): string =>
     credentialRef(CREDENTIAL_PREFIX, environmentId, key)
 
@@ -32,7 +30,11 @@ export function createEnvironmentSecretsService(deps: {
       } catch {
         configured = false
       }
-      variables.push({ ...item, value: '', ...(configured ? { masked: '已配置' } : {}) } as Environment['variables'][number])
+      variables.push({
+        ...item,
+        value: '',
+        ...(configured ? { masked: '已配置' } : {}),
+      } as Environment['variables'][number])
     }
     return { ...env, variables }
   }

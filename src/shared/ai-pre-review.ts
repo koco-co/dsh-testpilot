@@ -22,7 +22,10 @@ export interface PreReviewResult {
 
 const normalizedTitle = (title: string): string => title.trim().toLocaleLowerCase()
 
-export function evaluateAiPreReview(candidate: PreReviewCase, existingCases: readonly PreReviewCase[]): PreReviewResult {
+export function evaluateAiPreReview(
+  candidate: PreReviewCase,
+  existingCases: readonly PreReviewCase[],
+): PreReviewResult {
   const coverageOk = Boolean(candidate.moduleId || candidate.testPointId)
   const titleKey = normalizedTitle(candidate.title)
   const noDuplicate = !existingCases.some(
@@ -30,7 +33,9 @@ export function evaluateAiPreReview(candidate: PreReviewCase, existingCases: rea
   )
   const structured = candidate.structuredSteps ?? []
   const hasSteps =
-    structured.length > 0 ? structured.some((step) => step.action.trim().length > 0) : (candidate.steps ?? []).some((step) => step.trim().length > 0)
+    structured.length > 0
+      ? structured.some((step) => step.action.trim().length > 0)
+      : (candidate.steps ?? []).some((step) => step.trim().length > 0)
   const specCompliant = candidate.title.trim().length > 0 && hasSteps
   return {
     coverageOk,

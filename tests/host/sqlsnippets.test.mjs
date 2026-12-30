@@ -11,7 +11,10 @@ import { startFakeHost } from '../helpers/fake-host.mjs'
 
 test('sqlsnippets 增删改查、参数统计、过滤与坏连接 404', async () => {
   const dbPath = join(tmpdir(), `tp-sqlsnippets-${process.pid}-${Date.now()}.db`)
-  execFileSync('sqlite3', [dbPath, 'CREATE TABLE users (id INTEGER PRIMARY KEY, role TEXT); INSERT INTO users VALUES (1, "admin");'])
+  execFileSync('sqlite3', [
+    dbPath,
+    'CREATE TABLE users (id INTEGER PRIMARY KEY, role TEXT); INSERT INTO users VALUES (1, "admin");',
+  ])
   const host = await startFakeHost()
   try {
     const conn = await host.api('/tp/api/db/connections', {
@@ -56,7 +59,10 @@ test('sqlsnippets 增删改查、参数统计、过滤与坏连接 404', async (
 
     const patched = await host.api(`/tp/api/sqlsnippets/${snippetId}`, {
       method: 'PATCH',
-      body: JSON.stringify({ name: '用户角色分布（改）', sql: 'SELECT role, COUNT(*) AS total FROM users GROUP BY role' }),
+      body: JSON.stringify({
+        name: '用户角色分布（改）',
+        sql: 'SELECT role, COUNT(*) AS total FROM users GROUP BY role',
+      }),
     })
     assert.equal(patched.status, 200)
     assert.equal(patched.body.item.name, '用户角色分布（改）')

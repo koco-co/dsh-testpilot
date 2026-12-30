@@ -101,7 +101,11 @@ export async function assertCanDeleteAutomationAsset(
     if (defectMatchesAsset(d, kind, assetId)) refs.push(`未关闭缺陷 ${d.id}（${d.title}）`)
   }
   if (refs.length > 0) {
-    throw new HttpError(409, `资产 ${assetId} 存在强引用，请先解除关联后再删除：${refs.join('、')}`, 'STRONG_REFERENCE_BLOCKED')
+    throw new HttpError(
+      409,
+      `资产 ${assetId} 存在强引用，请先解除关联后再删除：${refs.join('、')}`,
+      'STRONG_REFERENCE_BLOCKED',
+    )
   }
 }
 
@@ -127,12 +131,18 @@ export async function assertCanDeleteFunctionalAsset(
       collect(tableOf<TestCase>('cases')),
     ])
     for (const tp of testpoints) {
-      if ((tp as TestPoint & { ruleId?: string; ruleIds?: string[] }).ruleId === assetId || (tp as TestPoint & { ruleIds?: string[] }).ruleIds?.includes(assetId)) {
+      if (
+        (tp as TestPoint & { ruleId?: string; ruleIds?: string[] }).ruleId === assetId ||
+        (tp as TestPoint & { ruleIds?: string[] }).ruleIds?.includes(assetId)
+      ) {
         refs.push(`测试点 ${tp.id}`)
       }
     }
     for (const c of cases) {
-      if ((c as TestCase & { ruleId?: string; ruleIds?: string[] }).ruleId === assetId || (c as TestCase & { ruleIds?: string[] }).ruleIds?.includes(assetId)) {
+      if (
+        (c as TestCase & { ruleId?: string; ruleIds?: string[] }).ruleId === assetId ||
+        (c as TestCase & { ruleIds?: string[] }).ruleIds?.includes(assetId)
+      ) {
         refs.push(`功能用例 ${c.id}`)
       }
     }
@@ -156,19 +166,30 @@ export async function assertCanDeleteFunctionalAsset(
     const existingAppIds = new Set(appScripts.map((a) => a.id))
     const linkedScns = Array.from(new Set([...(tc?.linkedScenarios ?? []), ...(tc?.scenarioId ? [tc.scenarioId] : [])]))
     for (const sid of linkedScns) if (existingScnIds.has(sid)) refs.push(`接口场景 ${sid}`)
-    const linkedWebs = Array.from(new Set([...(tc?.linkedWebScripts ?? []), ...(tc?.webScriptId ? [tc.webScriptId] : [])]))
+    const linkedWebs = Array.from(
+      new Set([...(tc?.linkedWebScripts ?? []), ...(tc?.webScriptId ? [tc.webScriptId] : [])]),
+    )
     for (const wid of linkedWebs) if (existingWebIds.has(wid)) refs.push(`Web 脚本 ${wid}`)
-    const linkedApps = Array.from(new Set([...(tc?.linkedAppScripts ?? []), ...(tc?.appScriptId ? [tc.appScriptId] : [])]))
+    const linkedApps = Array.from(
+      new Set([...(tc?.linkedAppScripts ?? []), ...(tc?.appScriptId ? [tc.appScriptId] : [])]),
+    )
     for (const aid of linkedApps) if (existingAppIds.has(aid)) refs.push(`APP 脚本 ${aid}`)
-    for (const w of webScripts) if (w.sourceCaseId === assetId && !linkedWebs.includes(w.id)) refs.push(`Web 脚本 ${w.id}`)
-    for (const a of appScripts) if (a.sourceCaseId === assetId && !linkedApps.includes(a.id)) refs.push(`APP 脚本 ${a.id}`)
+    for (const w of webScripts)
+      if (w.sourceCaseId === assetId && !linkedWebs.includes(w.id)) refs.push(`Web 脚本 ${w.id}`)
+    for (const a of appScripts)
+      if (a.sourceCaseId === assetId && !linkedApps.includes(a.id)) refs.push(`APP 脚本 ${a.id}`)
     for (const d of defects) {
       if (CLOSED_DEFECT_STATUSES.has(d.status)) continue
-      if (d.caseIds?.includes(assetId) || (d as Defect & { caseId?: string }).caseId === assetId) refs.push(`未关闭缺陷 ${d.id}`)
+      if (d.caseIds?.includes(assetId) || (d as Defect & { caseId?: string }).caseId === assetId)
+        refs.push(`未关闭缺陷 ${d.id}`)
     }
   }
   if (refs.length > 0) {
-    throw new HttpError(409, `资产 ${assetId} 存在下游强引用，请先解除关联后再删除：${refs.join('、')}`, 'STRONG_REFERENCE_BLOCKED')
+    throw new HttpError(
+      409,
+      `资产 ${assetId} 存在下游强引用，请先解除关联后再删除：${refs.join('、')}`,
+      'STRONG_REFERENCE_BLOCKED',
+    )
   }
 }
 
@@ -233,12 +254,21 @@ export async function collectExemptRunIds(tableOf: TableOfFn): Promise<Set<strin
 
   const latestByAsset = new Map<string, Run>()
   for (const run of runs) {
-    const ext = run as Run & { isTrialRun?: boolean; scenarioId?: string | null; webScriptId?: string | null; appScriptId?: string | null }
+    const ext = run as Run & {
+      isTrialRun?: boolean
+      scenarioId?: string | null
+      webScriptId?: string | null
+      appScriptId?: string | null
+    }
     if (ext.isTrialRun) continue
     let key = ''
-    const scnId = ext.scenarioId ?? (run.request?.url?.startsWith('scenario://') ? run.request.url.slice('scenario://'.length) : null)
-    const webId = ext.webScriptId ?? (run.request?.url?.startsWith('web://') ? run.request.url.slice('web://'.length) : null)
-    const appId = ext.appScriptId ?? (run.request?.url?.startsWith('app://') ? run.request.url.slice('app://'.length) : null)
+    const scnId =
+      ext.scenarioId ??
+      (run.request?.url?.startsWith('scenario://') ? run.request.url.slice('scenario://'.length) : null)
+    const webId =
+      ext.webScriptId ?? (run.request?.url?.startsWith('web://') ? run.request.url.slice('web://'.length) : null)
+    const appId =
+      ext.appScriptId ?? (run.request?.url?.startsWith('app://') ? run.request.url.slice('app://'.length) : null)
     if (scnId && confirmedScenarios.has(scnId)) key = `scn:${scnId}`
     else if (webId && confirmedWeb.has(webId)) key = `web:${webId}`
     else if (appId && confirmedApp.has(appId)) key = `app:${appId}`

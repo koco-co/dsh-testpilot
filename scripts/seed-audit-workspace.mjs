@@ -114,7 +114,9 @@ async function main() {
       data = text
     }
     if (!res.ok) {
-      throw new Error(`${options.method || 'GET'} ${path} -> ${res.status}: ${typeof data === 'string' ? data : JSON.stringify(data)}`)
+      throw new Error(
+        `${options.method || 'GET'} ${path} -> ${res.status}: ${typeof data === 'string' ? data : JSON.stringify(data)}`,
+      )
     }
     return data
   }
@@ -186,7 +188,7 @@ async function main() {
     (title) => !defects.some((d) => d.title === title),
   )
   const existingPassedRun = existingApp
-    ? appRuns.find((r) => r.request?.url === `app://${existingApp.id}` && r.status === 'passed') ?? null
+    ? (appRuns.find((r) => r.request?.url === `app://${existingApp.id}` && r.status === 'passed') ?? null)
     : null
 
   const plan = [
@@ -350,7 +352,9 @@ async function main() {
     const perfPlans = Object.values(tables.perfplans || {})
     const hasEnabledPlan = [...plans, ...perfPlans].some((p) => p && p.enabled === true)
     if (hasEnabledPlan) {
-      throw new Error('目标工作区存在已启用的定时计划；通过备份/恢复写入运行记录会暂停计划，已中止。请使用专用审计工作区。')
+      throw new Error(
+        '目标工作区存在已启用的定时计划；通过备份/恢复写入运行记录会暂停计划，已中止。请使用专用审计工作区。',
+      )
     }
     const runsTable = { ...(tables.runs || {}) }
     seededRunId = pickSeedRunId(runsTable)
@@ -363,7 +367,9 @@ async function main() {
       environmentId: null,
       request: { method: 'GET', url: `app://${appItem.id}`, headers: {}, body: null },
       response: { status: 200, ms: 1200, bodyPreview: `${SEED_PREFIX}passed app run` },
-      assertions: [{ type: 'status', ok: true, expected: 200, actual: 200, message: `${SEED_PREFIX}app script passed` }],
+      assertions: [
+        { type: 'status', ok: true, expected: 200, actual: 200, message: `${SEED_PREFIX}app script passed` },
+      ],
       extracted: {},
       steps: [],
       artifacts: [],
@@ -399,7 +405,9 @@ async function main() {
   console.log('✓ 审计种子预置完成：')
   console.log(`  - DB 连接：${dbItem.id} (${dbItem.name}) -> ${sqlitePath}`)
   console.log(`  - 功能模块：${modItem.id} (${modItem.name}) + 分页补齐 ${missingPagerMods.length} 条`)
-  console.log(`  - 功能用例：${caseItem.id} (${caseItem.title}, review=${caseItem.review}) + 分页补齐 ${missingPagerCases.length} 条`)
+  console.log(
+    `  - 功能用例：${caseItem.id} (${caseItem.title}, review=${caseItem.review}) + 分页补齐 ${missingPagerCases.length} 条`,
+  )
   console.log(`  - 缺陷记录：${defectItem.id} (${defectItem.title}) + 分页补齐 ${missingPagerDefects.length} 条`)
   console.log(`  - APP 脚本：${appItem.id} (${appItem.name})`)
   console.log(`  - APP 套件：${suiteItem.id} (${suiteItem.name})`)

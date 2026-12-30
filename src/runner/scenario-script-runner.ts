@@ -80,7 +80,8 @@ async function main(): Promise<void> {
 
   const sandboxCrypto = Object.freeze({
     sha256: (text: string) => crypto.createHash('sha256').update(String(text)).digest('hex'),
-    hmacSha256: (secret: string, text: string) => crypto.createHmac('sha256', String(secret)).update(String(text)).digest('hex'),
+    hmacSha256: (secret: string, text: string) =>
+      crypto.createHmac('sha256', String(secret)).update(String(text)).digest('hex'),
     base64Encode: (text: string) => Buffer.from(String(text), 'utf8').toString('base64'),
     base64Decode: (text: string) => Buffer.from(String(text), 'base64').toString('utf8'),
   })
@@ -95,7 +96,8 @@ async function main(): Promise<void> {
     environment: Object.freeze({
       get: (k: string) => envVars[String(k)],
     }),
-    request: input.phase === 'pre' ? reqObj : Object.freeze({ ...reqObj, headers: Object.freeze({ ...reqObj.headers }) }),
+    request:
+      input.phase === 'pre' ? reqObj : Object.freeze({ ...reqObj, headers: Object.freeze({ ...reqObj.headers }) }),
     response: respObj,
     crypto: sandboxCrypto,
     console: Object.freeze({ log: appendLog, info: appendLog, warn: appendLog, error: appendLog }),

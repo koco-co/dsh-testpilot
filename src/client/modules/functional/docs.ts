@@ -35,7 +35,8 @@ function sourceTypeBadge(doc: DocItem): string | null {
   if (doc.sourceType === 'pdf') return 'PDF'
   if (doc.sourceType === 'image') return '图片'
   if (doc.sourceType === 'link') return '链接'
-  if (doc.sourceType === 'design') return doc.designPlatform === 'figma' ? 'Figma' : doc.designPlatform === 'lanhu' ? '蓝湖' : '设计稿'
+  if (doc.sourceType === 'design')
+    return doc.designPlatform === 'figma' ? 'Figma' : doc.designPlatform === 'lanhu' ? '蓝湖' : '设计稿'
   return null
 }
 
@@ -84,7 +85,10 @@ export function createDocsSection(kit: ClientKit) {
     const [statusFilter, setStatusFilter] = usePageMemory('docs:status', '')
     const [sourceFilter, setSourceFilter] = usePageMemory('docs:source', '')
     const [sort, setSort] = useState<SortState | null>(null)
-    const docs = useLoad<{ items: DocItem[] }>(() => call(`/tp/api/docs${search.trim() ? `?q=${encodeURIComponent(search.trim())}` : ''}`), [search])
+    const docs = useLoad<{ items: DocItem[] }>(
+      () => call(`/tp/api/docs${search.trim() ? `?q=${encodeURIComponent(search.trim())}` : ''}`),
+      [search],
+    )
 
     const [selected, setSelected] = useState<DocItem | null>(null)
     const [docViewMode, setDocViewMode] = useState<'edit' | 'preview'>('edit')
@@ -107,7 +111,15 @@ export function createDocsSection(kit: ClientKit) {
     }, [importMessage])
     const [pendingFile, setPendingFile] = useState<File | null>(null)
     const [pendingError, setPendingError] = useState<string | null>(null)
-    const [pending, setPending] = useState<{ name: string; format: string; size: number; chars: number; openapi: boolean; docx: boolean; pdf: boolean } | null>(null)
+    const [pending, setPending] = useState<{
+      name: string
+      format: string
+      size: number
+      chars: number
+      openapi: boolean
+      docx: boolean
+      pdf: boolean
+    } | null>(null)
     const fileRef = React.useRef<HTMLInputElement | null>(null)
     const imageRef = React.useRef<HTMLInputElement | null>(null)
     const [imageBusy, setImageBusy] = useState(false)
@@ -250,12 +262,20 @@ export function createDocsSection(kit: ClientKit) {
             `文档编号：${doc.id}`,
             `标题：${doc.title}`,
             `接入方式：${doc.sourceType ?? 'file'}｜来源文件：${(doc.sourceFiles ?? []).join('、') || '—'}`,
-            doc.sourceType === 'image' ? `图片文件（可在会话中读取）：${(doc.sourceFiles ?? []).join('、') || '—'}` : '',
-            doc.sourceType === 'link' ? `外部链接：${(doc.sourceFiles ?? []).join('、') || '—'}（如无法访问请要求用户粘贴正文）` : '',
-            doc.sourceType === 'design' ? `设计稿素材（可在会话中读取）：${(doc.sourceFiles ?? []).join('、') || '—'}` : '',
+            doc.sourceType === 'image'
+              ? `图片文件（可在会话中读取）：${(doc.sourceFiles ?? []).join('、') || '—'}`
+              : '',
+            doc.sourceType === 'link'
+              ? `外部链接：${(doc.sourceFiles ?? []).join('、') || '—'}（如无法访问请要求用户粘贴正文）`
+              : '',
+            doc.sourceType === 'design'
+              ? `设计稿素材（可在会话中读取）：${(doc.sourceFiles ?? []).join('、') || '—'}`
+              : '',
             '字段契约：background 背景与问题 / goal 目标与范围 / roles 角色与场景 / scope 功能清单 / mainFlow 主流程 / rules 业务规则 / exceptions 异常与边界 / acceptance 验收标准 / openQuestions 开放问题 / sources 来源引用',
             `需求原文（截断至 6000 字符）：\n${(doc.content ?? '').slice(0, 6000)}`,
-          ].filter(Boolean).join('\n'),
+          ]
+            .filter(Boolean)
+            .join('\n'),
         })
       } catch (err) {
         setError(toErrorMessage(err))
@@ -280,7 +300,9 @@ export function createDocsSection(kit: ClientKit) {
             `接入方式：${doc.sourceType ?? 'file'}｜迭代需求：是`,
             doc.isIteration && doc.sourceDocId ? `来源文档：${doc.sourceDocId}` : '',
             `需求原文（截断至 6000 字符）：\n${(doc.content ?? '').slice(0, 6000)}`,
-          ].filter(Boolean).join('\n'),
+          ]
+            .filter(Boolean)
+            .join('\n'),
         })
       } catch (err) {
         setError(toErrorMessage(err))
@@ -312,7 +334,9 @@ export function createDocsSection(kit: ClientKit) {
           if (typeof value === 'object') {
             const section = value as { text?: unknown; refs?: unknown }
             const text = typeof section.text === 'string' ? section.text : ''
-            const refs = Array.isArray(section.refs) ? section.refs.filter((ref): ref is string => typeof ref === 'string') : []
+            const refs = Array.isArray(section.refs)
+              ? section.refs.filter((ref): ref is string => typeof ref === 'string')
+              : []
             next[key] = { text, refs }
             if (text.trim()) {
               filled += 1
@@ -348,7 +372,9 @@ export function createDocsSection(kit: ClientKit) {
           method: 'POST',
           body: JSON.stringify({ fileName: file.name, base64 }),
         })
-        setImportMessage(`已导入 ${data.item.id}（${data.item.format}，${String(data.item.content ?? '').length} 字符）`)
+        setImportMessage(
+          `已导入 ${data.item.id}（${data.item.format}，${String(data.item.content ?? '').length} 字符）`,
+        )
         setPending(null)
         setPendingFile(null)
         docs.reload()
@@ -478,7 +504,8 @@ export function createDocsSection(kit: ClientKit) {
           throw new Error('请至少提供设计稿链接或上传导出素材（PNG/JPG/PDF/JSON）')
         }
         if (designUrl.trim() && !sanitizeDesignUrl(designUrl)) throw new Error('设计稿链接需为 http(s) 地址')
-        const platformLabel = designPlatform === 'figma' ? 'Figma' : designPlatform === 'lanhu' ? '蓝湖' : '其他设计平台'
+        const platformLabel =
+          designPlatform === 'figma' ? 'Figma' : designPlatform === 'lanhu' ? '蓝湖' : '其他设计平台'
         if (designUrl.trim() && /[?&](token|access_token|sign|signature|code)=/i.test(designUrl)) {
           setSourceHint('已自动去除链接中的查询参数，避免把访问令牌等敏感信息写入需求内容与日志。')
         }
@@ -544,7 +571,9 @@ export function createDocsSection(kit: ClientKit) {
       setPendingError(null)
       const ext = file.name.includes('.') ? file.name.slice(file.name.lastIndexOf('.')).toLowerCase() : ''
       if (!['.md', '.markdown', '.txt', '.json', '.yaml', '.yml', '.docx', '.pdf'].includes(ext)) {
-        setError(`不支持的文件格式${ext ? '：' + ext : ''}，仅支持 .md / .markdown / .txt / .json / .yaml / .yml / .docx / .pdf；图片请用「上传图片」，外部链接请用「登记链接」`)
+        setError(
+          `不支持的文件格式${ext ? '：' + ext : ''}，仅支持 .md / .markdown / .txt / .json / .yaml / .yml / .docx / .pdf；图片请用「上传图片」，外部链接请用「登记链接」`,
+        )
         return
       }
       if (file.size > 6 * 1024 * 1024) {
@@ -576,11 +605,14 @@ export function createDocsSection(kit: ClientKit) {
     }
 
     const removeDoc = async (doc: DocItem): Promise<void> => {
-      const ok = await confirmDialog(`确认删除文档「${doc.title}」吗？删除后不可恢复；被测试点引用的文档需先解除引用。`, {
-        title: '删除需求文档',
-        confirmLabel: '确认删除',
-        danger: true,
-      })
+      const ok = await confirmDialog(
+        `确认删除文档「${doc.title}」吗？删除后不可恢复；被测试点引用的文档需先解除引用。`,
+        {
+          title: '删除需求文档',
+          confirmLabel: '确认删除',
+          danger: true,
+        },
+      )
       if (!ok) return
       try {
         await call(`/tp/api/docs/${doc.id}`, { method: 'DELETE' })
@@ -714,7 +746,11 @@ export function createDocsSection(kit: ClientKit) {
             'div',
             { className: 'tp-callout tp-callout-success', role: 'status' },
             h('span', null, importMessage),
-            h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setImportMessage(null) }, '知道了'),
+            h(
+              'button',
+              { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setImportMessage(null) },
+              '知道了',
+            ),
           )
         : null,
       sourceHint
@@ -722,7 +758,11 @@ export function createDocsSection(kit: ClientKit) {
             'div',
             { className: 'tp-callout tp-callout-info', role: 'status' },
             h('span', null, sourceHint),
-            h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setSourceHint(null) }, '知道了'),
+            h(
+              'button',
+              { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setSourceHint(null) },
+              '知道了',
+            ),
           )
         : null,
       h('input', {
@@ -787,7 +827,18 @@ export function createDocsSection(kit: ClientKit) {
                 { key: 'export-guide', label: '设计稿导出说明', onClick: () => setExportOpen(true) },
               ],
             }),
-            h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => { setError(null); setCreateOpen(true) } }, '新建文档'),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tp-btn tp-btn-primary',
+                onClick: () => {
+                  setError(null)
+                  setCreateOpen(true)
+                },
+              },
+              '新建文档',
+            ),
           ),
         ),
         h(
@@ -848,12 +899,37 @@ export function createDocsSection(kit: ClientKit) {
                   pagedDocs.setPage(1)
                 },
                 columns: [
-                  { label: '编号', width: '10%', align: 'left', compact: true, narrow: 'secondary', sortable: true, sortKey: 'id' },
+                  {
+                    label: '编号',
+                    width: '10%',
+                    align: 'left',
+                    compact: true,
+                    narrow: 'secondary',
+                    sortable: true,
+                    sortKey: 'id',
+                  },
                   { label: '文档标题', width: '31%', align: 'left', narrow: 'primary' },
-                  { label: '状态', width: '9%', align: 'center', compact: true, narrow: 'badge', sortable: true, sortKey: 'status' },
+                  {
+                    label: '状态',
+                    width: '9%',
+                    align: 'center',
+                    compact: true,
+                    narrow: 'badge',
+                    sortable: true,
+                    sortKey: 'status',
+                  },
                   { label: '规范化', width: '12%', align: 'center', compact: true, narrow: 'secondary' },
                   { label: '版本', width: '7%', align: 'center', compact: true, narrow: 'hidden' },
-                  { label: '更新时间', width: '13%', align: 'right', optional: true, compact: true, narrow: 'hidden', sortable: true, sortKey: 'updatedAt' },
+                  {
+                    label: '更新时间',
+                    width: '13%',
+                    align: 'right',
+                    optional: true,
+                    compact: true,
+                    narrow: 'hidden',
+                    sortable: true,
+                    sortKey: 'updatedAt',
+                  },
                   { label: '操作', width: '18%', align: 'center' },
                 ],
               },
@@ -875,7 +951,12 @@ export function createDocsSection(kit: ClientKit) {
                         { className: 'tp-row-title-wrap' },
                         h(
                           'button',
-                          { type: 'button', className: 'tp-row-title-btn', title: doc.title, onClick: () => openDoc(doc) },
+                          {
+                            type: 'button',
+                            className: 'tp-row-title-btn',
+                            title: doc.title,
+                            onClick: () => openDoc(doc),
+                          },
                           h('span', { className: 'tp-row-title-text' }, doc.title),
                         ),
                         h(
@@ -884,7 +965,9 @@ export function createDocsSection(kit: ClientKit) {
                           badge ? h('span', { className: 'tp-pill tp-pill-gray' }, badge) : null,
                           doc.isIteration ? h('span', { className: 'tp-pill tp-pill-amber' }, '迭代') : null,
                           h('span', null, doc.content ? `${doc.content.length} 字符` : '空内容'),
-                          doc.sourceFiles && doc.sourceFiles.length > 0 ? h('span', null, `· ${doc.sourceFiles.length} 个来源附件`) : null,
+                          doc.sourceFiles && doc.sourceFiles.length > 0
+                            ? h('span', null, `· ${doc.sourceFiles.length} 个来源附件`)
+                            : null,
                         ),
                       ),
                     ),
@@ -910,11 +993,34 @@ export function createDocsSection(kit: ClientKit) {
                         ],
                         overflow: [
                           doc.isIteration
-                            ? { label: 'AI 迭代梳理', onClick: () => { void openIterationSession(doc) } }
-                            : { label: 'AI 整理需求（拆解测试点）', onClick: () => { void openOrganizeDocSession(doc) } },
+                            ? {
+                                label: 'AI 迭代梳理',
+                                onClick: () => {
+                                  void openIterationSession(doc)
+                                },
+                              }
+                            : {
+                                label: 'AI 整理需求（拆解测试点）',
+                                onClick: () => {
+                                  void openOrganizeDocSession(doc)
+                                },
+                              },
                           { label: '查看关联测试点', onClick: () => jumpDocTestpoints(doc) },
-                          doc.status === 'draft' ? { label: '确认生效', onClick: () => { void confirmDoc(doc.id) } } : null,
-                          { label: '删除', danger: true, onClick: () => { void removeDoc(doc) } },
+                          doc.status === 'draft'
+                            ? {
+                                label: '确认生效',
+                                onClick: () => {
+                                  void confirmDoc(doc.id)
+                                },
+                              }
+                            : null,
+                          {
+                            label: '删除',
+                            danger: true,
+                            onClick: () => {
+                              void removeDoc(doc)
+                            },
+                          },
                         ],
                       }),
                     ),
@@ -924,29 +1030,111 @@ export function createDocsSection(kit: ClientKit) {
             )
           : h(Empty, {
               text: items.length === 0 ? '还没有需求文档' : '没有匹配的需求文档',
-              hint: items.length === 0 ? '新建、粘贴或上传 PRD 文档，确认后即可用 AI 拆解业务规则与测试点。' : undefined,
+              hint:
+                items.length === 0 ? '新建、粘贴或上传 PRD 文档，确认后即可用 AI 拆解业务规则与测试点。' : undefined,
             }),
-        filtered.length > 0 ? h(Pager, { page: pagedDocs.page, total: filtered.length, onPage: pagedDocs.setPage }) : null,
+        filtered.length > 0
+          ? h(Pager, { page: pagedDocs.page, total: filtered.length, onPage: pagedDocs.setPage })
+          : null,
       ),
       renderDocsOverlays({
-        allNormExpanded, baseFileName, busy, confirmNormalize, content, createOpen,
-        designBusy, designDocId, designError, designFileRef, designFiles, designNote,
-        designOpen, designPlatform, designTitle, designUrl, designVersion, docViewMode,
-        editContent, editIteration, editTitle, error, exportOpen, formIteration,
-        importBusy, importFile, importNormalizeReply, items, jumpDocTestpoints,
-        linkBusy, linkError, linkNote, linkOpen, linkTitle, linkUrl,
-        normBusy, normDoc, normExpanded, normFilledTotal, normImportError, normImportOpen,
-        normImportText, normNotice, normSections, normShowOrigin, openIterationSession,
-        openNormalize, openNormalizeSession, openOrganizeDocSession, pending, pendingError,
-        pendingFile, pickDesignFiles, propagatedHint, removeDoc, renderMarkdownPreview,
-        saveBusy, saveDoc, saveNormalize, selected, setContent, setCreateOpen,
-        setDesignDocId, setDesignFiles, setDesignNote, setDesignOpen, setDesignPlatform,
-        setDesignTitle, setDesignUrl, setDesignVersion, setDocViewMode, setEditContent,
-        setEditIteration, setEditTitle, setExportOpen, setFormIteration, setLinkNote,
-        setLinkOpen, setLinkTitle, setLinkUrl, setNormDoc, setNormExpanded,
-        setNormImportError, setNormImportOpen, setNormImportText, setNormShowOrigin,
-        setPending, setPendingError, setPendingFile, setSelected, setTitle,
-        sourceTypeBadge, submitCreate, submitDesign, submitLink, title, updateSection,
+        allNormExpanded,
+        baseFileName,
+        busy,
+        confirmNormalize,
+        content,
+        createOpen,
+        designBusy,
+        designDocId,
+        designError,
+        designFileRef,
+        designFiles,
+        designNote,
+        designOpen,
+        designPlatform,
+        designTitle,
+        designUrl,
+        designVersion,
+        docViewMode,
+        editContent,
+        editIteration,
+        editTitle,
+        error,
+        exportOpen,
+        formIteration,
+        importBusy,
+        importFile,
+        importNormalizeReply,
+        items,
+        jumpDocTestpoints,
+        linkBusy,
+        linkError,
+        linkNote,
+        linkOpen,
+        linkTitle,
+        linkUrl,
+        normBusy,
+        normDoc,
+        normExpanded,
+        normFilledTotal,
+        normImportError,
+        normImportOpen,
+        normImportText,
+        normNotice,
+        normSections,
+        normShowOrigin,
+        openIterationSession,
+        openNormalize,
+        openNormalizeSession,
+        openOrganizeDocSession,
+        pending,
+        pendingError,
+        pendingFile,
+        pickDesignFiles,
+        propagatedHint,
+        removeDoc,
+        renderMarkdownPreview,
+        saveBusy,
+        saveDoc,
+        saveNormalize,
+        selected,
+        setContent,
+        setCreateOpen,
+        setDesignDocId,
+        setDesignFiles,
+        setDesignNote,
+        setDesignOpen,
+        setDesignPlatform,
+        setDesignTitle,
+        setDesignUrl,
+        setDesignVersion,
+        setDocViewMode,
+        setEditContent,
+        setEditIteration,
+        setEditTitle,
+        setExportOpen,
+        setFormIteration,
+        setLinkNote,
+        setLinkOpen,
+        setLinkTitle,
+        setLinkUrl,
+        setNormDoc,
+        setNormExpanded,
+        setNormImportError,
+        setNormImportOpen,
+        setNormImportText,
+        setNormShowOrigin,
+        setPending,
+        setPendingError,
+        setPendingFile,
+        setSelected,
+        setTitle,
+        sourceTypeBadge,
+        submitCreate,
+        submitDesign,
+        submitLink,
+        title,
+        updateSection,
       }),
     )
   }

@@ -4,24 +4,56 @@
 import { z } from 'zod'
 import { CASE_SPEC_FIELD_KEYS } from '../case-spec-fields.js'
 import {
-  businessRuleSchema, CASE_KIND, CASE_PRIORITY, CASE_REVIEW, CASE_STATUS,
-  DOC_DESIGN_PLATFORM, DOC_FORMAT, DOC_SOURCE, DOC_SOURCE_TYPE, DOC_STATUS,
-  docNormalizedSchema, docSchema, FUNCTION_MODULE_STATUS, functionModuleSchema,
-  HTTP_METHOD, meta, projectSchema, testCaseSchema,
-  testPointSchema, TP_CATEGORY, TP_PRIORITY, TP_STATUS, workspaceSettingsSchema,
+  businessRuleSchema,
+  CASE_KIND,
+  CASE_PRIORITY,
+  CASE_REVIEW,
+  CASE_STATUS,
+  DOC_DESIGN_PLATFORM,
+  DOC_FORMAT,
+  DOC_SOURCE,
+  DOC_SOURCE_TYPE,
+  DOC_STATUS,
+  docNormalizedSchema,
+  docSchema,
+  FUNCTION_MODULE_STATUS,
+  functionModuleSchema,
+  HTTP_METHOD,
+  meta,
+  projectSchema,
+  testCaseSchema,
+  testPointSchema,
+  TP_CATEGORY,
+  TP_PRIORITY,
+  TP_STATUS,
+  workspaceSettingsSchema,
 } from './base.js'
 import {
-  assertionSchema, docSourceSchema, ENV_SCOPE, environmentSchema, errorCodeSchema,
-  extractRuleSchema, formFieldSchema, interfaceSchema, PARAM_IN, paramSchema,
-  retryPolicySchema, runStepSchema, SCENARIO_STEP_KIND, scenarioSchema, scenarioStepSchema,
-  WEB_BROWSER, webScriptSchema,
+  assertionSchema,
+  docSourceSchema,
+  ENV_SCOPE,
+  environmentSchema,
+  errorCodeSchema,
+  extractRuleSchema,
+  formFieldSchema,
+  interfaceSchema,
+  PARAM_IN,
+  paramSchema,
+  retryPolicySchema,
+  runStepSchema,
+  SCENARIO_STEP_KIND,
+  scenarioSchema,
+  scenarioStepSchema,
+  WEB_BROWSER,
+  webScriptSchema,
 } from './api.js'
-import {
-  DEFECT_SEVERITY, DEFECT_STATUS, defectSchema, runAnalysisSchema, runSchema,
-} from './domains.js'
+import { DEFECT_SEVERITY, DEFECT_STATUS, defectSchema, runAnalysisSchema, runSchema } from './domains.js'
 
 export const projectCreate = z.object({
-  key: z.string().trim().regex(/^[A-Z][A-Z0-9]{1,7}$/),
+  key: z
+    .string()
+    .trim()
+    .regex(/^[A-Z][A-Z0-9]{1,7}$/),
   name: z.string().trim().min(1).max(80),
 })
 
@@ -34,7 +66,11 @@ export const docCreate = z.object({
   sourceFiles: z.array(z.string().max(500)).max(20).optional(),
   designPlatform: DOC_DESIGN_PLATFORM.optional(),
   isIteration: z.boolean().optional(),
-  sourceDocId: z.string().regex(/^DOC-\d{3,}$/).nullable().optional(),
+  sourceDocId: z
+    .string()
+    .regex(/^DOC-\d{3,}$/)
+    .nullable()
+    .optional(),
 })
 
 export const docPatch = z.object({
@@ -46,7 +82,11 @@ export const docPatch = z.object({
   sourceFiles: z.array(z.string().max(500)).max(20).optional(),
   designPlatform: DOC_DESIGN_PLATFORM.optional(),
   isIteration: z.boolean().optional(),
-  sourceDocId: z.string().regex(/^DOC-\d{3,}$/).nullable().optional(),
+  sourceDocId: z
+    .string()
+    .regex(/^DOC-\d{3,}$/)
+    .nullable()
+    .optional(),
 })
 
 /** 保存规范化草稿：章节文本 + 原文片段引用。 */
@@ -60,11 +100,19 @@ export const testPointCreate = z.object({
   priority: TP_PRIORITY.optional(),
   description: z.string().max(4000).optional(),
   docId: z.string().nullable().optional(),
-  moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().optional(),
+  moduleId: z
+    .string()
+    .regex(/^MOD-\d{3,}$/)
+    .nullable()
+    .optional(),
 })
 
 export const testPointPatch = z.object({
-  moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().optional(),
+  moduleId: z
+    .string()
+    .regex(/^MOD-\d{3,}$/)
+    .nullable()
+    .optional(),
   title: z.string().trim().min(1).max(200).optional(),
   category: TP_CATEGORY.optional(),
   priority: TP_PRIORITY.optional(),
@@ -79,7 +127,10 @@ export const generateCasesRequest = z.object({
   /** 关注点/约束（例如「优先覆盖异常与边界」），可选。 */
   focus: z.string().trim().max(500).optional(),
   /** 指定应用的团队用例规范（CSPEC-###）；不传时使用当前工作区已确认的最新版本。 */
-  caseSpecId: z.string().regex(/^CSPEC-\d{3,}$/).optional(),
+  caseSpecId: z
+    .string()
+    .regex(/^CSPEC-\d{3,}$/)
+    .optional(),
 })
 
 export const generatedCaseItem = z.object({
@@ -111,13 +162,35 @@ export const testCaseCreate = z.object({
   testData: z.string().max(4000).optional(),
   tags: z.array(z.string().max(40)).max(20).optional(),
   steps: z.array(z.string().max(500)).max(100).optional(),
-  sharedStepIds: z.array(z.string().regex(/^SSTEP-\d{3,}$/)).max(20).optional(),
-  structuredSteps: z.array(z.object({ seq: z.number().int().min(1), action: z.string().max(500), expected: z.string().max(500) })).max(100).optional(),
+  sharedStepIds: z
+    .array(z.string().regex(/^SSTEP-\d{3,}$/))
+    .max(20)
+    .optional(),
+  structuredSteps: z
+    .array(z.object({ seq: z.number().int().min(1), action: z.string().max(500), expected: z.string().max(500) }))
+    .max(100)
+    .optional(),
   testPointId: z.string().nullable().optional(),
-  moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().optional(),
-  interfaceId: z.string().regex(/^API-\d{3,}$/).nullable().optional(),
-  scenarioId: z.string().regex(/^SCN-\d{3,}$/).nullable().optional(),
-  caseSpecId: z.string().regex(/^CSPEC-\d{3,}$/).nullable().optional(),
+  moduleId: z
+    .string()
+    .regex(/^MOD-\d{3,}$/)
+    .nullable()
+    .optional(),
+  interfaceId: z
+    .string()
+    .regex(/^API-\d{3,}$/)
+    .nullable()
+    .optional(),
+  scenarioId: z
+    .string()
+    .regex(/^SCN-\d{3,}$/)
+    .nullable()
+    .optional(),
+  caseSpecId: z
+    .string()
+    .regex(/^CSPEC-\d{3,}$/)
+    .nullable()
+    .optional(),
   caseSpecVersion: z.number().int().nonnegative().optional(),
   /** 团队规范覆盖字段（可选透传；不传按空数组落库，v1.19 #112）。 */
   caseSpecCoveredFields: z.array(z.enum(CASE_SPEC_FIELD_KEYS)).max(CASE_SPEC_FIELD_KEYS.length).optional(),
@@ -190,8 +263,16 @@ export const environmentPatch = z.object({
 
 /** 调试执行请求（M2）：可直接给 url，也可由 interfaceId + environmentId 推导。 */
 export const executeRequest = z.object({
-  interfaceId: z.string().regex(/^API-\d{3,}$/).nullable().optional(),
-  environmentId: z.string().regex(/^ENV-\d{3,}$/).nullable().optional(),
+  interfaceId: z
+    .string()
+    .regex(/^API-\d{3,}$/)
+    .nullable()
+    .optional(),
+  environmentId: z
+    .string()
+    .regex(/^ENV-\d{3,}$/)
+    .nullable()
+    .optional(),
   variables: z.record(z.string(), z.string()).optional(),
   method: HTTP_METHOD.optional(),
   url: z.string().url().max(2000).optional(),
@@ -225,7 +306,6 @@ export const interfaceImport = z.object({
   content: z.string().min(2).max(1_500_000),
   fileName: z.string().max(200).optional(),
 })
-
 
 /** 数据库连接（数据库配置模块）：支持本机 SQLite 与远程 MySQL / PostgreSQL 只读访问。 */
 export const DB_CONNECTION_KIND = z.enum(['sqlite', 'mysql', 'postgresql'])
@@ -300,7 +380,10 @@ export const sqlSnippetSchema = z.object({
   projectId: z.string(),
   name: z.string().trim().min(1).max(120),
   description: z.string().max(500).default(''),
-  connectionId: z.string().regex(/^DB-\d{3,}$/).nullable(),
+  connectionId: z
+    .string()
+    .regex(/^DB-\d{3,}$/)
+    .nullable(),
   sql: z.string().trim().min(1).max(20_000),
   meta: z.object({
     createdAt: z.string(),
@@ -311,16 +394,23 @@ export const sqlSnippetSchema = z.object({
 export const sqlSnippetCreate = z.object({
   name: z.string().trim().min(1).max(120),
   description: z.string().max(500).optional(),
-  connectionId: z.string().regex(/^DB-\d{3,}$/).nullable().optional(),
+  connectionId: z
+    .string()
+    .regex(/^DB-\d{3,}$/)
+    .nullable()
+    .optional(),
   sql: z.string().trim().min(1).max(20_000),
 })
 export const sqlSnippetPatch = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   description: z.string().max(500).optional(),
-  connectionId: z.string().regex(/^DB-\d{3,}$/).nullable().optional(),
+  connectionId: z
+    .string()
+    .regex(/^DB-\d{3,}$/)
+    .nullable()
+    .optional(),
   sql: z.string().trim().min(1).max(20_000).optional(),
 })
-
 
 /** Web 公共流程：可复用的页面步骤片段，供自动化脚本与套件复用。 */
 export const webFlowSchema = z.object({
@@ -346,12 +436,24 @@ export const webFlowPatch = z.object({
 export const scenarioStepInput = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   kind: SCENARIO_STEP_KIND,
-  interfaceId: z.string().regex(/^API-\d{3,}$/).nullable().optional(),
+  interfaceId: z
+    .string()
+    .regex(/^API-\d{3,}$/)
+    .nullable()
+    .optional(),
   waitMs: z.number().int().min(0).max(10_000).optional(),
   conditionExpr: z.string().max(500).optional(),
   loopCount: z.number().int().min(1).max(100).optional(),
-  dbConnectionId: z.string().regex(/^DB-\d{3,}$/).nullable().optional(),
-  sqlSnippetId: z.string().regex(/^SQL-\d{3,}$/).nullable().optional(),
+  dbConnectionId: z
+    .string()
+    .regex(/^DB-\d{3,}$/)
+    .nullable()
+    .optional(),
+  sqlSnippetId: z
+    .string()
+    .regex(/^SQL-\d{3,}$/)
+    .nullable()
+    .optional(),
   expectedRowCount: z.number().int().nonnegative().optional(),
   /** 步骤级请求头覆盖（与接口定义合并，步骤优先）。 */
   headers: z.record(z.string(), z.string()).optional(),
@@ -373,7 +475,11 @@ export const scenarioStepInput = z.object({
 export const scenarioCreate = z.object({
   name: z.string().trim().min(1).max(120),
   description: z.string().max(2000).optional(),
-  fixtureId: z.string().regex(/^FIX-\d{3,}$/).nullable().optional(),
+  fixtureId: z
+    .string()
+    .regex(/^FIX-\d{3,}$/)
+    .nullable()
+    .optional(),
   timeoutMs: z.number().int().min(1000).max(600_000).optional(),
   steps: z.array(scenarioStepInput).max(30).optional(),
 })
@@ -381,7 +487,11 @@ export const scenarioCreate = z.object({
 export const scenarioPatch = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   description: z.string().max(2000).optional(),
-  fixtureId: z.string().regex(/^FIX-\d{3,}$/).nullable().optional(),
+  fixtureId: z
+    .string()
+    .regex(/^FIX-\d{3,}$/)
+    .nullable()
+    .optional(),
   timeoutMs: z.number().int().min(1000).max(600_000).nullable().optional(),
   steps: z.array(scenarioStepInput).max(30).optional(),
   status: z.enum(['draft', 'confirmed']).optional(),
@@ -503,7 +613,11 @@ export const defectCreate = z.object({
   expected: z.string().max(2000).optional(),
   actual: z.string().max(2000).optional(),
   steps: z.array(z.string().max(2000)).max(30).optional(),
-  runId: z.string().regex(/^RUN-\d{3,}$/).nullable().optional(),
+  runId: z
+    .string()
+    .regex(/^RUN-\d{3,}$/)
+    .nullable()
+    .optional(),
   assignee: z.string().max(40).optional(),
   milestone: z.string().max(80).optional(),
   externalRepo: z.string().max(120).optional(),
@@ -522,24 +636,44 @@ export const defectPatch = z.object({
   externalRepo: z.string().max(120).optional(),
 })
 
-
-
 export const testCasePatch = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   /** 关联测试点（TP-###）；传 null 表示解除关联。 */
-  testPointId: z.string().regex(/^TP-\d{3,}$/).nullable().optional(),
+  testPointId: z
+    .string()
+    .regex(/^TP-\d{3,}$/)
+    .nullable()
+    .optional(),
   kind: CASE_KIND.optional(),
   priority: CASE_PRIORITY.optional(),
   preconditions: z.string().max(2000).optional(),
   testData: z.string().max(4000).optional(),
   tags: z.array(z.string().max(40)).max(20).optional(),
   steps: z.array(z.string().max(500)).max(100).optional(),
-  sharedStepIds: z.array(z.string().regex(/^SSTEP-\d{3,}$/)).max(20).optional(),
-  structuredSteps: z.array(z.object({ seq: z.number().int().min(1), action: z.string().max(500), expected: z.string().max(500) })).max(100).optional(),
+  sharedStepIds: z
+    .array(z.string().regex(/^SSTEP-\d{3,}$/))
+    .max(20)
+    .optional(),
+  structuredSteps: z
+    .array(z.object({ seq: z.number().int().min(1), action: z.string().max(500), expected: z.string().max(500) }))
+    .max(100)
+    .optional(),
   status: CASE_STATUS.optional(),
-  moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().optional(),
-  interfaceId: z.string().regex(/^API-\d{3,}$/).nullable().optional(),
-  scenarioId: z.string().regex(/^SCN-\d{3,}$/).nullable().optional(),
+  moduleId: z
+    .string()
+    .regex(/^MOD-\d{3,}$/)
+    .nullable()
+    .optional(),
+  interfaceId: z
+    .string()
+    .regex(/^API-\d{3,}$/)
+    .nullable()
+    .optional(),
+  scenarioId: z
+    .string()
+    .regex(/^SCN-\d{3,}$/)
+    .nullable()
+    .optional(),
   review: CASE_REVIEW.optional(),
   reviewStage: z.enum(['draft', 'pending_review', 'approved', 'rejected', 'deprecated']).optional(),
   rejectReason: z.string().max(1000).optional(),
@@ -572,14 +706,22 @@ export const functionModulePatch = z.object({
 })
 
 export const businessRuleCreate = z.object({
-  moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().optional(),
+  moduleId: z
+    .string()
+    .regex(/^MOD-\d{3,}$/)
+    .nullable()
+    .optional(),
   title: z.string().trim().min(1).max(200),
   content: z.string().max(4000).optional(),
   status: z.enum(['draft', 'confirmed']).optional(),
 })
 
 export const businessRulePatch = z.object({
-  moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().optional(),
+  moduleId: z
+    .string()
+    .regex(/^MOD-\d{3,}$/)
+    .nullable()
+    .optional(),
   title: z.string().trim().min(1).max(200).optional(),
   content: z.string().max(4000).optional(),
   status: z.enum(['draft', 'confirmed', 'deprecated']).optional(),
@@ -681,7 +823,10 @@ export const caseSpecSchema = z.object({
 export const caseSpecCreate = z.object({
   title: z.string().trim().min(1).max(120),
   /** 基于已有规范新建草稿时传入其编号，新版本号自动递增。 */
-  lineage: z.string().regex(/^CSPEC-\d{3,}$/).optional(),
+  lineage: z
+    .string()
+    .regex(/^CSPEC-\d{3,}$/)
+    .optional(),
   source: z.enum(['manual', 'ai']).optional(),
   sourceFiles: z.array(z.string().max(500)).max(20).optional(),
   notes: z.string().max(2000).optional(),
@@ -747,14 +892,23 @@ export const caseSpecSuggestionSchema = z.object({
   specId: z.string().regex(/^CSPEC-\d{3,}$/),
   specVersion: z.number().int().min(1),
   caseId: z.string().regex(/^CASE-\d{3,}$/),
-  fromSpecId: z.string().regex(/^CSPEC-\d{3,}$/).nullable().default(null),
+  fromSpecId: z
+    .string()
+    .regex(/^CSPEC-\d{3,}$/)
+    .nullable()
+    .default(null),
   fromVersion: z.number().int().nonnegative().default(0),
   status: CASE_SPEC_SUGGESTION_STATUS.default('pending'),
-  changes: z.array(z.object({
-    field: z.string().max(40),
-    label: z.string().max(40),
-    reason: z.string().max(2000),
-  })).min(1).max(20),
+  changes: z
+    .array(
+      z.object({
+        field: z.string().max(40),
+        label: z.string().max(40),
+        reason: z.string().max(2000),
+      }),
+    )
+    .min(1)
+    .max(20),
   failureReason: z.string().max(500).default(''),
   ...meta,
 })
@@ -769,7 +923,10 @@ export const caseSpecRegenerateRequest = z.object({
 
 /** 用例规范建议批量处理（#106）：accept 仅更新用例规范来源；ignore 关闭建议。 */
 export const caseSpecSuggestionApply = z.object({
-  ids: z.array(z.string().regex(/^CSUG-\d{3,}$/)).min(1).max(100),
+  ids: z
+    .array(z.string().regex(/^CSUG-\d{3,}$/))
+    .min(1)
+    .max(100),
   action: z.enum(['accept', 'ignore']),
 })
 
@@ -845,15 +1002,24 @@ export const suiteSchema = z.object({
   /** 套件类型：节点流套件 / Web 脚本套件（v1.2.3）/ APP 串行套件（v1.14，执行依赖 Appium）。 */
   kind: SUITE_KIND.default('scenario'),
   /** 组合的节点流（按顺序执行，kind=scenario 使用）。 */
-  scenarioIds: z.array(z.string().regex(/^SCN-\d{3,}$/)).max(20).default([]),
+  scenarioIds: z
+    .array(z.string().regex(/^SCN-\d{3,}$/))
+    .max(20)
+    .default([]),
   /** 组合的 Web 自动化用例（按顺序执行，kind=web 使用）。 */
-  webScriptIds: z.array(z.string().regex(/^WEB-\d{3,}$/)).max(20).default([]),
+  webScriptIds: z
+    .array(z.string().regex(/^WEB-\d{3,}$/))
+    .max(20)
+    .default([]),
   /** Web 套件 Trace 录制保留策略（#448，默认 always）。 */
   traceMode: WEB_TRACE_MODE.optional(),
   /** Web 套件多浏览器兼容性矩阵（#460，默认 ['chromium']）。 */
   browsers: z.array(WEB_BROWSER).min(1).max(3).optional(),
   /** 组合的 APP 自动化脚本（按顺序执行，kind=app 使用；通过 Appium 回放）。 */
-  appScriptIds: z.array(z.string().regex(/^APP-\d{3,}$/)).max(20).default([]),
+  appScriptIds: z
+    .array(z.string().regex(/^APP-\d{3,}$/))
+    .max(20)
+    .default([]),
   /** 套件单条失败自动重试次数（0–3 次，重试通过标注 flaky=true）。 */
   retryCount: z.number().int().min(0).max(3).default(0),
   ...meta,
@@ -863,11 +1029,20 @@ export const suiteCreate = z.object({
   name: z.string().min(1).max(120),
   description: z.string().max(2_000).optional(),
   kind: SUITE_KIND.optional(),
-  scenarioIds: z.array(z.string().regex(/^SCN-\d{3,}$/)).max(20).optional(),
-  webScriptIds: z.array(z.string().regex(/^WEB-\d{3,}$/)).max(20).optional(),
+  scenarioIds: z
+    .array(z.string().regex(/^SCN-\d{3,}$/))
+    .max(20)
+    .optional(),
+  webScriptIds: z
+    .array(z.string().regex(/^WEB-\d{3,}$/))
+    .max(20)
+    .optional(),
   traceMode: WEB_TRACE_MODE.optional(),
   browsers: z.array(WEB_BROWSER).min(1).max(3).optional(),
-  appScriptIds: z.array(z.string().regex(/^APP-\d{3,}$/)).max(20).optional(),
+  appScriptIds: z
+    .array(z.string().regex(/^APP-\d{3,}$/))
+    .max(20)
+    .optional(),
   retryCount: z.number().int().min(0).max(3).optional(),
 })
 
@@ -875,11 +1050,20 @@ export const suitePatch = z.object({
   name: z.string().min(1).max(120).optional(),
   description: z.string().max(2_000).optional(),
   kind: SUITE_KIND.optional(),
-  scenarioIds: z.array(z.string().regex(/^SCN-\d{3,}$/)).max(20).optional(),
-  webScriptIds: z.array(z.string().regex(/^WEB-\d{3,}$/)).max(20).optional(),
+  scenarioIds: z
+    .array(z.string().regex(/^SCN-\d{3,}$/))
+    .max(20)
+    .optional(),
+  webScriptIds: z
+    .array(z.string().regex(/^WEB-\d{3,}$/))
+    .max(20)
+    .optional(),
   traceMode: WEB_TRACE_MODE.optional(),
   browsers: z.array(WEB_BROWSER).min(1).max(3).optional(),
-  appScriptIds: z.array(z.string().regex(/^APP-\d{3,}$/)).max(20).optional(),
+  appScriptIds: z
+    .array(z.string().regex(/^APP-\d{3,}$/))
+    .max(20)
+    .optional(),
   retryCount: z.number().int().min(0).max(3).optional(),
 })
 
@@ -887,9 +1071,16 @@ export const planSchema = z.object({
   id: z.string().regex(/^PLAN-\d{3,}$/),
   projectId: z.string(),
   name: z.string().min(1).max(120),
-  suiteId: z.string().regex(/^SUITE-\d{3,}$/).nullable(),
+  suiteId: z
+    .string()
+    .regex(/^SUITE-\d{3,}$/)
+    .nullable(),
   /** 定时执行时使用的测试环境（v1.2.1 起启用调度必须绑定）。 */
-  environmentId: z.string().regex(/^ENV-\d{3,}$/).nullable().default(null),
+  environmentId: z
+    .string()
+    .regex(/^ENV-\d{3,}$/)
+    .nullable()
+    .default(null),
   /** 计划执行时间（cron 表达式，宿主进程内调度器在插件存活期间触发）。 */
   cron: z.string().max(120).default('0 9 * * 1-5'),
   enabled: z.boolean().default(false),
@@ -906,8 +1097,16 @@ export const planSchema = z.object({
 
 export const planCreate = z.object({
   name: z.string().min(1).max(120),
-  suiteId: z.string().regex(/^SUITE-\d{3,}$/).nullable().optional(),
-  environmentId: z.string().regex(/^ENV-\d{3,}$/).nullable().optional(),
+  suiteId: z
+    .string()
+    .regex(/^SUITE-\d{3,}$/)
+    .nullable()
+    .optional(),
+  environmentId: z
+    .string()
+    .regex(/^ENV-\d{3,}$/)
+    .nullable()
+    .optional(),
   cron: z.string().max(120).optional(),
   enabled: z.boolean().optional(),
   authCredentialId: z.string().nullable().optional(),
@@ -918,8 +1117,16 @@ export const planCreate = z.object({
 
 export const planPatch = z.object({
   name: z.string().min(1).max(120).optional(),
-  suiteId: z.string().regex(/^SUITE-\d{3,}$/).nullable().optional(),
-  environmentId: z.string().regex(/^ENV-\d{3,}$/).nullable().optional(),
+  suiteId: z
+    .string()
+    .regex(/^SUITE-\d{3,}$/)
+    .nullable()
+    .optional(),
+  environmentId: z
+    .string()
+    .regex(/^ENV-\d{3,}$/)
+    .nullable()
+    .optional(),
   cron: z.string().max(120).optional(),
   enabled: z.boolean().optional(),
   paused: z.boolean().optional(),
@@ -943,13 +1150,27 @@ export const clarificationOptionSchema = z.object({
 export const clarificationSchema = z.object({
   id: z.string().regex(/^CLAR-\d{3,}$/),
   projectId: z.string(),
-  moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable(),
+  moduleId: z
+    .string()
+    .regex(/^MOD-\d{3,}$/)
+    .nullable(),
   /** 引用的功能级共享步骤 ID 列表（SSTEP-###，#445）。 */
-  sharedStepIds: z.array(z.string().regex(/^SSTEP-\d{3,}$/)).max(20).optional(),
+  sharedStepIds: z
+    .array(z.string().regex(/^SSTEP-\d{3,}$/))
+    .max(20)
+    .optional(),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
-  webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
+  webScriptId: z
+    .string()
+    .regex(/^WEB-\d{3,}$/)
+    .nullable()
+    .optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
-  appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
+  appScriptId: z
+    .string()
+    .regex(/^APP-\d{3,}$/)
+    .nullable()
+    .optional(),
   /** 一对多跨端自动化脚本关联（PRD 3.3）。 */
   linkedScenarios: z.array(z.string().regex(/^SCN-\d{3,}$/)).optional(),
   linkedWebScripts: z.array(z.string().regex(/^WEB-\d{3,}$/)).optional(),
@@ -975,13 +1196,28 @@ export const clarificationSchema = z.object({
 })
 
 export const clarificationCreate = z.object({
-  moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().optional(),
+  moduleId: z
+    .string()
+    .regex(/^MOD-\d{3,}$/)
+    .nullable()
+    .optional(),
   /** 引用的功能级共享步骤 ID 列表（SSTEP-###，#445）。 */
-  sharedStepIds: z.array(z.string().regex(/^SSTEP-\d{3,}$/)).max(20).optional(),
+  sharedStepIds: z
+    .array(z.string().regex(/^SSTEP-\d{3,}$/))
+    .max(20)
+    .optional(),
   /** 关联的 Web 自动化脚本（WEB-###，#187）。 */
-  webScriptId: z.string().regex(/^WEB-\d{3,}$/).nullable().optional(),
+  webScriptId: z
+    .string()
+    .regex(/^WEB-\d{3,}$/)
+    .nullable()
+    .optional(),
   /** 关联的 APP 自动化脚本（APP-###，#189）。 */
-  appScriptId: z.string().regex(/^APP-\d{3,}$/).nullable().optional(),
+  appScriptId: z
+    .string()
+    .regex(/^APP-\d{3,}$/)
+    .nullable()
+    .optional(),
   /** 一对多跨端自动化脚本关联（PRD 3.3）。 */
   linkedScenarios: z.array(z.string().regex(/^SCN-\d{3,}$/)).optional(),
   linkedWebScripts: z.array(z.string().regex(/^WEB-\d{3,}$/)).optional(),
@@ -996,7 +1232,11 @@ export const clarificationCreate = z.object({
 })
 
 export const clarificationPatch = z.object({
-  moduleId: z.string().regex(/^MOD-\d{3,}$/).nullable().optional(),
+  moduleId: z
+    .string()
+    .regex(/^MOD-\d{3,}$/)
+    .nullable()
+    .optional(),
   title: z.string().min(1).max(200).optional(),
   detail: z.string().max(20_000).optional(),
   background: z.string().max(10_000).optional(),
@@ -1012,7 +1252,6 @@ export type DefectStatus = z.infer<typeof DEFECT_STATUS>
 export type RunStep = z.infer<typeof runStepSchema>
 export type WebFlow = z.infer<typeof webFlowSchema>
 
-
 export type DbFieldMapping = z.infer<typeof dbFieldMappingSchema>
 export type DbConnection = z.infer<typeof dbConnectionSchema>
 export type SqlSnippet = z.infer<typeof sqlSnippetSchema>
@@ -1026,4 +1265,3 @@ export type Fixture = z.infer<typeof fixtureSchema>
 export type Suite = z.infer<typeof suiteSchema>
 export type Plan = z.infer<typeof planSchema>
 export type Clarification = z.infer<typeof clarificationSchema>
-

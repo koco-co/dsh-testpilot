@@ -132,7 +132,12 @@ export function redactRowValues(
     const out: Record<string, unknown> = {}
     for (const [col, val] of Object.entries(row)) {
       const lower = col.trim().toLowerCase()
-      if ((explicitSet.has(lower) || isSensitiveFieldName(col, customRules)) && val !== null && val !== undefined && val !== '') {
+      if (
+        (explicitSet.has(lower) || isSensitiveFieldName(col, customRules)) &&
+        val !== null &&
+        val !== undefined &&
+        val !== ''
+      ) {
         out[col] = '***'
       } else if (typeof val === 'string') {
         out[col] = redactInlinePatterns(val, [], customRules)

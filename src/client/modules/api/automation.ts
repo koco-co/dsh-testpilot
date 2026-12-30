@@ -4,7 +4,14 @@
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import type { ApiItem, SuiteItem, FixtureItem, PlanItem } from './types.js'
-import { emptyStepDraft, stepDraftOf, stepDraftPayload, WAIT_MAX_MS, type StepDraft, type ScenarioRecord } from '../scenario.js'
+import {
+  emptyStepDraft,
+  stepDraftOf,
+  stepDraftPayload,
+  WAIT_MAX_MS,
+  type StepDraft,
+  type ScenarioRecord,
+} from '../scenario.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 
 export function createAutomationSection(kit: ClientKit) {
@@ -45,7 +52,9 @@ export function createAutomationSection(kit: ClientKit) {
     const [query, setQuery] = usePageMemory('api-fixtures:query', '')
     const items = list.data?.items ?? []
     const kw = query.trim().toLowerCase()
-    const filtered = items.filter((item) => !kw || `${item.id} ${item.name} ${item.description}`.toLowerCase().includes(kw))
+    const filtered = items.filter(
+      (item) => !kw || `${item.id} ${item.name} ${item.description}`.toLowerCase().includes(kw),
+    )
     const paged = usePaged(filtered)
     const openCreate = (): void => {
       setEditing(null)
@@ -83,7 +92,9 @@ export function createAutomationSection(kit: ClientKit) {
         return next
       })
     const removeFixture = async (item: FixtureItem): Promise<void> => {
-      const confirmed = await confirmDialog(`确认删除测试夹具「${item.name}」吗？删除后不可恢复。`, { title: '删除测试夹具' })
+      const confirmed = await confirmDialog(`确认删除测试夹具「${item.name}」吗？删除后不可恢复。`, {
+        title: '删除测试夹具',
+      })
       if (!confirmed) return
       try {
         await call(`/tp/api/fixtures/${item.id}`, { method: 'DELETE' })
@@ -114,7 +125,13 @@ export function createAutomationSection(kit: ClientKit) {
           })
           await call(`/tp/api/fixtures/${editing.id}`, { method: 'PATCH', body: patchBody })
         } else {
-          const createBody = JSON.stringify({ name: name.trim(), description, before, after, steps: steps.map(stepDraftPayload) })
+          const createBody = JSON.stringify({
+            name: name.trim(),
+            description,
+            before,
+            after,
+            steps: steps.map(stepDraftPayload),
+          })
           await call('/tp/api/fixtures', { method: 'POST', body: createBody })
         }
         setOpen(false)
@@ -134,7 +151,16 @@ export function createAutomationSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-toolbar' },
-        h('div', { className: 'tp-toolbar-info' }, h('strong', null, `测试夹具（${filtered.length}${filtered.length !== items.length ? `/${items.length}` : ''}）`), h(InfoTip, { text: '节点流绑定夹具后，会先执行夹具步骤再执行节点流步骤。' })),
+        h(
+          'div',
+          { className: 'tp-toolbar-info' },
+          h(
+            'strong',
+            null,
+            `测试夹具（${filtered.length}${filtered.length !== items.length ? `/${items.length}` : ''}）`,
+          ),
+          h(InfoTip, { text: '节点流绑定夹具后，会先执行夹具步骤再执行节点流步骤。' }),
+        ),
         h('button', { className: 'tp-btn tp-btn-primary', onClick: openCreate }, '新建夹具'),
       ),
       h(
@@ -184,7 +210,15 @@ export function createAutomationSection(kit: ClientKit) {
                       { className: 'tp-table-actions' },
                       h(RowActions, {
                         direct: [{ label: '编辑', onClick: () => openEdit(item) }],
-                        overflow: [{ label: '删除', danger: true, onClick: () => { void removeFixture(item) } }],
+                        overflow: [
+                          {
+                            label: '删除',
+                            danger: true,
+                            onClick: () => {
+                              void removeFixture(item)
+                            },
+                          },
+                        ],
                       }),
                     ),
                   ),
@@ -206,19 +240,45 @@ export function createAutomationSection(kit: ClientKit) {
                   'div',
                   { className: 'tp-drawer-foot-group' },
                   h('button', { type: 'button', className: 'tp-btn', onClick: () => setOpen(false) }, '取消'),
-                  h('button', { type: 'submit', form: 'tp-fixture-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存'),
+                  h(
+                    'button',
+                    { type: 'submit', form: 'tp-fixture-form', className: 'tp-btn tp-btn-primary', disabled: busy },
+                    busy ? '保存中…' : '保存',
+                  ),
                 ),
               ),
             },
             h(
               'form',
               { id: 'tp-fixture-form', onSubmit: submit },
-              h(Field, { label: '名称' }, h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), required: true, className: 'tp-input' })),
-              h(Field, { label: '说明' }, h('textarea', { value: description, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value), rows: 2, className: 'tp-input' })),
+              h(
+                Field,
+                { label: '名称' },
+                h('input', {
+                  value: name,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value),
+                  required: true,
+                  className: 'tp-input',
+                }),
+              ),
+              h(
+                Field,
+                { label: '说明' },
+                h('textarea', {
+                  value: description,
+                  onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value),
+                  rows: 2,
+                  className: 'tp-input',
+                }),
+              ),
               h(
                 'div',
                 { className: 'tp-stack tp-mb-3' },
-                h('div', { className: 'tp-hint' }, `可执行夹具步骤（${steps.length}/15）：节点流选择该夹具后，会先按 N1、N2… 串行执行这些步骤。`),
+                h(
+                  'div',
+                  { className: 'tp-hint' },
+                  `可执行夹具步骤（${steps.length}/15）：节点流选择该夹具后，会先按 N1、N2… 串行执行这些步骤。`,
+                ),
                 steps.length === 0
                   ? h('div', { className: 'tp-hint' }, '还没有可执行步骤（仍可作为说明型夹具）。')
                   : h(
@@ -246,9 +306,31 @@ export function createAutomationSection(kit: ClientKit) {
                             h(
                               'div',
                               { className: 'tp-flow-actions' },
-                              h('button', { type: 'button', className: 'tp-btn', disabled: index === 0, onClick: () => moveStep(index, -1) }, '上移'),
-                              h('button', { type: 'button', className: 'tp-btn', disabled: index === steps.length - 1, onClick: () => moveStep(index, 1) }, '下移'),
-                              h('button', { type: 'button', className: 'tp-btn', onClick: () => removeStep(index) }, '删除'),
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'tp-btn',
+                                  disabled: index === 0,
+                                  onClick: () => moveStep(index, -1),
+                                },
+                                '上移',
+                              ),
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'tp-btn',
+                                  disabled: index === steps.length - 1,
+                                  onClick: () => moveStep(index, 1),
+                                },
+                                '下移',
+                              ),
+                              h(
+                                'button',
+                                { type: 'button', className: 'tp-btn', onClick: () => removeStep(index) },
+                                '删除',
+                              ),
                             ),
                           ),
                           step.kind === 'request'
@@ -262,18 +344,31 @@ export function createAutomationSection(kit: ClientKit) {
                                     Select,
                                     {
                                       value: step.interfaceId,
-                                      onChange: (event: React.ChangeEvent<HTMLSelectElement>) => updateStep(index, { interfaceId: event.target.value }),
+                                      onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                        updateStep(index, { interfaceId: event.target.value }),
                                       'aria-label': `夹具第 ${index + 1} 步接口`,
                                       searchable: true,
                                     },
                                     h('option', { value: '' }, apiItems.length > 0 ? '选择接口…' : '还没有接口'),
-                                    apiItems.map((api) => h('option', { key: api.id, value: api.id }, `${api.id} · ${api.method} ${api.path}`)),
+                                    apiItems.map((api) =>
+                                      h(
+                                        'option',
+                                        { key: api.id, value: api.id },
+                                        `${api.id} · ${api.method} ${api.path}`,
+                                      ),
+                                    ),
                                   ),
                                 ),
                                 h(
                                   Field,
                                   { label: '步骤名（可空，留空自动）' },
-                                  h('input', { value: step.name, maxLength: 120, onChange: (event: React.ChangeEvent<HTMLInputElement>) => updateStep(index, { name: event.target.value }), placeholder: '例如：前置 登录' }),
+                                  h('input', {
+                                    value: step.name,
+                                    maxLength: 120,
+                                    onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                      updateStep(index, { name: event.target.value }),
+                                    placeholder: '例如：前置 登录',
+                                  }),
                                 ),
                               )
                             : h(
@@ -285,7 +380,8 @@ export function createAutomationSection(kit: ClientKit) {
                                   max: WAIT_MAX_MS,
                                   step: 100,
                                   value: step.waitMs,
-                                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => updateStep(index, { waitMs: event.target.value }),
+                                  onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                    updateStep(index, { waitMs: event.target.value }),
                                   'aria-label': `夹具第 ${index + 1} 步等待毫秒`,
                                 }),
                               ),
@@ -295,11 +391,33 @@ export function createAutomationSection(kit: ClientKit) {
                 h(
                   'div',
                   { className: 'tp-row' },
-                  h('button', { type: 'button', className: 'tp-btn', disabled: steps.length >= 15, onClick: addStep }, '添加夹具步骤'),
+                  h(
+                    'button',
+                    { type: 'button', className: 'tp-btn', disabled: steps.length >= 15, onClick: addStep },
+                    '添加夹具步骤',
+                  ),
                 ),
               ),
-              h(Field, { label: '前置步骤（每行一条）' }, h('textarea', { value: before, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setBefore(e.target.value), rows: 4, className: 'tp-input' })),
-              h(Field, { label: '后置步骤（每行一条）' }, h('textarea', { value: after, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setAfter(e.target.value), rows: 4, className: 'tp-input' })),
+              h(
+                Field,
+                { label: '前置步骤（每行一条）' },
+                h('textarea', {
+                  value: before,
+                  onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setBefore(e.target.value),
+                  rows: 4,
+                  className: 'tp-input',
+                }),
+              ),
+              h(
+                Field,
+                { label: '后置步骤（每行一条）' },
+                h('textarea', {
+                  value: after,
+                  onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setAfter(e.target.value),
+                  rows: 4,
+                  className: 'tp-input',
+                }),
+              ),
             ),
           )
         : null,
@@ -311,7 +429,10 @@ export function createAutomationSection(kit: ClientKit) {
     const scenarios = useLoad<{ items: ScenarioRecord[] }>(() => call('/tp/api/scenarios'), [])
     const webScripts = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/webscripts'), [])
     const appScripts = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/appscripts'), [])
-    const environments = useLoad<{ items: Array<{ id: string; name: string; baseUrl: string }> }>(() => call('/tp/api/environments?scope=api'), [])
+    const environments = useLoad<{ items: Array<{ id: string; name: string; baseUrl: string }> }>(
+      () => call('/tp/api/environments?scope=api'),
+      [],
+    )
     const [open, setOpen] = useState(false)
     const [editing, setEditing] = useState<SuiteItem | null>(null)
     const [name, setName] = useState('')
@@ -331,7 +452,8 @@ export function createAutomationSection(kit: ClientKit) {
     const webScriptItems = webScripts.data?.items ?? []
     const appScriptItems = appScripts.data?.items ?? []
     const envItems = environments.data?.items ?? []
-    const kindOf = (item: SuiteItem): 'scenario' | 'web' | 'app' => (item.kind === 'web' ? 'web' : item.kind === 'app' ? 'app' : 'scenario')
+    const kindOf = (item: SuiteItem): 'scenario' | 'web' | 'app' =>
+      item.kind === 'web' ? 'web' : item.kind === 'app' ? 'app' : 'scenario'
     const kw = query.trim().toLowerCase()
     const filtered = items.filter((item) => {
       if (kindFilter && kindOf(item) !== kindFilter) return false
@@ -339,8 +461,10 @@ export function createAutomationSection(kit: ClientKit) {
       return true
     })
     const paged = usePaged(filtered)
-    const kindLabel = (kind: 'scenario' | 'web' | 'app'): string => (kind === 'web' ? 'Web 套件' : kind === 'app' ? 'APP 套件' : '节点流套件')
-    const unitLabel = (kind: 'scenario' | 'web' | 'app'): string => (kind === 'web' ? '个 Web 用例' : kind === 'app' ? '个 APP 用例' : '个节点流')
+    const kindLabel = (kind: 'scenario' | 'web' | 'app'): string =>
+      kind === 'web' ? 'Web 套件' : kind === 'app' ? 'APP 套件' : '节点流套件'
+    const unitLabel = (kind: 'scenario' | 'web' | 'app'): string =>
+      kind === 'web' ? '个 Web 用例' : kind === 'app' ? '个 APP 用例' : '个节点流'
     const drawerKindLabel = (): string => (editing ? kindLabel(kindOf(editing)) : kindLabel('scenario'))
     const contentOf = (item: SuiteItem): string => {
       const kind = kindOf(item)
@@ -348,7 +472,12 @@ export function createAutomationSection(kit: ClientKit) {
       if (!ids || ids.length === 0) return '—'
       return ids
         .map((id) => {
-          const found = kind === 'web' ? webScriptItems.find((entry) => entry.id === id) : kind === 'app' ? appScriptItems.find((entry) => entry.id === id) : scenarioItems.find((entry) => entry.id === id)
+          const found =
+            kind === 'web'
+              ? webScriptItems.find((entry) => entry.id === id)
+              : kind === 'app'
+                ? appScriptItems.find((entry) => entry.id === id)
+                : scenarioItems.find((entry) => entry.id === id)
           return found && found.name ? id + ' · ' + found.name : id
         })
         .join('、')
@@ -382,7 +511,12 @@ export function createAutomationSection(kit: ClientKit) {
       setError(null)
       try {
         const kind = editing ? kindOf(editing) : 'scenario'
-        const ids = kind === 'web' ? { webScriptIds: pickedWeb } : kind === 'app' ? { appScriptIds: pickedApp } : { scenarioIds: picked }
+        const ids =
+          kind === 'web'
+            ? { webScriptIds: pickedWeb }
+            : kind === 'app'
+              ? { appScriptIds: pickedApp }
+              : { scenarioIds: picked }
         const payload = {
           name: name.trim(),
           description,
@@ -447,7 +581,11 @@ export function createAutomationSection(kit: ClientKit) {
       }
     }
     const removeSuite = async (item: SuiteItem): Promise<void> => {
-      const ok = await confirmDialog(`删除测试套件「${item.name}」？不会删除其中的节点流或脚本。`, { title: '删除测试套件', confirmLabel: '删除套件', danger: true })
+      const ok = await confirmDialog(`删除测试套件「${item.name}」？不会删除其中的节点流或脚本。`, {
+        title: '删除测试套件',
+        confirmLabel: '删除套件',
+        danger: true,
+      })
       if (!ok) return
       setError(null)
       setResult(null)
@@ -466,11 +604,27 @@ export function createAutomationSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-toolbar' },
-        h('div', { className: 'tp-toolbar-info' }, h('strong', null, `测试套件（${filtered.length}${filtered.length !== items.length ? `/${items.length}` : ''}）`), h('span', { className: 'tp-hint' }, '把节点流组合成回归套件，按顺序执行')),
+        h(
+          'div',
+          { className: 'tp-toolbar-info' },
+          h(
+            'strong',
+            null,
+            `测试套件（${filtered.length}${filtered.length !== items.length ? `/${items.length}` : ''}）`,
+          ),
+          h('span', { className: 'tp-hint' }, '把节点流组合成回归套件，按顺序执行'),
+        ),
         h(
           'div',
           { className: 'tp-toolbar-actions' },
-          h(Select, { className: 'tp-select', value: envId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setEnvId(e.target.value), 'aria-label': '执行环境' },
+          h(
+            Select,
+            {
+              className: 'tp-select',
+              value: envId,
+              onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setEnvId(e.target.value),
+              'aria-label': '执行环境',
+            },
             h('option', { value: '' }, envItems.length > 0 ? '选择执行环境' : '无可用环境'),
             ...envItems.map((env) => h('option', { key: env.id, value: env.id }, `${env.id} · ${env.name}`)),
           ),
@@ -479,7 +633,13 @@ export function createAutomationSection(kit: ClientKit) {
       ),
       h(
         FilterBar,
-        { activeCount: query ? 1 : 0, onReset: () => { setQuery(''); setKindFilter('') } },
+        {
+          activeCount: query ? 1 : 0,
+          onReset: () => {
+            setQuery('')
+            setKindFilter('')
+          },
+        },
         h('input', {
           className: 'tp-input tp-filter-search',
 
@@ -523,7 +683,9 @@ export function createAutomationSection(kit: ClientKit) {
                         { className: 'tp-row-title-wrap' },
                         h('div', { className: 'tp-row-title-text', title: item.name }, item.name),
                         item.description ? h('div', { className: 'tp-hint' }, item.description) : null,
-                        item.retryCount ? h('div', { className: 'tp-hint' }, `失败自动重试：${item.retryCount} 次`) : null,
+                        item.retryCount
+                          ? h('div', { className: 'tp-hint' }, `失败自动重试：${item.retryCount} 次`)
+                          : null,
                       ),
                     ),
                     h('td', null, h('span', { className: 'tp-pill tp-pill-gray' }, kindLabel(kindOf(item)))),
@@ -533,11 +695,23 @@ export function createAutomationSection(kit: ClientKit) {
                       { className: 'tp-table-actions' },
                       h(RowActions, {
                         direct: [
-                          { label: busy ? '执行中…' : '执行', disabled: busy || kindOf(item) === 'app', onClick: () => { void runSuite(item) } },
+                          {
+                            label: busy ? '执行中…' : '执行',
+                            disabled: busy || kindOf(item) === 'app',
+                            onClick: () => {
+                              void runSuite(item)
+                            },
+                          },
                           { label: '编辑', onClick: () => openEdit(item) },
                         ],
                         overflow: [
-                          { label: '删除', danger: true, onClick: () => { void removeSuite(item) } },
+                          {
+                            label: '删除',
+                            danger: true,
+                            onClick: () => {
+                              void removeSuite(item)
+                            },
+                          },
                         ],
                       }),
                     ),
@@ -560,15 +734,37 @@ export function createAutomationSection(kit: ClientKit) {
                   'div',
                   { className: 'tp-drawer-foot-group' },
                   h('button', { type: 'button', className: 'tp-btn', onClick: () => setOpen(false) }, '取消'),
-                  h('button', { type: 'submit', form: 'tp-suite-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存'),
+                  h(
+                    'button',
+                    { type: 'submit', form: 'tp-suite-form', className: 'tp-btn tp-btn-primary', disabled: busy },
+                    busy ? '保存中…' : '保存',
+                  ),
                 ),
               ),
             },
             h(
               'form',
               { id: 'tp-suite-form', onSubmit: submit },
-              h(Field, { label: '名称' }, h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), required: true, className: 'tp-input' })),
-              h(Field, { label: '说明' }, h('textarea', { value: description, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value), rows: 2, className: 'tp-input' })),
+              h(
+                Field,
+                { label: '名称' },
+                h('input', {
+                  value: name,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value),
+                  required: true,
+                  className: 'tp-input',
+                }),
+              ),
+              h(
+                Field,
+                { label: '说明' },
+                h('textarea', {
+                  value: description,
+                  onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value),
+                  rows: 2,
+                  className: 'tp-input',
+                }),
+              ),
               h(
                 Field,
                 { label: '失败自动重试次数（0–3 次，重试通过自动标注「偶发」）' },
@@ -577,7 +773,8 @@ export function createAutomationSection(kit: ClientKit) {
                   min: 0,
                   max: 3,
                   value: retryCount,
-                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => setRetryCount(Math.min(Math.max(Number(e.target.value) || 0, 0), 3)),
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                    setRetryCount(Math.min(Math.max(Number(e.target.value) || 0, 0), 3)),
                   className: 'tp-input',
                 }),
               ),
@@ -596,45 +793,51 @@ export function createAutomationSection(kit: ClientKit) {
                             type: 'checkbox',
                             checked: pickedWeb.includes(script.id),
                             onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                              setPickedWeb((prev) => (e.target.checked ? [...prev, script.id] : prev.filter((id) => id !== script.id))),
+                              setPickedWeb((prev) =>
+                                e.target.checked ? [...prev, script.id] : prev.filter((id) => id !== script.id),
+                              ),
                           }),
                           ' ' + script.id + ' · ' + script.name,
                         ),
                       )
                     : drawerKindLabel() === 'APP 套件'
-                    ? appScriptItems.map((script) =>
-                        h(
-                          'label',
-                          { key: script.id, className: 'tp-check-item' },
-                          h('input', {
-                            type: 'checkbox',
-                            checked: pickedApp.includes(script.id),
-                            onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                              setPickedApp((prev) => (e.target.checked ? [...prev, script.id] : prev.filter((id) => id !== script.id))),
-                          }),
-                          ' ' + script.id + ' · ' + script.name,
-                        ),
-                      )
-                    : scenarioItems.map((scenario) =>
-                    h(
-                      'label',
-                      { key: scenario.id, className: 'tp-check-item' },
-                      h('input', {
-                        type: 'checkbox',
-                        checked: picked.includes(scenario.id),
-                        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                          setPicked((prev) => (e.target.checked ? [...prev, scenario.id] : prev.filter((id) => id !== scenario.id))),
-                      }),
-                      ` ${scenario.id} · ${scenario.name}`,
-                    ),
-                  )),
+                      ? appScriptItems.map((script) =>
+                          h(
+                            'label',
+                            { key: script.id, className: 'tp-check-item' },
+                            h('input', {
+                              type: 'checkbox',
+                              checked: pickedApp.includes(script.id),
+                              onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                                setPickedApp((prev) =>
+                                  e.target.checked ? [...prev, script.id] : prev.filter((id) => id !== script.id),
+                                ),
+                            }),
+                            ' ' + script.id + ' · ' + script.name,
+                          ),
+                        )
+                      : scenarioItems.map((scenario) =>
+                          h(
+                            'label',
+                            { key: scenario.id, className: 'tp-check-item' },
+                            h('input', {
+                              type: 'checkbox',
+                              checked: picked.includes(scenario.id),
+                              onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                                setPicked((prev) =>
+                                  e.target.checked ? [...prev, scenario.id] : prev.filter((id) => id !== scenario.id),
+                                ),
+                            }),
+                            ` ${scenario.id} · ${scenario.name}`,
+                          ),
+                        )),
                   drawerKindLabel() === 'Web 套件' && webScriptItems.length === 0
                     ? h('span', { className: 'tp-hint' }, '还没有 Web 自动化用例，请先在「Web 自动化」创建。')
                     : drawerKindLabel() === 'APP 套件' && appScriptItems.length === 0
-                    ? h('span', { className: 'tp-hint' }, '还没有 APP 自动化用例，请先在「APP 自动化」创建。')
-                    : drawerKindLabel() === '节点流套件' && scenarioItems.length === 0
-                    ? h('span', { className: 'tp-hint' }, '还没有节点流，请先在「测试用例」创建。')
-                    : null,
+                      ? h('span', { className: 'tp-hint' }, '还没有 APP 自动化用例，请先在「APP 自动化」创建。')
+                      : drawerKindLabel() === '节点流套件' && scenarioItems.length === 0
+                        ? h('span', { className: 'tp-hint' }, '还没有节点流，请先在「测试用例」创建。')
+                        : null,
                 ),
               ),
             ),
@@ -649,7 +852,14 @@ export function createAutomationSection(kit: ClientKit) {
     const list = useLoad<{ items: PlanItem[] }>(() => call('/tp/api/plans'), [])
     const suites = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites'), [])
     const environments = useLoad<{ items: Array<{ id: string; name: string; scope?: string }> }>(
-      () => call(moduleKind === 'web' ? '/tp/api/environments?scope=web' : moduleKind === 'app' ? '/tp/api/environments' : '/tp/api/environments?scope=api'),
+      () =>
+        call(
+          moduleKind === 'web'
+            ? '/tp/api/environments?scope=web'
+            : moduleKind === 'app'
+              ? '/tp/api/environments'
+              : '/tp/api/environments?scope=api',
+        ),
       [moduleKind],
     )
     const appProfiles = useLoad<{ items: Array<{ id: string; name: string; packageName: string; envTag: string }> }>(
@@ -670,14 +880,18 @@ export function createAutomationSection(kit: ClientKit) {
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
     const [query, setQuery] = usePageMemory(`${scopeKey}-plans:query`, '')
-    const [enabledFilter, setEnabledFilter] = usePageMemory<'' | 'enabled' | 'disabled'>(`${scopeKey}-plans:enabled`, '')
+    const [enabledFilter, setEnabledFilter] = usePageMemory<'' | 'enabled' | 'disabled'>(
+      `${scopeKey}-plans:enabled`,
+      '',
+    )
     const allItems = list.data?.items ?? []
     const allSuiteItems = suites.data?.items ?? []
     const envItems = environments.data?.items ?? []
     const appProfileItems = appProfiles.data?.items ?? []
     const suiteById = new Map(allSuiteItems.map((s) => [s.id, s]))
     const envById = new Map(envItems.map((e) => [e.id, e]))
-    const kindOf = (suite: SuiteItem | undefined): 'scenario' | 'web' | 'app' => (suite?.kind === 'web' ? 'web' : suite?.kind === 'app' ? 'app' : 'scenario')
+    const kindOf = (suite: SuiteItem | undefined): 'scenario' | 'web' | 'app' =>
+      suite?.kind === 'web' ? 'web' : suite?.kind === 'app' ? 'app' : 'scenario'
     const suiteItems = moduleKind ? allSuiteItems.filter((s) => kindOf(s) === moduleKind) : allSuiteItems
     const items = moduleKind
       ? allItems.filter((item) => {
@@ -693,7 +907,8 @@ export function createAutomationSection(kit: ClientKit) {
       if (kw) {
         const sName = suiteById.get(item.suiteId)?.name ?? ''
         const eName = item.environmentId ? (envById.get(item.environmentId)?.name ?? '') : ''
-        if (!`${item.id} ${item.name} ${item.suiteId} ${sName} ${eName} ${item.cron}`.toLowerCase().includes(kw)) return false
+        if (!`${item.id} ${item.name} ${item.suiteId} ${sName} ${eName} ${item.cron}`.toLowerCase().includes(kw))
+          return false
       }
       return true
     })
@@ -701,8 +916,10 @@ export function createAutomationSection(kit: ClientKit) {
     const selectedSuite = suiteItems.find((entry) => entry.id === suiteId)
     const isAppSuite = selectedSuite?.kind === 'app'
     const selectedProfile = appProfileItems.find((entry) => entry.id === appProfileId)
-    const kindLabel = (kind: 'scenario' | 'web' | 'app'): string => (kind === 'web' ? 'Web 套件' : kind === 'app' ? 'APP 套件' : '节点流套件')
-    const unitLabel = (kind: 'scenario' | 'web' | 'app'): string => (kind === 'web' ? '个 Web 用例' : kind === 'app' ? '个 APP 用例' : '个节点流')
+    const kindLabel = (kind: 'scenario' | 'web' | 'app'): string =>
+      kind === 'web' ? 'Web 套件' : kind === 'app' ? 'APP 套件' : '节点流套件'
+    const unitLabel = (kind: 'scenario' | 'web' | 'app'): string =>
+      kind === 'web' ? '个 Web 用例' : kind === 'app' ? '个 APP 用例' : '个节点流'
     const resetForm = (): void => {
       setEditing(null)
       setName('')
@@ -750,7 +967,7 @@ export function createAutomationSection(kit: ClientKit) {
           name: name.trim(),
           suiteId,
           environmentId: scheduleEnv || null,
-          appProfileId: isAppSuite ? (appProfileId || null) : null,
+          appProfileId: isAppSuite ? appProfileId || null : null,
           cron: cron.trim(),
           enabled,
         }
@@ -787,15 +1004,27 @@ export function createAutomationSection(kit: ClientKit) {
       setError(null)
       setMessage(null)
       try {
-        const res: { results: Array<{ runId: string; status: string }> } = await call('/tp/api/plans/' + item.id + '/run', {
-          method: 'POST',
-          body: JSON.stringify({ environmentId }),
-        })
+        const res: { results: Array<{ runId: string; status: string }> } = await call(
+          '/tp/api/plans/' + item.id + '/run',
+          {
+            method: 'POST',
+            body: JSON.stringify({ environmentId }),
+          },
+        )
         const suite = suiteItems.find((entry) => entry.id === item.suiteId)
         const unit = unitLabel(kindOf(suite))
         const env = envItems.find((entry) => entry.id === environmentId)
         const envLabel = env ? env.id + ' · ' + env.name : environmentId
-        setMessage('已执行 ' + res.results.length + ' ' + unit + '（环境 ' + envLabel + '）：' + res.results.map((entry) => entry.runId + '(' + entry.status + ')').join('、'))
+        setMessage(
+          '已执行 ' +
+            res.results.length +
+            ' ' +
+            unit +
+            '（环境 ' +
+            envLabel +
+            '）：' +
+            res.results.map((entry) => entry.runId + '(' + entry.status + ')').join('、'),
+        )
         await list.reload()
       } catch (err) {
         setError(toErrorMessage(err))
@@ -823,7 +1052,9 @@ export function createAutomationSection(kit: ClientKit) {
       }
     }
     const removePlan = async (item: PlanItem): Promise<void> => {
-      const ok = await confirmDialog('删除执行计划「' + item.name + '」？删除后将不再按 cron 调度。', { title: '删除执行计划' })
+      const ok = await confirmDialog('删除执行计划「' + item.name + '」？删除后将不再按 cron 调度。', {
+        title: '删除执行计划',
+      })
       if (!ok) return
       setError(null)
       try {
@@ -841,11 +1072,27 @@ export function createAutomationSection(kit: ClientKit) {
       h(
         'div',
         { className: 'tp-toolbar' },
-        h('div', { className: 'tp-toolbar-info' }, h('strong', null, `执行计划（${filtered.length}${filtered.length !== items.length ? `/${items.length}` : ''}）`), h(InfoTip, { text: '按 cron 定时执行（插件运行期间生效）或立即执行；工具栏环境优先于计划绑定环境。' })),
+        h(
+          'div',
+          { className: 'tp-toolbar-info' },
+          h(
+            'strong',
+            null,
+            `执行计划（${filtered.length}${filtered.length !== items.length ? `/${items.length}` : ''}）`,
+          ),
+          h(InfoTip, { text: '按 cron 定时执行（插件运行期间生效）或立即执行；工具栏环境优先于计划绑定环境。' }),
+        ),
         h(
           'div',
           { className: 'tp-toolbar-actions' },
-          h(Select, { className: 'tp-select', value: runEnv, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setRunEnv(e.target.value), 'aria-label': '立即执行环境' },
+          h(
+            Select,
+            {
+              className: 'tp-select',
+              value: runEnv,
+              onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setRunEnv(e.target.value),
+              'aria-label': '立即执行环境',
+            },
             h('option', { value: '' }, envItems.length > 0 ? '选择执行环境' : '无可用环境'),
             ...envItems.map((env) => h('option', { key: env.id, value: env.id }, env.id + ' · ' + env.name)),
           ),
@@ -854,7 +1101,13 @@ export function createAutomationSection(kit: ClientKit) {
       ),
       h(
         FilterBar,
-        { activeCount: [query, enabledFilter].filter(Boolean).length, onReset: () => { setQuery(''); setEnabledFilter('') } },
+        {
+          activeCount: [query, enabledFilter].filter(Boolean).length,
+          onReset: () => {
+            setQuery('')
+            setEnabledFilter('')
+          },
+        },
         h('input', {
           className: 'tp-input tp-filter-search',
 
@@ -865,7 +1118,13 @@ export function createAutomationSection(kit: ClientKit) {
         }),
         h(
           Select,
-          { className: 'tp-select', value: enabledFilter, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setEnabledFilter(e.target.value as '' | 'enabled' | 'disabled'), 'aria-label': '按启用状态筛选' },
+          {
+            className: 'tp-select',
+            value: enabledFilter,
+            onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
+              setEnabledFilter(e.target.value as '' | 'enabled' | 'disabled'),
+            'aria-label': '按启用状态筛选',
+          },
           h('option', { value: '' }, '全部状态'),
           h('option', { value: 'enabled' }, '已启用'),
           h('option', { value: 'disabled' }, '未启用'),
@@ -903,9 +1162,17 @@ export function createAutomationSection(kit: ClientKit) {
                     { key: item.id },
                     h('td', { className: 'tp-mono' }, item.id),
                     h('td', null, item.name),
-                    h('td', null, item.suiteId ? h(EntityRef, { id: item.suiteId, name: s?.name ?? item.suiteId }) : '—'),
-                    h('td', null,
-                      item.environmentId ? h(EntityRef, { id: item.environmentId, name: e?.name ?? item.environmentId }) : '—',
+                    h(
+                      'td',
+                      null,
+                      item.suiteId ? h(EntityRef, { id: item.suiteId, name: s?.name ?? item.suiteId }) : '—',
+                    ),
+                    h(
+                      'td',
+                      null,
+                      item.environmentId
+                        ? h(EntityRef, { id: item.environmentId, name: e?.name ?? item.environmentId })
+                        : '—',
                       item.appProfileId
                         ? h(
                             'div',
@@ -917,21 +1184,48 @@ export function createAutomationSection(kit: ClientKit) {
                     ),
                     h('td', { className: 'tp-mono' }, item.cron),
                     h('td', { className: 'tp-mono' }, item.nextRunAt ? nowText(item.nextRunAt) : '—'),
-                    h('td', null,
-                      item.enabled ? h('span', { className: 'tp-pill tp-pill-green' }, '已启用') : h('span', { className: 'tp-pill tp-pill-gray' }, '未启用'),
-                      item.lastError ? h('div', { className: 'tp-hint', title: item.lastError }, '上次失败：' + item.lastError.slice(0, 60)) : null,
+                    h(
+                      'td',
+                      null,
+                      item.enabled
+                        ? h('span', { className: 'tp-pill tp-pill-green' }, '已启用')
+                        : h('span', { className: 'tp-pill tp-pill-gray' }, '未启用'),
+                      item.lastError
+                        ? h(
+                            'div',
+                            { className: 'tp-hint', title: item.lastError },
+                            '上次失败：' + item.lastError.slice(0, 60),
+                          )
+                        : null,
                     ),
                     h(
                       'td',
                       { className: 'tp-table-actions' },
                       h(RowActions, {
                         direct: [
-                          { label: '立即执行', disabled: busy, onClick: () => { void runPlan(item) } },
-                          { label: item.enabled ? '停用' : '启用', onClick: () => { void toggle(item) } },
+                          {
+                            label: '立即执行',
+                            disabled: busy,
+                            onClick: () => {
+                              void runPlan(item)
+                            },
+                          },
+                          {
+                            label: item.enabled ? '停用' : '启用',
+                            onClick: () => {
+                              void toggle(item)
+                            },
+                          },
                         ],
                         overflow: [
                           { label: '编辑', onClick: () => openEdit(item) },
-                          { label: '删除', danger: true, onClick: () => { void removePlan(item) } },
+                          {
+                            label: '删除',
+                            danger: true,
+                            onClick: () => {
+                              void removePlan(item)
+                            },
+                          },
                         ],
                       }),
                     ),
@@ -954,29 +1248,67 @@ export function createAutomationSection(kit: ClientKit) {
                   'div',
                   { className: 'tp-drawer-foot-group' },
                   h('button', { type: 'button', className: 'tp-btn', onClick: () => setOpen(false) }, '取消'),
-                  h('button', { type: 'submit', form: 'tp-plan-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存'),
+                  h(
+                    'button',
+                    { type: 'submit', form: 'tp-plan-form', className: 'tp-btn tp-btn-primary', disabled: busy },
+                    busy ? '保存中…' : '保存',
+                  ),
                 ),
               ),
             },
             h(
               'form',
               { id: 'tp-plan-form', noValidate: true, onSubmit: submit },
-              h(Field, { label: '名称' },
-                h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value), className: 'tp-input' + (errs.name ? ' tp-input-err' : '') }),
+              h(
+                Field,
+                { label: '名称' },
+                h('input', {
+                  value: name,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value),
+                  className: 'tp-input' + (errs.name ? ' tp-input-err' : ''),
+                }),
                 errs.name ? h('div', { className: 'tp-field-err' }, errs.name) : null,
               ),
-              h(Field, { label: '测试套件' },
-                h(Select, { value: suiteId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setSuiteId(e.target.value), className: 'tp-select' },
+              h(
+                Field,
+                { label: '测试套件' },
+                h(
+                  Select,
+                  {
+                    value: suiteId,
+                    onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setSuiteId(e.target.value),
+                    className: 'tp-select',
+                  },
                   h('option', { value: '' }, '选择测试套件'),
-                  ...suiteItems.map((suite) => h('option', { key: suite.id, value: suite.id }, suite.id + ' · ' + suite.name + '（' + kindLabel(kindOf(suite)) + '）')),
+                  ...suiteItems.map((suite) =>
+                    h(
+                      'option',
+                      { key: suite.id, value: suite.id },
+                      suite.id + ' · ' + suite.name + '（' + kindLabel(kindOf(suite)) + '）',
+                    ),
+                  ),
                 ),
                 errs.suiteId ? h('div', { className: 'tp-field-err' }, errs.suiteId) : null,
               ),
-              h(Field, { label: moduleKind === 'app' ? '执行环境（定时执行必选，可复用接口/全局环境）' : '执行环境（定时执行必选）' },
-                h(Select, { value: scheduleEnv, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setScheduleEnv(e.target.value), className: 'tp-select' },
+              h(
+                Field,
+                {
+                  label:
+                    moduleKind === 'app' ? '执行环境（定时执行必选，可复用接口/全局环境）' : '执行环境（定时执行必选）',
+                },
+                h(
+                  Select,
+                  {
+                    value: scheduleEnv,
+                    onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setScheduleEnv(e.target.value),
+                    className: 'tp-select',
+                  },
                   h('option', { value: '' }, '选择执行环境'),
                   ...envItems.map((env) => {
-                    const scopeTag = moduleKind === 'app' && env.scope ? ` · ${env.scope === 'web' ? 'Web' : env.scope === 'perf' ? '压测' : '接口'}` : ''
+                    const scopeTag =
+                      moduleKind === 'app' && env.scope
+                        ? ` · ${env.scope === 'web' ? 'Web' : env.scope === 'perf' ? '压测' : '接口'}`
+                        : ''
                     return h('option', { key: env.id, value: env.id }, env.id + ' · ' + env.name + scopeTag)
                   }),
                 ),
@@ -993,29 +1325,56 @@ export function createAutomationSection(kit: ClientKit) {
                         onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setAppProfileId(e.target.value),
                         className: 'tp-select',
                       },
-                      h('option', { value: '' }, appProfileItems.length > 0 ? '不指定档案（按工作区校验）' : '暂无已登记应用档案'),
+                      h(
+                        'option',
+                        { value: '' },
+                        appProfileItems.length > 0 ? '不指定档案（按工作区校验）' : '暂无已登记应用档案',
+                      ),
                       ...appProfileItems.map((p) =>
-                        h('option', { key: p.id, value: p.id }, p.name + '（' + p.packageName + ' · ' + p.envTag + '）'),
+                        h(
+                          'option',
+                          { key: p.id, value: p.id },
+                          p.name + '（' + p.packageName + ' · ' + p.envTag + '）',
+                        ),
                       ),
                     ),
                     selectedProfile?.envTag === 'prod'
-                      ? h('div', { className: 'tp-field-err' }, '生产环境（prod）应用档案永久禁止启用定时计划，请切换为 dev/test 档案')
+                      ? h(
+                          'div',
+                          { className: 'tp-field-err' },
+                          '生产环境（prod）应用档案永久禁止启用定时计划，请切换为 dev/test 档案',
+                        )
                       : null,
                   )
                 : null,
-              h(Field, { label: '执行时间（5 段 cron，如 0 9 * * 1-5）' },
-                h('input', { value: cron, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setCron(e.target.value), className: 'tp-input' + (errs.cron ? ' tp-input-err' : '') }),
+              h(
+                Field,
+                { label: '执行时间（5 段 cron，如 0 9 * * 1-5）' },
+                h('input', {
+                  value: cron,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => setCron(e.target.value),
+                  className: 'tp-input' + (errs.cron ? ' tp-input-err' : ''),
+                }),
                 errs.cron ? h('div', { className: 'tp-field-err' }, errs.cron) : null,
               ),
-              h(Field, { label: '启用' }, h('input', { type: 'checkbox', checked: enabled, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setEnabled(e.target.checked) })),
+              h(
+                Field,
+                { label: '启用' },
+                h('input', {
+                  type: 'checkbox',
+                  checked: enabled,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => setEnabled(e.target.checked),
+                }),
+              ),
             ),
           )
         : null,
     )
   }
 
-
   return {
-    FixturesPage, SuitesPage, PlansPage,
+    FixturesPage,
+    SuitesPage,
+    PlansPage,
   }
 }

@@ -45,7 +45,14 @@ export interface ApiItem {
   extracts: ApiExtract[]
   params?: Array<{ name: string; in: string; type?: string; required?: boolean }>
   responseFields?: string[]
-  docSource?: { title: string; version?: string; fileName?: string; sourceId?: string; lastImportedAt?: string; reviewRequired?: boolean } | null
+  docSource?: {
+    title: string
+    version?: string
+    fileName?: string
+    sourceId?: string
+    lastImportedAt?: string
+    reviewRequired?: boolean
+  } | null
   responseExamples?: string[]
   /** 请求内容类型：application/json（默认）/ application/x-www-form-urlencoded / multipart/form-data。 */
   contentType?: string
@@ -74,11 +81,29 @@ export interface CaseItem {
 
 export interface RunRecord extends BaseRunRecord {
   ms?: number | null
-  steps?: Array<{ name?: string; title?: string; method?: string; kind?: string; status?: string; statusCode?: number | null; error?: string | null; errorDetail?: string | null; ms?: number; durationMs?: number }>
+  steps?: Array<{
+    name?: string
+    title?: string
+    method?: string
+    kind?: string
+    status?: string
+    statusCode?: number | null
+    error?: string | null
+    errorDetail?: string | null
+    ms?: number
+    durationMs?: number
+  }>
   interfaceId?: string | null
   response?: { status: number; ms?: number; body?: string; bodyPreview?: string; durationMs?: number } | null
   extracted?: Record<string, string>
-  assertions?: Array<{ name?: string; type?: string; passed: boolean; expected?: unknown; actual?: unknown; message?: string }>
+  assertions?: Array<{
+    name?: string
+    type?: string
+    passed: boolean
+    expected?: unknown
+    actual?: unknown
+    message?: string
+  }>
 }
 
 export type RunItem = RunRecord

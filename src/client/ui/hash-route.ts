@@ -37,7 +37,7 @@ export function buildHashRoute(moduleId: string, pageId: string, entityId?: stri
 function hashEntityFor(moduleId: string, pageId: string): string | null {
   if (typeof window === 'undefined' || !window.location) return null
   const parsed = parseHashRoute(window.location.hash)
-  return parsed && parsed.moduleId === moduleId && parsed.pageId === pageId ? parsed.entityId ?? null : null
+  return parsed && parsed.moduleId === moduleId && parsed.pageId === pageId ? (parsed.entityId ?? null) : null
 }
 
 /**
@@ -50,47 +50,47 @@ function hashEntityFor(moduleId: string, pageId: string): string | null {
  */
 export function createHashEntityHook(ReactApi: typeof ReactNS) {
   return function useHashEntity(moduleId: string, pageId: string): [string | null, (next: string | null) => void] {
-  const [entityId, setEntityId] = ReactApi.useState<string | null>(() => hashEntityFor(moduleId, pageId))
-  const moduleRef = ReactApi.useRef(moduleId)
-  const pageRef = ReactApi.useRef(pageId)
-  moduleRef.current = moduleId
-  pageRef.current = pageId
+    const [entityId, setEntityId] = ReactApi.useState<string | null>(() => hashEntityFor(moduleId, pageId))
+    const moduleRef = ReactApi.useRef(moduleId)
+    const pageRef = ReactApi.useRef(pageId)
+    moduleRef.current = moduleId
+    pageRef.current = pageId
 
-  ReactApi.useEffect(() => {
-    if (typeof window === 'undefined') return undefined
-    const onHashChange = (): void => setEntityId(hashEntityFor(moduleRef.current, pageRef.current))
-    window.addEventListener('hashchange', onHashChange)
-    onHashChange()
-    return () => window.removeEventListener('hashchange', onHashChange)
-  }, [moduleId, pageId])
+    ReactApi.useEffect(() => {
+      if (typeof window === 'undefined') return undefined
+      const onHashChange = (): void => setEntityId(hashEntityFor(moduleRef.current, pageRef.current))
+      window.addEventListener('hashchange', onHashChange)
+      onHashChange()
+      return () => window.removeEventListener('hashchange', onHashChange)
+    }, [moduleId, pageId])
 
-  const setEntity = ReactApi.useCallback(
-    (next: string | null): void => {
-      setEntityId(next)
-      if (typeof window === 'undefined') return
-      const parsed = parseHashRoute(window.location.hash)
-      if (!parsed) {
-        if (next) {
-          window.history.pushState(
-            { ...(window.history.state ?? {}), __tpHashEntity: true },
-            '',
-            buildHashRoute(moduleId, pageId, next),
-          )
+    const setEntity = ReactApi.useCallback(
+      (next: string | null): void => {
+        setEntityId(next)
+        if (typeof window === 'undefined') return
+        const parsed = parseHashRoute(window.location.hash)
+        if (!parsed) {
+          if (next) {
+            window.history.pushState(
+              { ...(window.history.state ?? {}), __tpHashEntity: true },
+              '',
+              buildHashRoute(moduleId, pageId, next),
+            )
+          }
+          return
         }
-        return
-      }
-      if (parsed.moduleId !== moduleId || parsed.pageId !== pageId) return
-      const target = buildHashRoute(moduleId, pageId, next)
-      if (window.location.hash === target) return
-      if (next) {
-        window.history.pushState(null, '', target)
-      } else {
-        window.history.replaceState(null, '', target)
-      }
-    },
-    [moduleId, pageId],
-  )
+        if (parsed.moduleId !== moduleId || parsed.pageId !== pageId) return
+        const target = buildHashRoute(moduleId, pageId, next)
+        if (window.location.hash === target) return
+        if (next) {
+          window.history.pushState(null, '', target)
+        } else {
+          window.history.replaceState(null, '', target)
+        }
+      },
+      [moduleId, pageId],
+    )
 
-  return [entityId, setEntity]
+    return [entityId, setEntity]
   }
 }

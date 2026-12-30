@@ -112,7 +112,10 @@ export function sanitizeTraceZipBuffer(zipBuf: Buffer, secrets: string[] = []): 
 
       const nameBuf = zipBuf.subarray(cursor + 46, cursor + 46 + nameLen)
       const extraBuf = zipBuf.subarray(cursor + 46 + nameLen, cursor + 46 + nameLen + extraLen)
-      const commentBuf = zipBuf.subarray(cursor + 46 + nameLen + extraLen, cursor + 46 + nameLen + extraLen + commentLen)
+      const commentBuf = zipBuf.subarray(
+        cursor + 46 + nameLen + extraLen,
+        cursor + 46 + nameLen + extraLen + commentLen,
+      )
       cursor += 46 + nameLen + extraLen + commentLen
 
       if (localHeaderOffset + 30 > zipBuf.length || zipBuf.readUInt32LE(localHeaderOffset) !== 0x04034b50) {

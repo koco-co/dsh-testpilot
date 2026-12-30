@@ -30,13 +30,52 @@ test('bootstrap 在 auth() 中强制 required 且带令牌+伪造头拒绝签发
 test('仅持令牌请求无法确认用例、规则、测试点或启用定时计划', async () => {
   const host = await startFakeHost()
   try {
-    const c = await host.tokenOnly('/tp/api/cases', { method: 'POST', body: JSON.stringify({ title: 'c1', steps: ['s'] }) })
+    const c = await host.tokenOnly('/tp/api/cases', {
+      method: 'POST',
+      body: JSON.stringify({ title: 'c1', steps: ['s'] }),
+    })
     assert.equal(c.status, 201)
-    assert.equal((await host.tokenOnly(`/tp/api/cases/${c.body.item.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })).status, 403)
-    assert.equal((await host.tokenOnly('/tp/api/cases/bulk', { method: 'PATCH', body: JSON.stringify({ ids: [c.body.item.id], status: 'confirmed' }) })).status, 403)
-    assert.equal((await host.tokenOnly('/tp/api/plans', { method: 'POST', body: JSON.stringify({ name: 'p', enabled: true }) })).status, 403)
-    assert.equal((await host.tokenOnly('/tp/api/webscripts', { method: 'POST', body: JSON.stringify({ name: 'w', source: '//', status: 'confirmed' }) })).status, 403)
-    assert.equal((await host.tokenOnly('/tp/api/webscripts', { method: 'POST', body: JSON.stringify({ name: 'wd', source: '//' }) })).body.item.status, 'draft')
+    assert.equal(
+      (
+        await host.tokenOnly(`/tp/api/cases/${c.body.item.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: 'confirmed' }),
+        })
+      ).status,
+      403,
+    )
+    assert.equal(
+      (
+        await host.tokenOnly('/tp/api/cases/bulk', {
+          method: 'PATCH',
+          body: JSON.stringify({ ids: [c.body.item.id], status: 'confirmed' }),
+        })
+      ).status,
+      403,
+    )
+    assert.equal(
+      (await host.tokenOnly('/tp/api/plans', { method: 'POST', body: JSON.stringify({ name: 'p', enabled: true }) }))
+        .status,
+      403,
+    )
+    assert.equal(
+      (
+        await host.tokenOnly('/tp/api/webscripts', {
+          method: 'POST',
+          body: JSON.stringify({ name: 'w', source: '//', status: 'confirmed' }),
+        })
+      ).status,
+      403,
+    )
+    assert.equal(
+      (
+        await host.tokenOnly('/tp/api/webscripts', {
+          method: 'POST',
+          body: JSON.stringify({ name: 'wd', source: '//' }),
+        })
+      ).body.item.status,
+      'draft',
+    )
   } finally {
     await host.close()
   }
@@ -48,7 +87,10 @@ test('prod 标签数据库连接读取表详情同样受 L3 uiNonce 保护', asy
   const { tmpdir } = await import('node:os')
   const { join } = await import('node:path')
   const dbPath = join(tmpdir(), `tp-prod-guard-${process.pid}.db`)
-  execFileSync('sqlite3', [dbPath, 'CREATE TABLE secret_users (id INTEGER PRIMARY KEY); INSERT INTO secret_users VALUES (1);'])
+  execFileSync('sqlite3', [
+    dbPath,
+    'CREATE TABLE secret_users (id INTEGER PRIMARY KEY); INSERT INTO secret_users VALUES (1);',
+  ])
   const host = await startFakeHost()
   try {
     const conn = await host.api('/tp/api/db/connections', {

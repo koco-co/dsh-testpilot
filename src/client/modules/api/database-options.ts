@@ -66,7 +66,9 @@ export function groupDbConnectionOptions(items: DbConnectionItem[]): DbConnectio
       ...(reason ? { reason } : {}),
     })
   }
-  return DB_KIND_ORDER
-    .map((kind) => ({ kind, label: DB_CONNECTION_KIND_LABEL[kind], items: groups.get(kind) ?? [] }))
-    .filter((group) => group.items.length > 0)
+  return DB_KIND_ORDER.map((kind) => ({
+    kind,
+    label: DB_CONNECTION_KIND_LABEL[kind],
+    items: groups.get(kind) ?? [],
+  })).filter((group) => group.items.length > 0)
 }

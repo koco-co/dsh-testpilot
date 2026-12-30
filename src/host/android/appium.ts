@@ -78,7 +78,9 @@ function appendInstallLog(line: string): void {
   installJob.logs = [...installJob.logs.slice(-49), trimmed]
 }
 
-export async function probeAppiumUrl(appiumUrl = DEFAULT_APPIUM_URL): Promise<{ reachable: boolean; ready: boolean; message?: string }> {
+export async function probeAppiumUrl(
+  appiumUrl = DEFAULT_APPIUM_URL,
+): Promise<{ reachable: boolean; ready: boolean; message?: string }> {
   const clean = appiumUrl.replace(/\/+$/, '')
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 1500)
@@ -104,7 +106,9 @@ async function checkUiAutomator2Installed(binPath: string, root: string): Promis
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     let out = ''
-    child.stdout?.on('data', (chunk) => { out += String(chunk) })
+    child.stdout?.on('data', (chunk) => {
+      out += String(chunk)
+    })
     const timer = setTimeout(() => {
       child.kill('SIGTERM')
       resolveCheck(false)
@@ -160,7 +164,9 @@ function runSubcommand(cmd: string, args: string[], env: NodeJS.ProcessEnv): Pro
   })
 }
 
-export async function startAppiumInstall(resolveExecutable?: (cmd: string) => string | null): Promise<AppiumInstallJob> {
+export async function startAppiumInstall(
+  resolveExecutable?: (cmd: string) => string | null,
+): Promise<AppiumInstallJob> {
   if (installJob.status === 'installing') {
     return { ...installJob }
   }

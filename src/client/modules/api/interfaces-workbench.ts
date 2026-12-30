@@ -17,10 +17,7 @@ import {
 } from '../../rules-editor.js'
 import { bodyFieldWarnings, topLevelBodyFields } from './interfaces-form.js'
 import { toErrorMessage } from '../../../shared/utils.js'
-import {
-  collectEnvVarSuggestions,
-  createVarAutocomplete,
-} from './env-var-autocomplete.js'
+import { collectEnvVarSuggestions, createVarAutocomplete } from './env-var-autocomplete.js'
 import { createInterfacesWorkbenchParts, type MockPreviewData } from './interfaces-workbench-parts.js'
 import { createInterfaceWorkbenchTabs } from './interfaces-workbench-tabs.js'
 import { inferJsonSchema } from '../../../shared/json-schema.js'
@@ -28,7 +25,12 @@ import { inferJsonSchema } from '../../../shared/json-schema.js'
 export function createInterfacesWorkbenchSection(
   kit: ClientKit,
   deps: {
-    GenerateCasesDrawer: (props: { target: 'interface' | 'scenario'; targetId: string; targetName: string; onClose: () => void }) => JSX.Element
+    GenerateCasesDrawer: (props: {
+      target: 'interface' | 'scenario'
+      targetId: string
+      targetName: string
+      onClose: () => void
+    }) => JSX.Element
   },
 ) {
   const { GenerateCasesDrawer } = deps
@@ -74,7 +76,10 @@ export function createInterfacesWorkbenchSection(
     onEdit?: (item: ApiItem) => void
     onDeleted?: (item: ApiItem) => void
   }): JSX.Element {
-    const detail = useLoad<{ item: ApiItem }>(() => call(`/tp/api/interfaces/${props.apiId}`), [props.apiId, props.refreshKey ?? 0])
+    const detail = useLoad<{ item: ApiItem }>(
+      () => call(`/tp/api/interfaces/${props.apiId}`),
+      [props.apiId, props.refreshKey ?? 0],
+    )
     const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments?scope=api'), [])
     const [environmentId, setEnvironmentId] = useState('')
     const [running, setRunning] = useState(false)
@@ -82,7 +87,10 @@ export function createInterfacesWorkbenchSection(
     const [actionError, setActionError] = useState<string | null>(null)
     const [execResult, setExecResult] = useState<RunRecord | null>(null)
     /** 执行前置校验：把问题定位到具体字段，避免点击后界面毫无反应。 */
-    const [execFieldError, setExecFieldError] = useState<{ field: 'env' | 'headers' | 'variables' | 'body'; message: string } | null>(null)
+    const [execFieldError, setExecFieldError] = useState<{
+      field: 'env' | 'headers' | 'variables' | 'body'
+      message: string
+    } | null>(null)
     /** 执行结束后结果区高亮 2 秒，帮助用户定位到刚产生的记录。 */
     const [execFlash, setExecFlash] = useState(false)
     const [execCopied, setExecCopied] = useState(false)
@@ -101,16 +109,37 @@ export function createInterfacesWorkbenchSection(
       runId?: string
       status?: string
       summary: { total: number; passed: number; failed: number; skipped?: number }
-      rows: Array<{ index: number; name: string; runId: string; status: string; statusCode: number | null; ms: number; error: string | null }>
+      rows: Array<{
+        index: number
+        name: string
+        runId: string
+        status: string
+        statusCode: number | null
+        ms: number
+        error: string | null
+      }>
     } | null>(null)
     const [tab, setTab] = useState<'doc' | 'debug' | 'cases'>('doc')
-    const cases = useLoad<{ items: Array<{ id: string; title: string; priority: string; status: string; updatedAt: string; interfaceId?: string | null }> }>(() => call('/tp/api/cases'), [props.apiId])
+    const cases = useLoad<{
+      items: Array<{
+        id: string
+        title: string
+        priority: string
+        status: string
+        updatedAt: string
+        interfaceId?: string | null
+      }>
+    }>(() => call('/tp/api/cases'), [props.apiId])
     const linkedCases = (cases.data?.items ?? []).filter((entry) => entry.interfaceId === props.apiId)
     const pagedDataRows = usePaged(dataResult?.rows ?? [])
     const pagedLinkedCases = usePaged(linkedCases)
     /** 引用本接口的节点流，供「按场景生成用例」选择场景。 */
-    const scenarios = useLoad<{ items: Array<{ id: string; name: string; steps?: Array<{ interfaceId?: string | null }> }> }>(() => call('/tp/api/scenarios'), [])
-    const relatedScenarios = (scenarios.data?.items ?? []).filter((entry) => (entry.steps ?? []).some((step) => step.interfaceId === props.apiId))
+    const scenarios = useLoad<{
+      items: Array<{ id: string; name: string; steps?: Array<{ interfaceId?: string | null }> }>
+    }>(() => call('/tp/api/scenarios'), [])
+    const relatedScenarios = (scenarios.data?.items ?? []).filter((entry) =>
+      (entry.steps ?? []).some((step) => step.interfaceId === props.apiId),
+    )
     /** 调试请求覆盖项：请求头 / 请求体 / 变量以文本编辑，执行时覆盖接口定义。 */
     const [headersText, setHeadersText] = useState('{}')
     const [bodyText, setBodyText] = useState('')
@@ -190,7 +219,11 @@ export function createInterfacesWorkbenchSection(
       try {
         await call(`/tp/api/interfaces/${encodeURIComponent(interfaceId)}`, {
           method: 'PATCH',
-          body: JSON.stringify({ mockStatus: clear ? null : parsedStatus, mockBody: nextBody, mockDelayMs: clear ? null : parsedDelay }),
+          body: JSON.stringify({
+            mockStatus: clear ? null : parsedStatus,
+            mockBody: nextBody,
+            mockDelayMs: clear ? null : parsedDelay,
+          }),
         })
         if (clear) {
           setMockStatusDraft('')
@@ -220,10 +253,18 @@ export function createInterfacesWorkbenchSection(
     useEffect(() => {
       const current = detail.data?.item
       if (!current) return
-      const curWithMock = current as typeof current & { mockStatus?: number | null; mockBody?: string | null; mockDelayMs?: number | null }
+      const curWithMock = current as typeof current & {
+        mockStatus?: number | null
+        mockBody?: string | null
+        mockDelayMs?: number | null
+      }
       setMockStatusDraft(typeof curWithMock.mockStatus === 'number' ? String(curWithMock.mockStatus) : '')
       setMockBodyDraft(typeof curWithMock.mockBody === 'string' ? curWithMock.mockBody : '')
-      setMockDelayDraft(typeof curWithMock.mockDelayMs === 'number' && curWithMock.mockDelayMs > 0 ? String(curWithMock.mockDelayMs) : '')
+      setMockDelayDraft(
+        typeof curWithMock.mockDelayMs === 'number' && curWithMock.mockDelayMs > 0
+          ? String(curWithMock.mockDelayMs)
+          : '',
+      )
       setHeadersText(JSON.stringify(current.headers ?? {}, null, 2))
       const definedBody = (current.body ?? '').trim()
       if (definedBody) {
@@ -236,7 +277,11 @@ export function createInterfacesWorkbenchSection(
         setBodyText(pretty)
       } else {
         const bodyParams = (current.params ?? []).filter((param) => param.in === 'body')
-        setBodyText(bodyParams.length > 0 ? JSON.stringify(Object.fromEntries(bodyParams.map((param) => [param.name, ''])), null, 2) : '')
+        setBodyText(
+          bodyParams.length > 0
+            ? JSON.stringify(Object.fromEntries(bodyParams.map((param) => [param.name, ''])), null, 2)
+            : '',
+        )
       }
       setVariablesText('{}')
       setRequestError(null)
@@ -297,7 +342,9 @@ export function createInterfacesWorkbenchSection(
       }
     }
 
-    const executeDataDriven = async (overrideRows?: Array<{ name?: string; variables: Record<string, string> }>): Promise<void> => {
+    const executeDataDriven = async (
+      overrideRows?: Array<{ name?: string; variables: Record<string, string> }>,
+    ): Promise<void> => {
       setDataBusy(true)
       setActionError(null)
       setDataResult(null)
@@ -369,7 +416,10 @@ export function createInterfacesWorkbenchSection(
       setConfirming(true)
       setActionError(null)
       try {
-        await call(`/tp/api/interfaces/${props.apiId}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+        await call(`/tp/api/interfaces/${props.apiId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: 'confirmed' }),
+        })
         detail.reload()
         props.onChanged()
       } catch (err) {
@@ -485,10 +535,14 @@ export function createInterfacesWorkbenchSection(
     const copyExecError = async (): Promise<void> => {
       const failed = (execResult?.assertions ?? [])
         .filter((entry) => !entry.passed)
-        .map((entry) => `断言 ${entry.name ?? entry.type ?? ''}：期望 ${String(entry.expected ?? '—')}，实际 ${String(entry.actual ?? '—')}${entry.message ? `（${entry.message}）` : ''}`)
+        .map(
+          (entry) =>
+            `断言 ${entry.name ?? entry.type ?? ''}：期望 ${String(entry.expected ?? '—')}，实际 ${String(entry.actual ?? '—')}${entry.message ? `（${entry.message}）` : ''}`,
+        )
       const text =
-        [execResult?.error, requestError, ...failed].filter((line): line is string => Boolean(line && String(line).trim())).join('\n') ||
-        '本次执行没有可复制的错误信息。'
+        [execResult?.error, requestError, ...failed]
+          .filter((line): line is string => Boolean(line && String(line).trim()))
+          .join('\n') || '本次执行没有可复制的错误信息。'
       if (await copyText(text)) {
         setExecCopied(true)
         showToast.success('已复制错误信息')
@@ -509,7 +563,10 @@ export function createInterfacesWorkbenchSection(
       setSavingBody(true)
       setActionError(null)
       try {
-        await call(`/tp/api/interfaces/${props.apiId}`, { method: 'PATCH', body: JSON.stringify({ body: bodyText.trim() }) })
+        await call(`/tp/api/interfaces/${props.apiId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ body: bodyText.trim() }),
+        })
         detail.reload()
         props.onChanged()
       } catch (err) {
@@ -526,7 +583,11 @@ export function createInterfacesWorkbenchSection(
     const adoptAssertionFromResponse = async (path: string, value: unknown): Promise<void> => {
       if (!item) return
       const existingAssertions = item.assertions ?? []
-      if (existingAssertions.some((a) => a.type === 'jsonpath' && a.path === path && JSON.stringify(a.expected) === JSON.stringify(value))) {
+      if (
+        existingAssertions.some(
+          (a) => a.type === 'jsonpath' && a.path === path && JSON.stringify(a.expected) === JSON.stringify(value),
+        )
+      ) {
         setAdoptNotice(`已存在相同断言：${path} == ${JSON.stringify(value)}`)
         return
       }
@@ -534,10 +595,7 @@ export function createInterfacesWorkbenchSection(
       setAdoptingKey(key)
       setAdoptNotice(null)
       try {
-        const nextAssertions = [
-          ...existingAssertions,
-          { type: 'jsonpath' as const, path, expected: value },
-        ]
+        const nextAssertions = [...existingAssertions, { type: 'jsonpath' as const, path, expected: value }]
         await call(`/tp/api/interfaces/${props.apiId}`, {
           method: 'PATCH',
           body: JSON.stringify({ assertions: nextAssertions }),
@@ -563,10 +621,7 @@ export function createInterfacesWorkbenchSection(
       setAdoptingKey(key)
       setAdoptNotice(null)
       try {
-        const nextAssertions = [
-          ...existingAssertions,
-          { type: 'exists' as const, path, expected: true },
-        ]
+        const nextAssertions = [...existingAssertions, { type: 'exists' as const, path, expected: true }]
         await call(`/tp/api/interfaces/${props.apiId}`, {
           method: 'PATCH',
           body: JSON.stringify({ assertions: nextAssertions }),
@@ -592,17 +647,18 @@ export function createInterfacesWorkbenchSection(
       }
       const schema = inferJsonSchema(parsed)
       const existingAssertions = item.assertions ?? []
-      if (existingAssertions.some((a) => a.type === 'schema' && !a.path && JSON.stringify(a.expected) === JSON.stringify(schema))) {
+      if (
+        existingAssertions.some(
+          (a) => a.type === 'schema' && !a.path && JSON.stringify(a.expected) === JSON.stringify(schema),
+        )
+      ) {
         setAdoptNotice('已存在相同的整包 JSON Schema 断言')
         return
       }
       setAdoptingKey('schema:$')
       setAdoptNotice(null)
       try {
-        const nextAssertions = [
-          ...existingAssertions,
-          { type: 'schema' as const, expected: schema },
-        ]
+        const nextAssertions = [...existingAssertions, { type: 'schema' as const, expected: schema }]
         await call(`/tp/api/interfaces/${props.apiId}`, {
           method: 'PATCH',
           body: JSON.stringify({ assertions: nextAssertions }),
@@ -630,10 +686,7 @@ export function createInterfacesWorkbenchSection(
           finalName = `${varName}_${suffix}`
           suffix += 1
         }
-        const nextExtracts = [
-          ...(item.extracts ?? []),
-          { name: finalName, from: 'jsonpath' as const, expr: path },
-        ]
+        const nextExtracts = [...(item.extracts ?? []), { name: finalName, from: 'jsonpath' as const, expr: path }]
         await call(`/tp/api/interfaces/${props.apiId}`, {
           method: 'PATCH',
           body: JSON.stringify({ extracts: nextExtracts }),
@@ -716,11 +769,14 @@ export function createInterfacesWorkbenchSection(
     const removeInterface = async (): Promise<void> => {
       if (!item) return
       setMoreOpen(false)
-      const confirmed = await confirmDialog(`删除接口「${item.name}」？删除后其请求定义与错误码一并移除，已生成的用例与节点流不会被级联删除；若仍有用例或节点流引用它，会提示你先处理。`, {
-        title: '删除接口',
-        confirmLabel: '删除接口',
-        danger: true,
-      })
+      const confirmed = await confirmDialog(
+        `删除接口「${item.name}」？删除后其请求定义与错误码一并移除，已生成的用例与节点流不会被级联删除；若仍有用例或节点流引用它，会提示你先处理。`,
+        {
+          title: '删除接口',
+          confirmLabel: '删除接口',
+          danger: true,
+        },
+      )
       if (!confirmed) return
       setActionError(null)
       try {
@@ -752,7 +808,11 @@ export function createInterfacesWorkbenchSection(
     }
 
     const confirmButton = isDraft
-      ? h('button', { className: 'tp-btn tp-btn-primary', disabled: confirming, onClick: confirmItem }, confirming ? '确认中…' : '确认')
+      ? h(
+          'button',
+          { className: 'tp-btn tp-btn-primary', disabled: confirming, onClick: confirmItem },
+          confirming ? '确认中…' : '确认',
+        )
       : null
     const selectedEnv = (envs.data?.items ?? []).find((env) => env.id === environmentId)
     const envVarSuggestions = React.useMemo(
@@ -809,250 +869,328 @@ export function createInterfacesWorkbenchSection(
     const requestParams = (item?.params ?? []).filter((param) => param.in !== 'body')
     const responseExamples = item?.responseExamples ?? []
     const responseFields = item?.responseFields ?? []
-    type ErrorCodeEntry = { code?: string | number; status?: number; description?: string; message?: string; reason?: string }
+    type ErrorCodeEntry = {
+      code?: string | number
+      status?: number
+      description?: string
+      message?: string
+      reason?: string
+    }
     const errorCodes = ((item as (ApiItem & { errorCodes?: ErrorCodeEntry[] }) | null)?.errorCodes ?? []).slice(0, 20)
 
     return h(
       React.Fragment,
       null,
       h(
-      Drawer,
-      {
-        title: item ? `${item.id} 接口详情` : '接口详情',
-        subtitle: item ? `${item.method} ${item.path}` : props.apiId,
-        wide: true,
-        headerExtra: h(
-          React.Fragment,
-          null,
-          props.nav ? h(DrawerNav, { ...props.nav, label: '切换接口' }) : null,
-          item ? h(Badge, { status: item.status }) : null,
-          confirmButton,
-        ),
-        onClose: props.onClose,
-      },
-      h(ErrorBanner, { error: detail.error ?? actionError }),
-      item
-        ? h(
+        Drawer,
+        {
+          title: item ? `${item.id} 接口详情` : '接口详情',
+          subtitle: item ? `${item.method} ${item.path}` : props.apiId,
+          wide: true,
+          headerExtra: h(
             React.Fragment,
             null,
-            h(
-              'div',
-              { className: 'tp-row tp-flex-between tp-gap-2 tp-flex-wrap' },
+            props.nav ? h(DrawerNav, { ...props.nav, label: '切换接口' }) : null,
+            item ? h(Badge, { status: item.status }) : null,
+            confirmButton,
+          ),
+          onClose: props.onClose,
+        },
+        h(ErrorBanner, { error: detail.error ?? actionError }),
+        item
+          ? h(
+              React.Fragment,
+              null,
               h(
-                'nav',
-                {
-                  'aria-label': '面包屑',
-                  className: 'tp-breadcrumb',
-                },
+                'div',
+                { className: 'tp-row tp-flex-between tp-gap-2 tp-flex-wrap' },
                 h(
-                  'button',
-                  { type: 'button', className: 'tp-breadcrumb-btn', onClick: props.onClose },
-                  '接口管理',
+                  'nav',
+                  {
+                    'aria-label': '面包屑',
+                    className: 'tp-breadcrumb',
+                  },
+                  h('button', { type: 'button', className: 'tp-breadcrumb-btn', onClick: props.onClose }, '接口管理'),
+                  h('span', { 'aria-hidden': 'true' }, '/'),
+                  h('span', null, item.module || '默认'),
+                  h('span', { 'aria-hidden': 'true' }, '/'),
+                  h('span', { className: 'tp-mono tp-breadcrumb-cur' }, `${item.method} ${item.path}`),
                 ),
-                h('span', { 'aria-hidden': 'true' }, '/'),
-                h('span', null, item.module || '默认'),
-                h('span', { 'aria-hidden': 'true' }, '/'),
-                h('span', { className: 'tp-mono tp-breadcrumb-cur' }, `${item.method} ${item.path}`),
-              ),
-            ),
-            h(
-              'div',
-              { className: 'tp-panel tp-mt-1', style: { padding: '12px 14px' } },
-              h(
-                'div',
-                { className: 'tp-row tp-items-center tp-gap-2 tp-flex-wrap' },
-                h('span', { className: `tp-method tp-method-${methodClass(item.method)}` }, item.method),
-                h('span', { className: 'tp-mono tp-text-md tp-fw-600 tp-break-all' }, item.path),
-                h('span', { className: 'tp-text-md tp-fw-600' }, item.name),
               ),
               h(
                 'div',
-                { className: 'tp-row tp-items-center tp-gap-3 tp-mt-1 tp-flex-wrap' },
-                h('span', { className: 'tp-hint tp-m-0' }, `所属模块：${item.module || '默认'}`),
-                h('span', { className: 'tp-hint tp-m-0' }, `来源：${item.source ? SOURCE_LABEL[item.source] ?? item.source : '—'}`),
-                h('span', { className: 'tp-hint tp-m-0' }, `更新时间：${nowText(item.updatedAt)}`),
-                h(Badge, { status: item.status }),
-                item.docSource?.reviewRequired
-                  ? h('span', { className: 'tp-pill tp-pill-amber', 'data-testid': 'interface-detail-review-required' }, '契约已变更 · 待复核')
+                { className: 'tp-panel tp-mt-1', style: { padding: '12px 14px' } },
+                h(
+                  'div',
+                  { className: 'tp-row tp-items-center tp-gap-2 tp-flex-wrap' },
+                  h('span', { className: `tp-method tp-method-${methodClass(item.method)}` }, item.method),
+                  h('span', { className: 'tp-mono tp-text-md tp-fw-600 tp-break-all' }, item.path),
+                  h('span', { className: 'tp-text-md tp-fw-600' }, item.name),
+                ),
+                h(
+                  'div',
+                  { className: 'tp-row tp-items-center tp-gap-3 tp-mt-1 tp-flex-wrap' },
+                  h('span', { className: 'tp-hint tp-m-0' }, `所属模块：${item.module || '默认'}`),
+                  h(
+                    'span',
+                    { className: 'tp-hint tp-m-0' },
+                    `来源：${item.source ? (SOURCE_LABEL[item.source] ?? item.source) : '—'}`,
+                  ),
+                  h('span', { className: 'tp-hint tp-m-0' }, `更新时间：${nowText(item.updatedAt)}`),
+                  h(Badge, { status: item.status }),
+                  item.docSource?.reviewRequired
+                    ? h(
+                        'span',
+                        { className: 'tp-pill tp-pill-amber', 'data-testid': 'interface-detail-review-required' },
+                        '契约已变更 · 待复核',
+                      )
+                    : null,
+                ),
+                h(
+                  'div',
+                  { className: 'tp-row tp-flex-between tp-gap-2 tp-mt-2 tp-flex-wrap' },
+                  h(
+                    'div',
+                    { className: 'tp-row tp-gap-2 tp-flex-wrap' },
+                    h(Button, { onClick: () => setGenerateInterfaceOpen(true) }, '生成用例'),
+                    h(Button, { onClick: openScenarioGenerate }, '按场景生成用例'),
+                    props.onEdit ? h(Button, { onClick: () => props.onEdit?.(item) }, '编辑接口') : null,
+                    h(
+                      Button,
+                      {
+                        onClick: () => {
+                          const next = !mockOpen
+                          setMockOpen(next)
+                          if (next) void loadMockPreview(item.id)
+                        },
+                        title: '查看本机轻量 Mock 地址并预览自动生成的响应 JSON',
+                      },
+                      mockOpen ? '收起 Mock' : 'Mock 预览',
+                    ),
+                    h(
+                      'div',
+                      { ref: moreRef, style: { position: 'relative' } },
+                      h(Button, { onClick: () => setMoreOpen((open) => !open), title: '更多操作' }, '更多 ▾'),
+                      moreOpen
+                        ? h(
+                            'div',
+                            {
+                              role: 'menu',
+                              className: 'tp-action-menu',
+                              style: { left: 0, right: 'auto' },
+                            },
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                role: 'menuitem',
+                                className: 'tp-row-actions-item',
+                                onClick: () => {
+                                  void copyPath()
+                                },
+                              },
+                              '复制接口路径',
+                            ),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                role: 'menuitem',
+                                className: 'tp-row-actions-item tp-row-actions-item-danger',
+                                onClick: () => {
+                                  void removeInterface()
+                                },
+                              },
+                              '删除接口',
+                            ),
+                          )
+                        : null,
+                    ),
+                  ),
+                  h(
+                    'div',
+                    { className: 'tp-row tp-items-center tp-gap-2', ref: envRowRef },
+                    h('span', { className: 'tp-hint tp-m-0' }, '运行环境'),
+                    h(
+                      Select,
+                      {
+                        className: 'tp-select',
+                        value: environmentId,
+                        onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+                          setEnvironmentId(event.target.value)
+                          if (execFieldError?.field === 'env') setExecFieldError(null)
+                        },
+                        'aria-label': '运行环境',
+                      },
+                      h('option', { value: '' }, '不使用环境'),
+                      (envs.data?.items ?? []).map((env) =>
+                        h('option', { key: env.id, value: env.id }, `${env.id} ${env.name}`),
+                      ),
+                    ),
+                  ),
+                  execFieldError?.field === 'env'
+                    ? h('div', { className: 'tp-field-err tp-mt-1' }, execFieldError.message)
+                    : null,
+                ),
+                actionMessage ? h('div', { className: 'tp-hint tp-mt-2' }, actionMessage) : null,
+                mockOpen
+                  ? h(MockPreviewPanel, {
+                      interfaceId: item.id,
+                      interfacePath: item.path,
+                      mockPreview,
+                      mockBusy,
+                      mockSaving,
+                      mockStatusDraft,
+                      mockDelayDraft,
+                      mockBodyDraft,
+                      onStatusChange: setMockStatusDraft,
+                      onDelayChange: setMockDelayDraft,
+                      onBodyChange: setMockBodyDraft,
+                      onReload: () => {
+                        void loadMockPreview(item.id)
+                      },
+                      onSave: (clear) => {
+                        void saveMockRule(item.id, clear)
+                      },
+                      onCopied: setActionMessage,
+                    })
                   : null,
               ),
               h(
                 'div',
-                { className: 'tp-row tp-flex-between tp-gap-2 tp-mt-2 tp-flex-wrap' },
+                { className: 'tp-tabs', role: 'tablist', 'aria-label': '接口详情视图' },
                 h(
-                  'div',
-                  { className: 'tp-row tp-gap-2 tp-flex-wrap' },
-                  h(Button, { onClick: () => setGenerateInterfaceOpen(true) }, '生成用例'),
-                  h(Button, { onClick: openScenarioGenerate }, '按场景生成用例'),
-                  props.onEdit ? h(Button, { onClick: () => props.onEdit?.(item) }, '编辑接口') : null,
-                  h(
-                    Button,
-                    {
-                      onClick: () => {
-                        const next = !mockOpen
-                        setMockOpen(next)
-                        if (next) void loadMockPreview(item.id)
-                      },
-                      title: '查看本机轻量 Mock 地址并预览自动生成的响应 JSON',
-                    },
-                    mockOpen ? '收起 Mock' : 'Mock 预览',
-                  ),
-                  h(
-                    'div',
-                    { ref: moreRef, style: { position: 'relative' } },
-                    h(Button, { onClick: () => setMoreOpen((open) => !open), title: '更多操作' }, '更多 ▾'),
-                    moreOpen
-                      ? h(
-                          'div',
-                          {
-                            role: 'menu',
-                            className: 'tp-action-menu',
-                            style: { left: 0, right: 'auto' },
-                          },
-                          h('button', { type: 'button', role: 'menuitem', className: 'tp-row-actions-item', onClick: () => { void copyPath() } }, '复制接口路径'),
-                          h('button', { type: 'button', role: 'menuitem', className: 'tp-row-actions-item tp-row-actions-item-danger', onClick: () => { void removeInterface() } }, '删除接口'),
-                        )
-                      : null,
-                  ),
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'tab',
+                    'aria-selected': tab === 'doc',
+                    className: `tp-seg-item${tab === 'doc' ? ' tp-seg-item-active' : ''}`,
+                    onClick: () => setTab('doc'),
+                  },
+                  '文档',
                 ),
                 h(
-                  'div',
-                  { className: 'tp-row tp-items-center tp-gap-2',ref: envRowRef },
-                  h('span', { className: 'tp-hint tp-m-0' }, '运行环境'),
-                  h(
-                    Select,
-                    { className: 'tp-select', value: environmentId, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => { setEnvironmentId(event.target.value); if (execFieldError?.field === 'env') setExecFieldError(null) }, 'aria-label': '运行环境' },
-                    h('option', { value: '' }, '不使用环境'),
-                    (envs.data?.items ?? []).map((env) => h('option', { key: env.id, value: env.id }, `${env.id} ${env.name}`)),
-                  ),
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'tab',
+                    'aria-selected': tab === 'debug',
+                    className: `tp-seg-item${tab === 'debug' ? ' tp-seg-item-active' : ''}`,
+                    onClick: () => setTab('debug'),
+                  },
+                  '调试',
                 ),
-                execFieldError?.field === 'env' ? h('div', { className: 'tp-field-err tp-mt-1' }, execFieldError.message) : null,
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'tab',
+                    'aria-selected': tab === 'cases',
+                    className: `tp-seg-item${tab === 'cases' ? ' tp-seg-item-active' : ''}`,
+                    onClick: () => setTab('cases'),
+                  },
+                  `用例（${linkedCases.length}）`,
+                ),
               ),
-              actionMessage ? h('div', { className: 'tp-hint tp-mt-2' }, actionMessage) : null,
-              mockOpen
-                ? h(MockPreviewPanel, {
-                    interfaceId: item.id,
-                    interfacePath: item.path,
-                    mockPreview,
-                    mockBusy,
-                    mockSaving,
-                    mockStatusDraft,
-                    mockDelayDraft,
-                    mockBodyDraft,
-                    onStatusChange: setMockStatusDraft,
-                    onDelayChange: setMockDelayDraft,
-                    onBodyChange: setMockBodyDraft,
-                    onReload: () => { void loadMockPreview(item.id) },
-                    onSave: (clear) => { void saveMockRule(item.id, clear) },
-                    onCopied: setActionMessage,
-                  })
-                : null,
-            ),
-            h(
-              'div',
-              { className: 'tp-tabs', role: 'tablist', 'aria-label': '接口详情视图' },
-              h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'doc', className: `tp-seg-item${tab === 'doc' ? ' tp-seg-item-active' : ''}`, onClick: () => setTab('doc') }, '文档'),
-              h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'debug', className: `tp-seg-item${tab === 'debug' ? ' tp-seg-item-active' : ''}`, onClick: () => setTab('debug') }, '调试'),
-              h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'cases', className: `tp-seg-item${tab === 'cases' ? ' tp-seg-item-active' : ''}`, onClick: () => setTab('cases') }, `用例（${linkedCases.length}）`),
-            ),
-            renderDocTab({
-              visible: tab === 'doc',
-              item,
-              headersText,
-              setHeadersText,
-              headersError,
-              setHeadersError,
-              headersMessage,
-              setHeadersMessage,
-              headersSaving,
-              saveHeaders,
-              assertionDrafts,
-              extractDrafts,
-              rulesErrors,
-              rulesSaving,
-              rulesMessage,
-              setAssertionDrafts,
-              setExtractDrafts,
-              setRulesErrors,
-              setRulesMessage,
-              saveRules,
-              requestParams,
-              responseFields,
-              responseExamples,
-              errorCodes,
-              assertions,
-              extracts,
-            }),
-            renderDebugTab({
-              visible: tab === 'debug',
-              item,
-              envs: envs.data?.items ?? [],
-              environmentId,
-              headersText,
-              setHeadersText,
-              bodyText,
-              setBodyText,
-              bodyError,
-              setBodyError,
-              validateBodyText,
-              bodyFields,
-              bodyWarnings,
-              variablesText,
-              setVariablesText,
-              headersAreaRef,
-              bodyAreaRef,
-              variablesAreaRef,
-              variablesFieldRef,
-              resultAnchorRef,
-              envVarSuggestions,
-              envOnlySuggestions,
-              quickAddDebugVariable,
-              execFieldError,
-              setExecFieldError,
-              running,
-              execute,
-              formatBodyText,
-              savingBody,
-              saveInterfaceBody,
-              requestError,
-              setActionError,
-              setCurlPasteText,
-              setCurlPasteError,
-              setCurlModalOpen,
-              dataRowsText,
-              setDataRowsText,
-              dataBusy,
-              dataRunId,
-              dataConfirmStop,
-              setDataConfirmStop,
-              executeDataDriven,
-              stopDataDriven,
-              dataResult,
-              pagedDataRows,
-              execResult,
-              execFlash,
-              execCopied,
-              copyExecError,
-              adoptNotice,
-              leafFilter,
-              setLeafFilter,
-              adoptingKey,
-              adoptSchemaAssertionFromResponse,
-              adoptAssertionFromResponse,
-              adoptExistsAssertionFromResponse,
-              adoptExtractFromResponse,
-            }),
-            renderCasesTab({
-              visible: tab === 'cases',
-              apiId: props.apiId,
-              item,
-              linkedCases,
-              pagedLinkedCases,
-              onClose: props.onClose,
-              onOpenGenerate: () => setGenerateInterfaceOpen(true),
-            }),
-          )
-        : h(Empty, { text: detail.loading ? '加载中…' : '加载不到接口详情。' }),
+              renderDocTab({
+                visible: tab === 'doc',
+                item,
+                headersText,
+                setHeadersText,
+                headersError,
+                setHeadersError,
+                headersMessage,
+                setHeadersMessage,
+                headersSaving,
+                saveHeaders,
+                assertionDrafts,
+                extractDrafts,
+                rulesErrors,
+                rulesSaving,
+                rulesMessage,
+                setAssertionDrafts,
+                setExtractDrafts,
+                setRulesErrors,
+                setRulesMessage,
+                saveRules,
+                requestParams,
+                responseFields,
+                responseExamples,
+                errorCodes,
+                assertions,
+                extracts,
+              }),
+              renderDebugTab({
+                visible: tab === 'debug',
+                item,
+                envs: envs.data?.items ?? [],
+                environmentId,
+                headersText,
+                setHeadersText,
+                bodyText,
+                setBodyText,
+                bodyError,
+                setBodyError,
+                validateBodyText,
+                bodyFields,
+                bodyWarnings,
+                variablesText,
+                setVariablesText,
+                headersAreaRef,
+                bodyAreaRef,
+                variablesAreaRef,
+                variablesFieldRef,
+                resultAnchorRef,
+                envVarSuggestions,
+                envOnlySuggestions,
+                quickAddDebugVariable,
+                execFieldError,
+                setExecFieldError,
+                running,
+                execute,
+                formatBodyText,
+                savingBody,
+                saveInterfaceBody,
+                requestError,
+                setActionError,
+                setCurlPasteText,
+                setCurlPasteError,
+                setCurlModalOpen,
+                dataRowsText,
+                setDataRowsText,
+                dataBusy,
+                dataRunId,
+                dataConfirmStop,
+                setDataConfirmStop,
+                executeDataDriven,
+                stopDataDriven,
+                dataResult,
+                pagedDataRows,
+                execResult,
+                execFlash,
+                execCopied,
+                copyExecError,
+                adoptNotice,
+                leafFilter,
+                setLeafFilter,
+                adoptingKey,
+                adoptSchemaAssertionFromResponse,
+                adoptAssertionFromResponse,
+                adoptExistsAssertionFromResponse,
+                adoptExtractFromResponse,
+              }),
+              renderCasesTab({
+                visible: tab === 'cases',
+                apiId: props.apiId,
+                item,
+                linkedCases,
+                pagedLinkedCases,
+                onClose: props.onClose,
+                onOpenGenerate: () => setGenerateInterfaceOpen(true),
+              }),
+            )
+          : h(Empty, { text: detail.loading ? '加载中…' : '加载不到接口详情。' }),
       ),
       generateInterfaceOpen && item
         ? h(GenerateCasesDrawer, {

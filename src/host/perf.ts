@@ -118,7 +118,8 @@ export async function runPerf(
     } else {
       for (const row of rows) {
         const headers: Record<string, string> = {}
-        for (const [key, value] of Object.entries(spec.headers)) headers[applyRow(key, row, missing)] = applyRow(value, row, missing)
+        for (const [key, value] of Object.entries(spec.headers))
+          headers[applyRow(key, row, missing)] = applyRow(value, row, missing)
         variants.push({
           target: await validateTarget(applyRow(spec.url, row, missing)),
           headers,

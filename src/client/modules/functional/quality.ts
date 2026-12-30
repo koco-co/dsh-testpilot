@@ -51,7 +51,10 @@ export function createQualitySection(kit: ClientKit) {
   const { CoverageAuditPage, RequirementCoveragePage, TraceabilityPage } = createQualityTraceabilitySection(kit)
 
   function ClarificationsPage(): JSX.Element {
-    const list = useLoad<{ items: ClarificationItem[]; counts: { total: number; open: number } }>(() => call('/tp/api/clarifications'), [])
+    const list = useLoad<{ items: ClarificationItem[]; counts: { total: number; open: number } }>(
+      () => call('/tp/api/clarifications'),
+      [],
+    )
     const modules = useLoad<{ items: FunctionModuleItem[] }>(() => call('/tp/api/function-modules'), [])
     const [query, setQuery] = usePageMemory('clarifications:query', '')
     const [status, setStatus] = usePageMemory('clarifications:status', '')
@@ -122,10 +125,21 @@ export function createQualitySection(kit: ClientKit) {
       if (moduleFilter === '__none__' && item.moduleId) return false
       if (moduleFilter && moduleFilter !== '__none__' && item.moduleId !== moduleFilter) return false
       if (keyword) {
-        const modName = item.moduleId ? moduleNameMap.get(item.moduleId) ?? '' : ''
+        const modName = item.moduleId ? (moduleNameMap.get(item.moduleId) ?? '') : ''
         const parsed = parseClarificationContent(item)
         const optText = parsed.options.map((o) => `${o.label} ${o.description ?? ''}`).join(' ')
-        const haystack = [item.id, item.title, item.moduleId ?? '', modName, item.detail ?? '', parsed.background, parsed.impact, optText, item.selectedOption ?? '', item.answer ?? '']
+        const haystack = [
+          item.id,
+          item.title,
+          item.moduleId ?? '',
+          modName,
+          item.detail ?? '',
+          parsed.background,
+          parsed.impact,
+          optText,
+          item.selectedOption ?? '',
+          item.answer ?? '',
+        ]
           .join(' ')
           .toLowerCase()
         if (!haystack.includes(keyword)) return false
@@ -147,12 +161,13 @@ export function createQualitySection(kit: ClientKit) {
       setSelectedIds((prev) => prev.filter((id) => validIds.has(id)))
     }, [items.length])
 
-    const activeItem = activeId ? items.find((item) => item.id === activeId) ?? null : null
+    const activeItem = activeId ? (items.find((item) => item.id === activeId) ?? null) : null
     const activeIndex = activeItem ? filtered.findIndex((item) => item.id === activeItem.id) : -1
 
     const hydrateDrawerState = (item: ClarificationItem): void => {
       const parsed = parseClarificationContent(item)
-      const defaultOpt = item.selectedOption ?? (item.status === 'open' ? parsed.options.find((o) => o.recommended)?.label ?? '' : '')
+      const defaultOpt =
+        item.selectedOption ?? (item.status === 'open' ? (parsed.options.find((o) => o.recommended)?.label ?? '') : '')
       setPickedOption(defaultOpt)
       setAnswerDraft(item.answer ?? '')
       setEditMode(false)
@@ -343,7 +358,9 @@ export function createQualitySection(kit: ClientKit) {
     }
 
     const convertToRule = async (item: ClarificationItem): Promise<void> => {
-      const summary = formatClarificationAnswerSummary(item) || formatClarificationAnswerSummary({ selectedOption: pickedOption, answer: answerDraft })
+      const summary =
+        formatClarificationAnswerSummary(item) ||
+        formatClarificationAnswerSummary({ selectedOption: pickedOption, answer: answerDraft })
       if (!summary) {
         setError('请先填写或确认澄清结论，再转为业务规则草稿。')
         return
@@ -382,7 +399,9 @@ export function createQualitySection(kit: ClientKit) {
         return
       }
       const lines = resolvedTargets.map((item, idx) => {
-        const modName = item.moduleId ? `${moduleNameMap.get(item.moduleId) ?? item.moduleId}（${item.moduleId}）` : '未关联模块'
+        const modName = item.moduleId
+          ? `${moduleNameMap.get(item.moduleId) ?? item.moduleId}（${item.moduleId}）`
+          : '未关联模块'
         const conclusion = formatClarificationAnswerSummary(item) || '已标记已澄清'
         const parsed = parseClarificationContent(item)
         return [
@@ -415,7 +434,10 @@ export function createQualitySection(kit: ClientKit) {
       }
     }
 
-    const runBulkPatch = async (patch: { status?: 'open' | 'resolved'; moduleId?: string | null }, successText: string): Promise<void> => {
+    const runBulkPatch = async (
+      patch: { status?: 'open' | 'resolved'; moduleId?: string | null },
+      successText: string,
+    ): Promise<void> => {
       if (selectedIds.length === 0) return
       setBusy(true)
       setError(null)
@@ -568,7 +590,11 @@ export function createQualitySection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, `待澄清事项（${filtered.length}${filtered.length !== items.length ? ` / ${items.length}` : ''}）`),
+          h(
+            'h3',
+            null,
+            `待澄清事项（${filtered.length}${filtered.length !== items.length ? ` / ${items.length}` : ''}）`,
+          ),
           h(
             'div',
             { className: 'tp-toolbar' },
@@ -584,7 +610,11 @@ export function createQualitySection(kit: ClientKit) {
                   `同步结论给 AI（${resolvedInFiltered.length}）`,
                 )
               : null,
-            h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => setCreateOpen(true) }, '新建待澄清'),
+            h(
+              'button',
+              { type: 'button', className: 'tp-btn tp-btn-primary', onClick: () => setCreateOpen(true) },
+              '新建待澄清',
+            ),
           ),
         ),
         h(
@@ -641,7 +671,16 @@ export function createQualitySection(kit: ClientKit) {
                 'span',
                 { className: 'tp-filter-chip' },
                 `仅看本轮${genFilter.mode === 'pending' ? '待确认' : genFilter.mode === 'confirmed' ? '已确认' : ''}（${filtered.length} 条）`,
-                h('button', { type: 'button', className: 'tp-filter-chip-close', 'aria-label': '清除本轮筛选', onClick: () => setGenFilter(null) }, '×'),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-filter-chip-close',
+                    'aria-label': '清除本轮筛选',
+                    onClick: () => setGenFilter(null),
+                  },
+                  '×',
+                ),
               )
             : null,
           contextChip
@@ -711,7 +750,10 @@ export function createQualitySection(kit: ClientKit) {
                 const nextMod = e.target.value
                 setBatchModuleId(nextMod)
                 if (nextMod) {
-                  void runBulkPatch({ moduleId: nextMod === '__none__' ? null : nextMod }, `已调整 ${selectedIds.length} 条的所属模块`)
+                  void runBulkPatch(
+                    { moduleId: nextMod === '__none__' ? null : nextMod },
+                    `已调整 ${selectedIds.length} 条的所属模块`,
+                  )
                 }
               },
             },
@@ -721,7 +763,18 @@ export function createQualitySection(kit: ClientKit) {
           ),
         ),
         filtered.length === 0
-          ? h(Empty, { text: items.length === 0 ? '还没有待澄清事项。' : '没有匹配的待澄清事项。', hint: items.length === 0 ? '需求中有歧义或缺失信息时在这里登记，处理完成前相关用例保持草稿。' : undefined, action: items.length === 0 ? h('button', { type: 'button', className: 'tp-btn', onClick: () => setCreateOpen(true) }, '新建待澄清') : undefined })
+          ? h(Empty, {
+              text: items.length === 0 ? '还没有待澄清事项。' : '没有匹配的待澄清事项。',
+              hint: items.length === 0 ? '需求中有歧义或缺失信息时在这里登记，处理完成前相关用例保持草稿。' : undefined,
+              action:
+                items.length === 0
+                  ? h(
+                      'button',
+                      { type: 'button', className: 'tp-btn', onClick: () => setCreateOpen(true) },
+                      '新建待澄清',
+                    )
+                  : undefined,
+            })
           : h(
               TableFrame,
               {
@@ -745,10 +798,26 @@ export function createQualitySection(kit: ClientKit) {
                       onChange: (e: React.ChangeEvent<HTMLInputElement>) => toggleAllOnPage(e.target.checked),
                     }),
                   },
-                  { label: '编号', width: '11%', align: 'left', compact: true, narrow: 'secondary', sortable: true, sortKey: 'id' },
+                  {
+                    label: '编号',
+                    width: '11%',
+                    align: 'left',
+                    compact: true,
+                    narrow: 'secondary',
+                    sortable: true,
+                    sortKey: 'id',
+                  },
                   { label: '待澄清问题', width: '41%', align: 'left', narrow: 'primary' },
                   { label: '功能模块', width: '18%', align: 'left', narrow: 'secondary' },
-                  { label: '状态', width: '10%', align: 'center', compact: true, narrow: 'badge', sortable: true, sortKey: 'status' },
+                  {
+                    label: '状态',
+                    width: '10%',
+                    align: 'center',
+                    compact: true,
+                    narrow: 'badge',
+                    sortable: true,
+                    sortKey: 'status',
+                  },
                   { label: '操作', width: '16%', align: 'center' },
                 ],
               },
@@ -790,9 +859,25 @@ export function createQualitySection(kit: ClientKit) {
                           h('span', { className: 'tp-row-title-text' }, item.title),
                         ),
                         item.status === 'resolved' && answerSummary
-                          ? h('div', { className: 'tp-row-sub-line' }, h('span', { className: 'tp-clar-summary-chip', title: answerSummary }, `结论：${answerSummary}`))
+                          ? h(
+                              'div',
+                              { className: 'tp-row-sub-line' },
+                              h(
+                                'span',
+                                { className: 'tp-clar-summary-chip', title: answerSummary },
+                                `结论：${answerSummary}`,
+                              ),
+                            )
                           : parsed.options.length > 0
-                            ? h('div', { className: 'tp-row-sub-line' }, h('span', { className: 'tp-clar-opt-badge' }, `${parsed.options.length} 个候选方案 · 点击确认`))
+                            ? h(
+                                'div',
+                                { className: 'tp-row-sub-line' },
+                                h(
+                                  'span',
+                                  { className: 'tp-clar-opt-badge' },
+                                  `${parsed.options.length} 个候选方案 · 点击确认`,
+                                ),
+                              )
                             : null,
                       ),
                     ),
@@ -843,7 +928,9 @@ export function createQualitySection(kit: ClientKit) {
                 }),
               ),
             ),
-        filtered.length > 0 ? h(Pager, { page: pagedClarifications.page, total: filtered.length, onPage: pagedClarifications.setPage }) : null,
+        filtered.length > 0
+          ? h(Pager, { page: pagedClarifications.page, total: filtered.length, onPage: pagedClarifications.setPage })
+          : null,
       ),
       activeItem && activeParsed
         ? h(
@@ -857,7 +944,12 @@ export function createQualitySection(kit: ClientKit) {
                   : '未关联功能模块',
               wide: true,
               backdropDismiss: !editMode,
-              dirty: editMode && (editTitle !== activeItem.title || editBackground !== (activeItem.background ?? '') || editImpact !== (activeItem.impact ?? '') || editDetail !== (activeItem.detail ?? '')),
+              dirty:
+                editMode &&
+                (editTitle !== activeItem.title ||
+                  editBackground !== (activeItem.background ?? '') ||
+                  editImpact !== (activeItem.impact ?? '') ||
+                  editDetail !== (activeItem.detail ?? '')),
               headerExtra:
                 !editMode && filtered.length > 1 && activeIndex >= 0
                   ? h(
@@ -895,7 +987,11 @@ export function createQualitySection(kit: ClientKit) {
                     'div',
                     { className: 'tp-drawer-foot-split' },
                     h('button', { type: 'button', className: 'tp-btn', onClick: () => setEditMode(false) }, '取消编辑'),
-                    h('button', { type: 'submit', form: 'tp-clar-edit-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存修改'),
+                    h(
+                      'button',
+                      { type: 'submit', form: 'tp-clar-edit-form', className: 'tp-btn tp-btn-primary', disabled: busy },
+                      busy ? '保存中…' : '保存修改',
+                    ),
                   )
                 : h(
                     'div',
@@ -903,22 +999,45 @@ export function createQualitySection(kit: ClientKit) {
                     h(
                       'div',
                       { className: 'tp-drawer-foot-group' },
-                      h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setEditMode(true) }, '编辑问题'),
+                      h(
+                        'button',
+                        { type: 'button', className: 'tp-btn tp-btn-sm', onClick: () => setEditMode(true) },
+                        '编辑问题',
+                      ),
                       activeItem.status === 'resolved' || pickedOption.trim() || answerDraft.trim()
                         ? h(
                             'button',
-                            { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => void convertToRule(activeItem) },
+                            {
+                              type: 'button',
+                              className: 'tp-btn tp-btn-sm',
+                              disabled: busy,
+                              onClick: () => void convertToRule(activeItem),
+                            },
                             '转为业务规则',
                           )
                         : null,
                       activeItem.status === 'resolved'
                         ? h(
                             'button',
-                            { type: 'button', className: 'tp-btn tp-btn-sm', disabled: busy, onClick: () => void syncResolvedToAi([activeItem]) },
+                            {
+                              type: 'button',
+                              className: 'tp-btn tp-btn-sm',
+                              disabled: busy,
+                              onClick: () => void syncResolvedToAi([activeItem]),
+                            },
                             '同步给 AI',
                           )
                         : null,
-                      h('button', { type: 'button', className: 'tp-btn tp-btn-sm tp-btn-danger', disabled: busy, onClick: () => void deleteItem(activeItem) }, '删除'),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tp-btn tp-btn-sm tp-btn-danger',
+                          disabled: busy,
+                          onClick: () => void deleteItem(activeItem),
+                        },
+                        '删除',
+                      ),
                     ),
                     h(
                       'div',
@@ -926,12 +1045,22 @@ export function createQualitySection(kit: ClientKit) {
                       activeItem.status === 'open'
                         ? h(
                             'button',
-                            { type: 'button', className: 'tp-btn', disabled: busy, onClick: () => void confirmClarification(activeItem, false) },
+                            {
+                              type: 'button',
+                              className: 'tp-btn',
+                              disabled: busy,
+                              onClick: () => void confirmClarification(activeItem, false),
+                            },
                             busy ? '保存中…' : '确认已澄清',
                           )
                         : h(
                             'button',
-                            { type: 'button', className: 'tp-btn', disabled: busy, onClick: () => void toggleStatus(activeItem, 'open') },
+                            {
+                              type: 'button',
+                              className: 'tp-btn',
+                              disabled: busy,
+                              onClick: () => void toggleStatus(activeItem, 'open'),
+                            },
                             '重新打开',
                           ),
                       activeItem.status === 'open' && activeNextOpen
@@ -986,7 +1115,9 @@ export function createQualitySection(kit: ClientKit) {
                         onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setEditModuleId(e.target.value),
                       },
                       h('option', { value: '' }, '未指定模块'),
-                      ...moduleItems.map((mod) => h('option', { key: mod.id, value: mod.id }, `${mod.name}（${mod.id}）`)),
+                      ...moduleItems.map((mod) =>
+                        h('option', { key: mod.id, value: mod.id }, `${mod.name}（${mod.id}）`),
+                      ),
                     ),
                   ),
                   h(
@@ -1033,7 +1164,9 @@ export function createQualitySection(kit: ClientKit) {
                       name: activeItem.moduleId ? moduleNameMap.get(activeItem.moduleId) : null,
                       fallback: '未关联模块',
                     }),
-                    activeItem.updatedAt ? h('span', null, `更新于 ${formatDate(activeItem.updatedAt, { withTime: true })}`) : null,
+                    activeItem.updatedAt
+                      ? h('span', null, `更新于 ${formatDate(activeItem.updatedAt, { withTime: true })}`)
+                      : null,
                   ),
                   activeItem.status === 'resolved' && activeResolvedSummary
                     ? h(
@@ -1044,7 +1177,11 @@ export function createQualitySection(kit: ClientKit) {
                       )
                     : null,
                   activeParsed.background
-                    ? h(DrawerSection, { title: '问题背景（为什么问）' }, renderMarkdown(h, String(activeParsed.background ?? '')))
+                    ? h(
+                        DrawerSection,
+                        { title: '问题背景（为什么问）' },
+                        renderMarkdown(h, String(activeParsed.background ?? '')),
+                      )
                     : null,
                   activeParsed.impact
                     ? h(DrawerSection, { title: '影响范围' }, renderMarkdown(h, String(activeParsed.impact ?? '')))
@@ -1085,7 +1222,9 @@ export function createQualitySection(kit: ClientKit) {
                                   h('span', { className: 'tp-clar-option-label' }, opt.label),
                                   opt.recommended ? h('span', { className: 'tp-clar-option-rec' }, '推荐') : null,
                                 ),
-                                opt.description ? h('span', { className: 'tp-clar-option-desc' }, opt.description) : null,
+                                opt.description
+                                  ? h('span', { className: 'tp-clar-option-desc' }, opt.description)
+                                  : null,
                               ),
                             )
                           }),
@@ -1099,7 +1238,10 @@ export function createQualitySection(kit: ClientKit) {
                       className: 'tp-input',
                       rows: 3,
                       value: answerDraft,
-                      placeholder: activeParsed.options.length > 0 ? '若候选方案均不完全适用，可在此输入最终拍板结论或补充边界条件' : '输入已确认的业务结论或处理规则',
+                      placeholder:
+                        activeParsed.options.length > 0
+                          ? '若候选方案均不完全适用，可在此输入最终拍板结论或补充边界条件'
+                          : '输入已确认的业务结论或处理规则',
                       onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setAnswerDraft(e.target.value),
                     }),
                   ),
@@ -1118,7 +1260,11 @@ export function createQualitySection(kit: ClientKit) {
                 'div',
                 { className: 'tp-drawer-foot-split' },
                 h('button', { type: 'button', className: 'tp-btn', onClick: () => setCreateOpen(false) }, '取消'),
-                h('button', { type: 'submit', form: 'tp-clar-create-form', className: 'tp-btn tp-btn-primary', disabled: busy }, busy ? '保存中…' : '保存'),
+                h(
+                  'button',
+                  { type: 'submit', form: 'tp-clar-create-form', className: 'tp-btn tp-btn-primary', disabled: busy },
+                  busy ? '保存中…' : '保存',
+                ),
               ),
             },
             h(ErrorBanner, { error }),
@@ -1172,7 +1318,11 @@ export function createQualitySection(kit: ClientKit) {
                   onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setNewImpact(e.target.value),
                 }),
               ),
-              h(Field, { label: '候选方案（可选，便于评审时直接点选）' }, renderOptionEditor(newOptions, setNewOptions)),
+              h(
+                Field,
+                { label: '候选方案（可选，便于评审时直接点选）' },
+                renderOptionEditor(newOptions, setNewOptions),
+              ),
             ),
           )
         : null,

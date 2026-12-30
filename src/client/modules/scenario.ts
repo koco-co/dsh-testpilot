@@ -112,7 +112,8 @@ export const stepDraftOf = (step: {
   loopCount: String(step.loopCount ?? 2),
   dbConnectionId: step.dbConnectionId ?? '',
   sqlSnippetId: step.sqlSnippetId ?? '',
-  expectedRowCount: step.expectedRowCount !== undefined && step.expectedRowCount !== null ? String(step.expectedRowCount) : '',
+  expectedRowCount:
+    step.expectedRowCount !== undefined && step.expectedRowCount !== null ? String(step.expectedRowCount) : '',
   assertions: assertionDraftsOf(step.assertions),
   extracts: extractDraftsOf(step.extracts),
   preScript: step.preScript ?? '',
@@ -260,7 +261,14 @@ export function createScenarioModule(kit: ClientKit) {
     usePageAction,
   } = kit
 
-  const { MethodPill, ScenarioResultView, ScenarioHistory, ScenarioExecuteDrawer, ScenarioResultDrawer, ScenarioEditor } = createScenarioDrawers(kit)
+  const {
+    MethodPill,
+    ScenarioResultView,
+    ScenarioHistory,
+    ScenarioExecuteDrawer,
+    ScenarioResultDrawer,
+    ScenarioEditor,
+  } = createScenarioDrawers(kit)
 
   /** 与 host 的 scenarioStepInput 上限一致（steps.max(30)）。 */
 
@@ -273,12 +281,15 @@ export function createScenarioModule(kit: ClientKit) {
     const runs = useLoad<{ items: ScenarioRunRecord[] }>(() => call('/tp/api/runs?kind=scenario&limit=100'), [])
     const cases = useLoad<{ items: Array<Record<string, any>> }>(() => call('/tp/api/cases'), [])
     /** #102：当前工作区已确认的最新团队用例规范（无则为内置规范）。 */
-    const teamSpecs = useLoad<{ items: Array<Record<string, any>> }>(() => call('/tp/api/case-specs?status=confirmed'), [])
+    const teamSpecs = useLoad<{ items: Array<Record<string, any>> }>(
+      () => call('/tp/api/case-specs?status=confirmed'),
+      [],
+    )
     const teamSpec = (teamSpecs.data?.items ?? [])[0] ?? null
     const [editor, setEditor] = useState<{ mode: 'create' } | { mode: 'edit'; id: string } | null>(null)
     const [executeTarget, setExecuteTarget] = useState<ScenarioRecord | null>(null)
     const [resultId, setResultId] = kit.useHashEntity('api', 'cases')
-    const resultTarget = resultId ? (list.data?.items ?? []).find((item) => item.id === resultId) ?? null : null
+    const resultTarget = resultId ? ((list.data?.items ?? []).find((item) => item.id === resultId) ?? null) : null
     const [generateTargetId, setGenerateTargetId] = useState<string>('')
     const [generateOpen, setGenerateOpen] = useState(false)
     const [query, setQuery] = useState('')
@@ -293,7 +304,9 @@ export function createScenarioModule(kit: ClientKit) {
     const [caseKind, setCaseKind] = useState<'all' | 'api' | 'web' | 'manual'>('all')
     const [caseVerify, setCaseVerify] = useState<'all' | 'verified' | 'pending' | 'disabled'>('all')
     const [caseDetailId, setCaseDetailId] = useState<string | null>(null)
-    const [caseContext, setCaseContext] = useState<{ scenarioId?: string; interfaceId?: string; label: string } | null>(null)
+    const [caseContext, setCaseContext] = useState<{ scenarioId?: string; interfaceId?: string; label: string } | null>(
+      null,
+    )
     const [caseBusy, setCaseBusy] = useState(false)
     const [caseError, setCaseError] = useState<string | null>(null)
     const [caseSelected, setCaseSelected] = useState<string[]>([])
@@ -309,13 +322,21 @@ export function createScenarioModule(kit: ClientKit) {
       if (!payload) return
       const label =
         payload.label ??
-        (payload.scenarioId ? `节点流：${payload.scenarioId}` : payload.interfaceId ? `接口：${payload.interfaceId}` : '')
+        (payload.scenarioId
+          ? `节点流：${payload.scenarioId}`
+          : payload.interfaceId
+            ? `接口：${payload.interfaceId}`
+            : '')
       setCaseQuery('')
       setCaseKind('all')
       setCaseVerify('all')
       setCaseSelected([])
       setCaseSource(payload.scenarioId ? 'scenario' : payload.interfaceId ? 'interface' : 'all')
-      setCaseContext(payload.scenarioId || payload.interfaceId ? { scenarioId: payload.scenarioId, interfaceId: payload.interfaceId, label } : null)
+      setCaseContext(
+        payload.scenarioId || payload.interfaceId
+          ? { scenarioId: payload.scenarioId, interfaceId: payload.interfaceId, label }
+          : null,
+      )
       setCaseDetailId(payload.openId ?? null)
     })
 
@@ -337,7 +358,9 @@ export function createScenarioModule(kit: ClientKit) {
     const liveById = new Map<string, ScenarioRunRecord>()
     for (const run of allRuns) if (isRunActive(run.status)) liveById.set(run.id, run)
     for (const run of Object.values(bgRuns)) liveById.set(run.id, run)
-    const liveRuns = Array.from(liveById.values()).sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)))
+    const liveRuns = Array.from(liveById.values()).sort((a, b) =>
+      String(b.startedAt).localeCompare(String(a.startedAt)),
+    )
     const liveIds = liveRuns.filter((run) => isRunActive(run.status)).map((run) => run.id)
     useRunPolling(
       liveIds,
@@ -418,9 +441,19 @@ export function createScenarioModule(kit: ClientKit) {
     const caseStatusLabel = (item: Record<string, any>): string =>
       item.status === 'confirmed' ? '启用' : item.status === 'deprecated' ? '已停用' : '草稿'
     const caseVerifyClass = (item: Record<string, any>): string =>
-      item.status === 'deprecated' ? 'tp-badge-deprecated' : item.review === 'passed' ? 'tp-badge-confirmed' : item.review === 'rejected' ? 'tp-badge-failed' : 'tp-badge-draft'
+      item.status === 'deprecated'
+        ? 'tp-badge-deprecated'
+        : item.review === 'passed'
+          ? 'tp-badge-confirmed'
+          : item.review === 'rejected'
+            ? 'tp-badge-failed'
+            : 'tp-badge-draft'
     const caseStatusClass = (item: Record<string, any>): string =>
-      item.status === 'confirmed' ? 'tp-badge-confirmed' : item.status === 'deprecated' ? 'tp-badge-deprecated' : 'tp-badge-draft'
+      item.status === 'confirmed'
+        ? 'tp-badge-confirmed'
+        : item.status === 'deprecated'
+          ? 'tp-badge-deprecated'
+          : 'tp-badge-draft'
     const caseSelectedSet = new Set(caseSelected)
     const visibleCaseIds = filteredCases.map((item) => String(item.id))
     const allVisibleCaseSelected = visibleCaseIds.length > 0 && visibleCaseIds.every((id) => caseSelectedSet.has(id))
@@ -469,14 +502,18 @@ export function createScenarioModule(kit: ClientKit) {
       setCaseError(null)
       try {
         const results = await Promise.allSettled(
-          targets.map((id) => call(`/tp/api/cases/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) })),
+          targets.map((id) =>
+            call(`/tp/api/cases/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) }),
+          ),
         )
         const failedIds = targets.filter((_, index) => results[index]?.status === 'rejected')
         const succeeded = targets.length - failedIds.length
         setCaseSelected(failedIds)
         cases.reload()
         if (succeeded > 0) {
-          setBgNotice(`${message}（成功 ${succeeded} 条${failedIds.length > 0 ? `，失败 ${failedIds.length} 条` : ''}）`)
+          setBgNotice(
+            `${message}（成功 ${succeeded} 条${failedIds.length > 0 ? `，失败 ${failedIds.length} 条` : ''}）`,
+          )
           const succeededSet = new Set(targets.filter((_, index) => results[index]?.status === 'fulfilled'))
           const restorable = undoItems.filter((entry) => succeededSet.has(entry.id))
           if (restorable.length > 0) {
@@ -507,9 +544,13 @@ export function createScenarioModule(kit: ClientKit) {
         clearUndoTimer()
         setUndoSnapshot(null)
         const failures = result.failures ?? []
-        setBgNotice(`已撤销${snapshot.label}：恢复 ${result.restored} 条${failures.length > 0 ? `，失败 ${failures.length} 条` : ''}`)
+        setBgNotice(
+          `已撤销${snapshot.label}：恢复 ${result.restored} 条${failures.length > 0 ? `，失败 ${failures.length} 条` : ''}`,
+        )
         if (failures.length > 0) {
-          setCaseError(`撤销失败 ${failures.length} 条：${failures.map((item) => `${item.id}（${item.reason}）`).join('、')}`)
+          setCaseError(
+            `撤销失败 ${failures.length} 条：${failures.map((item) => `${item.id}（${item.reason}）`).join('、')}`,
+          )
         }
       } catch (error) {
         setCaseError(`撤销失败：${toErrorMessage(error)}`)
@@ -533,19 +574,34 @@ export function createScenarioModule(kit: ClientKit) {
     const exportCasesCsv = (selectedOnly: boolean): void => {
       const rows = caseExportRows(selectedOnly)
       const escape = (value: unknown): string => `"${String(value ?? '').replace(/"/g, '""')}"`
-      const header = ['用例编号', '用例标题', '用例类型', '来源', '优先级', '验证状态', '启用状态', '步骤数', '更新时间', '步骤']
-      const lines = rows.map((item) => [
-        item.id,
-        item.title,
-        item.kind === 'api' ? '接口用例' : item.kind === 'web' ? 'Web 用例' : '手工用例',
-        caseSourceLabel(item),
-        item.priority ?? '',
-        caseVerifyLabel(item),
-        caseStatusLabel(item),
-        String((item.steps ?? []).length),
-        nowText(item.updatedAt),
-        (item.steps ?? []).join(' | '),
-      ].map(escape).join(','))
+      const header = [
+        '用例编号',
+        '用例标题',
+        '用例类型',
+        '来源',
+        '优先级',
+        '验证状态',
+        '启用状态',
+        '步骤数',
+        '更新时间',
+        '步骤',
+      ]
+      const lines = rows.map((item) =>
+        [
+          item.id,
+          item.title,
+          item.kind === 'api' ? '接口用例' : item.kind === 'web' ? 'Web 用例' : '手工用例',
+          caseSourceLabel(item),
+          item.priority ?? '',
+          caseVerifyLabel(item),
+          caseStatusLabel(item),
+          String((item.steps ?? []).length),
+          nowText(item.updatedAt),
+          (item.steps ?? []).join(' | '),
+        ]
+          .map(escape)
+          .join(','),
+      )
       const content = `\ufeff${[header.map(escape).join(','), ...lines].join('\r\n')}\r\n`
       downloadFile(`测试用例-${new Date().toISOString().slice(0, 10)}.csv`, content, 'text/csv;charset=utf-8')
       setBgNotice(`已导出 ${rows.length} 条用例（CSV）`)
@@ -586,11 +642,14 @@ export function createScenarioModule(kit: ClientKit) {
         setCaseBusy(false)
       }
     }
-    const caseDetail = caseDetailId ? caseItems.find((item) => item.id === caseDetailId) ?? null : null
+    const caseDetail = caseDetailId ? (caseItems.find((item) => item.id === caseDetailId) ?? null) : null
     const confirmScenario = async (scenario: ScenarioRecord): Promise<void> => {
       setError(null)
       try {
-        await call(`/tp/api/scenarios/${scenario.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) })
+        await call(`/tp/api/scenarios/${scenario.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: 'confirmed' }),
+        })
         list.reload()
       } catch (err) {
         setError(toErrorMessage(err))
@@ -607,7 +666,14 @@ export function createScenarioModule(kit: ClientKit) {
             undoSnapshot
               ? h(
                   'button',
-                  { type: 'button', className: 'tp-btn', disabled: undoBusy, onClick: () => { void undoBatchPatch() } },
+                  {
+                    type: 'button',
+                    className: 'tp-btn',
+                    disabled: undoBusy,
+                    onClick: () => {
+                      void undoBatchPatch()
+                    },
+                  },
                   undoBusy ? '撤销中…' : '撤销',
                 )
               : null,
@@ -616,7 +682,9 @@ export function createScenarioModule(kit: ClientKit) {
     return h(
       'div',
       { className: 'tp-stack' },
-      h(ErrorBanner, { error: list.error ?? runs.error ?? cases.error ?? envs.error ?? interfaces.error ?? caseError ?? error ?? null }),
+      h(ErrorBanner, {
+        error: list.error ?? runs.error ?? cases.error ?? envs.error ?? interfaces.error ?? caseError ?? error ?? null,
+      }),
       resultId && list.data !== null && !resultTarget
         ? h(
             'div',
@@ -633,8 +701,16 @@ export function createScenarioModule(kit: ClientKit) {
           h(
             'div',
             null,
-            h('h3', null, `用例库（${filteredCases.length}${filteredCases.length !== caseItems.length ? ` / ${caseItems.length}` : ''}）`),
-            h('div', { className: 'tp-hint', style: { marginTop: 2 } }, '统一查看单接口用例、节点流用例与手工用例；支持搜索、来源/类型/验证状态筛选与评审。'),
+            h(
+              'h3',
+              null,
+              `用例库（${filteredCases.length}${filteredCases.length !== caseItems.length ? ` / ${caseItems.length}` : ''}）`,
+            ),
+            h(
+              'div',
+              { className: 'tp-hint', style: { marginTop: 2 } },
+              '统一查看单接口用例、节点流用例与手工用例；支持搜索、来源/类型/验证状态筛选与评审。',
+            ),
             h(
               'div',
               { className: 'tp-row tp-gap-2 tp-items-center tp-mt-1' },
@@ -645,7 +721,15 @@ export function createScenarioModule(kit: ClientKit) {
                   ? `当前团队用例规范：${String(teamSpec.id)}（v${String(teamSpec.version)}）${teamSpec.title ? ` · ${String(teamSpec.title)}` : ''}；生成用例按「团队规范优先、内置兜底」的字段级规则执行。`
                   : '当前工作区尚未配置已确认的团队用例规范，生成用例按内置规范执行。',
               ),
-              h('button', { className: 'tp-btn tp-btn-sm', type: 'button', onClick: () => navigateWorkbench('testsuite', 'case-specs') }, teamSpec ? '查看/切换规范' : '去配置规范'),
+              h(
+                'button',
+                {
+                  className: 'tp-btn tp-btn-sm',
+                  type: 'button',
+                  onClick: () => navigateWorkbench('testsuite', 'case-specs'),
+                },
+                teamSpec ? '查看/切换规范' : '去配置规范',
+              ),
             ),
           ),
           h(
@@ -659,7 +743,11 @@ export function createScenarioModule(kit: ClientKit) {
                 { key: 'csv-filtered', label: '导出当前筛选 CSV', onClick: () => exportCasesCsv(false) },
                 { key: 'json-filtered', label: '导出当前筛选 JSON', onClick: exportCasesJson },
                 caseSelected.length > 0
-                  ? { key: 'csv-selected', label: `仅导出选中 ${caseSelected.length} 条`, onClick: () => exportCasesCsv(true) }
+                  ? {
+                      key: 'csv-selected',
+                      label: `仅导出选中 ${caseSelected.length} 条`,
+                      onClick: () => exportCasesCsv(true),
+                    }
                   : null,
               ],
             }),
@@ -669,8 +757,20 @@ export function createScenarioModule(kit: ClientKit) {
         h(
           FilterBar,
           {
-            activeCount: [caseQuery, caseSource !== 'all' ? caseSource : '', caseKind !== 'all' ? caseKind : '', caseVerify !== 'all' ? caseVerify : '', caseContext ? 'context' : ''].filter(Boolean).length,
-            onReset: () => { setCaseQuery(''); setCaseSource('all'); setCaseKind('all'); setCaseVerify('all'); setCaseContext(null) },
+            activeCount: [
+              caseQuery,
+              caseSource !== 'all' ? caseSource : '',
+              caseKind !== 'all' ? caseKind : '',
+              caseVerify !== 'all' ? caseVerify : '',
+              caseContext ? 'context' : '',
+            ].filter(Boolean).length,
+            onReset: () => {
+              setCaseQuery('')
+              setCaseSource('all')
+              setCaseKind('all')
+              setCaseVerify('all')
+              setCaseContext(null)
+            },
           },
           caseContext
             ? h(
@@ -702,7 +802,13 @@ export function createScenarioModule(kit: ClientKit) {
           }),
           h(
             Select,
-            { className: 'tp-select', value: caseSource, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setCaseSource(event.target.value as 'all' | 'scenario' | 'interface' | 'manual'), 'aria-label': '按用例来源筛选' },
+            {
+              className: 'tp-select',
+              value: caseSource,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                setCaseSource(event.target.value as 'all' | 'scenario' | 'interface' | 'manual'),
+              'aria-label': '按用例来源筛选',
+            },
             h('option', { value: 'all' }, '全部来源'),
             h('option', { value: 'scenario' }, '节点流用例'),
             h('option', { value: 'interface' }, '接口用例'),
@@ -710,7 +816,13 @@ export function createScenarioModule(kit: ClientKit) {
           ),
           h(
             Select,
-            { className: 'tp-select', value: caseKind, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setCaseKind(event.target.value as 'all' | 'api' | 'web' | 'manual'), 'aria-label': '按用例类型筛选' },
+            {
+              className: 'tp-select',
+              value: caseKind,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                setCaseKind(event.target.value as 'all' | 'api' | 'web' | 'manual'),
+              'aria-label': '按用例类型筛选',
+            },
             h('option', { value: 'all' }, '全部用例类型'),
             h('option', { value: 'api' }, '接口用例'),
             h('option', { value: 'web' }, 'Web 用例'),
@@ -718,7 +830,13 @@ export function createScenarioModule(kit: ClientKit) {
           ),
           h(
             Select,
-            { className: 'tp-select', value: caseVerify, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setCaseVerify(event.target.value as 'all' | 'verified' | 'pending' | 'disabled'), 'aria-label': '按验证状态筛选' },
+            {
+              className: 'tp-select',
+              value: caseVerify,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                setCaseVerify(event.target.value as 'all' | 'verified' | 'pending' | 'disabled'),
+              'aria-label': '按验证状态筛选',
+            },
             h('option', { value: 'all' }, '全部验证状态'),
             h('option', { value: 'verified' }, '已验证'),
             h('option', { value: 'pending' }, '待验证'),
@@ -728,9 +846,35 @@ export function createScenarioModule(kit: ClientKit) {
         h(
           BatchBar,
           { selectedCount: caseSelected.length, onClear: () => setCaseSelected([]) },
-          h('button', { className: 'tp-btn tp-btn-sm', type: 'button', disabled: caseBusy, onClick: () => { void batchPatchCases({ status: 'confirmed' }, '已批量确认') } }, '批量确认'),
-          h('button', { className: 'tp-btn tp-btn-sm', type: 'button', disabled: caseBusy, onClick: () => { void batchPatchCases({ review: 'passed' }, '已批量评审通过') } }, '批量评审通过'),
-          h('button', { className: 'tp-btn tp-btn-sm', type: 'button', disabled: caseBusy, onClick: () => exportCasesCsv(true) }, '仅导出选中'),
+          h(
+            'button',
+            {
+              className: 'tp-btn tp-btn-sm',
+              type: 'button',
+              disabled: caseBusy,
+              onClick: () => {
+                void batchPatchCases({ status: 'confirmed' }, '已批量确认')
+              },
+            },
+            '批量确认',
+          ),
+          h(
+            'button',
+            {
+              className: 'tp-btn tp-btn-sm',
+              type: 'button',
+              disabled: caseBusy,
+              onClick: () => {
+                void batchPatchCases({ review: 'passed' }, '已批量评审通过')
+              },
+            },
+            '批量评审通过',
+          ),
+          h(
+            'button',
+            { className: 'tp-btn tp-btn-sm', type: 'button', disabled: caseBusy, onClick: () => exportCasesCsv(true) },
+            '仅导出选中',
+          ),
         ),
         cases.loading && caseItems.length === 0
           ? h(Empty, { text: '加载中…' })
@@ -752,7 +896,12 @@ export function createScenarioModule(kit: ClientKit) {
                           width: '4%',
                           align: 'center',
                           compact: true,
-                          header: h('input', { type: 'checkbox', checked: allVisibleCaseSelected, onChange: toggleAllVisibleCases, 'aria-label': '全选当前筛选用例' }),
+                          header: h('input', {
+                            type: 'checkbox',
+                            checked: allVisibleCaseSelected,
+                            onChange: toggleAllVisibleCases,
+                            'aria-label': '全选当前筛选用例',
+                          }),
                         },
                         { label: '用例名称', width: '24%', align: 'left', narrow: 'primary' },
                         { label: '用例类型', width: '9%', align: 'center', compact: true, narrow: 'secondary' },
@@ -760,7 +909,14 @@ export function createScenarioModule(kit: ClientKit) {
                         { label: '步骤数', width: '7%', align: 'right', compact: true, narrow: 'secondary' },
                         { label: '验证状态', width: '9%', align: 'center', compact: true, narrow: 'badge' },
                         { label: '启用状态', width: '9%', align: 'center', compact: true, narrow: 'badge' },
-                        { label: '更新时间', width: '11%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                        {
+                          label: '更新时间',
+                          width: '11%',
+                          align: 'right',
+                          optional: true,
+                          compact: true,
+                          narrow: 'hidden',
+                        },
                         { label: '操作', width: '13%', align: 'center' },
                       ],
                     },
@@ -768,46 +924,112 @@ export function createScenarioModule(kit: ClientKit) {
                       'tbody',
                       null,
                       pagedCases.items.map((item) =>
+                        h(
+                          'tr',
+                          { key: item.id },
                           h(
-                            'tr',
-                            { key: item.id },
-                            h('td', null, h('input', { type: 'checkbox', checked: caseSelectedSet.has(String(item.id)), onChange: () => toggleCaseSelected(String(item.id)), 'aria-label': `选择用例 ${item.id}` })),
+                            'td',
+                            null,
+                            h('input', {
+                              type: 'checkbox',
+                              checked: caseSelectedSet.has(String(item.id)),
+                              onChange: () => toggleCaseSelected(String(item.id)),
+                              'aria-label': `选择用例 ${item.id}`,
+                            }),
+                          ),
+                          h(
+                            'td',
+                            { className: 'tp-col-title' },
                             h(
-                              'td',
-                              { className: 'tp-col-title' },
-                              h('div', { className: 'tp-row-title-wrap' },
-                                h('div', { className: 'tp-row-title-text tp-fw-500',title: item.title }, item.title),
-                                h('div', { className: 'tp-hint tp-mono' }, item.id),
-                              ),
+                              'div',
+                              { className: 'tp-row-title-wrap' },
+                              h('div', { className: 'tp-row-title-text tp-fw-500', title: item.title }, item.title),
+                              h('div', { className: 'tp-hint tp-mono' }, item.id),
                             ),
-                            h('td', { className: 'tp-nowrap' }, item.kind === 'api' ? '接口用例' : item.kind === 'web' ? 'Web 用例' : '手工用例'),
-                            h('td', { className: 'tp-hint tp-nowrap' }, h('span', { className: 'tp-ellipsis tp-block', style: { maxWidth: 220 }, title: caseSourceLabel(item) }, caseSourceLabel(item))),
-                            h('td', { className: 'tp-mono tp-nowrap', 'data-tp-xs-label': '步骤' }, String((item.steps ?? []).length)),
-                            h('td', { className: 'tp-nowrap' }, h('span', { className: 'tp-badge ' + caseVerifyClass(item) }, caseVerifyLabel(item))),
-                            h('td', { className: 'tp-nowrap' }, h('span', { className: 'tp-badge ' + caseStatusClass(item) }, caseStatusLabel(item))),
-                            h('td', { className: 'tp-hint tp-nowrap' }, nowText(item.updatedAt)),
+                          ),
+                          h(
+                            'td',
+                            { className: 'tp-nowrap' },
+                            item.kind === 'api' ? '接口用例' : item.kind === 'web' ? 'Web 用例' : '手工用例',
+                          ),
+                          h(
+                            'td',
+                            { className: 'tp-hint tp-nowrap' },
                             h(
-                              'td',
-                              { className: 'tp-table-actions' },
-                              h(RowActions, {
-                                direct: [
-                                  { label: '查看', onClick: () => setCaseDetailId(item.id) },
-                                  item.status === 'draft'
-                                    ? { label: '确认', disabled: caseBusy, onClick: () => { void patchCase(item.id, { status: 'confirmed' }) } }
-                                    : item.status === 'confirmed'
-                                      ? { label: '停用', disabled: caseBusy, onClick: () => { void patchCase(item.id, { status: 'deprecated' }, '用例已停用') } }
-                                      : null,
-                                ],
-                                overflow: [
-                                  item.review !== 'passed' ? { label: '评审通过', disabled: caseBusy, onClick: () => { void patchCase(item.id, { review: 'passed' }, '评审已通过') } } : null,
-                                  { label: '删除', danger: true, disabled: caseBusy, onClick: () => { void removeCase(item) } },
-                                ],
-                              }),
+                              'span',
+                              {
+                                className: 'tp-ellipsis tp-block',
+                                style: { maxWidth: 220 },
+                                title: caseSourceLabel(item),
+                              },
+                              caseSourceLabel(item),
                             ),
+                          ),
+                          h(
+                            'td',
+                            { className: 'tp-mono tp-nowrap', 'data-tp-xs-label': '步骤' },
+                            String((item.steps ?? []).length),
+                          ),
+                          h(
+                            'td',
+                            { className: 'tp-nowrap' },
+                            h('span', { className: 'tp-badge ' + caseVerifyClass(item) }, caseVerifyLabel(item)),
+                          ),
+                          h(
+                            'td',
+                            { className: 'tp-nowrap' },
+                            h('span', { className: 'tp-badge ' + caseStatusClass(item) }, caseStatusLabel(item)),
+                          ),
+                          h('td', { className: 'tp-hint tp-nowrap' }, nowText(item.updatedAt)),
+                          h(
+                            'td',
+                            { className: 'tp-table-actions' },
+                            h(RowActions, {
+                              direct: [
+                                { label: '查看', onClick: () => setCaseDetailId(item.id) },
+                                item.status === 'draft'
+                                  ? {
+                                      label: '确认',
+                                      disabled: caseBusy,
+                                      onClick: () => {
+                                        void patchCase(item.id, { status: 'confirmed' })
+                                      },
+                                    }
+                                  : item.status === 'confirmed'
+                                    ? {
+                                        label: '停用',
+                                        disabled: caseBusy,
+                                        onClick: () => {
+                                          void patchCase(item.id, { status: 'deprecated' }, '用例已停用')
+                                        },
+                                      }
+                                    : null,
+                              ],
+                              overflow: [
+                                item.review !== 'passed'
+                                  ? {
+                                      label: '评审通过',
+                                      disabled: caseBusy,
+                                      onClick: () => {
+                                        void patchCase(item.id, { review: 'passed' }, '评审已通过')
+                                      },
+                                    }
+                                  : null,
+                                {
+                                  label: '删除',
+                                  danger: true,
+                                  disabled: caseBusy,
+                                  onClick: () => {
+                                    void removeCase(item)
+                                  },
+                                },
+                              ],
+                            }),
                           ),
                         ),
                       ),
                     ),
+                  ),
                   h(Pager, { page: pagedCases.page, total: filteredCases.length, onPage: pagedCases.setPage }),
                 ),
       ),
@@ -828,8 +1050,34 @@ export function createScenarioModule(kit: ClientKit) {
                   'div',
                   { className: 'tp-drawer-foot-group' },
                   h('button', { type: 'button', className: 'tp-btn', onClick: () => setCaseDetailId(null) }, '关闭'),
-                  caseDetail.review !== 'passed' ? h('button', { type: 'button', className: 'tp-btn', disabled: caseBusy, onClick: () => { void patchCase(caseDetail.id, { review: 'passed' }, '评审已通过') } }, '评审通过') : null,
-                  caseDetail.status === 'draft' ? h('button', { type: 'button', className: 'tp-btn tp-btn-primary', disabled: caseBusy, onClick: () => { void patchCase(caseDetail.id, { status: 'confirmed' }) } }, '确认启用') : null,
+                  caseDetail.review !== 'passed'
+                    ? h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tp-btn',
+                          disabled: caseBusy,
+                          onClick: () => {
+                            void patchCase(caseDetail.id, { review: 'passed' }, '评审已通过')
+                          },
+                        },
+                        '评审通过',
+                      )
+                    : null,
+                  caseDetail.status === 'draft'
+                    ? h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tp-btn tp-btn-primary',
+                          disabled: caseBusy,
+                          onClick: () => {
+                            void patchCase(caseDetail.id, { status: 'confirmed' })
+                          },
+                        },
+                        '确认启用',
+                      )
+                    : null,
                 ),
               ),
             },
@@ -837,12 +1085,32 @@ export function createScenarioModule(kit: ClientKit) {
               'dl',
               { className: 'tp-kv' },
               h(Kv, { label: '来源' }, caseSourceLabel(caseDetail)),
-              h(Kv, { label: '类型' }, caseDetail.kind === 'api' ? '接口用例' : caseDetail.kind === 'web' ? 'Web 用例' : '手工用例'),
+              h(
+                Kv,
+                { label: '类型' },
+                caseDetail.kind === 'api' ? '接口用例' : caseDetail.kind === 'web' ? 'Web 用例' : '手工用例',
+              ),
               h(Kv, { label: '优先级' }, caseDetail.priority ?? '—'),
-              h(Kv, { label: '规范来源' }, caseDetail.caseSpecId ? `${String(caseDetail.caseSpecId)}（v${Number(caseDetail.caseSpecVersion) || 0}）` : '内置规范'),
+              h(
+                Kv,
+                { label: '规范来源' },
+                caseDetail.caseSpecId
+                  ? `${String(caseDetail.caseSpecId)}（v${Number(caseDetail.caseSpecVersion) || 0}）`
+                  : '内置规范',
+              ),
               h(Kv, { label: '团队覆盖' }, caseSpecCoverageLabel(caseDetail)),
               h(Kv, { label: '更新时间' }, nowText(caseDetail.updatedAt)),
-              h(Kv, { label: '步骤' }, (caseDetail.steps ?? []).length > 0 ? h('ol', { className: 'tp-defect-steps' }, (caseDetail.steps ?? []).map((step: string, index: number) => h('li', { key: index }, step))) : '暂无步骤'),
+              h(
+                Kv,
+                { label: '步骤' },
+                (caseDetail.steps ?? []).length > 0
+                  ? h(
+                      'ol',
+                      { className: 'tp-defect-steps' },
+                      (caseDetail.steps ?? []).map((step: string, index: number) => h('li', { key: index }, step)),
+                    )
+                  : '暂无步骤',
+              ),
             ),
           )
         : null,
@@ -877,10 +1145,19 @@ export function createScenarioModule(kit: ClientKit) {
           ),
           h(
             'button',
-            { className: 'tp-btn', disabled: !generateTargetId, title: !generateTargetId ? '先选择要生成用例的节点流' : undefined, onClick: () => setGenerateOpen(true) },
+            {
+              className: 'tp-btn',
+              disabled: !generateTargetId,
+              title: !generateTargetId ? '先选择要生成用例的节点流' : undefined,
+              onClick: () => setGenerateOpen(true),
+            },
             '按场景生成用例',
           ),
-          h('button', { className: 'tp-btn tp-btn-primary', onClick: () => setEditor({ mode: 'create' }) }, '新建节点流'),
+          h(
+            'button',
+            { className: 'tp-btn tp-btn-primary', onClick: () => setEditor({ mode: 'create' }) },
+            '新建节点流',
+          ),
         ),
       ),
       h(
@@ -918,7 +1195,13 @@ export function createScenarioModule(kit: ClientKit) {
                   isRunActive(run.status)
                     ? h(RunCancelButton, {
                         runId: run.id,
-                        onCanceled: (canceled) => onCanceledRun({ ...run, status: canceled.status, finishedAt: canceled.finishedAt ?? run.finishedAt, error: canceled.error ?? run.error }),
+                        onCanceled: (canceled) =>
+                          onCanceledRun({
+                            ...run,
+                            status: canceled.status,
+                            finishedAt: canceled.finishedAt ?? run.finishedAt,
+                            error: canceled.error ?? run.error,
+                          }),
                         onError: setBgNotice,
                       })
                     : null,
@@ -933,12 +1216,22 @@ export function createScenarioModule(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head tp-flex-wrap tp-gap-2' },
-          h('h3', null, `节点流（${filteredItems.length}${filteredItems.length !== items.length ? ` / ${items.length}` : ''}）`),
+          h(
+            'h3',
+            null,
+            `节点流（${filteredItems.length}${filteredItems.length !== items.length ? ` / ${items.length}` : ''}）`,
+          ),
           h('button', { className: 'tp-btn', onClick: reloadAll }, '刷新'),
         ),
         h(
           FilterBar,
-          { activeCount: [query, statusFilter !== 'all' ? statusFilter : ''].filter(Boolean).length, onReset: () => { setQuery(''); setStatusFilter('all') } },
+          {
+            activeCount: [query, statusFilter !== 'all' ? statusFilter : ''].filter(Boolean).length,
+            onReset: () => {
+              setQuery('')
+              setStatusFilter('all')
+            },
+          },
           h('input', {
             className: 'tp-input tp-filter-search',
 
@@ -951,7 +1244,8 @@ export function createScenarioModule(kit: ClientKit) {
             Select,
             {
               value: statusFilter,
-              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value as 'all' | 'confirmed' | 'draft'),
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                setStatusFilter(event.target.value as 'all' | 'confirmed' | 'draft'),
               'aria-label': '筛选节点流状态',
             },
             h('option', { value: 'all' }, '全部状态'),
@@ -974,7 +1268,14 @@ export function createScenarioModule(kit: ClientKit) {
                       { label: '编号', width: '11%', align: 'left', compact: true, narrow: 'secondary' },
                       { label: '节点流与链路预览', width: '36%', align: 'left', narrow: 'primary' },
                       { label: '步骤', width: '8%', align: 'right', compact: true, narrow: 'secondary' },
-                      { label: '最近执行', width: '16%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                      {
+                        label: '最近执行',
+                        width: '16%',
+                        align: 'right',
+                        optional: true,
+                        compact: true,
+                        narrow: 'hidden',
+                      },
                       { label: '状态', width: '11%', align: 'center', compact: true, narrow: 'badge' },
                       { label: '操作', width: '18%', align: 'center' },
                     ],
@@ -1012,8 +1313,10 @@ export function createScenarioModule(kit: ClientKit) {
                         h(
                           'td',
                           null,
-                          h('div', { className: 'tp-row-title-wrap' },
-                            h('div', { className: 'tp-row-title-text tp-fw-500',title: scenario.name }, scenario.name),
+                          h(
+                            'div',
+                            { className: 'tp-row-title-wrap' },
+                            h('div', { className: 'tp-row-title-text tp-fw-500', title: scenario.name }, scenario.name),
                             scenario.description ? h('div', { className: 'tp-hint' }, scenario.description) : null,
                             chainNodes.length > 0
                               ? h(
@@ -1058,13 +1361,14 @@ export function createScenarioModule(kit: ClientKit) {
                             { className: 'tp-flex-row tp-flex-wrap tp-gap-1' },
                             h(Badge, { status: scenario.status }),
                             (scenario as ScenarioRecord & { syncStatus?: string }).syncStatus &&
-                            (scenario as ScenarioRecord & { syncStatus?: string }).syncStatus !== 'synced'
+                              (scenario as ScenarioRecord & { syncStatus?: string }).syncStatus !== 'synced'
                               ? h(
                                   'span',
                                   { className: 'tp-pill tp-pill-amber' },
                                   (scenario as ScenarioRecord & { syncStatus?: string }).syncStatus === 'pending_sync'
                                     ? '待同步'
-                                    : (scenario as ScenarioRecord & { syncStatus?: string }).syncStatus === 'upstream_deprecated'
+                                    : (scenario as ScenarioRecord & { syncStatus?: string }).syncStatus ===
+                                        'upstream_deprecated'
                                       ? '上游已废弃'
                                       : '上游变更预警',
                                 )
@@ -1103,7 +1407,12 @@ export function createScenarioModule(kit: ClientKit) {
                                 : null,
                               latest ? { label: '查看结果', onClick: () => setResultId(scenario.id) } : null,
                               scenario.status === 'draft'
-                                ? { label: '确认', onClick: () => { void confirmScenario(scenario) } }
+                                ? {
+                                    label: '确认',
+                                    onClick: () => {
+                                      void confirmScenario(scenario)
+                                    },
+                                  }
                                 : null,
                             ],
                           }),

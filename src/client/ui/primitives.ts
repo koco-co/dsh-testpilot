@@ -60,7 +60,8 @@ export function createUiPrimitives(deps: {
   inferButtonIcon: (children: React.ReactNode) => React.ReactNode
   confirmDiscard?: () => Promise<boolean>
 }) {
-  const { React, h, useState, useEffect, useIsomorphicLayoutEffect, createPortal, inferButtonIcon, confirmDiscard } = deps
+  const { React, h, useState, useEffect, useIsomorphicLayoutEffect, createPortal, inferButtonIcon, confirmDiscard } =
+    deps
 
   function Button(props: {
     children?: React.ReactNode
@@ -71,11 +72,27 @@ export function createUiPrimitives(deps: {
     type?: 'button' | 'submit'
     title?: string
   }): JSX.Element {
-    const cls = ['tp-btn', props.variant === 'primary' ? 'tp-btn-primary' : '', props.variant === 'danger' ? 'tp-btn-danger' : '', props.size === 'sm' ? 'tp-btn-sm' : '']
+    const cls = [
+      'tp-btn',
+      props.variant === 'primary' ? 'tp-btn-primary' : '',
+      props.variant === 'danger' ? 'tp-btn-danger' : '',
+      props.size === 'sm' ? 'tp-btn-sm' : '',
+    ]
       .filter(Boolean)
       .join(' ')
     const icon = inferButtonIcon(props.children)
-    return h('button', { type: props.type ?? 'button', className: cls, disabled: props.disabled, title: props.title, onClick: props.onClick }, icon, props.children)
+    return h(
+      'button',
+      {
+        type: props.type ?? 'button',
+        className: cls,
+        disabled: props.disabled,
+        title: props.title,
+        onClick: props.onClick,
+      },
+      icon,
+      props.children,
+    )
   }
 
   /** 行操作按钮组：direct 直接展示，overflow 收入「更多」菜单；菜单支持点击外部与 Esc 关闭。 */
@@ -226,12 +243,18 @@ export function createUiPrimitives(deps: {
       hasMenu
         ? h(
             'div',
-            { className: overflow.length === 0 ? 'tp-row-actions-more tp-row-actions-more-mobile-only' : 'tp-row-actions-more', ref: moreRef },
+            {
+              className:
+                overflow.length === 0 ? 'tp-row-actions-more tp-row-actions-more-mobile-only' : 'tp-row-actions-more',
+              ref: moreRef,
+            },
             h(
               'button',
               {
                 type: 'button',
-                className: open ? 'tp-btn tp-btn-sm tp-row-actions-more-btn tp-row-actions-more-btn-open' : 'tp-btn tp-btn-sm tp-row-actions-more-btn',
+                className: open
+                  ? 'tp-btn tp-btn-sm tp-row-actions-more-btn tp-row-actions-more-btn-open'
+                  : 'tp-btn tp-btn-sm tp-row-actions-more-btn',
                 'aria-haspopup': 'menu',
                 'aria-expanded': open,
                 title: '更多操作',
@@ -258,7 +281,9 @@ export function createUiPrimitives(deps: {
                     mobileOverflow.map((action, index) => renderMenuItem(action, `mobile-more-${index}`, true)),
                     overflow.map((action, index) => renderMenuItem(action, `more-${index}`, false)),
                   )
-                  return createPortal && typeof document !== 'undefined' ? createPortal(menuNode, document.body) : menuNode
+                  return createPortal && typeof document !== 'undefined'
+                    ? createPortal(menuNode, document.body)
+                    : menuNode
                 })()
               : null,
           )
@@ -291,7 +316,12 @@ export function createUiPrimitives(deps: {
     const wrapRef = React.useRef<HTMLDivElement | null>(null)
     const menuRef = React.useRef<HTMLDivElement | null>(null)
     const searchInputRef = React.useRef<HTMLInputElement | null>(null)
-    const currentValue = props.value !== undefined ? String(props.value) : props.defaultValue !== undefined ? String(props.defaultValue) : ''
+    const currentValue =
+      props.value !== undefined
+        ? String(props.value)
+        : props.defaultValue !== undefined
+          ? String(props.defaultValue)
+          : ''
     const selected =
       options.find((opt) => opt.value === currentValue) ??
       (props.value === undefined && props.defaultValue === undefined ? options[0] : null) ??
@@ -300,17 +330,15 @@ export function createUiPrimitives(deps: {
     const showSearch = props.searchable ?? options.length > 8
     const keyword = query.trim().toLowerCase()
     const visibleOptions =
-      showSearch && keyword ? options.filter((opt) => (opt.label + ' ' + opt.value).toLowerCase().includes(keyword)) : options
+      showSearch && keyword
+        ? options.filter((opt) => (opt.label + ' ' + opt.value).toLowerCase().includes(keyword))
+        : options
     const optionNodes: React.ReactNode[] = []
     visibleOptions.forEach((opt, idx) => {
       const previousGroup = idx > 0 ? visibleOptions[idx - 1]?.group : undefined
       if (opt.group && opt.group !== previousGroup) {
         optionNodes.push(
-          h(
-            'div',
-            { key: `group-${opt.group}-${idx}`, className: 'tp-select-group', role: 'presentation' },
-            opt.group,
-          ),
+          h('div', { key: `group-${opt.group}-${idx}`, className: 'tp-select-group', role: 'presentation' }, opt.group),
         )
       }
       const isSelected = opt.value === currentValue
@@ -333,8 +361,21 @@ export function createUiPrimitives(deps: {
           isSelected
             ? h(
                 'svg',
-                { className: 'tp-select-check', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
-                h('path', { d: 'M3.5 8.5L6.5 11.5L12.5 5', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+                {
+                  className: 'tp-select-check',
+                  width: 14,
+                  height: 14,
+                  viewBox: '0 0 16 16',
+                  fill: 'none',
+                  'aria-hidden': 'true',
+                },
+                h('path', {
+                  d: 'M3.5 8.5L6.5 11.5L12.5 5',
+                  stroke: 'currentColor',
+                  strokeWidth: 1.7,
+                  strokeLinecap: 'round',
+                  strokeLinejoin: 'round',
+                }),
               )
             : null,
         ),
@@ -394,7 +435,9 @@ export function createUiPrimitives(deps: {
         }
         if (event.key === 'ArrowUp') {
           event.preventDefault()
-          setFocusIdx((prev) => (visibleOptions.length === 0 ? -1 : (prev - 1 + visibleOptions.length) % visibleOptions.length))
+          setFocusIdx((prev) =>
+            visibleOptions.length === 0 ? -1 : (prev - 1 + visibleOptions.length) % visibleOptions.length,
+          )
           return
         }
         if (event.key === 'Enter' && focusIdx >= 0 && visibleOptions[focusIdx]) {
@@ -438,14 +481,23 @@ export function createUiPrimitives(deps: {
       }
       if (!open) {
         setQuery('')
-        setFocusIdx(Math.max(0, options.findIndex((opt) => opt.value === currentValue)))
+        setFocusIdx(
+          Math.max(
+            0,
+            options.findIndex((opt) => opt.value === currentValue),
+          ),
+        )
       }
       setOpen((prev) => !prev)
     }
 
     return h(
       'div',
-      { ref: wrapRef, className: props.className ? `tp-select-wrap ${props.className}` : 'tp-select-wrap', style: props.style },
+      {
+        ref: wrapRef,
+        className: props.className ? `tp-select-wrap ${props.className}` : 'tp-select-wrap',
+        style: props.style,
+      },
       h(
         'button',
         {
@@ -462,14 +514,32 @@ export function createUiPrimitives(deps: {
         h('span', { className: 'tp-select-label' }, selected ? selected.label : '请选择'),
         h(
           'svg',
-          { className: 'tp-select-chevron', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
-          h('path', { d: 'M4.5 6.5L8 10L11.5 6.5', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
+          {
+            className: 'tp-select-chevron',
+            width: 14,
+            height: 14,
+            viewBox: '0 0 16 16',
+            fill: 'none',
+            'aria-hidden': 'true',
+          },
+          h('path', {
+            d: 'M4.5 6.5L8 10L11.5 6.5',
+            stroke: 'currentColor',
+            strokeWidth: 1.5,
+            strokeLinecap: 'round',
+            strokeLinejoin: 'round',
+          }),
         ),
       ),
       open
-          ? h(
-              'div',
-              { ref: menuRef, className: `tp-select-menu${openUp ? ' tp-select-menu-up' : ''}`, role: 'listbox', style: menuPosition },
+        ? h(
+            'div',
+            {
+              ref: menuRef,
+              className: `tp-select-menu${openUp ? ' tp-select-menu-up' : ''}`,
+              role: 'listbox',
+              style: menuPosition,
+            },
             showSearch
               ? h(
                   'div',
@@ -487,16 +557,18 @@ export function createUiPrimitives(deps: {
                   }),
                 )
               : null,
-            visibleOptions.length === 0
-              ? h('div', { className: 'tp-select-empty' }, '暂无匹配选项')
-              : optionNodes,
+            visibleOptions.length === 0 ? h('div', { className: 'tp-select-empty' }, '暂无匹配选项') : optionNodes,
           )
         : null,
     )
   }
 
   /** 组件层：分段选择（时间范围等），选项不超过 4 个时使用。 */
-  function Seg<T extends string>(props: { value: T; items: Array<{ value: T; label: string }>; onChange: (value: T) => void }): JSX.Element {
+  function Seg<T extends string>(props: {
+    value: T
+    items: Array<{ value: T; label: string }>
+    onChange: (value: T) => void
+  }): JSX.Element {
     return h(
       'div',
       { className: 'tp-seg', role: 'tablist' },
@@ -521,7 +593,12 @@ export function createUiPrimitives(deps: {
    * 筛选条：宽内容区直接平铺；xs 档收为「筛选」按钮 + 展开行，节省纵向空间。
    * 传入 onReset 且 activeCount > 0 时自动展示统一已选计数与一键「清空筛选」按钮。
    */
-  function FilterBar(props: { activeCount?: number; onReset?: () => void; resetLabel?: string; children?: React.ReactNode }): JSX.Element {
+  function FilterBar(props: {
+    activeCount?: number
+    onReset?: () => void
+    resetLabel?: string
+    children?: React.ReactNode
+  }): JSX.Element {
     const [open, setOpen] = useState(() => (props.activeCount ?? 0) > 0)
     // 以筛选条自身宽度判断是否收敛：内容区 679px 时控件已换行成两排，低于 640px 收进按钮。
     const [compact, setCompact] = useState(false)
@@ -562,11 +639,7 @@ export function createUiPrimitives(deps: {
           h('span', { className: 'tp-filter-bar-caret', 'aria-hidden': 'true' }, open ? '▴' : '▾'),
         ),
         compact && count > 0 && props.onReset
-          ? h(
-              'button',
-              { type: 'button', className: 'tp-filter-bar-reset', onClick: props.onReset },
-              resetText,
-            )
+          ? h('button', { type: 'button', className: 'tp-filter-bar-reset', onClick: props.onReset }, resetText)
           : null,
       ),
       h(
@@ -643,7 +716,8 @@ export function createUiPrimitives(deps: {
 
       if (container) {
         const focusables = getFocusableElements(container)
-        const preferred = focusables.find((el) => !el.classList.contains('tp-dialog-close')) ?? focusables[0] ?? container
+        const preferred =
+          focusables.find((el) => !el.classList.contains('tp-dialog-close')) ?? focusables[0] ?? container
         if (typeof preferred.focus === 'function') {
           preferred.focus({ preventScroll: true })
         }
@@ -713,7 +787,15 @@ export function createUiPrimitives(deps: {
   }
 
   /** 组件层：模态框（禁用遮罩点击误关，必须通过内部操作按钮或 Esc 关闭；dirty 为 true 时离开前弹窗确认）。 */
-  function Modal(props: { title: string; description?: string; dirty?: boolean; onClose: () => void; footer?: React.ReactNode; children?: React.ReactNode; wide?: boolean }): JSX.Element {
+  function Modal(props: {
+    title: string
+    description?: string
+    dirty?: boolean
+    onClose: () => void
+    footer?: React.ReactNode
+    children?: React.ReactNode
+    wide?: boolean
+  }): JSX.Element {
     const dialogRef = React.useRef<HTMLDivElement | null>(null)
     const confirmingRef = React.useRef(false)
     const dirtyRef = React.useRef(Boolean(props.dirty))
@@ -757,7 +839,12 @@ export function createUiPrimitives(deps: {
           h(
             'div',
             { className: 'tp-min-w-0' },
-            h('h3', { className: 'tp-modal-title' }, props.title, props.dirty ? h('span', { className: 'tp-dirty-pill' }, '未保存') : null),
+            h(
+              'h3',
+              { className: 'tp-modal-title' },
+              props.title,
+              props.dirty ? h('span', { className: 'tp-dirty-pill' }, '未保存') : null,
+            ),
             props.description ? h('p', { className: 'tp-modal-desc' }, props.description) : null,
           ),
           h(DialogClose, { onClick: requestClose }),
@@ -766,7 +853,9 @@ export function createUiPrimitives(deps: {
         props.footer ? h('div', { className: 'tp-modal-foot' }, props.footer) : null,
       ),
     )
-    return createPortal && typeof document !== 'undefined' && document.body ? createPortal(modalEl, document.body) : modalEl
+    return createPortal && typeof document !== 'undefined' && document.body
+      ? createPortal(modalEl, document.body)
+      : modalEl
   }
 
   /** 右侧抽屉：fixed 遮罩 + 面板，支持关闭按钮 / ESC；查看详情类可传 backdropDismiss 开启点击遮罩关闭；dirty 为 true 时离开前弹窗确认。 */
@@ -848,7 +937,12 @@ export function createUiPrimitives(deps: {
           h(
             'div',
             { className: 'tp-min-w-0' },
-            h('h3', { className: 'tp-drawer-title' }, props.title, props.dirty ? h('span', { className: 'tp-dirty-pill' }, '未保存') : null),
+            h(
+              'h3',
+              { className: 'tp-drawer-title' },
+              props.title,
+              props.dirty ? h('span', { className: 'tp-dirty-pill' }, '未保存') : null,
+            ),
             props.subtitle ? h('div', { className: 'tp-hint' }, props.subtitle) : null,
           ),
           h(

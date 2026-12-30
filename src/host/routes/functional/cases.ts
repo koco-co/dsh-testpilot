@@ -26,15 +26,19 @@ import {
   readJson,
   send,
   sortItems,
-} from "../../core/http.js"
-import { consumeOneTimeCredential } from "../../core/credentials.js"
-import { createRouter, defineRoute } from "../../core/router.js"
-import { computeCaseAggregatedStatus, findPendingUpdateBlocker, propagateCaseSyncStatus } from "../../core/traceability.js"
-import { collect, coveredCaseSpecFields, nextEntityId } from "../../core/storage.js"
+} from '../../core/http.js'
+import { consumeOneTimeCredential } from '../../core/credentials.js'
+import { createRouter, defineRoute } from '../../core/router.js'
+import {
+  computeCaseAggregatedStatus,
+  findPendingUpdateBlocker,
+  propagateCaseSyncStatus,
+} from '../../core/traceability.js'
+import { collect, coveredCaseSpecFields, nextEntityId } from '../../core/storage.js'
 import { evaluateAiPreReview } from '../../../shared/ai-pre-review.js'
 import { parseCaseTable } from '../../../shared/case-import.js'
-import type { RouteContext } from "../../core/route-context.js"
-import { runAtomicBatch } from "./batch.js"
+import type { RouteContext } from '../../core/route-context.js'
+import { runAtomicBatch } from './batch.js'
 
 const SHARED_STEPS_KEY = 'functional_shared_steps'
 
@@ -63,9 +67,18 @@ const dispatchFunctionalCasesRoutes = createRouter([
       const priorityFilter = url.searchParams.get('priority')
       const q = url.searchParams.get('q')?.trim().toLowerCase() ?? ''
       const filtered = (await collect(cases))
-        .filter((item) => (!statusFilter || item.status === statusFilter) && (!priorityFilter || item.priority === priorityFilter))
+        .filter(
+          (item) =>
+            (!statusFilter || item.status === statusFilter) && (!priorityFilter || item.priority === priorityFilter),
+        )
         .filter((item) => !q || item.id.toLowerCase().includes(q) || item.title.toLowerCase().includes(q))
-      const all = sortItems(filtered, url.searchParams, ['id', 'title', 'priority', 'status', 'updatedAt'], 'updatedAt', 'desc')
+      const all = sortItems(
+        filtered,
+        url.searchParams,
+        ['id', 'title', 'priority', 'status', 'updatedAt'],
+        'updatedAt',
+        'desc',
+      )
       const page = paginateItems(all, url.searchParams, 200, 1000)
       const enrichedItems = await Promise.all(
         page.items.map(async (tc) => {
@@ -217,7 +230,8 @@ const dispatchFunctionalCasesRoutes = createRouter([
       const rawBody = (await readJson(req)) as Record<string, unknown>
       // #102 & #348：AI/CLI 批量写入用例时自动锁定团队已确认用例规范；显式传入未确认规范返回 422。
       let defaultSpec: CaseSpec | null = null
-      const explicitTopSpecId = typeof rawBody?.caseSpecId === 'string' && rawBody.caseSpecId.trim() ? rawBody.caseSpecId.trim() : null
+      const explicitTopSpecId =
+        typeof rawBody?.caseSpecId === 'string' && rawBody.caseSpecId.trim() ? rawBody.caseSpecId.trim() : null
       if (explicitTopSpecId) {
         const found = await caseSpecs.get(explicitTopSpecId)
         if (!found || found.status !== 'confirmed') {
@@ -232,7 +246,11 @@ const dispatchFunctionalCasesRoutes = createRouter([
       }
       const rawItems = Array.isArray(rawBody?.items) ? rawBody.items : []
       for (const rawItem of rawItems) {
-        if (rawItem && typeof rawItem === 'object' && typeof (rawItem as Record<string, unknown>).caseSpecId === 'string') {
+        if (
+          rawItem &&
+          typeof rawItem === 'object' &&
+          typeof (rawItem as Record<string, unknown>).caseSpecId === 'string'
+        ) {
           const sid = String((rawItem as Record<string, unknown>).caseSpecId).trim()
           if (sid) {
             const found = await caseSpecs.get(sid)
@@ -245,7 +263,11 @@ const dispatchFunctionalCasesRoutes = createRouter([
       const specMap = new Map<string, CaseSpec>()
       if (defaultSpec) specMap.set(defaultSpec.id, defaultSpec)
       for (const rawItem of rawItems) {
-        if (rawItem && typeof rawItem === 'object' && typeof (rawItem as Record<string, unknown>).caseSpecId === 'string') {
+        if (
+          rawItem &&
+          typeof rawItem === 'object' &&
+          typeof (rawItem as Record<string, unknown>).caseSpecId === 'string'
+        ) {
           const sid = String((rawItem as Record<string, unknown>).caseSpecId).trim()
           if (sid && !specMap.has(sid)) {
             const found = await caseSpecs.get(sid)
@@ -385,7 +407,11 @@ const dispatchFunctionalCasesRoutes = createRouter([
         created.push(item)
       }
       if (created.length > 0) {
-        await rc.services.writeAudit('case.import_table', created[0].id, `表格导入 ${created.length} 条用例（跳过重复 ${duplicates.length} 条）`)
+        await rc.services.writeAudit(
+          'case.import_table',
+          created[0].id,
+          `表格导入 ${created.length} 条用例（跳过重复 ${duplicates.length} 条）`,
+        )
       }
       send(res, 201, {
         ok: true,
@@ -471,7 +497,12 @@ const dispatchFunctionalCasesRoutes = createRouter([
         'case_confirm_no_update',
         id,
       )
-      const cleared: TestCase = { ...existing, pendingUpdate: false, version: nextVersion(existing), updatedAt: nowIso() }
+      const cleared: TestCase = {
+        ...existing,
+        pendingUpdate: false,
+        version: nextVersion(existing),
+        updatedAt: nowIso(),
+      }
       const agg = await computeCaseAggregatedStatus(tableOf, cleared)
       const item: TestCase = { ...cleared, aggregatedStatus: agg.aggregatedStatus }
       await cases.put(id, item)
@@ -506,7 +537,11 @@ const dispatchFunctionalCasesRoutes = createRouter([
       const existing = await cases.get(id)
       if (!existing) throw new HttpError(404, `用例不存在：${id}`)
       if (existing.pendingUpdate) {
-        throw new HttpError(409, `用例 ${id} 带有「待更新」标记，请先修订或确认无需修订后再发起转自动化`, 'PENDING_UPDATE_BLOCKED')
+        throw new HttpError(
+          409,
+          `用例 ${id} 带有「待更新」标记，请先修订或确认无需修订后再发起转自动化`,
+          'PENDING_UPDATE_BLOCKED',
+        )
       }
       const body = (await readJson(req)) as { scenarioIds?: string[]; webScriptIds?: string[]; appScriptIds?: string[] }
       const item: TestCase = {
@@ -550,7 +585,11 @@ const dispatchFunctionalCasesRoutes = createRouter([
         input.data.structuredSteps !== undefined ||
         input.data.preconditions !== undefined ||
         input.data.testData !== undefined
-      const demoteApproved = existing.review === 'passed' && contentEdited && input.data.review === undefined && input.data.status === undefined
+      const demoteApproved =
+        existing.review === 'passed' &&
+        contentEdited &&
+        input.data.review === undefined &&
+        input.data.status === undefined
       const demoteRejected =
         existing.review === 'rejected' &&
         contentEdited &&
@@ -577,15 +616,18 @@ const dispatchFunctionalCasesRoutes = createRouter([
             ? {
                 lastApprovedSnapshot: {
                   title: input.data.title ?? existing.title,
-                  ...((input.data.preconditions ?? existing.preconditions) ? { preconditions: input.data.preconditions ?? existing.preconditions } : {}),
-                  ...((input.data.testData ?? existing.testData) ? { testData: input.data.testData ?? existing.testData } : {}),
+                  ...((input.data.preconditions ?? existing.preconditions)
+                    ? { preconditions: input.data.preconditions ?? existing.preconditions }
+                    : {}),
+                  ...((input.data.testData ?? existing.testData)
+                    ? { testData: input.data.testData ?? existing.testData }
+                    : {}),
                   steps: [...(input.data.steps ?? existing.steps)],
                   approvedAt: at,
                 },
               }
             : {}
-      const isReApproving =
-        input.data.review === 'passed' || input.data.reviewStage === 'approved'
+      const isReApproving = input.data.review === 'passed' || input.data.reviewStage === 'approved'
       const isDeprecating = input.data.reviewStage === 'deprecated' || input.data.status === 'deprecated'
       const isRestoringFromDeprecated =
         (existing.reviewStage === 'deprecated' || existing.status === 'deprecated') &&
@@ -597,7 +639,9 @@ const dispatchFunctionalCasesRoutes = createRouter([
         ...snapshotPatch,
         ...(demoteApproved ? { status: 'draft', review: 'pending', reviewStage: 'draft', pendingUpdate: false } : {}),
         ...(demoteRejected ? { status: 'draft', review: 'pending', reviewStage: 'draft', pendingUpdate: false } : {}),
-        ...(isReApproving ? { status: 'confirmed', review: 'passed', reviewStage: 'approved', pendingUpdate: false } : {}),
+        ...(isReApproving
+          ? { status: 'confirmed', review: 'passed', reviewStage: 'approved', pendingUpdate: false }
+          : {}),
         ...(isDeprecating ? { status: 'deprecated', reviewStage: 'deprecated' } : {}),
         ...(isRestoringFromDeprecated ? { status: 'draft', reviewStage: 'draft' } : {}),
         ...(!isAiOrCliRequest(req) && hasValidUiNonce(req) ? { humanEdited: true } : {}),
@@ -711,8 +755,14 @@ const dispatchFunctionalCasesRoutes = createRouter([
       const allCases = await collect(rc.tables.cases)
       const refs = allCases.filter((c) => Array.isArray(c.sharedStepIds) && c.sharedStepIds.includes(id))
       if (refs.length > 0) {
-        const preview = refs.slice(0, 3).map((c) => c.id).join('、')
-        throw new HttpError(409, `共享步骤 ${id} 仍被 ${refs.length} 条用例引用（${preview}${refs.length > 3 ? ' 等' : ''}），请先解除引用后再删除`)
+        const preview = refs
+          .slice(0, 3)
+          .map((c) => c.id)
+          .join('、')
+        throw new HttpError(
+          409,
+          `共享步骤 ${id} 仍被 ${refs.length} 条用例引用（${preview}${refs.length > 3 ? ' 等' : ''}），请先解除引用后再删除`,
+        )
       }
       const next = items.filter((s) => s.id !== id)
       await writeSharedSteps(rc, next)

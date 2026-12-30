@@ -18,13 +18,13 @@ import {
   type TestPoint,
   type WebScript,
 } from '../../../shared/entities.js'
-import { DEFAULT_PROJECT_ID, HttpError, nowIso, readJson, send } from "../../core/http.js"
-import { createRouter, defineRoute } from "../../core/router.js"
-import { collect, getWorkspaceSettings } from "../../core/storage.js"
-import type { RouteContext } from "../../core/route-context.js"
-import { stringify as toYaml } from "yaml"
-import { redactHeaders, redactText, redactUnknown } from "../../redact.js"
-import { cronNext } from "../../core/cron.js"
+import { DEFAULT_PROJECT_ID, HttpError, nowIso, readJson, send } from '../../core/http.js'
+import { createRouter, defineRoute } from '../../core/router.js'
+import { collect, getWorkspaceSettings } from '../../core/storage.js'
+import type { RouteContext } from '../../core/route-context.js'
+import { stringify as toYaml } from 'yaml'
+import { redactHeaders, redactText, redactUnknown } from '../../redact.js'
+import { cronNext } from '../../core/cron.js'
 
 /* ---------------- PRD v3.3：隐藏模块后台计划提醒 ---------------- */
 
@@ -88,7 +88,15 @@ interface HiddenPlanAlerts {
   /** 当前工作区处于隐藏状态、且拥有定时计划能力的模块（固定顺序：api/web/app/perf）。 */
   hiddenModules: HiddenPlanModuleId[]
   /** plans 按所属套件 kind 映射：scenario→api、web→web、app→app；perfplans→perf。 */
-  totals: { plans: number; running: number; failed: number; autoPaused: number; missedPlans: number; missedRuns: number; attention: number }
+  totals: {
+    plans: number
+    running: number
+    failed: number
+    autoPaused: number
+    missedPlans: number
+    missedRuns: number
+    attention: number
+  }
   modules: HiddenPlanModuleSummary[]
   items: HiddenPlanAlertItem[]
   generatedAt: string
@@ -115,7 +123,11 @@ function hiddenPlanAnchorMs(stamps: Array<string | null | undefined>): number | 
 }
 
 /** 统计 anchor 之后、now 之前（含）按 cron 应触发却未触发的次数；最多数到 HIDDEN_PLAN_MISSED_CAP 次。 */
-function countHiddenPlanMissed(cron: string, anchorMs: number, nowMs: number): { count: number; capped: boolean; firstAt: string | null } {
+function countHiddenPlanMissed(
+  cron: string,
+  anchorMs: number,
+  nowMs: number,
+): { count: number; capped: boolean; firstAt: string | null } {
   let cursor = new Date(anchorMs)
   let firstAt: string | null = null
   let count = 0
@@ -143,7 +155,23 @@ const dispatchFunctionalOverviewSearchRoutes = createRouter([
     guard: 'read',
     handler: async ({ rc }) => {
       const { res, activeProjectId, domain, store, ctx, tableOf } = rc
-      const { projects, docs, testpoints, cases, functionModules, businessRules, interfaces, environments, webscripts, scenarios, runs, fixtures, suites, plans, clarifications } = rc.tables
+      const {
+        projects,
+        docs,
+        testpoints,
+        cases,
+        functionModules,
+        businessRules,
+        interfaces,
+        environments,
+        webscripts,
+        scenarios,
+        runs,
+        fixtures,
+        suites,
+        plans,
+        clarifications,
+      } = rc.tables
       const allDocs = (await collect(docs)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       const allProjects = await collect(projects)
       const allTestpoints = await collect(testpoints)
@@ -180,7 +208,7 @@ const dispatchFunctionalOverviewSearchRoutes = createRouter([
         const alertSuiteById = new Map(alertSuites.map((item) => [item.id, item]))
         for (const plan of await collect(plans)) {
           // 无套件无法判定所属模块，也不会被 scheduler 调度（计划页会提示未绑定套件）
-          const suite = plan.suiteId ? alertSuiteById.get(plan.suiteId) ?? null : null
+          const suite = plan.suiteId ? (alertSuiteById.get(plan.suiteId) ?? null) : null
           if (!suite) continue
           const moduleId = hiddenPlanModuleForSuiteKind(suite.kind)
           if (!hiddenPlanModuleSet.has(moduleId)) continue
@@ -190,7 +218,12 @@ const dispatchFunctionalOverviewSearchRoutes = createRouter([
           const autoPaused = !running && plan.paused === true && Boolean(plan.lastError)
           if (!running && !autoPaused) continue
           const failed = Boolean(plan.lastError)
-          const anchorMs = hiddenPlanAnchorMs([plan.lastRunAt, plan.updatedAt, plan.createdAt, hiddenPlanMetaUpdatedAt(plan)])
+          const anchorMs = hiddenPlanAnchorMs([
+            plan.lastRunAt,
+            plan.updatedAt,
+            plan.createdAt,
+            hiddenPlanMetaUpdatedAt(plan),
+          ])
           let missed = { count: 0, capped: false, firstAt: null as string | null }
           let scheduleError: string | null = null
           let nextRunAt: string | null = null
@@ -228,7 +261,9 @@ const dispatchFunctionalOverviewSearchRoutes = createRouter([
           })
         }
         if (hiddenPlanModuleSet.has('perf')) {
-          const perfScenarioById = new Map((await collect(tableOf<PerfScenario>('perfscenarios'))).map((item) => [item.id, item]))
+          const perfScenarioById = new Map(
+            (await collect(tableOf<PerfScenario>('perfscenarios'))).map((item) => [item.id, item]),
+          )
           for (const plan of await collect(tableOf<PerfPlan>('perfplans'))) {
             const running = plan.enabled === true
             const autoPaused = !running && plan.paused === true && Boolean(plan.lastError)
@@ -293,7 +328,8 @@ const dispatchFunctionalOverviewSearchRoutes = createRouter([
             failedCount: list.filter((item) => item.failed).length,
             missedPlanCount: list.filter((item) => item.missed).length,
             missedRunCount: list.reduce((sum, item) => sum + item.missedCount, 0),
-            attentionCount: list.filter((item) => item.failed || item.missed || item.scheduleError || item.inconsistent).length,
+            attentionCount: list.filter((item) => item.failed || item.missed || item.scheduleError || item.inconsistent)
+              .length,
           }
         })
         .filter((summary) => summary.planCount > 0)
@@ -306,7 +342,9 @@ const dispatchFunctionalOverviewSearchRoutes = createRouter([
           autoPaused: hiddenPlanItems.filter((item) => item.autoPaused).length,
           missedPlans: hiddenPlanItems.filter((item) => item.missed).length,
           missedRuns: hiddenPlanItems.reduce((sum, item) => sum + item.missedCount, 0),
-          attention: hiddenPlanItems.filter((item) => item.failed || item.missed || item.scheduleError || item.inconsistent).length,
+          attention: hiddenPlanItems.filter(
+            (item) => item.failed || item.missed || item.scheduleError || item.inconsistent,
+          ).length,
         },
         modules: hiddenPlanModules,
         items: hiddenPlanItems,
@@ -365,7 +403,9 @@ const dispatchFunctionalOverviewSearchRoutes = createRouter([
             ruleCount: allRules.filter((rule) => rule.moduleId === module.id).length,
             caseCount: allCases.filter((item) => item.moduleId === module.id).length,
             testpointCount: allTestpoints.filter((item) => item.moduleId === module.id).length,
-            openClarificationCount: allClarifications.filter((item) => item.moduleId === module.id && item.status === 'open').length,
+            openClarificationCount: allClarifications.filter(
+              (item) => item.moduleId === module.id && item.status === 'open',
+            ).length,
             updatedAt: module.updatedAt,
           })),
         recentDocs: allDocs.slice(0, 3),
@@ -404,7 +444,8 @@ const dispatchFunctionalOverviewSearchRoutes = createRouter([
       const { generationRecords } = rc.tables
       const { describeGeneration } = rc.services
       // #121：页面横幅读取最近一次 AI 生成记录；待确认数量按资产当前状态实时统计，不写死。
-      const latest = (await collect(generationRecords)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null
+      const latest =
+        (await collect(generationRecords)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null
       if (!latest) {
         send(res, 200, { ok: true, record: null, pending: null, total: 0 })
         return
@@ -442,7 +483,8 @@ const dispatchFunctionalOverviewSearchRoutes = createRouter([
       const record = (await generationRecords.get(id)) ?? null
       if (!record) throw new HttpError(404, `生成记录不存在：${id}`)
       const rawBody = (await readJson(req).catch(() => ({}))) as { kind?: unknown }
-      const kind = rawBody?.kind === undefined || rawBody?.kind === null || rawBody?.kind === '' ? null : String(rawBody.kind)
+      const kind =
+        rawBody?.kind === undefined || rawBody?.kind === null || rawBody?.kind === '' ? null : String(rawBody.kind)
       if (kind !== null && kind !== 'rule' && kind !== 'point' && kind !== 'clarification') {
         throw new HttpError(422, 'kind 仅支持 rule / point / clarification')
       }
@@ -484,19 +526,40 @@ const dispatchFunctionalOverviewSearchRoutes = createRouter([
       const { res, url, tableOf } = rc
       const format = (url.searchParams.get('format') ?? 'yaml').toLowerCase()
       if (format !== 'yaml' && format !== 'json') throw new HttpError(422, 'format 仅支持 yaml 或 json')
-      const tables = ['projects', 'docs', 'functionmodules', 'businessrules', 'testpoints', 'cases', 'interfaces', 'environments', 'scenarios', 'fixtures', 'suites', 'plans', 'webscripts', 'perfscenarios', 'devices', 'appscripts'] as const
+      const tables = [
+        'projects',
+        'docs',
+        'functionmodules',
+        'businessrules',
+        'testpoints',
+        'cases',
+        'interfaces',
+        'environments',
+        'scenarios',
+        'fixtures',
+        'suites',
+        'plans',
+        'webscripts',
+        'perfscenarios',
+        'devices',
+        'appscripts',
+      ] as const
       const payload: Record<string, unknown> = {}
       for (const name of tables) {
         const rows: unknown[] = []
         for await (const [, value] of tableOf<Record<string, unknown>>(name as never).entries()) {
           if (name === 'interfaces' && value && typeof value === 'object') {
             const item = value as Record<string, unknown>
-            const headers = item.headers && typeof item.headers === 'object' ? redactHeaders(item.headers as Record<string, string>) : item.headers
+            const headers =
+              item.headers && typeof item.headers === 'object'
+                ? redactHeaders(item.headers as Record<string, string>)
+                : item.headers
             const body = typeof item.body === 'string' ? (redactText(item.body) ?? item.body) : item.body
             rows.push({ ...item, headers, body })
           } else if (name === 'environments' && value && typeof value === 'object') {
             const item = value as Record<string, unknown>
-            const variables = item.variables && typeof item.variables === 'object' ? redactUnknown(item.variables) : item.variables
+            const variables =
+              item.variables && typeof item.variables === 'object' ? redactUnknown(item.variables) : item.variables
             rows.push({ ...item, variables })
           } else if (name === 'scenarios' && value && typeof value === 'object') {
             const item = value as Record<string, unknown>
@@ -504,7 +567,10 @@ const dispatchFunctionalOverviewSearchRoutes = createRouter([
               ? item.steps.map((s) => {
                   if (!s || typeof s !== 'object') return s
                   const step = s as Record<string, unknown>
-                  const headers = step.headers && typeof step.headers === 'object' ? redactHeaders(step.headers as Record<string, string>) : step.headers
+                  const headers =
+                    step.headers && typeof step.headers === 'object'
+                      ? redactHeaders(step.headers as Record<string, string>)
+                      : step.headers
                   const body = typeof step.body === 'string' ? (redactText(step.body) ?? step.body) : step.body
                   return { ...step, headers, body }
                 })
@@ -517,9 +583,17 @@ const dispatchFunctionalOverviewSearchRoutes = createRouter([
         payload[name] = rows
       }
       const exportedAt = nowIso()
-      const body = format === 'json' ? JSON.stringify({ exportedAt, formatVersion: 1, ...payload }, null, 2) : toYaml({ exportedAt, formatVersion: 1, ...payload })
+      const body =
+        format === 'json'
+          ? JSON.stringify({ exportedAt, formatVersion: 1, ...payload }, null, 2)
+          : toYaml({ exportedAt, formatVersion: 1, ...payload })
       const filename = `tp-assets-${new Date().toISOString().slice(0, 10)}.${format === 'json' ? 'json' : 'yaml'}`
-      send(res, 200, { ok: true, filename, contentType: format === 'json' ? 'application/json; charset=utf-8' : 'application/yaml; charset=utf-8', content: body })
+      send(res, 200, {
+        ok: true,
+        filename,
+        contentType: format === 'json' ? 'application/json; charset=utf-8' : 'application/yaml; charset=utf-8',
+        content: body,
+      })
     },
   }),
 
@@ -533,7 +607,10 @@ const dispatchFunctionalOverviewSearchRoutes = createRouter([
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
       const rawLimit = Number.parseInt(url.searchParams.get('limit') ?? '20', 10)
       const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 50) : 20
-      const rawTypes = (url.searchParams.get('types') ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+      const rawTypes = (url.searchParams.get('types') ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
       const settings = await getWorkspaceSettings(domain)
       const defectEnabled = settings.modules?.defect === true
       const allAllowed = ['interface', 'scenario', 'case', 'webscript', 'run', 'defect', 'doc', 'testpoint'] as const
@@ -587,7 +664,12 @@ const dispatchFunctionalOverviewSearchRoutes = createRouter([
               module: item.module ?? '接口自动化',
               updatedAt: item.updatedAt ?? '',
               score: s,
-              route: { moduleId: 'api', pageId: 'interfaces', action: 'api:open-interface', payload: { interfaceId: item.id } },
+              route: {
+                moduleId: 'api',
+                pageId: 'interfaces',
+                action: 'api:open-interface',
+                payload: { interfaceId: item.id },
+              },
             })
           }
         }
@@ -664,7 +746,11 @@ const dispatchFunctionalOverviewSearchRoutes = createRouter([
       }
       if (wanted.has('defect')) {
         for await (const [, item] of tableOf<Defect>('defects').entries()) {
-          const s = scoreOf(item.id, item.title ?? '', `${item.severity ?? ''} ${item.status ?? ''} ${item.assignee ?? ''}`)
+          const s = scoreOf(
+            item.id,
+            item.title ?? '',
+            `${item.severity ?? ''} ${item.status ?? ''} ${item.assignee ?? ''}`,
+          )
           if (s > 0) {
             pushHit({
               type: 'defect',

@@ -2,12 +2,30 @@
 
 import { cpus, freemem, loadavg, totalmem } from 'node:os'
 import { evaluateDynamicVar } from '../../shared/dynamic-vars.js'
-import type { Environment, Interface, PerfBaseline, PerfCollector, PerfDataset, PerfMonitorSnapshot, PerfResult, PerfScenario, Run, Scenario } from '../../shared/entities.js'
+import type {
+  Environment,
+  Interface,
+  PerfBaseline,
+  PerfCollector,
+  PerfDataset,
+  PerfMonitorSnapshot,
+  PerfResult,
+  PerfScenario,
+  Run,
+  Scenario,
+} from '../../shared/entities.js'
 import { validatePerfBodyText } from '../../shared/perf-sla.js'
 import { runPerf, type PerfChainStep } from '../perf.js'
 import { redactHeaders, redactText, SENSITIVE_HEADERS } from '../redact.js'
 import { artifactsRoot, writeRunLog } from '../web.js'
-import { DEFAULT_PROJECT_ID, HttpError, checkTargetUrlStrict, getGlobalSecurityLimits, getWorkspaceSecurityConfig, nowIso } from './http.js'
+import {
+  DEFAULT_PROJECT_ID,
+  HttpError,
+  checkTargetUrlStrict,
+  getGlobalSecurityLimits,
+  getWorkspaceSecurityConfig,
+  nowIso,
+} from './http.js'
 import { emitRunEvent } from './run-events.js'
 import { createScopedDomain, nextEntityId, type Domain, type KvTable } from './storage.js'
 
@@ -45,7 +63,11 @@ export const validatePerfHeaders = (
     if (!PERF_HEADER_NAME_RE.test(key)) throw new HttpError(422, `请求头名称不合法：${key}`)
     if (value.length > 2000) throw new HttpError(422, `请求头 ${key} 的值不能超过 2000 个字符`)
     if (/[\r\n]/.test(value)) throw new HttpError(422, `请求头 ${key} 的值不能包含换行符`)
-    if (options.requirePlaceholderForSensitive !== false && SENSITIVE_HEADERS.has(key.toLowerCase()) && !PERF_PLACEHOLDER_RE.test(value)) {
+    if (
+      options.requirePlaceholderForSensitive !== false &&
+      SENSITIVE_HEADERS.has(key.toLowerCase()) &&
+      !PERF_PLACEHOLDER_RE.test(value)
+    ) {
       throw new HttpError(422, `敏感请求头 ${key} 需用变量占位符（如 {{token}}）引用环境变量，避免明文保存`)
     }
   }
@@ -126,9 +148,10 @@ export function createPerfService(deps: PerfServiceDeps) {
         if (st.kind !== 'request' || !st.interfaceId) continue
         const iface = (await ifacesTbl.get(st.interfaceId)) ?? null
         if (!iface) throw new HttpError(404, `链路步骤引用的接口不存在：${st.interfaceId}`)
-        const rawPath = iface.path.startsWith('http://') || iface.path.startsWith('https://')
-          ? iface.path
-          : `${fallbackOrigin}${iface.path.startsWith('/') ? '' : '/'}${iface.path}`
+        const rawPath =
+          iface.path.startsWith('http://') || iface.path.startsWith('https://')
+            ? iface.path
+            : `${fallbackOrigin}${iface.path.startsWith('/') ? '' : '/'}${iface.path}`
         const stepUrl = applyEnvironmentVariables(rawPath, variables)
         const mergedHeaders = { ...(iface.headers ?? {}), ...(st.headers ?? {}) }
         const stepHeaders: Record<string, string> = {}
@@ -150,14 +173,18 @@ export function createPerfService(deps: PerfServiceDeps) {
     }
     const url = applyEnvironmentVariables(scenario.url, variables)
     const headers: Record<string, string> = {}
-    for (const [key, value] of Object.entries(scenario.headers)) headers[key] = applyEnvironmentVariables(value, variables)
+    for (const [key, value] of Object.entries(scenario.headers))
+      headers[key] = applyEnvironmentVariables(value, variables)
     const body = scenario.body ? applyEnvironmentVariables(scenario.body, variables) : null
     validatePerfHeaders(headers, { requirePlaceholderForSensitive: false })
     validatePerfBody(scenario.method, body, headers)
     if (rows.length === 0) {
       const unresolved = collectUnresolvedPlaceholders([url, ...Object.values(headers), body ?? ''])
       if (unresolved.length > 0) {
-        throw new HttpError(422, `变量未解析：${unresolved.join('、')}；请为场景绑定环境并补充变量，或绑定压测数据集提供取值`)
+        throw new HttpError(
+          422,
+          `变量未解析：${unresolved.join('、')}；请为场景绑定环境并补充变量，或绑定压测数据集提供取值`,
+        )
       }
     }
     const limits = await getGlobalSecurityLimits(domain)
@@ -335,8 +362,9 @@ export function createPerfService(deps: PerfServiceDeps) {
     }
     const baseRun = activeBaseline ? await deps.tableOf<Run>('runs').get(activeBaseline.runId) : undefined
     const effSla = resolveEffectiveSla(scenario.sla)
-    const baselineDiff =
-      baseRun?.perf ? comparePerfMetrics(perf, baseRun.perf, effSla.degradeThresholdPct, false) : null
+    const baselineDiff = baseRun?.perf
+      ? comparePerfMetrics(perf, baseRun.perf, effSla.degradeThresholdPct, false)
+      : null
     const slaViolations = evaluatePerfSla(perf, scenario.sla, baselineDiff)
     const status: Run['status'] = circuitTrippedReason
       ? 'failed'

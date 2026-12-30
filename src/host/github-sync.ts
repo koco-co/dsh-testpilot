@@ -164,10 +164,7 @@ export async function fetchGitHubIssueState(repo: string, issueNumber: string, c
       state: mockState,
     }
   }
-  const { stdout } = await runGh(
-    ['issue', 'view', num, '--repo', cleanRepo, '--json', 'number,state,url,title'],
-    cwd,
-  )
+  const { stdout } = await runGh(['issue', 'view', num, '--repo', cleanRepo, '--json', 'number,state,url,title'], cwd)
   let parsed: { number?: number; state?: string; url?: string; title?: string }
   try {
     parsed = JSON.parse(stdout) as { number?: number; state?: string; url?: string; title?: string }

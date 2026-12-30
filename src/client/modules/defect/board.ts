@@ -33,13 +33,19 @@ export function createDefectBoard(kit: DefectModuleKit, deps: DefectBoardDeps) {
     const [dragOverStatus, setDragOverStatus] = useState<DefectStatus | null>(null)
 
     const activeDragId = draggingIdRef.current || draggingId
-    const draggingDefect = activeDragId ? items.find((d) => d.id === activeDragId) ?? null : null
-    const allowedTargetsForDragging = draggingDefect ? new Set(DEFECT_ACTIONS[draggingDefect.status].map((a) => a.next)) : null
+    const draggingDefect = activeDragId ? (items.find((d) => d.id === activeDragId) ?? null) : null
+    const allowedTargetsForDragging = draggingDefect
+      ? new Set(DEFECT_ACTIONS[draggingDefect.status].map((a) => a.next))
+      : null
 
     const renderBoardColumn = (status: DefectStatus): JSX.Element => {
       const columnItems = filtered.filter((item) => item.status === status)
-      const isDroppable = Boolean(draggingDefect && draggingDefect.status !== status && allowedTargetsForDragging?.has(status))
-      const isDisabledTarget = Boolean(draggingDefect && draggingDefect.status !== status && !allowedTargetsForDragging?.has(status))
+      const isDroppable = Boolean(
+        draggingDefect && draggingDefect.status !== status && allowedTargetsForDragging?.has(status),
+      )
+      const isDisabledTarget = Boolean(
+        draggingDefect && draggingDefect.status !== status && !allowedTargetsForDragging?.has(status),
+      )
       const isDragOver = dragOverStatus === status && isDroppable
       const colCls = [
         'tp-kanban-col',
@@ -58,7 +64,7 @@ export function createDefectBoard(kit: DefectModuleKit, deps: DefectBoardDeps) {
           'aria-label': '缺陷看板列 ' + DEFECT_STATUS_LABEL[status],
           onDragOver: (event: React.DragEvent<HTMLDivElement>) => {
             const curId = draggingIdRef.current || draggingId
-            const src = curId ? items.find((d) => d.id === curId) ?? null : null
+            const src = curId ? (items.find((d) => d.id === curId) ?? null) : null
             if (!src || src.status === status) return
             event.preventDefault()
             const canDrop = DEFECT_ACTIONS[src.status].some((a) => a.next === status)
@@ -81,7 +87,9 @@ export function createDefectBoard(kit: DefectModuleKit, deps: DefectBoardDeps) {
             const allowed = DEFECT_ACTIONS[source.status].map((a) => a.next)
             if (!allowed.includes(status)) {
               const allowedNames = allowed.map((s) => DEFECT_STATUS_LABEL[s]).join(' / ') || '无可用流转'
-              showToast.info(`「${DEFECT_STATUS_LABEL[source.status]}」暂不可直接拖入「${DEFECT_STATUS_LABEL[status]}」（允许：${allowedNames}）`)
+              showToast.info(
+                `「${DEFECT_STATUS_LABEL[source.status]}」暂不可直接拖入「${DEFECT_STATUS_LABEL[status]}」（允许：${allowedNames}）`,
+              )
               return
             }
             onPatchStatus(source.id, status)
@@ -147,7 +155,15 @@ export function createDefectBoard(kit: DefectModuleKit, deps: DefectBoardDeps) {
                     { className: 'tp-kanban-meta', onClick: (event: React.MouseEvent) => event.stopPropagation() },
                     h('span', null, item.assignee ? '指派 ' + item.assignee : '未指派'),
                     item.runId
-                      ? h('button', { className: 'tp-link', title: '查看运行 ' + item.runId, onClick: () => onOpenRun(item.runId as string) }, item.runId)
+                      ? h(
+                          'button',
+                          {
+                            className: 'tp-link',
+                            title: '查看运行 ' + item.runId,
+                            onClick: () => onOpenRun(item.runId as string),
+                          },
+                          item.runId,
+                        )
                       : null,
                     h('span', null, nowText(item.updatedAt)),
                   ),

@@ -93,9 +93,11 @@ export function createEnvironmentsSection(kit: ClientKit) {
 
     const items = list.data?.items ?? []
     const envKw = envQuery.trim().toLowerCase()
-    const filteredEnvs = items.filter((item) => !envKw || `${item.id} ${item.name} ${item.baseUrl}`.toLowerCase().includes(envKw))
+    const filteredEnvs = items.filter(
+      (item) => !envKw || `${item.id} ${item.name} ${item.baseUrl}`.toLowerCase().includes(envKw),
+    )
     const pagedEnvs = usePaged(filteredEnvs)
-    const activeEnv = selectedId ? items.find((item) => item.id === selectedId) ?? null : null
+    const activeEnv = selectedId ? (items.find((item) => item.id === selectedId) ?? null) : null
 
     const loadIntoDraft = (env: EnvItem): void => {
       setDraftName(env.name)
@@ -109,7 +111,12 @@ export function createEnvironmentsSection(kit: ClientKit) {
         })),
       )
       const extEnv = env as EnvItem & {
-        authConfig?: { type?: 'none' | 'bearer' | 'api_key' | 'login_fixture'; headerName?: string; tokenRef?: string; fixtureId?: string | null }
+        authConfig?: {
+          type?: 'none' | 'bearer' | 'api_key' | 'login_fixture'
+          headerName?: string
+          tokenRef?: string
+          fixtureId?: string | null
+        }
         defaultDbConnectionId?: string | null
       }
       setDraftAuthType(extEnv.authConfig?.type ?? 'none')
@@ -177,7 +184,8 @@ export function createEnvironmentsSection(kit: ClientKit) {
     const createEnv = async (): Promise<void> => {
       const errs: Record<string, string> = {}
       if (!newName.trim()) errs.name = '请填写环境名称（例如：线上测试环境）'
-      else if (items.some((item) => item.name.trim() === newName.trim())) errs.name = '已存在同名测试环境，请使用其他名称'
+      else if (items.some((item) => item.name.trim() === newName.trim()))
+        errs.name = '已存在同名测试环境，请使用其他名称'
       const baseUrlCheck = checkTargetUrl(newBaseUrl)
       if (!baseUrlCheck.ok) errs.baseUrl = baseUrlCheck.message
       setCreateErrors(errs)
@@ -207,7 +215,8 @@ export function createEnvironmentsSection(kit: ClientKit) {
       if (!activeEnv) return
       const errs: Record<string, string> = {}
       if (!draftName.trim()) errs.name = '环境名称不能为空'
-      else if (items.some((item) => item.id !== activeEnv.id && item.name.trim() === draftName.trim())) errs.name = '已存在同名测试环境，请使用其他名称'
+      else if (items.some((item) => item.id !== activeEnv.id && item.name.trim() === draftName.trim()))
+        errs.name = '已存在同名测试环境，请使用其他名称'
       const baseUrlCheck = checkTargetUrl(draftBaseUrl)
       if (!baseUrlCheck.ok) errs.baseUrl = baseUrlCheck.message
       for (let i = 0; i < draftVars.length; i += 1) {
@@ -228,7 +237,9 @@ export function createEnvironmentsSection(kit: ClientKit) {
                 authConfig: {
                   type: draftAuthType,
                   ...(draftAuthType === 'api_key' ? { headerName: draftAuthHeaderName.trim() || 'X-API-Key' } : {}),
-                  ...(draftAuthType === 'bearer' || draftAuthType === 'api_key' ? { tokenRef: draftAuthTokenRef.trim() } : {}),
+                  ...(draftAuthType === 'bearer' || draftAuthType === 'api_key'
+                    ? { tokenRef: draftAuthTokenRef.trim() }
+                    : {}),
                   ...(draftAuthType === 'login_fixture' ? { fixtureId: draftAuthFixtureId || null } : {}),
                 },
                 defaultDbConnectionId: draftDefaultDbId || null,
@@ -261,7 +272,9 @@ export function createEnvironmentsSection(kit: ClientKit) {
       setBusy(true)
       setError(null)
       try {
-        const nonSecretVars = activeEnv.variables.filter((v) => !v.secret).map((v) => ({ key: v.key, value: v.value, secret: false }))
+        const nonSecretVars = activeEnv.variables
+          .filter((v) => !v.secret)
+          .map((v) => ({ key: v.key, value: v.value, secret: false }))
         const baseName = `${activeEnv.name} 副本`
         let cloneName = baseName
         let suffix = 2
@@ -284,7 +297,9 @@ export function createEnvironmentsSection(kit: ClientKit) {
     }
 
     const deleteEnv = async (env: EnvItem): Promise<void> => {
-      const ok = await confirmDialog(`确认删除测试环境「${env.name}」吗？关联的密钥凭据将一并清理。`, { title: '删除测试环境' })
+      const ok = await confirmDialog(`确认删除测试环境「${env.name}」吗？关联的密钥凭据将一并清理。`, {
+        title: '删除测试环境',
+      })
       if (!ok) return
       setBusy(true)
       setError(null)
@@ -342,7 +357,11 @@ export function createEnvironmentsSection(kit: ClientKit) {
                     h('input', {
                       className: `tp-input${detailErrors.name ? ' tp-input-err' : ''}`,
                       value: draftName,
-                      onChange: (e: React.ChangeEvent<HTMLInputElement>) => { setDraftName(e.target.value); setDirty(true); setDetailErrors((p) => ({ ...p, name: '' })) },
+                      onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                        setDraftName(e.target.value)
+                        setDirty(true)
+                        setDetailErrors((p) => ({ ...p, name: '' }))
+                      },
                       style: { width: 240 },
                     }),
                     h(Button, { size: 'sm', onClick: () => setEditingName(false) }, '完成'),
@@ -359,9 +378,40 @@ export function createEnvironmentsSection(kit: ClientKit) {
             h(
               'div',
               { className: 'tp-row' },
-              h(Button, { size: 'sm', onClick: () => { list.reload(); loadIntoDraft(activeEnv) } }, '重新读取'),
-              h(Button, { size: 'sm', disabled: busy, onClick: () => { void cloneEnv() } }, '复制环境'),
-              h(Button, { size: 'sm', variant: 'danger', disabled: busy, onClick: () => { void deleteEnv(activeEnv) } }, '删除环境'),
+              h(
+                Button,
+                {
+                  size: 'sm',
+                  onClick: () => {
+                    list.reload()
+                    loadIntoDraft(activeEnv)
+                  },
+                },
+                '重新读取',
+              ),
+              h(
+                Button,
+                {
+                  size: 'sm',
+                  disabled: busy,
+                  onClick: () => {
+                    void cloneEnv()
+                  },
+                },
+                '复制环境',
+              ),
+              h(
+                Button,
+                {
+                  size: 'sm',
+                  variant: 'danger',
+                  disabled: busy,
+                  onClick: () => {
+                    void deleteEnv(activeEnv)
+                  },
+                },
+                '删除环境',
+              ),
             ),
           ),
           h(
@@ -375,7 +425,11 @@ export function createEnvironmentsSection(kit: ClientKit) {
               h('input', {
                 className: `tp-input${detailErrors.baseUrl ? ' tp-input-err' : ''}`,
                 value: draftBaseUrl,
-                onChange: (e: React.ChangeEvent<HTMLInputElement>) => { setDraftBaseUrl(e.target.value); setDirty(true); setDetailErrors((p) => ({ ...p, baseUrl: '' })) },
+                onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                  setDraftBaseUrl(e.target.value)
+                  setDirty(true)
+                  setDetailErrors((p) => ({ ...p, baseUrl: '' }))
+                },
                 placeholder: '例如 http://127.0.0.1:4173 或 https://api.example.com',
               }),
               detailErrors.baseUrl ? h('div', { className: 'tp-field-err' }, detailErrors.baseUrl) : null,
@@ -412,7 +466,9 @@ export function createEnvironmentsSection(kit: ClientKit) {
               ),
             ),
             shownVars.length === 0
-              ? h(Empty, { text: draftVars.length === 0 ? '暂无环境变量，点击右上角「添加变量」新增。' : '没有匹配的变量名' })
+              ? h(Empty, {
+                  text: draftVars.length === 0 ? '暂无环境变量，点击右上角「添加变量」新增。' : '没有匹配的变量名',
+                })
               : h(
                   TableFrame,
                   {
@@ -448,7 +504,9 @@ export function createEnvironmentsSection(kit: ClientKit) {
                               setDetailErrors((p) => ({ ...p, [`var_${idx}`]: '' }))
                             },
                           }),
-                          detailErrors[`var_${idx}`] ? h('div', { className: 'tp-field-err' }, detailErrors[`var_${idx}`]) : null,
+                          detailErrors[`var_${idx}`]
+                            ? h('div', { className: 'tp-field-err' }, detailErrors[`var_${idx}`])
+                            : null,
                         ),
                         h(
                           'td',
@@ -460,7 +518,9 @@ export function createEnvironmentsSection(kit: ClientKit) {
                               'aria-label': '变量类型',
                               onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
                                 const isSecret = e.target.value === 'secret'
-                                setDraftVars((prev) => prev.map((row, i) => (i === idx ? { ...row, secret: isSecret } : row)))
+                                setDraftVars((prev) =>
+                                  prev.map((row, i) => (i === idx ? { ...row, secret: isSecret } : row)),
+                                )
                                 setDirty(true)
                               },
                             },
@@ -477,7 +537,10 @@ export function createEnvironmentsSection(kit: ClientKit) {
                                 { className: 'tp-flex-row tp-gap-1 tp-flex-wrap' },
                                 h(
                                   'span',
-                                  { className: 'tp-pill tp-pill-green', title: '密钥值仅保存于 DSH 凭据，界面不显示任何字符' },
+                                  {
+                                    className: 'tp-pill tp-pill-green',
+                                    title: '密钥值仅保存于 DSH 凭据，界面不显示任何字符',
+                                  },
                                   '已配置',
                                 ),
                                 h(
@@ -486,7 +549,9 @@ export function createEnvironmentsSection(kit: ClientKit) {
                                     size: 'sm',
                                     onClick: () => {
                                       setSecretEditing((prev) => ({ ...prev, [idx]: true }))
-                                      setDraftVars((prev) => prev.map((row, i) => (i === idx ? { ...row, value: '' } : row)))
+                                      setDraftVars((prev) =>
+                                        prev.map((row, i) => (i === idx ? { ...row, value: '' } : row)),
+                                      )
                                       setDetailErrors((prev) => ({ ...prev, [`val_${idx}`]: '' }))
                                     },
                                   },
@@ -505,12 +570,18 @@ export function createEnvironmentsSection(kit: ClientKit) {
                                   className: `tp-input${detailErrors[`val_${idx}`] ? ' tp-input-err' : ''} tp-field-flex`,
                                   type: v.secret ? 'password' : 'text',
                                   value: v.value,
-                                  placeholder: v.secret ? (v.masked ? '输入新密钥值，留空则保持不变' : '输入密钥值（仅存 DSH 凭据）') : '输入变量值',
+                                  placeholder: v.secret
+                                    ? v.masked
+                                      ? '输入新密钥值，留空则保持不变'
+                                      : '输入密钥值（仅存 DSH 凭据）'
+                                    : '输入变量值',
                                   autoComplete: v.secret ? 'new-password' : 'off',
                                   style: { minWidth: 110, boxSizing: 'border-box' },
                                   onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
                                     const val = e.target.value
-                                    setDraftVars((prev) => prev.map((row, i) => (i === idx ? { ...row, value: val } : row)))
+                                    setDraftVars((prev) =>
+                                      prev.map((row, i) => (i === idx ? { ...row, value: val } : row)),
+                                    )
                                     setDirty(true)
                                     setDetailErrors((p) => ({ ...p, [`val_${idx}`]: '' }))
                                   },
@@ -522,14 +593,18 @@ export function createEnvironmentsSection(kit: ClientKit) {
                                         size: 'sm',
                                         onClick: () => {
                                           setSecretEditing((prev) => ({ ...prev, [idx]: false }))
-                                          setDraftVars((prev) => prev.map((row, i) => (i === idx ? { ...row, value: '' } : row)))
+                                          setDraftVars((prev) =>
+                                            prev.map((row, i) => (i === idx ? { ...row, value: '' } : row)),
+                                          )
                                         },
                                       },
                                       '取消重置',
                                     )
                                   : null,
                               ),
-                          detailErrors[`val_${idx}`] ? h('div', { className: 'tp-field-err' }, detailErrors[`val_${idx}`]) : null,
+                          detailErrors[`val_${idx}`]
+                            ? h('div', { className: 'tp-field-err' }, detailErrors[`val_${idx}`])
+                            : null,
                         ),
                         h(
                           'td',
@@ -537,7 +612,16 @@ export function createEnvironmentsSection(kit: ClientKit) {
                           h(
                             'div',
                             { className: 'tp-flex-row tp-gap-1 tp-flex-wrap' },
-                            h(Button, { size: 'sm', onClick: () => { void copyVarRef(v.key) } }, '复制变量引用'),
+                            h(
+                              Button,
+                              {
+                                size: 'sm',
+                                onClick: () => {
+                                  void copyVarRef(v.key)
+                                },
+                              },
+                              '复制变量引用',
+                            ),
                             h(
                               Button,
                               {
@@ -629,7 +713,9 @@ export function createEnvironmentsSection(kit: ClientKit) {
                             },
                           },
                           h('option', { value: '' }, '选择登录夹具…'),
-                          ...(fixturesLoad.data?.items ?? []).map((f) => h('option', { key: f.id, value: f.id }, `${f.id} · ${f.name}`)),
+                          ...(fixturesLoad.data?.items ?? []).map((f) =>
+                            h('option', { key: f.id, value: f.id }, `${f.id} · ${f.name}`),
+                          ),
                         ),
                       )
                     : null,
@@ -648,7 +734,11 @@ export function createEnvironmentsSection(kit: ClientKit) {
                       },
                       h('option', { value: '' }, '不绑定默认数据库连接'),
                       ...(dbConns.data?.items ?? []).map((c) =>
-                        h('option', { key: c.id, value: c.id }, `${c.id} · ${c.name}（${c.kind}${c.envTag ? '/' + c.envTag : ''}）`),
+                        h(
+                          'option',
+                          { key: c.id, value: c.id },
+                          `${c.id} · ${c.name}（${c.kind}${c.envTag ? '/' + c.envTag : ''}）`,
+                        ),
                       ),
                     ),
                   ),
@@ -678,7 +768,11 @@ export function createEnvironmentsSection(kit: ClientKit) {
                       id: activeEnv.id,
                       name: draftName,
                       base_url: draftBaseUrl,
-                      variables: draftVars.map((v) => ({ key: v.key, type: v.secret ? 'secret' : 'text', value: v.secret ? '***' : v.value })),
+                      variables: draftVars.map((v) => ({
+                        key: v.key,
+                        type: v.secret ? 'secret' : 'text',
+                        value: v.secret ? '***' : v.value,
+                      })),
                     },
                     null,
                     2,
@@ -694,7 +788,17 @@ export function createEnvironmentsSection(kit: ClientKit) {
               'div',
               { className: 'tp-row' },
               h(Button, { disabled: !dirty || busy, onClick: () => loadIntoDraft(activeEnv) }, '撤销修改'),
-              h(Button, { variant: 'primary', disabled: busy, onClick: () => { void saveDetail() } }, busy ? '保存中…' : '保存配置'),
+              h(
+                Button,
+                {
+                  variant: 'primary',
+                  disabled: busy,
+                  onClick: () => {
+                    void saveDetail()
+                  },
+                },
+                busy ? '保存中…' : '保存配置',
+              ),
             ),
           ),
         ),
@@ -712,12 +816,29 @@ export function createEnvironmentsSection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, `测试环境（${filteredEnvs.length}${filteredEnvs.length !== items.length ? `/${items.length}` : ''}）`),
+          h(
+            'h3',
+            null,
+            `测试环境（${filteredEnvs.length}${filteredEnvs.length !== items.length ? `/${items.length}` : ''}）`,
+          ),
           h(
             'div',
             { className: 'tp-row' },
             h(Button, { size: 'sm', onClick: () => list.reload() }, '刷新'),
-            h(Button, { size: 'sm', variant: 'primary', onClick: () => { setCreateErrors({}); setNewName(''); setNewBaseUrl(''); setCreateOpen(true) } }, '新建环境'),
+            h(
+              Button,
+              {
+                size: 'sm',
+                variant: 'primary',
+                onClick: () => {
+                  setCreateErrors({})
+                  setNewName('')
+                  setNewBaseUrl('')
+                  setCreateOpen(true)
+                },
+              },
+              '新建环境',
+            ),
           ),
         ),
         h(
@@ -745,7 +866,14 @@ export function createEnvironmentsSection(kit: ClientKit) {
                     { label: '环境名称', width: '20%', align: 'left', narrow: 'primary' },
                     { label: '请求基础地址 base_url', width: '28%', align: 'left', narrow: 'secondary' },
                     { label: '变量', width: '22%', align: 'left', narrow: 'hidden' },
-                    { label: '更新时间', width: '15%', align: 'right', optional: true, compact: true, narrow: 'hidden' },
+                    {
+                      label: '更新时间',
+                      width: '15%',
+                      align: 'right',
+                      optional: true,
+                      compact: true,
+                      narrow: 'hidden',
+                    },
                     { label: '操作', width: '15%', align: 'center' },
                   ],
                 },
@@ -756,7 +884,12 @@ export function createEnvironmentsSection(kit: ClientKit) {
                     h(
                       'tr',
                       { key: item.id },
-                      h('td', null, h('strong', null, item.name), h('div', { className: 'tp-mono tp-text-sm' }, item.id)),
+                      h(
+                        'td',
+                        null,
+                        h('strong', null, item.name),
+                        h('div', { className: 'tp-mono tp-text-sm' }, item.id),
+                      ),
                       h('td', { className: 'tp-mono' }, item.baseUrl),
                       h(
                         'td',
@@ -771,7 +904,15 @@ export function createEnvironmentsSection(kit: ClientKit) {
                         { className: 'tp-table-actions' },
                         h(RowActions, {
                           direct: [{ label: '配置环境', onClick: () => openEnvDetail(item) }],
-                          overflow: [{ label: '删除', danger: true, onClick: () => { void deleteEnv(item) } }],
+                          overflow: [
+                            {
+                              label: '删除',
+                              danger: true,
+                              onClick: () => {
+                                void deleteEnv(item)
+                              },
+                            },
+                          ],
                         }),
                       ),
                     ),
@@ -791,7 +932,17 @@ export function createEnvironmentsSection(kit: ClientKit) {
                 'div',
                 { className: 'tp-flex-row tp-flex-end' },
                 h(Button, { onClick: () => setCreateOpen(false) }, '取消'),
-                h(Button, { variant: 'primary', disabled: busy, onClick: () => { void createEnv() } }, busy ? '保存中…' : '保存'),
+                h(
+                  Button,
+                  {
+                    variant: 'primary',
+                    disabled: busy,
+                    onClick: () => {
+                      void createEnv()
+                    },
+                  },
+                  busy ? '保存中…' : '保存',
+                ),
               ),
             },
             h(
@@ -804,7 +955,10 @@ export function createEnvironmentsSection(kit: ClientKit) {
                 h('input', {
                   className: `tp-input${createErrors.name ? ' tp-input-err' : ''}`,
                   value: newName,
-                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => { setNewName(e.target.value); setCreateErrors((p) => ({ ...p, name: '' })) },
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                    setNewName(e.target.value)
+                    setCreateErrors((p) => ({ ...p, name: '' }))
+                  },
                   placeholder: '例如：线上测试环境 / 本地测试服务',
                 }),
                 createErrors.name ? h('div', { className: 'tp-field-err' }, createErrors.name) : null,
@@ -816,7 +970,10 @@ export function createEnvironmentsSection(kit: ClientKit) {
                 h('input', {
                   className: `tp-input${createErrors.baseUrl ? ' tp-input-err' : ''}`,
                   value: newBaseUrl,
-                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => { setNewBaseUrl(e.target.value); setCreateErrors((p) => ({ ...p, baseUrl: '' })) },
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                    setNewBaseUrl(e.target.value)
+                    setCreateErrors((p) => ({ ...p, baseUrl: '' }))
+                  },
                   placeholder: 'http://127.0.0.1:4173',
                 }),
                 createErrors.baseUrl ? h('div', { className: 'tp-field-err' }, createErrors.baseUrl) : null,
@@ -826,8 +983,6 @@ export function createEnvironmentsSection(kit: ClientKit) {
         : null,
     )
   }
-
-
 
   return { EnvironmentsTab }
 }

@@ -195,7 +195,9 @@ export function createAndroidAppsService(options: AndroidAppsServiceOptions): An
   const trimJobs = (): void => {
     if (jobs.size <= MAX_STORED_JOBS) return
     const removable = Array.from(jobs.values())
-      .filter((entry) => entry.job.status === 'succeeded' || entry.job.status === 'failed' || entry.job.status === 'canceled')
+      .filter(
+        (entry) => entry.job.status === 'succeeded' || entry.job.status === 'failed' || entry.job.status === 'canceled',
+      )
       .sort((a, b) => a.job.createdAt.localeCompare(b.job.createdAt))
     while (jobs.size > MAX_STORED_JOBS && removable.length > 0) {
       const oldest = removable.shift()
@@ -217,7 +219,9 @@ export function createAndroidAppsService(options: AndroidAppsServiceOptions): An
     }
   }
 
-  const resolveReadyAdb = async (serial: string): Promise<{ info: AndroidToolchainInfo; adb: string; env: NodeJS.ProcessEnv }> => {
+  const resolveReadyAdb = async (
+    serial: string,
+  ): Promise<{ info: AndroidToolchainInfo; adb: string; env: NodeJS.ProcessEnv }> => {
     const info = await options.probe()
     const adb = info.sdk.adb
     if (!adb) {
@@ -270,9 +274,17 @@ export function createAndroidAppsService(options: AndroidAppsServiceOptions): An
       }
     }
     if (!matchedPkg) {
-      const baseName = basename(apkPath, '.apk').toLowerCase().replace(/[^a-z0-9]/g, '')
+      const baseName = basename(apkPath, '.apk')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '')
       for (const [pkg] of afterPackages) {
-        if (baseName && pkg.toLowerCase().replace(/[^a-z0-9]/g, '').includes(baseName)) {
+        if (
+          baseName &&
+          pkg
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, '')
+            .includes(baseName)
+        ) {
           matchedPkg = pkg
           break
         }
@@ -343,7 +355,10 @@ export function createAndroidAppsService(options: AndroidAppsServiceOptions): An
     })
 
     if (cmdRes.timedOut) {
-      throw new AndroidAppsError(504, `adb install 超时（超过 ${ANDROID_APK_INSTALL_TIMEOUT_MS / 1000} 秒），请检查设备弹窗或设备连接状态。`)
+      throw new AndroidAppsError(
+        504,
+        `adb install 超时（超过 ${ANDROID_APK_INSTALL_TIMEOUT_MS / 1000} 秒），请检查设备弹窗或设备连接状态。`,
+      )
     }
     const combined = `${cmdRes.stdout}\n${cmdRes.stderr}`
     if (cmdRes.code !== 0 || /\bFailure\s*\[/i.test(combined)) {
@@ -608,7 +623,9 @@ export function createAndroidAppsService(options: AndroidAppsServiceOptions): An
         entry.job.message = '正在取消并清理临时文件…'
         entry.job.updatedAt = now().toISOString()
         entry.job.finishedAt = entry.job.updatedAt
-        void cleanupFiles(entry.tempFiles).catch(() => { /* 临时安装文件清理失败不影响主流程 */ })
+        void cleanupFiles(entry.tempFiles).catch(() => {
+          /* 临时安装文件清理失败不影响主流程 */
+        })
       }
       return { ...entry.job, logs: [...entry.job.logs] }
     },

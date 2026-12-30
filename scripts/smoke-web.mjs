@@ -78,7 +78,11 @@ const subprocess = {
 let route
 let base = ''
 const ctx = {
-  storageDomain: { async open() { return domain } },
+  storageDomain: {
+    async open() {
+      return domain
+    },
+  },
   webServer: {
     register(value) {
       route = value
@@ -172,7 +176,11 @@ try {
   )
   expect(artifactImage.status === 200, `证据图片读取失败：${artifactImage.status}`)
   const imageBytes = Buffer.from(await artifactImage.arrayBuffer())
-  expect(imageBytes.length > 1000 && imageBytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), '截图不是有效 PNG')
+  expect(
+    imageBytes.length > 1000 &&
+      imageBytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+    '截图不是有效 PNG',
+  )
   expect(webSpawns.length === 1, `runner 应仅 spawn 一次，实际 ${webSpawns.length}`)
 
   /* ---------- 失败脚本（断言失败给证据） ---------- */
@@ -196,7 +204,10 @@ try {
     method: 'POST',
     body: JSON.stringify({ baseUrl: targetBase }),
   })
-  expect(failRun.status === 200 && failRun.body.run.status === 'failed', `失败脚本应 failed：${JSON.stringify(failRun.body)}`)
+  expect(
+    failRun.status === 200 && failRun.body.run.status === 'failed',
+    `失败脚本应 failed：${JSON.stringify(failRun.body)}`,
+  )
   expect(failRun.body.run.error.includes('预期内的失败'), `失败原因缺失：${failRun.body.run.error}`)
   expect(
     failRun.body.result.networkAccessed === true && failRun.body.run.webAudit?.networkAccessed === true,
@@ -206,11 +217,17 @@ try {
   expect(existsSync(join(failDir, 'screenshots', 'failure.png')), '失败运行缺少 failure.png')
   expect(existsSync(join(failDir, 'trace.zip')), '失败运行缺少 trace.zip')
   const failSteps = failRun.body.run.steps
-  expect(failSteps.length === 2 && failSteps[0].status === 'passed' && failSteps[1].status === 'failed', '失败步骤状态不对')
+  expect(
+    failSteps.length === 2 && failSteps[0].status === 'passed' && failSteps[1].status === 'failed',
+    '失败步骤状态不对',
+  )
 
   /* ---------- PDF 报告导出（系统 Chrome 渲染） ---------- */
   const pdf = await api(`/tp/api/runs/${passedRun.id}/report?format=pdf`)
-  expect(pdf.status === 200 && pdf.body.format === 'pdf', `PDF 报告应 200/pdf：${JSON.stringify(pdf.body).slice(0, 200)}`)
+  expect(
+    pdf.status === 200 && pdf.body.format === 'pdf',
+    `PDF 报告应 200/pdf：${JSON.stringify(pdf.body).slice(0, 200)}`,
+  )
   const pdfBytes = Buffer.from(String(pdf.body.contentBase64 ?? ''), 'base64')
   expect(pdfBytes.length > 1000 && pdfBytes.subarray(0, 5).toString() === '%PDF-', 'PDF 文件头无效')
   console.log(`- pdf: ${passedRun.id} bytes=${pdfBytes.length}`)
@@ -286,7 +303,10 @@ try {
       body: JSON.stringify({ baseUrl: overlayBase }),
     })
     expect(
-      run1.status === 200 && run1.body.run.status === 'passed' && run2.status === 200 && run2.body.run.status === 'passed',
+      run1.status === 200 &&
+        run1.body.run.status === 'passed' &&
+        run2.status === 200 &&
+        run2.body.run.status === 'passed',
       `#239 欢迎弹窗遮罩脚本应连续 2 次回放全绿：run1=${run1.body?.run?.status} run2=${run2.body?.run?.status}`,
     )
     const patchedVerified = await api(`/tp/api/webscripts/${overlayScript.body.item.id}`, {
@@ -326,8 +346,12 @@ try {
 
   await new Promise((resolve) => server.close(resolve))
   console.log('web smoke ok')
-  console.log(`- passed: ${passedRun.id} browser=${okRun.body.result.browser} artifacts=${passedRun.artifacts.join(',')}`)
-  console.log(`- failed: ${failRun.body.run.id} error=${failRun.body.run.error.slice(0, 20)}… artifacts=${failRun.body.run.artifacts.join(',')}`)
+  console.log(
+    `- passed: ${passedRun.id} browser=${okRun.body.result.browser} artifacts=${passedRun.artifacts.join(',')}`,
+  )
+  console.log(
+    `- failed: ${failRun.body.run.id} error=${failRun.body.run.error.slice(0, 20)}… artifacts=${failRun.body.run.artifacts.join(',')}`,
+  )
   console.log(`- artifacts: ${artifactsDir}/runs/<runId>/{screenshots,trace.zip} 可经 /tp/api/artifacts 读取`)
 } finally {
   target.kill('SIGTERM')

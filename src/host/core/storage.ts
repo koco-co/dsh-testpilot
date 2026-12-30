@@ -27,11 +27,7 @@ import {
   structuredStepsFromLegacySteps,
 } from '../../shared/entities.js'
 import { domainSpec } from '../domain.js'
-import {
-  ENTITY_PREFIX_MAP,
-  GLOBAL_UNSCOPED_TABLES,
-  type CounterKind,
-} from './entity-registry.js'
+import { ENTITY_PREFIX_MAP, GLOBAL_UNSCOPED_TABLES, type CounterKind } from './entity-registry.js'
 import { DEFAULT_PROJECT_ID, HttpError, nowIso, type WorkspaceRegistryLike } from './http.js'
 
 export type { CounterKind }
@@ -86,13 +82,13 @@ export function applyCaseSpecFieldPatch(fields: CaseSpec['fields'], raw: unknown
 }
 
 /** 唯一口径：团队用例规范覆盖字段列表（rule 或 sample 非空即视为覆盖）。同时兼容 CaseSpec 或 fields 对象。 */
-export function coveredCaseSpecFields(
-  specOrFields: unknown,
-): Array<(typeof CASE_SPEC_FIELD_KEYS)[number]> {
+export function coveredCaseSpecFields(specOrFields: unknown): Array<(typeof CASE_SPEC_FIELD_KEYS)[number]> {
   if (!specOrFields || typeof specOrFields !== 'object') return []
   const fields =
-    'fields' in specOrFields && (specOrFields as { fields?: unknown }).fields && typeof (specOrFields as { fields?: unknown }).fields === 'object'
-      ? ((specOrFields as { fields: Record<string, { rule?: unknown; sample?: unknown } | undefined> }).fields)
+    'fields' in specOrFields &&
+    (specOrFields as { fields?: unknown }).fields &&
+    typeof (specOrFields as { fields?: unknown }).fields === 'object'
+      ? (specOrFields as { fields: Record<string, { rule?: unknown; sample?: unknown } | undefined> }).fields
       : (specOrFields as Record<string, { rule?: unknown; sample?: unknown } | undefined>)
   return CASE_SPEC_FIELD_KEYS.filter((key) => {
     const entry = fields[key]
@@ -105,9 +101,7 @@ export function coveredCaseSpecFields(
 
 /** 生成注入给 LLM 的团队规范提示词片段。 */
 export function caseSpecPromptLines(spec: CaseSpec): string[] {
-  const lines = [
-    `团队用例规范「${spec.title}」${spec.notes ? `（${spec.notes}）` : ''}：`,
-  ]
+  const lines = [`团队用例规范「${spec.title}」${spec.notes ? `（${spec.notes}）` : ''}：`]
   for (const key of CASE_SPEC_FIELD_KEYS) {
     const entry = spec.fields[key]
     const rule = entry.rule.trim()
@@ -243,7 +237,14 @@ export function createScopedDomain(rawDomain: Domain, activeProjectId: string): 
 export function wrapValidatedDomain(rawDomain: Domain): Domain {
   const tableSpecs = domainSpec.tables as Record<
     string,
-    { valueSchema?: { safeParse: (v: unknown) => { success: boolean; error?: { issues?: Array<{ path?: PropertyKey[]; message?: string }> } } } }
+    {
+      valueSchema?: {
+        safeParse: (v: unknown) => {
+          success: boolean
+          error?: { issues?: Array<{ path?: PropertyKey[]; message?: string }> }
+        }
+      }
+    }
   >
   const cache = new Map<string, KvTable<unknown>>()
   return {
@@ -295,8 +296,41 @@ export async function ensureDefaultProject(domain: Domain): Promise<void> {
     key: 'DEMO',
     name: '演示项目',
     counters: {
-      doc: 0, tp: 0, case: 0, mod: 0, br: 0, api: 0, env: 0,
-      scenario: 0, run: 0, bug: 0, web: 0, fixture: 0, suite: 0, plan: 0, clar: 0, db: 0, flow: 0, perf: 0, device: 0, app: 0, exp: 0, sql: 0, pdata: 0, pplan: 0, pcoll: 0, aflow: 0, cspec: 0, csug: 0, aigen: 0, aicall: 0, view: 0, abatch: 0, pbase: 0, csrc: 0, cimp: 0,
+      doc: 0,
+      tp: 0,
+      case: 0,
+      mod: 0,
+      br: 0,
+      api: 0,
+      env: 0,
+      scenario: 0,
+      run: 0,
+      bug: 0,
+      web: 0,
+      fixture: 0,
+      suite: 0,
+      plan: 0,
+      clar: 0,
+      db: 0,
+      flow: 0,
+      perf: 0,
+      device: 0,
+      app: 0,
+      exp: 0,
+      sql: 0,
+      pdata: 0,
+      pplan: 0,
+      pcoll: 0,
+      aflow: 0,
+      cspec: 0,
+      csug: 0,
+      aigen: 0,
+      aicall: 0,
+      view: 0,
+      abatch: 0,
+      pbase: 0,
+      csrc: 0,
+      cimp: 0,
     },
     createdAt: at,
     updatedAt: at,
@@ -407,7 +441,9 @@ export async function migrateRenamedData(domain: Domain, credentials: Credential
           }
         }
         if (afterCount !== beforeCounts[tableName]) {
-          throw new Error(`无损迁移校验失败：表 ${tableName} 资产数量不一致（迁移前 ${beforeCounts[tableName]}，迁移后 ${afterCount}）`)
+          throw new Error(
+            `无损迁移校验失败：表 ${tableName} 资产数量不一致（迁移前 ${beforeCounts[tableName]}，迁移后 ${afterCount}）`,
+          )
         }
       }
 
@@ -437,7 +473,9 @@ export async function migrateRenamedData(domain: Domain, credentials: Credential
       const resolved = await credentials.resolve(legacy).catch(() => undefined)
       if (!resolved?.value) continue
       await credentials.set(current, resolved.value)
-      await credentials.unset(legacy).catch(() => { /* 旧凭据可能已不存在，清理失败不影响主流程 */ })
+      await credentials.unset(legacy).catch(() => {
+        /* 旧凭据可能已不存在，清理失败不影响主流程 */
+      })
     }
   }
 }
@@ -452,7 +490,11 @@ export async function migrateLegacyCaseSteps(domain: Domain): Promise<number> {
   for await (const [key, existing] of table.entries()) {
     if (!Array.isArray(existing.steps) || existing.steps.length === 0) continue
     if (existing.structuredSteps && existing.structuredSteps.length > 0) continue
-    changes.push({ key, before: existing, after: { ...existing, structuredSteps: structuredStepsFromLegacySteps(existing.steps) } })
+    changes.push({
+      key,
+      before: existing,
+      after: { ...existing, structuredSteps: structuredStepsFromLegacySteps(existing.steps) },
+    })
   }
   if (changes.length === 0) return 0
   try {
@@ -536,7 +578,9 @@ async function withCounterFileLock<T>(task: () => Promise<T>): Promise<T> {
       handle = await open(lockPath, 'wx', 0o600)
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-      const stale = await stat(lockPath).then((info) => Date.now() - info.mtimeMs > 15000).catch(() => true)
+      const stale = await stat(lockPath)
+        .then((info) => Date.now() - info.mtimeMs > 15000)
+        .catch(() => true)
       if (stale) {
         await unlink(lockPath).catch(() => undefined)
         continue
@@ -577,32 +621,34 @@ async function idExists(domain: Domain, id: string): Promise<boolean> {
 }
 
 export async function nextEntityId(domain: Domain, projectId: string, kind: CounterKind): Promise<string> {
-  return withCounterLock(projectId, () => withCounterFileLock(async () => {
-    const projects = domain.table<Project>('projects')
-    const project = await projects.get(projectId)
-    if (!project) throw new HttpError(404, `项目不存在：${projectId}`)
-    const state = await readCounterState()
-    const floor = Math.max(project.counters[kind] ?? 0, state[kind] ?? 0, await maxExistingId(domain, kind))
-    let value = floor
-    let id = ''
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      value += 1
-      const candidate = formatId(PREFIX[kind], value)
-      if (await idExists(domain, candidate)) continue
-      id = candidate
-      break
-    }
-    if (!id) throw new HttpError(409, `编号分配冲突，请重试：${kind}`)
-    await writeCounterState({ ...state, [kind]: value })
-    if (value > (project.counters[kind] ?? 0)) {
-      await projects.put(project.id, {
-        ...project,
-        counters: { ...project.counters, [kind]: value },
-        updatedAt: nowIso(),
-      })
-    }
-    return id
-  }))
+  return withCounterLock(projectId, () =>
+    withCounterFileLock(async () => {
+      const projects = domain.table<Project>('projects')
+      const project = await projects.get(projectId)
+      if (!project) throw new HttpError(404, `项目不存在：${projectId}`)
+      const state = await readCounterState()
+      const floor = Math.max(project.counters[kind] ?? 0, state[kind] ?? 0, await maxExistingId(domain, kind))
+      let value = floor
+      let id = ''
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        value += 1
+        const candidate = formatId(PREFIX[kind], value)
+        if (await idExists(domain, candidate)) continue
+        id = candidate
+        break
+      }
+      if (!id) throw new HttpError(409, `编号分配冲突，请重试：${kind}`)
+      await writeCounterState({ ...state, [kind]: value })
+      if (value > (project.counters[kind] ?? 0)) {
+        await projects.put(project.id, {
+          ...project,
+          counters: { ...project.counters, [kind]: value },
+          updatedAt: nowIso(),
+        })
+      }
+      return id
+    }),
+  )
 }
 
 export const DEFAULT_WORKSPACE_MODULES: Record<string, boolean> = {
@@ -632,7 +678,8 @@ export async function getWorkspaceSettings(domain: Domain): Promise<WorkspaceSet
     let migratedModules = storedModules
     if (storedVersion < 2) {
       const untouched = NON_LOCKED_MODULES.every((key) => migratedModules[key] !== true)
-      if (untouched) migratedModules = { ...migratedModules, ...Object.fromEntries(NON_LOCKED_MODULES.map((key) => [key, true])) }
+      if (untouched)
+        migratedModules = { ...migratedModules, ...Object.fromEntries(NON_LOCKED_MODULES.map((key) => [key, true])) }
     }
     // v4：按 PRD v3.3 缺陷管理默认开启。
     if (storedVersion < 4) migratedModules = { ...migratedModules, defect: true }
@@ -673,9 +720,7 @@ export async function normalizeScenarioSteps(
     if (input.kind === 'request' && !interfaceId) {
       throw new HttpError(422, `第 ${index + 1} 步 request 缺少 interfaceId`)
     }
-    const name =
-      input.name?.trim() ||
-      (input.kind === 'wait' ? `等待 ${input.waitMs ?? 0}ms` : `步骤 ${index + 1}`)
+    const name = input.name?.trim() || (input.kind === 'wait' ? `等待 ${input.waitMs ?? 0}ms` : `步骤 ${index + 1}`)
     steps.push({
       nodeId: `N${index + 1}`,
       name,

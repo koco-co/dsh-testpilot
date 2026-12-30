@@ -38,13 +38,19 @@ export function resolveWorkbenchSelection(
       }
     }
   }
-  const onlineWithSerial = devices.find((item) => item.status === 'online' && item.platform === 'android' && Boolean(item.serial?.trim())) ?? null
+  const onlineWithSerial =
+    devices.find((item) => item.status === 'online' && item.platform === 'android' && Boolean(item.serial?.trim())) ??
+    null
   const fallbackEmulator = onlineWithSerial
     ? null
-    : sessions.find((item) => Boolean(item.serial) && item.state === 'online') ?? sessions.find((item) => Boolean(item.serial)) ?? null
-  const selectedDevice = onlineWithSerial ?? (fallbackEmulator ? null : devices.find((item) => item.status === 'online') ?? null)
+    : (sessions.find((item) => Boolean(item.serial) && item.state === 'online') ??
+      sessions.find((item) => Boolean(item.serial)) ??
+      null)
+  const selectedDevice =
+    onlineWithSerial ?? (fallbackEmulator ? null : (devices.find((item) => item.status === 'online') ?? null))
   const selectedEmulator = selectedDevice ? null : fallbackEmulator
   const selected = selectedEmulator !== null ? null : selectedDevice
-  const screenSerial = selectedEmulator?.serial ?? (selected?.platform === 'android' && selected.serial ? selected.serial : null)
+  const screenSerial =
+    selectedEmulator?.serial ?? (selected?.platform === 'android' && selected.serial ? selected.serial : null)
   return { selectedDevice, selectedEmulator, selected, screenSerial }
 }

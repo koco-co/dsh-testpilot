@@ -44,7 +44,12 @@ export function latestAppSuiteRuns(
       if (!latestBatch || batch.createdAt > latestBatch.createdAt) latestBatch = batch
     }
     if (latestBatch) {
-      latestBySuite.set(suite.id, { id: latestBatch.id, status: latestBatch.status, at: latestBatch.createdAt, source: 'batch' })
+      latestBySuite.set(suite.id, {
+        id: latestBatch.id,
+        status: latestBatch.status,
+        at: latestBatch.createdAt,
+        source: 'batch',
+      })
       continue
     }
 
@@ -56,7 +61,12 @@ export function latestAppSuiteRuns(
       if (!latestRun || run.startedAt > latestRun.startedAt) latestRun = run
     }
     if (latestRun) {
-      latestBySuite.set(suite.id, { id: latestRun.id, status: latestRun.status, at: latestRun.startedAt, source: 'run' })
+      latestBySuite.set(suite.id, {
+        id: latestRun.id,
+        status: latestRun.status,
+        at: latestRun.startedAt,
+        source: 'run',
+      })
     }
   }
 

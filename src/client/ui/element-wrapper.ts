@@ -31,12 +31,17 @@ export function createElementWrapper(deps: ElementWrapperDeps): typeof React.cre
         for (const el of requiredEls) {
           if (el.disabled) continue
           if (String(el.value ?? '').trim() === '') {
-            const targetVisual = el.closest('.tp-select-wrap')?.querySelector('.tp-select-trigger') as HTMLElement | null
+            const targetVisual = el
+              .closest('.tp-select-wrap')
+              ?.querySelector('.tp-select-trigger') as HTMLElement | null
             const errTarget = targetVisual ?? el
             errTarget.classList.add('tp-input-err')
             const fieldWrap = el.closest('.tp-field') ?? el.closest('label') ?? el.parentElement
             const labelText =
-              fieldWrap?.querySelector('label')?.textContent?.replace(/[（(].*?[）)]/g, '').trim() ||
+              fieldWrap
+                ?.querySelector('label')
+                ?.textContent?.replace(/[（(].*?[）)]/g, '')
+                .trim() ||
               el.getAttribute('aria-label') ||
               '此项'
             const errDiv = document.createElement('div')
@@ -118,7 +123,14 @@ export function createElementWrapper(deps: ElementWrapperDeps): typeof React.cre
       const wrapClass = `tp-search-wrap${typeof props.className === 'string' && props.className.includes('tp-filter-search') ? ' tp-search-wrap-grow' : ''}`
       const searchIcon = rawH(
         'svg',
-        { className: 'tp-search-ico', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+        {
+          className: 'tp-search-ico',
+          width: 14,
+          height: 14,
+          viewBox: '0 0 16 16',
+          fill: 'none',
+          'aria-hidden': 'true',
+        },
         rawH('circle', { cx: 7, cy: 7, r: 4.5, stroke: 'currentColor', strokeWidth: 1.4 }),
         rawH('path', { d: 'M10.5 10.5L13.5 13.5', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' }),
       )
