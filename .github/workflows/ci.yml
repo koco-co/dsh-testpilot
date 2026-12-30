@@ -29,6 +29,12 @@ jobs:
 
       - run: pnpm typecheck
 
+      - name: Lint source and scripts
+        run: pnpm lint
+
+      - name: Check Prettier formatting
+        run: pnpm format:check
+
       - name: Check host unsafe type casts
         run: pnpm check:types
 
