@@ -1,0 +1,10 @@
+dist/
+artifacts/
+node_modules/
+coverage/
+pnpm-lock.yaml
+examples/target/openapi.json
+examples/target/*.sqlite
+scripts/fixtures/
+**/*.md
+src/client/styles/*.css

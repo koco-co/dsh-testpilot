@@ -10,6 +10,9 @@
     "build": "node scripts/build.mjs",
     "check": "pnpm build && node --check dist/host/index.js && node --check dist/client/client.js",
     "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint \"src/**/*.{ts,tsx}\" \"scripts/**/*.{mjs,js}\" \"tests/**/*.{mjs,js}\" \"examples/**/*.mjs\"",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"scripts/**/*.{mjs,js}\" \"tests/**/*.{mjs,js}\" \"examples/**/*.mjs\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"scripts/**/*.{mjs,js}\" \"tests/**/*.{mjs,js}\" \"examples/**/*.mjs\"",
     "test": "node --test tests/host/*.test.mjs && node scripts/smoke-client.mjs && node scripts/smoke-cli.mjs && node scripts/smoke-visual-gate.mjs && node scripts/eval-ai-prereview.mjs && node scripts/eval-self-heal.mjs && node scripts/eval-defect-triage.mjs",
     "test:unit": "node --test tests/host/entity-registry.test.mjs tests/host/router.test.mjs tests/host/security.test.mjs tests/host/workspace-isolation.test.mjs tests/host/android-isolation.test.mjs tests/host/sqlsnippets.test.mjs tests/host/appflows-suites.test.mjs tests/host/views-errors.test.mjs tests/host/perf-datasets-plans.test.mjs tests/host/shared-utils.test.mjs tests/host/cron-and-lock.test.mjs tests/host/core-security-lifecycle.test.mjs tests/host/core-consistency-traceability.test.mjs",
     "test:coverage": "node --test --experimental-test-coverage tests/host/entity-registry.test.mjs tests/host/router.test.mjs tests/host/security.test.mjs tests/host/workspace-isolation.test.mjs tests/host/android-isolation.test.mjs tests/host/sqlsnippets.test.mjs tests/host/appflows-suites.test.mjs tests/host/views-errors.test.mjs tests/host/perf-datasets-plans.test.mjs tests/host/shared-utils.test.mjs tests/host/cron-and-lock.test.mjs tests/host/core-security-lifecycle.test.mjs tests/host/core-consistency-traceability.test.mjs",
@@ -95,11 +98,17 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@types/node": "24.10.1",
     "@types/pg": "^8.23.1",
     "@types/react": "18.3.27",
+    "eslint": "10.17.0",
+    "eslint-config-prettier": "10.2.0",
+    "globals": "17.15.1",
+    "prettier": "3.10.3",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.79.0"
   }
 }
