@@ -84,6 +84,11 @@ test('target-url: IP、CIDR 与白名单安全边界', () => {
   assert.equal(targetUrl.checkTargetUrl('http://127.0.0.1:4173/health').ok, true)
   assert.equal(targetUrl.checkTargetUrl('ftp://127.0.0.1/file').ok, false)
   assert.equal(targetUrl.checkTargetUrl('https://evil.example.org').allowlistBlocked, true)
+
+  // A18 回归：测试环境基础地址校验必须使用当前工作区安全白名单（不能只允许回环地址）。
+  const envAllowlist = [{ kind: 'domain', pattern: 'api.test.internal' }]
+  assert.equal(targetUrl.checkNetworkTargetUrl('https://api.test.internal/base', []).allowlistBlocked, true)
+  assert.equal(targetUrl.checkNetworkTargetUrl('https://api.test.internal/base', envAllowlist).ok, true)
 })
 
 test('zip-redact: trace 文本与 ZIP 条目凭据脱敏', () => {

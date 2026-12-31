@@ -298,7 +298,7 @@ export const NETWORK_URL_PROTOCOLS = ['http:', 'https:', 'ws:', 'wss:', 'mqtt:',
 /** 校验多协议目标地址（供测试环境 baseUrl 与 WebSocket/MQTT 调试使用），同样遵循回环/白名单规则。 */
 export function checkNetworkTargetUrl(
   rawUrl: string,
-  allowlist: AllowlistRuleInput[] = [],
+  allowlist: AllowlistRuleInput[],
   protocols: readonly string[] = NETWORK_URL_PROTOCOLS,
 ): TargetUrlCheck {
   const value = (rawUrl ?? '').trim()

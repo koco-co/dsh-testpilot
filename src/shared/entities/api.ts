@@ -172,22 +172,67 @@ export const interfaceSchema = z.object({
 
 export const ENV_SCOPE = z.enum(['api', 'web', 'perf'])
 
+export const ENV_VARIABLE_TYPE = z.enum(['text', 'number', 'boolean', 'secret'])
+
+const envVariableKeySchema = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,40}$/)
+
+export const envAccountSchema = z.object({
+  id: z
+    .string()
+    .regex(/^EA-\d{1,4}$/)
+    .optional(),
+  role: z.string().trim().min(1).max(80),
+  username: z.string().trim().min(1).max(120),
+  passwordVariable: envVariableKeySchema.optional(),
+  tokenVariable: envVariableKeySchema.optional(),
+  note: z.string().trim().max(200).optional(),
+})
+
+export const environmentWebsocketSchema = z.object({
+  url: z.string().trim().max(500).default(''),
+  subprotocol: z.string().trim().max(120).default(''),
+  connectTimeoutMs: z.number().int().min(100).max(120_000).default(10_000),
+  reconnect: z.number().int().min(0).max(10).default(3),
+})
+
+export const environmentMqttSchema = z.object({
+  brokerUrl: z.string().trim().max(500).default(''),
+  clientIdPrefix: z.string().trim().max(120).default(''),
+  keepaliveSec: z.number().int().min(0).max(3600).default(60),
+  qos: z.union([z.literal(0), z.literal(1), z.literal(2)]).default(1),
+  cleanSession: z.boolean().default(true),
+})
+
+/** 环境导入接口的变量条目：type 为 secret 时与 secret=true 等价。 */
+export const environmentImportVariableSchema = z.object({
+  key: z.string().trim().min(1).max(80),
+  value: z.string().max(2000),
+  secret: z.boolean().optional(),
+  type: ENV_VARIABLE_TYPE.optional(),
+})
+
 export const environmentSchema = z.object({
   id: z.string().regex(/^ENV-\d{3,}$/),
   projectId: z.string(),
   scope: ENV_SCOPE.default('api'),
   name: z.string().min(1).max(80),
   baseUrl: z.string().url().max(500),
+  /** 默认环境：列表单独标记；默认环境不可直接删除。 */
+  isDefault: z.boolean().optional(),
   variables: z
     .array(
       z.object({
-        key: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,40}$/),
+        key: envVariableKeySchema,
         value: z.string().max(2000),
         secret: z.boolean().default(false),
+        type: ENV_VARIABLE_TYPE.optional(),
       }),
     )
     .max(50)
     .default([]),
+  accounts: z.array(envAccountSchema).max(20).optional(),
+  websocket: environmentWebsocketSchema.optional(),
+  mqtt: environmentMqttSchema.optional(),
   authConfig: z
     .object({
       type: z.enum(['none', 'api_key', 'bearer', 'login_fixture']).default('none'),

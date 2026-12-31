@@ -10,15 +10,19 @@ export interface EnvironmentSecretsService {
   resolveEnvironment: (env: Environment) => Promise<Environment>
 }
 
+/** 兼容旧的 secret 布尔字段与新的 type=secret 变量类型。 */
+export const isSecretEnvironmentVariable = (variable: { secret?: boolean; type?: string }): boolean =>
+  Boolean(variable.secret || variable.type === 'secret')
+
 export function createEnvironmentSecretsService(deps: { credentials?: CredentialFacility }): EnvironmentSecretsService {
   const credentialName = (environmentId: string, key: string): string =>
     credentialRef(CREDENTIAL_PREFIX, environmentId, key)
 
   const describeEnvironment = async (env: Environment): Promise<Environment> => {
-    if (!env.variables.some((item) => item.secret)) return env
+    if (!env.variables.some((item) => isSecretEnvironmentVariable(item))) return env
     const variables: Environment['variables'] = []
     for (const item of env.variables) {
-      if (!item.secret) {
+      if (!isSecretEnvironmentVariable(item)) {
         variables.push(item)
         continue
       }
@@ -40,11 +44,11 @@ export function createEnvironmentSecretsService(deps: { credentials?: Credential
   }
 
   const resolveEnvironment = async (env: Environment): Promise<Environment> => {
-    if (!env.variables.some((item) => item.secret)) return env
+    if (!env.variables.some((item) => isSecretEnvironmentVariable(item))) return env
     if (!deps.credentials) throw new HttpError(503, '当前宿主未提供 credentials 服务，无法解析环境密钥')
     const variables: Environment['variables'] = []
     for (const item of env.variables) {
-      if (!item.secret) {
+      if (!isSecretEnvironmentVariable(item)) {
         variables.push(item)
         continue
       }

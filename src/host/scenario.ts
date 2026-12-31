@@ -129,7 +129,8 @@ export function applyEnvironmentAuth(
   const hasHeader = (name: string): boolean => Object.keys(headers).some((k) => k.toLowerCase() === name.toLowerCase())
   const rawRef = (auth.tokenRef ?? '').trim()
   if (!rawRef) return headers
-  const resolved = rawRef.includes('{{') ? substituteVars(rawRef, variables) : (variables[rawRef] ?? rawRef)
+  const resolved =
+    rawRef.includes('{{') || rawRef.includes('${') ? substituteVars(rawRef, variables) : (variables[rawRef] ?? rawRef)
   if (!resolved) return headers
   if (auth.type === 'bearer') {
     if (!hasHeader('Authorization')) {
@@ -144,9 +145,12 @@ export function applyEnvironmentAuth(
   return headers
 }
 
-/** 安全求值条件分支表达式（零 eval，支持 && / || / ! / == / != / === / !== / >= / <= / > / < / contains 与 {{var}}）。 */
+/** 安全求值条件分支表达式（零 eval，支持 && / || / ! / == / != / === / !== / >= / <= / > / < / contains 与 {{var}} / ${var}）。 */
 export function evaluateConditionExpr(expr: string, variables: Record<string, string>): boolean {
-  const substituted = expr.replace(/\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g, (_m, key: string) => variables[key] ?? '')
+  const substituted = expr.replace(
+    /\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}|\$\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}/g,
+    (_m, braced: string | undefined, dollar: string | undefined) => variables[(braced ?? dollar) as string] ?? '',
+  )
   const trimmed = substituted.trim()
   if (!trimmed || trimmed === 'true' || trimmed === '1') return true
   if (trimmed === 'false' || trimmed === '0') return false

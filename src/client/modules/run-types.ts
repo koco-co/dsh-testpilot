@@ -6,6 +6,7 @@ export interface EnvVariableItem {
   key: string
   value: string
   secret: boolean
+  type?: 'text' | 'number' | 'boolean' | 'secret'
   masked?: string | null
 }
 

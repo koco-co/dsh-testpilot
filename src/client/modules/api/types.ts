@@ -81,6 +81,25 @@ export interface ApiItem {
 
 export interface EnvItem extends SharedEnvItem {
   variables: EnvVariableItem[]
+  scope?: 'api' | 'web' | 'perf'
+  isDefault?: boolean
+  accounts?: Array<{
+    id?: string
+    role: string
+    username: string
+    passwordVariable?: string
+    tokenVariable?: string
+    note?: string
+  }>
+  websocket?: { url: string; subprotocol: string; connectTimeoutMs: number; reconnect: number }
+  mqtt?: { brokerUrl: string; clientIdPrefix: string; keepaliveSec: number; qos: 0 | 1 | 2; cleanSession: boolean }
+  authConfig?: {
+    type?: 'none' | 'bearer' | 'api_key' | 'login_fixture'
+    headerName?: string
+    tokenRef?: string
+    fixtureId?: string | null
+  }
+  defaultDbConnectionId?: string | null
   updatedAt: string
 }
 

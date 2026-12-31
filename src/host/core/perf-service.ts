@@ -31,21 +31,28 @@ import { emitRunEvent } from './run-events.js'
 import { createScopedDomain, nextEntityId, type Domain, type KvTable } from './storage.js'
 
 const PERF_HEADER_NAME_RE = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/
-const PERF_PLACEHOLDER_RE = /\{\{\s*(\$?[A-Za-z_][A-Za-z0-9_]{0,40})\s*\}\}/
+const PERF_PLACEHOLDER_PATTERN =
+  '\\{\\{\\s*(\\$?[A-Za-z_][A-Za-z0-9_]{0,40})\\s*\\}\\}|\\$\\{\\s*(\\$?[A-Za-z_][A-Za-z0-9_]{0,40})\\s*\\}'
+const PERF_PLACEHOLDER_RE = new RegExp(PERF_PLACEHOLDER_PATTERN)
 
-/** 用环境变量与内置动态变量替换 {{name}} / {{$name}}；未定义的占位符原样保留（可能由压测数据集在引擎层替换）。 */
+/** 用环境变量与内置动态变量替换 {{name}} / ${name} / {{$name}}；未定义的占位符原样保留（可能由压测数据集在引擎层替换）。 */
 export const applyEnvironmentVariables = (template: string, variables: Record<string, string>): string =>
-  template.replace(/\{\{\s*(\$?[A-Za-z_][A-Za-z0-9_]{0,40})\s*\}\}/g, (raw, name: string) => {
-    if (variables[name] !== undefined) return variables[name]
-    const dynamic = evaluateDynamicVar(name)
-    return dynamic !== undefined ? dynamic : raw
-  })
+  template.replace(
+    new RegExp(PERF_PLACEHOLDER_PATTERN, 'g'),
+    (raw, braced: string | undefined, dollar: string | undefined) => {
+      const name = (braced ?? dollar) as string
+      if (variables[name] !== undefined) return variables[name]
+      const dynamic = evaluateDynamicVar(name)
+      return dynamic !== undefined ? dynamic : raw
+    },
+  )
 
 /** 收集文本里仍未解析的占位符名称（去重，保持出现顺序）。 */
 export const collectUnresolvedPlaceholders = (texts: string[]): string[] => {
   const names = new Set<string>()
   for (const text of texts) {
-    for (const match of text.matchAll(/\{\{\s*(\$?[A-Za-z_][A-Za-z0-9_]{0,40})\s*\}\}/g)) names.add(match[1] as string)
+    for (const match of text.matchAll(new RegExp(PERF_PLACEHOLDER_PATTERN, 'g')))
+      names.add((match[1] ?? match[2]) as string)
   }
   return [...names]
 }

@@ -168,6 +168,8 @@ const created = {
   a14ScenarioIds: [],
   a14BatchId: '',
   a17DocId: '',
+  a18EnvId: '',
+  a18CloneEnvId: '',
 }
 const consoleErrors = []
 const expectedOfflineConsoleErrors = []
@@ -3879,12 +3881,128 @@ try {
   created.a17DocId = ''
   console.log('✓ E2E 47: 接口测试规范统计/分类/知识库盘点引入/草稿编辑与删除/状态筛选/适用规则预览通过')
 
+  // ── 用例 48：A18 环境详情（变量类型/密钥遮蔽/账号角色/WS-MQTT/Tab/预览/默认设置） ──
+  await clickTopModule('接口自动化')
+  await clickSubmenu('测试环境')
+  await page.getByRole('button', { name: '新建环境', exact: true }).click()
+  const a18CreateModal = page.locator('.tp-modal[role="dialog"]:visible').filter({ hasText: '新建测试环境' }).first()
+  await a18CreateModal.waitFor({ state: 'visible', timeout: 10000 })
+  const a18EnvName = `E2E_A18_环境_${Date.now()}`
+  await a18CreateModal.getByLabel('新建环境名称', { exact: true }).fill(a18EnvName)
+  await a18CreateModal.getByLabel('新建环境基础地址', { exact: true }).fill('http://127.0.0.1:4173')
+  const a18DefaultCheckbox = a18CreateModal.getByLabel('创建为默认环境', { exact: true })
+  if (await a18DefaultCheckbox.isChecked()) await a18DefaultCheckbox.uncheck()
+  await a18CreateModal.getByRole('button', { name: '保存', exact: true }).click()
+  await a18CreateModal.waitFor({ state: 'hidden', timeout: 10000 })
+  await page.getByRole('heading', { name: a18EnvName, exact: true }).waitFor({ state: 'visible', timeout: 10000 })
+  assert(
+    (await page.getByRole('tab', { name: '账号与角色 (0)', exact: true }).count()) === 1,
+    'A18 environment detail should expose accounts tab',
+  )
+  assert(
+    (await page.getByRole('tab', { name: 'WebSocket 连接', exact: true }).count()) === 1 &&
+      (await page.getByRole('tab', { name: 'MQTT 连接', exact: true }).count()) === 1,
+    'A18 environment detail should expose WebSocket and MQTT tabs',
+  )
+  await page.getByRole('button', { name: '添加变量', exact: true }).click()
+  await page.getByLabel('变量名 1', { exact: true }).fill('e2e_env_text')
+  await page.getByLabel('变量值 1', { exact: true }).fill('hello-a18')
+  await page.getByRole('button', { name: '添加变量', exact: true }).click()
+  await page.getByLabel('变量名 2', { exact: true }).fill('e2e_env_count')
+  await page.locator('.tp-select-trigger[aria-label="变量类型 2"]').click()
+  await page.locator('.tp-select-menu').last().getByRole('option', { name: '数字', exact: true }).click()
+  await page.getByLabel('变量值 2', { exact: true }).fill('42')
+  await page.getByRole('button', { name: '添加变量', exact: true }).click()
+  await page.getByLabel('变量名 3', { exact: true }).fill('password_ref')
+  await page.locator('.tp-select-trigger[aria-label="变量类型 3"]').click()
+  await page.locator('.tp-select-menu').last().getByRole('option', { name: '密钥', exact: true }).click()
+  const a18SecretInput = page.getByLabel('变量值 3', { exact: true })
+  assert((await a18SecretInput.getAttribute('type')) === 'password', 'A18 secret variable input should be password')
+  await a18SecretInput.fill('e2e-secret-A18')
+  await page.getByRole('button', { name: '添加变量', exact: true }).click()
+  await page.getByLabel('变量名 4', { exact: true }).fill('e2e_env_flag')
+  await page.locator('.tp-select-trigger[aria-label="变量类型 4"]').click()
+  await page.locator('.tp-select-menu').last().getByRole('option', { name: '布尔', exact: true }).click()
+  await page.locator('.tp-select-trigger[aria-label="变量值 4"]').click()
+  await page.locator('.tp-select-menu').last().getByRole('option', { name: 'false', exact: true }).click()
+  await page.getByRole('tab', { name: '配置预览', exact: true }).click()
+  await page.locator('.tp-select-trigger[aria-label="统一鉴权方式"]').click()
+  await page
+    .locator('.tp-select-menu')
+    .last()
+    .getByRole('option', { name: 'Bearer Token（Authorization 头）', exact: true })
+    .click()
+  await page.getByLabel('统一鉴权令牌变量引用', { exact: true }).fill('password_ref')
+  await page.getByRole('tab', { name: '账号与角色 (0)', exact: true }).click()
+  await page.getByRole('button', { name: '添加账号', exact: true }).click()
+  await page.getByLabel('账号角色 1', { exact: true }).fill('管理员')
+  await page.getByLabel('账号用户名 1', { exact: true }).fill('user01')
+  await page.locator('.tp-select-trigger[aria-label="密码变量引用 1"]').click()
+  await page
+    .locator('.tp-select-menu')
+    .last()
+    .getByRole('option', { name: /password_ref/ })
+    .click()
+  await page.getByRole('button', { name: '保存配置', exact: true }).click()
+  await page
+    .locator('.tp-success')
+    .filter({ hasText: '环境配置已保存' })
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
+  const a18Saved = (await api('/tp/api/environments?scope=api')).items.find((item) => item.name === a18EnvName)
+  assert(a18Saved, 'A18 UI-created environment should persist')
+  created.a18EnvId = a18Saved.id
+  assert(!a18Saved.isDefault, 'A18 UI-created environment should persist as custom')
+  assert(
+    a18Saved.variables.some((variable) => variable.key === 'e2e_env_count' && variable.type === 'number') &&
+      a18Saved.variables.some((variable) => variable.key === 'password_ref' && variable.secret === true) &&
+      a18Saved.variables.some(
+        (variable) => variable.key === 'e2e_env_flag' && variable.type === 'boolean' && variable.value === 'false',
+      ),
+    'A18 saved environment should persist variable types and secret flag',
+  )
+  assert(
+    a18Saved.accounts?.[0]?.passwordVariable === 'password_ref' &&
+      a18Saved.authConfig?.type === 'bearer' &&
+      a18Saved.authConfig?.tokenRef === 'password_ref' &&
+      !JSON.stringify(a18Saved).includes('e2e-secret-A18'),
+    'A18 saved environment should persist account reference without secret plaintext',
+  )
+  await page.getByRole('tab', { name: '配置预览', exact: true }).click()
+  const a18PreviewText = await page.locator('.tp-env-preview-json').innerText()
+  assert(
+    a18PreviewText.includes('"password_ref"') &&
+      a18PreviewText.includes('***') &&
+      !a18PreviewText.includes('e2e-secret-A18'),
+    'A18 preview JSON should mask secret values',
+  )
+  await page.getByRole('button', { name: '复制环境', exact: true }).click()
+  const a18CloneName = `${a18EnvName} 副本`
+  await page.getByRole('heading', { name: a18CloneName, exact: true }).waitFor({ state: 'visible', timeout: 10000 })
+  const a18Clone = (await api('/tp/api/environments?scope=api')).items.find((item) => item.name === a18CloneName)
+  assert(a18Clone, 'A18 copied environment should persist')
+  created.a18CloneEnvId = a18Clone.id
+  assert(
+    a18Clone.variables.length === 3 &&
+      a18Clone.variables.every((variable) => variable.key !== 'password_ref') &&
+      a18Clone.authConfig === undefined &&
+      a18Clone.accounts?.[0]?.passwordVariable === undefined,
+    'A18 copied environment should drop secret variables and their account/auth references',
+  )
+  await page.getByRole('button', { name: '返回环境列表', exact: true }).click()
+  await page.getByRole('tab', { name: /^自定义环境 \(/ }).click()
+  await page.locator('.tp-content table tbody tr').filter({ hasText: a18EnvName }).first().waitFor({
+    state: 'visible',
+    timeout: 5000,
+  })
+  console.log('✓ E2E 48: 环境变量类型/密钥遮蔽/账号角色/WS-MQTT 页签/配置预览通过')
+
   const unexpectedConsoleErrors = filterExternalHostConsoleErrors(consoleErrors)
   assert(
     unexpectedConsoleErrors.length === 0,
     `unexpected browser console errors:\n${unexpectedConsoleErrors.join('\n')}`,
   )
-  console.log('ALL E2E PASSED (47/47, 0 console errors)')
+  console.log('ALL E2E PASSED (48/48, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', {
@@ -3967,6 +4085,9 @@ try {
   if (created.isoPerfEnvId)
     await api(`/tp/api/environments/${created.isoPerfEnvId}`, { method: 'DELETE' }).catch(() => {})
   if (created.envId) await api(`/tp/api/environments/${created.envId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a18EnvId) await api(`/tp/api/environments/${created.a18EnvId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a18CloneEnvId)
+    await api(`/tp/api/environments/${created.a18CloneEnvId}`, { method: 'DELETE' }).catch(() => {})
   if (created.dbId) await api(`/tp/api/db/connections/${created.dbId}`, { method: 'DELETE' }).catch(() => {})
   if (created.offlineDbId)
     await api(`/tp/api/db/connections/${created.offlineDbId}`, { method: 'DELETE' }).catch(() => {})

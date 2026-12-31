@@ -35,6 +35,7 @@ import {
   assertionSchema,
   docSourceSchema,
   ENV_SCOPE,
+  environmentImportVariableSchema,
   environmentSchema,
   errorCodeSchema,
   extractRuleSchema,
@@ -252,6 +253,10 @@ export const environmentCreate = z.object({
   name: z.string().trim().min(1).max(80),
   baseUrl: z.string().trim().min(1, '请填写请求基础地址 base_url').max(500),
   variables: environmentSchema.shape.variables.optional(),
+  accounts: environmentSchema.shape.accounts,
+  websocket: environmentSchema.shape.websocket,
+  mqtt: environmentSchema.shape.mqtt,
+  isDefault: environmentSchema.shape.isDefault,
   authConfig: environmentSchema.shape.authConfig,
   defaultDbConnectionId: environmentSchema.shape.defaultDbConnectionId,
 })
@@ -261,6 +266,10 @@ export const environmentPatch = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   baseUrl: z.string().trim().min(1, '请填写请求基础地址 base_url').max(500).optional(),
   variables: environmentSchema.shape.variables.removeDefault().optional(),
+  accounts: environmentSchema.shape.accounts,
+  websocket: environmentSchema.shape.websocket,
+  mqtt: environmentSchema.shape.mqtt,
+  isDefault: environmentSchema.shape.isDefault,
   authConfig: environmentSchema.shape.authConfig,
   defaultDbConnectionId: environmentSchema.shape.defaultDbConnectionId,
 })
@@ -634,16 +643,7 @@ export const sourceAnalyzeRequest = z.object({
 /** 环境变量批量导入（可含密钥，走 credentials）。 */
 export const environmentImportRequest = z.object({
   environmentId: z.string().regex(/^ENV-\d{3,}$/),
-  variables: z
-    .array(
-      z.object({
-        key: z.string().trim().min(1).max(80),
-        value: z.string().max(2000),
-        secret: z.boolean().optional(),
-      }),
-    )
-    .min(1)
-    .max(100),
+  variables: z.array(environmentImportVariableSchema).min(1).max(100),
 })
 
 /** 密钥轮换。 */
