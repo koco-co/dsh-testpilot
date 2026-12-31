@@ -42,6 +42,7 @@ import { basename, join } from 'node:path'
 import { buildDependencyGraph } from '../../dependency.js'
 import { parseNewmanReport } from '../../newman.js'
 import { parseOpenApi } from '../../openapi.js'
+import { parseProtocolDocument } from '../../protocol-doc.js'
 import { isPostmanCollection, parsePostmanCollection } from '../../postman.js'
 import { parseCurlImport } from '../../curl.js'
 import {
@@ -78,19 +79,21 @@ function parseInterfaceDocumentText(
 ): { parsed: ReturnType<typeof parseOpenApi>; content: string } {
   if (format === 'pdf' || format === 'docx') {
     const embedded = findEmbeddedContract(text, fileName)
-    if (!embedded) {
-      throw new HttpError(
-        422,
-        `未能从 ${format === 'pdf' ? 'PDF' : 'Word'} 文档中提取到可导入的 OpenAPI/Postman/cURL 定义。非标文档请使用页面「解析并进入 AI 对话」，由 AI 转为接口草稿后再确认。`,
-      )
-    }
-    return parseContractText(embedded.content, fileName)
+    if (embedded) return parseContractText(embedded.content, fileName)
+    const protocol = parseProtocolDocument(text, { fileName })
+    if (protocol) return { parsed: protocol, content: text }
+    throw new HttpError(
+      422,
+      `未能从 ${format === 'pdf' ? 'PDF' : 'Word'} 文档中提取到可导入的 OpenAPI/Postman/cURL 或 MQTT/WebSocket 协议定义。非标文档请使用页面「解析并进入 AI 对话」，由 AI 转为接口草稿后再确认。`,
+    )
   }
   try {
     return parseContractText(text, fileName)
   } catch (error) {
     const embedded = findEmbeddedContract(text, fileName)
     if (embedded) return parseContractText(embedded.content, fileName)
+    const protocol = parseProtocolDocument(text, { fileName })
+    if (protocol) return { parsed: protocol, content: text }
     const lowerName = fileName.toLowerCase()
     const looksMarkdown =
       format === 'markdown' ||
@@ -101,7 +104,7 @@ function parseInterfaceDocumentText(
     if (looksMarkdown || looksText) {
       throw new HttpError(
         422,
-        `未能从文档中提取到可导入的 OpenAPI/Postman/cURL 定义。非标文档请使用页面「解析并进入 AI 对话」，由 AI 转为接口草稿后再确认（解析器提示：${toErrorMessage(error)}）`,
+        `未能从文档中提取到可导入的 OpenAPI/Postman/cURL 或 MQTT/WebSocket 协议定义。非标文档请使用页面「解析并进入 AI 对话」，由 AI 转为接口草稿后再确认（解析器提示：${toErrorMessage(error)}）`,
       )
     }
     throw new HttpError(422, toErrorMessage(error))
@@ -321,7 +324,16 @@ const dispatchApiInterfaceRoutes = createRouter([
         allSnaps.filter((s) => !existingSource || s.sourceId === existingSource.id).map((s) => [s.interfaceId, s]),
       )
 
-      const DIFF_FIELDS = ['name', 'summary', 'params', 'body', 'headers', 'responseFields', 'errorCodes'] as const
+      const DIFF_FIELDS = [
+        'name',
+        'summary',
+        'params',
+        'body',
+        'headers',
+        'responseFields',
+        'errorCodes',
+        'protocolDoc',
+      ] as const
       const computeSnapshotFields = (item: Partial<Interface>) => ({
         name: item.name ?? '',
         summary: item.summary ?? '',
@@ -330,6 +342,7 @@ const dispatchApiInterfaceRoutes = createRouter([
         headers: item.headers ?? {},
         responseFields: item.responseFields ?? [],
         errorCodes: item.errorCodes ?? [],
+        protocolDoc: item.protocolDoc ?? null,
       })
 
       const addedPreview: Array<{ key: string; name: string; method: string; path: string }> = []
@@ -466,6 +479,7 @@ const dispatchApiInterfaceRoutes = createRouter([
               item.contentType !== undefined &&
               item.contentType !== 'application/json'
             const fillFormData = duplicate.formData.length === 0 && (item.formData ?? []).length > 0
+            const fillProtocolDoc = duplicate.protocolDoc == null && Boolean(item.protocolDoc)
             const incomingErrorCodes = item.errorCodes ?? []
             const syncErrorCodes =
               incomingErrorCodes.length > 0 &&
@@ -479,6 +493,7 @@ const dispatchApiInterfaceRoutes = createRouter([
               fillResponseExamples ||
               fillContentType ||
               fillFormData ||
+              fillProtocolDoc ||
               syncErrorCodes
             ) {
               const next: Interface = {
@@ -502,6 +517,8 @@ const dispatchApiInterfaceRoutes = createRouter([
                 contentType: fillContentType ? (item.contentType as string) : duplicate.contentType,
                 formData: fillFormData ? (item.formData as Interface['formData']) : duplicate.formData,
                 errorCodes: syncErrorCodes ? incomingErrorCodes : duplicate.errorCodes,
+                protocol: fillProtocolDoc ? (item.protocol ?? duplicate.protocol) : duplicate.protocol,
+                protocolDoc: fillProtocolDoc ? (item.protocolDoc ?? null) : duplicate.protocolDoc,
                 updatedAt: atImport,
               }
               await interfaces.put(next.id, next)
@@ -530,6 +547,8 @@ const dispatchApiInterfaceRoutes = createRouter([
           projectId: activeProjectId,
           name: item.name,
           method: item.method,
+          protocol: item.protocol ?? 'http',
+          protocolDoc: item.protocolDoc ?? null,
           path: item.path,
           module: item.module,
           summary: item.summary,
@@ -693,6 +712,8 @@ const dispatchApiInterfaceRoutes = createRouter([
         projectId: activeProjectId,
         name: body.name,
         method: body.method,
+        protocol: 'http',
+        protocolDoc: null,
         path: body.path,
         module: body.module ?? '默认',
         summary: body.summary ?? '',

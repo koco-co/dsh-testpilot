@@ -137,6 +137,26 @@ export interface CasesTabProps {
   runnableCount?: number
 }
 
+export interface InterfaceDependencyTabProps {
+  visible: boolean
+  item: ApiItem
+  loading: boolean
+  graph: {
+    nodes: Array<{ id: string; name: string; method: string; path: string }>
+    mappings: Array<{
+      id: string
+      sourceInterfaceId: string
+      sourceField: string
+      targetInterfaceId: string
+      targetParam: string
+      targetIn: string
+      basis: string
+      status: string
+    }>
+  } | null
+  onRefresh: () => void
+}
+
 export function createInterfaceWorkbenchTabs(
   kit: ClientKit,
   helpers: {
@@ -159,6 +179,7 @@ export function createInterfaceWorkbenchTabs(
   const {
     React,
     h,
+    useState,
     requestPageAction,
     nowText,
     Badge,
@@ -176,30 +197,172 @@ export function createInterfaceWorkbenchTabs(
   } = kit
   const { rulesEditor, VarAutocompleteField, VarPreviewStrip, KvJsonEditor } = helpers
 
+  function protocolTable(
+    columns: string[],
+    rows: Array<Array<React.ReactNode>>,
+    emptyText: string,
+  ): JSX.Element {
+    if (rows.length === 0) return h(Empty, { text: emptyText })
+    return h(
+      'div',
+      { style: { overflowX: 'auto' } },
+      h(
+        'table',
+        { className: 'tp-table' },
+        h(
+          'thead',
+          null,
+          h(
+            'tr',
+            null,
+            columns.map((column) => h('th', { key: column }, column)),
+          ),
+        ),
+        h(
+          'tbody',
+          null,
+          rows.map((row, rowIndex) =>
+            h(
+              'tr',
+              { key: rowIndex },
+              row.map((cell, cellIndex) => h('td', { key: cellIndex }, cell)),
+            ),
+          ),
+        ),
+      ),
+    )
+  }
+
+  function ProtocolDocPanel(props: { item: ApiItem }): JSX.Element {
+    const { item } = props
+    const doc = item.protocolDoc ?? null
+    const [active, setActive] = useState('connection')
+    if (!doc) return h('div', { className: 'tp-hint' }, '该接口暂无协议文档。')
+    const isWebSocket = (item.protocol ?? doc.protocol) === 'websocket'
+    const tabs = isWebSocket
+      ? [
+          { key: 'connection', label: '连接与鉴权' },
+          { key: 'client', label: '客户端消息' },
+          { key: 'server', label: '服务端消息' },
+          { key: 'subscribe', label: '订阅主题' },
+          { key: 'close', label: '错误关闭码' },
+          { key: 'source', label: '文档来源' },
+        ]
+      : [
+          { key: 'connection', label: '连接与鉴权' },
+          { key: 'attrs', label: '主题属性' },
+          { key: 'source', label: '文档来源' },
+        ]
+    const activeTab = tabs.some((entry) => entry.key === active) ? active : tabs[0].key
+    const kvList = (entries: Array<{ label: string; value: string }>, emptyText: string): JSX.Element =>
+      entries.length === 0
+        ? h(Empty, { text: emptyText })
+        : h(
+            'dl',
+            { className: 'tp-kv' },
+            entries.map((entry, index) =>
+              h(Kv, { key: `${entry.label}-${index}`, label: entry.label }, h('span', { className: 'tp-mono' }, entry.value || '—')),
+            ),
+          )
+    let body: JSX.Element
+    if (activeTab === 'connection') {
+      body = kvList(doc.connection, '文档未提供连接与鉴权信息。')
+    } else if (activeTab === 'client' || activeTab === 'server' || activeTab === 'subscribe') {
+      const list =
+        activeTab === 'client' ? doc.clientMessages : activeTab === 'server' ? doc.serverMessages : doc.subscribeTopics
+      body = protocolTable(
+        [activeTab === 'subscribe' ? '主题' : '类型', '说明', '字段'],
+        list.map((entry) => [
+          h('span', { className: 'tp-mono' }, entry.name),
+          entry.description || '—',
+          entry.fields.length > 0 ? entry.fields.join(', ') : '—',
+        ]),
+        '暂无记录',
+      )
+    } else if (activeTab === 'close') {
+      body = protocolTable(
+        ['关闭码', '含义', '处理建议'],
+        doc.closeCodes.map((entry) => [entry.code, entry.meaning || '—', entry.action || '—']),
+        '暂无错误关闭码记录',
+      )
+    } else if (activeTab === 'attrs') {
+      body = kvList(doc.attributes, '暂无主题属性')
+    } else {
+      body = h(
+        'dl',
+        { className: 'tp-kv' },
+        h(Kv, { label: '文档名称' }, doc.title || '—'),
+        h(Kv, { label: '版本' }, doc.version || '—'),
+        h(Kv, { label: '协议' }, doc.protocol === 'websocket' ? 'WebSocket' : 'MQTT'),
+        h(Kv, { label: '来源文件' }, h('span', { className: 'tp-mono' }, doc.sourceFile || '—')),
+        h(Kv, { label: '来源章节' }, doc.sourceSection || '—'),
+      )
+    }
+    return h(
+      React.Fragment,
+      null,
+      h(
+        'div',
+        { className: 'tp-tabs', role: 'tablist', 'aria-label': '协议文档子页签' },
+        tabs.map((entry) =>
+          h(
+            'button',
+            {
+              key: entry.key,
+              type: 'button',
+              role: 'tab',
+              'aria-selected': activeTab === entry.key,
+              className: `tp-seg-item${activeTab === entry.key ? ' tp-seg-item-active' : ''}`,
+              onClick: () => setActive(entry.key),
+            },
+            entry.label,
+          ),
+        ),
+      ),
+      h('div', { className: 'tp-mt-2' }, body),
+    )
+  }
+
+  function basicInfo(item: ApiItem): JSX.Element {
+    return h(
+      DrawerSection,
+      { title: '基本信息' },
+      h(
+        'dl',
+        { className: 'tp-kv' },
+        h(Kv, { label: '编号' }, h('span', { className: 'tp-mono' }, item.id)),
+        h(Kv, { label: '名称' }, item.name),
+        h(Kv, { label: '方法 / 路径' }, h('span', { className: 'tp-mono' }, `${item.method} ${item.path}`)),
+        item.protocol && item.protocol !== 'http'
+          ? h(Kv, { label: '协议' }, item.protocol === 'websocket' ? 'WebSocket' : 'MQTT')
+          : null,
+        h(Kv, { label: '模块' }, item.module || '—'),
+        h(Kv, { label: '来源' }, item.source ? (SOURCE_LABEL[item.source] ?? item.source) : '—'),
+        h(Kv, { label: '状态' }, h(Badge, { status: item.status })),
+        h(Kv, { label: '说明' }, item.summary || '—'),
+        h(Kv, { label: '更新时间' }, nowText(item.updatedAt)),
+      ),
+    )
+  }
+
   function renderDocTab(p: DocTabProps): JSX.Element {
     const { item } = p
+    const protocol = item.protocol ?? item.protocolDoc?.protocol ?? 'http'
+    if (protocol !== 'http') {
+      return h(
+        'div',
+        { style: { display: p.visible ? undefined : 'none' } },
+        basicInfo(item),
+        h(DrawerSection, { title: '协议文档' }, h(ProtocolDocPanel, { item: item })),
+      )
+    }
     return h(
       React.Fragment,
       null,
       h(
         'div',
         { style: { display: p.visible ? undefined : 'none' } },
-        h(
-          DrawerSection,
-          { title: '基本信息' },
-          h(
-            'dl',
-            { className: 'tp-kv' },
-            h(Kv, { label: '编号' }, h('span', { className: 'tp-mono' }, item.id)),
-            h(Kv, { label: '名称' }, item.name),
-            h(Kv, { label: '方法 / 路径' }, h('span', { className: 'tp-mono' }, `${item.method} ${item.path}`)),
-            h(Kv, { label: '模块' }, item.module || '—'),
-            h(Kv, { label: '来源' }, item.source ? (SOURCE_LABEL[item.source] ?? item.source) : '—'),
-            h(Kv, { label: '状态' }, h(Badge, { status: item.status })),
-            h(Kv, { label: '说明' }, item.summary || '—'),
-            h(Kv, { label: '更新时间' }, nowText(item.updatedAt)),
-          ),
-        ),
+        basicInfo(item),
         h(
           DrawerSection,
           { title: '请求定义' },
@@ -442,6 +605,20 @@ export function createInterfaceWorkbenchTabs(
 
   function renderDebugTab(p: DebugTabProps): JSX.Element {
     const { item, execResult } = p
+    const protocol = item.protocol ?? item.protocolDoc?.protocol ?? 'http'
+    if (protocol !== 'http') {
+      return h(
+        'div',
+        { style: { display: p.visible ? undefined : 'none' } },
+        h(
+          DrawerSection,
+          { title: '协议调试' },
+          h(Empty, {
+            text: `${protocol === 'websocket' ? 'WebSocket' : 'MQTT'} 协议调试能力将在后续迭代接入；当前可在「文档」查看协议定义，在「参数依赖」查看与 HTTP 接口的字段流向。`,
+          }),
+        ),
+      )
+    }
     return h(
       'div',
       { style: { display: p.visible ? undefined : 'none' } },
@@ -1193,5 +1370,47 @@ export function createInterfaceWorkbenchTabs(
     )
   }
 
-  return { renderDocTab, renderDebugTab, renderCasesTab }
+  function renderDependencyTab(p: InterfaceDependencyTabProps): JSX.Element {
+    const allMappings = p.graph?.mappings ?? []
+    const mappings = allMappings.filter(
+      (mapping) => mapping.sourceInterfaceId === p.item.id || mapping.targetInterfaceId === p.item.id,
+    )
+    const nodeById = new Map((p.graph?.nodes ?? []).map((node) => [node.id, node]))
+    const nodeText = (id: string): string => {
+      const node = nodeById.get(id)
+      return node ? `${node.method} ${node.path}` : id
+    }
+    return h(
+      'div',
+      { style: { display: p.visible ? undefined : 'none' } },
+      h(
+        DrawerSection,
+        { title: '参数依赖' },
+        h(
+          'div',
+          { className: 'tp-flex-between tp-flex-wrap tp-gap-2 tp-mb-2' },
+          h(
+            'span',
+            { className: 'tp-hint tp-m-0' },
+            p.loading
+              ? '正在加载依赖图谱…'
+              : `共 ${mappings.length} 条与当前接口相关的参数映射（响应字段 → 请求参数）`,
+          ),
+          h(Button, { size: 'sm', onClick: p.onRefresh }, '刷新依赖'),
+        ),
+        protocolTable(
+          ['来源字段', '目标参数', '位置', '依据'],
+          mappings.map((mapping) => [
+            h('span', { key: 'source' }, h('span', { className: 'tp-mono' }, `${nodeText(mapping.sourceInterfaceId)} · ${mapping.sourceField}`)),
+            h('span', { key: 'target' }, h('span', { className: 'tp-mono' }, `${nodeText(mapping.targetInterfaceId)} · ${mapping.targetParam}`)),
+            mapping.targetIn,
+            mapping.basis,
+          ]),
+          '暂无参数依赖映射',
+        ),
+      ),
+    )
+  }
+
+  return { renderDocTab, renderDebugTab, renderCasesTab, renderDependencyTab }
 }

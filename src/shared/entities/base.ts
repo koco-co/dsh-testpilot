@@ -29,6 +29,14 @@ export const CASE_KIND = z.enum(['manual', 'api', 'web', 'app'])
 export const CASE_PRIORITY = z.enum(['P0', 'P1', 'P2', 'P3'])
 export const CASE_STATUS = z.enum(['draft', 'confirmed', 'deprecated'])
 export const HTTP_METHOD = z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'])
+/** 接口资产方法：HTTP 方法 + 多协议（A5：WebSocket 通道、MQTT 发布/订阅主题）。 */
+export const INTERFACE_METHOD = z.enum([...HTTP_METHOD.options, 'WS', 'PUBLISH', 'SUBSCRIBE'])
+/** 判断接口方法是否属于可走 HTTP 执行器的标准 HTTP 方法（WS/PUBLISH/SUBSCRIBE 不走 HTTP 执行）。 */
+export function isHttpMethod(method: string): method is z.infer<typeof HTTP_METHOD> {
+  return (HTTP_METHOD.options as readonly string[]).includes(method)
+}
+/** 接口协议类型：HTTP 为默认，协议文档导入后为 websocket / mqtt。 */
+export const PROTOCOL_KIND = z.enum(['http', 'websocket', 'mqtt'])
 export const INTERFACE_SOURCE = z.enum(['openapi', 'manual'])
 export const RUN_STATUS = z.enum(['queued', 'running', 'passed', 'failed', 'error', 'canceled', 'interrupted'])
 export const ASSERTION_TYPE = z.enum([

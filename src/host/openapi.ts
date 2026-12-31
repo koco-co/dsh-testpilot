@@ -31,7 +31,12 @@ export interface ImportedFormField {
 
 export interface ImportedInterface {
   name: string
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS'
+  /** A5：扩展多协议方法（WS/PUBLISH/SUBSCRIBE）；HTTP 导入仍只产出 HTTP 方法。 */
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS' | 'WS' | 'PUBLISH' | 'SUBSCRIBE'
+  /** A5：协议类型（默认 http）。 */
+  protocol?: 'http' | 'websocket' | 'mqtt'
+  /** A5：协议文档结构（WebSocket/MQTT 文档解析产出）。 */
+  protocolDoc?: import('../shared/entities.js').ProtocolDoc | null
   path: string
   module: string
   summary: string

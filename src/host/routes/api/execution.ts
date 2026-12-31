@@ -3,6 +3,7 @@
 import {
   dataDrivenRequest,
   executeRequest,
+  isHttpMethod,
   type ContractImportSession,
   type ContractSource,
   type Run,
@@ -68,6 +69,9 @@ const apiExecutionRouter = createRouter([
       const env = await rc.services.resolveEnvironment(rawEnv)
       if (rc.activeRuns.size >= rc.maxActiveRuns) {
         throw new HttpError(429, `当前并发执行已达上限（${rc.maxActiveRuns}），请等待或取消后再试`)
+      }
+      if (!isHttpMethod(iface.method)) {
+        throw new HttpError(422, `接口 ${iface.id} 为 ${iface.method} 协议资产，暂不支持 HTTP 数据驱动执行`)
       }
       const runId = await nextEntityId(rc.domain, DEFAULT_PROJECT_ID, 'run')
       const createdAt = nowIso()

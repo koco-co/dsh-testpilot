@@ -898,6 +898,7 @@ export function createInterfacesSection(kit: ClientKit) {
                     const linked = casesByInterface.get(item.id) ?? []
                     const runnableCount = runnableCasesByInterface.get(item.id)?.length ?? 0
                     const lastRun = lastRunByInterface.get(item.id)
+                    const isHttpItem = (item.protocol ?? item.protocolDoc?.protocol ?? 'http') === 'http'
                     return h(
                       'tr',
                       { key: item.id },
@@ -950,15 +951,19 @@ export function createInterfacesSection(kit: ClientKit) {
                           direct: [
                             { key: 'detail', label: '详情', onClick: () => setDetailId(item.id) },
                             { key: 'generate', label: '生成用例', onClick: () => setGenerateId(item.id) },
-                            {
-                              key: 'runSingle',
-                              label: runningId === item.id ? '运行中…' : '运行',
-                              disabled: runningId === item.id,
-                              onClick: () => {
-                                void runSingle(item)
-                              },
-                            },
-                            ...(runnableCount > 0
+                            ...(isHttpItem
+                              ? [
+                                  {
+                                    key: 'runSingle',
+                                    label: runningId === item.id ? '运行中…' : '运行',
+                                    disabled: runningId === item.id,
+                                    onClick: () => {
+                                      void runSingle(item)
+                                    },
+                                  },
+                                ]
+                              : []),
+                            ...(isHttpItem && runnableCount > 0
                               ? [
                                   {
                                     key: 'run',

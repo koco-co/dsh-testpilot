@@ -14,6 +14,7 @@ import type {
   Run,
   Scenario,
 } from '../../shared/entities.js'
+import { isHttpMethod } from '../../shared/entities.js'
 import { validatePerfBodyText } from '../../shared/perf-sla.js'
 import { runPerf, type PerfChainStep } from '../perf.js'
 import { redactHeaders, redactText, SENSITIVE_HEADERS } from '../redact.js'
@@ -152,6 +153,9 @@ export function createPerfService(deps: PerfServiceDeps) {
           iface.path.startsWith('http://') || iface.path.startsWith('https://')
             ? iface.path
             : `${fallbackOrigin}${iface.path.startsWith('/') ? '' : '/'}${iface.path}`
+        if (!isHttpMethod(iface.method)) {
+          throw new HttpError(422, `性能场景暂不支持非 HTTP 接口步骤：${iface.method} ${iface.path}`)
+        }
         const stepUrl = applyEnvironmentVariables(rawPath, variables)
         const mergedHeaders = { ...(iface.headers ?? {}), ...(st.headers ?? {}) }
         const stepHeaders: Record<string, string> = {}

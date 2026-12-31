@@ -2,7 +2,7 @@
  * 概览、导入/生成记录、AI 调用与写批、契约快照、安全配置、APP 档案与共享步骤（由 entities.ts 拆分）。
  */
 import { z } from 'zod'
-import { HTTP_METHOD } from './base.js'
+import { INTERFACE_METHOD } from './base.js'
 import { type Doc, ENV_TAG, type Project, type Run } from './contracts.js'
 
 export type Overview = {
@@ -196,7 +196,7 @@ export const interfaceContractSnapshotSchema = z.object({
   projectId: z.string().default('PROJ-001'),
   sourceId: z.string().regex(/^CSRC-\d{3,}$/),
   interfaceId: z.string().regex(/^API-\d{3,}$/),
-  method: HTTP_METHOD,
+  method: INTERFACE_METHOD,
   path: z.string(),
   fieldsJson: z.string().max(200_000),
   hash: z.string().max(128),

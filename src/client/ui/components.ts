@@ -34,6 +34,9 @@ export function jsonText(value: unknown): string {
 /** 接口列表卡片行：请求方法色标（沿用现有色板），未知方法回退灰色。 */
 export function methodClass(method: string): string {
   const value = method.toLowerCase()
+  if (value === 'ws') return 'put'
+  if (value === 'publish') return 'post'
+  if (value === 'subscribe') return 'patch'
   return ['get', 'post', 'put', 'patch', 'delete'].includes(value) ? value : 'other'
 }
 

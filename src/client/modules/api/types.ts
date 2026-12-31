@@ -30,10 +30,28 @@ export interface ApiExtract {
   expr?: string
 }
 
+export interface ProtocolDocItem {
+  protocol: 'websocket' | 'mqtt'
+  title: string
+  version: string
+  connection: Array<{ label: string; value: string }>
+  clientMessages: Array<{ name: string; description: string; fields: string[] }>
+  serverMessages: Array<{ name: string; description: string; fields: string[] }>
+  subscribeTopics: Array<{ name: string; description: string; fields: string[] }>
+  closeCodes: Array<{ code: string; meaning: string; action: string }>
+  attributes: Array<{ label: string; value: string }>
+  sourceSection: string
+  sourceFile: string
+}
+
 export interface ApiItem {
   id: string
   name: string
   method: string
+  /** A5 协议类型：http / websocket / mqtt（旧数据缺省按 http）。 */
+  protocol?: 'http' | 'websocket' | 'mqtt'
+  /** A5 协议文档结构（WebSocket / MQTT 资产）。 */
+  protocolDoc?: ProtocolDocItem | null
   path: string
   module: string
   summary: string

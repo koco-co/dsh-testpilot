@@ -2,7 +2,16 @@
  * 接口、环境、节点流、运行步骤与 Web 脚本实体 Schema（由 entities.ts 拆分）。
  */
 import { z } from 'zod'
-import { ASSERTION_TYPE, EXTRACT_FROM, HTTP_METHOD, INTERFACE_SOURCE, meta, RUN_STATUS, RUN_STEP_KIND } from './base.js'
+import {
+  ASSERTION_TYPE,
+  EXTRACT_FROM,
+  INTERFACE_METHOD,
+  INTERFACE_SOURCE,
+  PROTOCOL_KIND,
+  meta,
+  RUN_STATUS,
+  RUN_STEP_KIND,
+} from './base.js'
 
 export const assertionSchema = z.object({
   type: ASSERTION_TYPE,
@@ -78,11 +87,53 @@ export const retryPolicySchema = z.object({
 })
 export type RetryPolicy = z.infer<typeof retryPolicySchema>
 
+/** 协议文档键值条目（连接与鉴权、主题属性等）。 */
+export const protocolValueSchema = z.object({
+  label: z.string().trim().max(80),
+  value: z.string().max(2000).default(''),
+})
+
+/** 消息/主题条目（WebSocket 客户端/服务端消息、订阅主题等）。 */
+export const protocolMessageSchema = z.object({
+  name: z.string().trim().max(200),
+  description: z.string().max(1000).default(''),
+  fields: z.array(z.string().max(300)).max(100).default([]),
+})
+
+/** WebSocket 关闭码条目。 */
+export const protocolCloseCodeSchema = z.object({
+  code: z.string().max(40),
+  meaning: z.string().max(500).default(''),
+  action: z.string().max(500).default(''),
+})
+
+/** 协议文档结构（A5：由 MQTT/WebSocket 文档解析写入接口资产，供详情页文档子页签展示）。 */
+export const protocolDocSchema = z.object({
+  protocol: z.enum(['websocket', 'mqtt']),
+  title: z.string().max(200).default(''),
+  version: z.string().max(80).default(''),
+  connection: z.array(protocolValueSchema).max(50).default([]),
+  clientMessages: z.array(protocolMessageSchema).max(100).default([]),
+  serverMessages: z.array(protocolMessageSchema).max(100).default([]),
+  subscribeTopics: z.array(protocolMessageSchema).max(100).default([]),
+  closeCodes: z.array(protocolCloseCodeSchema).max(100).default([]),
+  /** MQTT 主题属性（主题/QoS/Retain/模块/说明/参数/响应字段等原始条目）。 */
+  attributes: z.array(protocolValueSchema).max(50).default([]),
+  /** 来源章节名（如「通道：统一消息通道」「发布主题 / 发货通知」）。 */
+  sourceSection: z.string().max(300).default(''),
+  sourceFile: z.string().max(200).default(''),
+})
+export type ProtocolDoc = z.infer<typeof protocolDocSchema>
+
 export const interfaceSchema = z.object({
   id: z.string().regex(/^API-\d{3,}$/),
   projectId: z.string(),
   name: z.string().min(1).max(200),
-  method: HTTP_METHOD,
+  method: INTERFACE_METHOD,
+  /** 协议类型：默认 HTTP；MQTT / WebSocket 文档导入时写入。 */
+  protocol: PROTOCOL_KIND.optional(),
+  /** 协议文档内容（A5）：仅 WebSocket / MQTT 资产存在。 */
+  protocolDoc: protocolDocSchema.nullable().optional(),
   path: z.string().min(1).max(500),
   module: z.string().max(80),
   summary: z.string().max(2000),

@@ -58,7 +58,7 @@ export function createInterfacesWorkbenchSection(
   const rulesEditor = createRulesEditor(kit)
   const { VarAutocompleteField, VarPreviewStrip } = createVarAutocomplete(kit)
   const { KvJsonEditor, MockPreviewPanel, ScenarioPickerModal, CurlImportModal } = createInterfacesWorkbenchParts(kit)
-  const { renderDocTab, renderDebugTab, renderCasesTab } = createInterfaceWorkbenchTabs(kit, {
+  const { renderDocTab, renderDebugTab, renderCasesTab, renderDependencyTab } = createInterfaceWorkbenchTabs(kit, {
     rulesEditor,
     VarAutocompleteField,
     VarPreviewStrip,
@@ -121,7 +121,7 @@ export function createInterfacesWorkbenchSection(
         error: string | null
       }>
     } | null>(null)
-    const [tab, setTab] = useState<'doc' | 'debug' | 'cases'>('doc')
+    const [tab, setTab] = useState<'doc' | 'debug' | 'cases' | 'deps'>('doc')
     const cases = useLoad<{
       items: Array<{
         id: string
@@ -140,6 +140,19 @@ export function createInterfacesWorkbenchSection(
     const scenarios = useLoad<{
       items: Array<{ id: string; name: string; steps?: Array<{ interfaceId?: string | null }> }>
     }>(() => call('/tp/api/scenarios'), [])
+    const dependencyGraph = useLoad<{
+      nodes: Array<{ id: string; name: string; method: string; path: string }>
+      mappings: Array<{
+        id: string
+        sourceInterfaceId: string
+        sourceField: string
+        targetInterfaceId: string
+        targetParam: string
+        targetIn: string
+        basis: string
+        status: string
+      }>
+    }>(() => call('/tp/api/dependencies'), [props.apiId])
     const relatedScenarios = (scenarios.data?.items ?? []).filter((entry) =>
       (entry.steps ?? []).some((step) => step.interfaceId === props.apiId),
     )
@@ -960,7 +973,9 @@ export function createInterfacesWorkbenchSection(
                     { className: 'tp-row tp-gap-2 tp-flex-wrap' },
                     h(Button, { onClick: () => setGenerateInterfaceOpen(true) }, '生成用例'),
                     h(Button, { onClick: openScenarioGenerate }, '按场景生成用例'),
-                    props.onEdit ? h(Button, { onClick: () => props.onEdit?.(item) }, '编辑接口') : null,
+                    props.onEdit && (item.protocol ?? 'http') === 'http'
+                      ? h(Button, { onClick: () => props.onEdit?.(item) }, '编辑接口')
+                      : null,
                     h(
                       Button,
                       {
@@ -968,6 +983,7 @@ export function createInterfacesWorkbenchSection(
                           detail.reload()
                           cases.reload()
                           scenarios.reload()
+                          dependencyGraph.reload()
                           props.onChanged()
                           setActionMessage('已刷新接口详情与关联用例')
                         },
@@ -975,18 +991,20 @@ export function createInterfacesWorkbenchSection(
                       },
                       '刷新接口',
                     ),
-                    h(
-                      Button,
-                      {
-                        onClick: () => {
-                          const next = !mockOpen
-                          setMockOpen(next)
-                          if (next) void loadMockPreview(item.id)
-                        },
-                        title: '查看本机轻量 Mock 地址并预览自动生成的响应 JSON',
-                      },
-                      mockOpen ? '收起 Mock' : 'Mock 预览',
-                    ),
+                    (item.protocol ?? 'http') === 'http'
+                      ? h(
+                          Button,
+                          {
+                            onClick: () => {
+                              const next = !mockOpen
+                              setMockOpen(next)
+                              if (next) void loadMockPreview(item.id)
+                            },
+                            title: '查看本机轻量 Mock 地址并预览自动生成的响应 JSON',
+                          },
+                          mockOpen ? '收起 Mock' : 'Mock 预览',
+                        )
+                      : null,
                     h(
                       'div',
                       { ref: moreRef, style: { position: 'relative' } },
@@ -1112,6 +1130,17 @@ export function createInterfacesWorkbenchSection(
                   },
                   `用例（${linkedCases.length}）`,
                 ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'tab',
+                    'aria-selected': tab === 'deps',
+                    className: `tp-seg-item${tab === 'deps' ? ' tp-seg-item-active' : ''}`,
+                    onClick: () => setTab('deps'),
+                  },
+                  '参数依赖',
+                ),
               ),
               renderDocTab({
                 visible: tab === 'doc',
@@ -1217,6 +1246,13 @@ export function createInterfacesWorkbenchSection(
                 onRunAll: props.onRunAll,
                 running: Boolean(props.runningId && props.runningId === props.apiId),
                 runnableCount: runnableLinkedCases.length,
+              }),
+              renderDependencyTab({
+                visible: tab === 'deps',
+                item,
+                loading: dependencyGraph.loading,
+                graph: dependencyGraph.data ?? null,
+                onRefresh: () => dependencyGraph.reload(),
               }),
             )
           : h(Empty, { text: detail.loading ? '加载中…' : '加载不到接口详情。' }),
