@@ -37,7 +37,12 @@ import { collect, nextEntityId, normalizeScenarioSteps } from '../../core/storag
 import type { RouteContext } from '../../core/route-context.js'
 import { cronNext } from '../../core/cron.js'
 import { assertConfirmedSuiteScripts, createRunAppSuiteScripts } from './shared.js'
-import { inspectSuiteMembers, suiteSkippedSummary } from '../../core/suite-members.js'
+import {
+  inspectSuiteMembers,
+  normalizePlanSuiteIds,
+  planSuiteIds,
+  suiteSkippedSummary,
+} from '../../core/suite-members.js'
 import {
   assertFixtureManifestValues,
   assertFixtureNotReferenced,
@@ -61,17 +66,45 @@ export function trackActiveSuiteBatch(batchId: string): () => void {
   }
 }
 
+function presentPlan(plan: Plan): Plan {
+  const suiteIds = planSuiteIds(plan)
+  return { ...plan, description: plan.description ?? '', suiteIds, suiteId: suiteIds[0] ?? null }
+}
+
+async function resolvePlanSuites(rc: RouteContext, suiteIds: string[]): Promise<Suite[]> {
+  const { suites } = rc.tables
+  const resolved: Suite[] = []
+  for (const suiteId of suiteIds) {
+    const suite = (await suites.get(suiteId)) ?? null
+    if (!suite) throw new HttpError(404, `测试套件不存在：${suiteId}`)
+    resolved.push(suite)
+  }
+  if (resolved.length > 1 && resolved.some((suite) => suite.kind !== resolved[0].kind)) {
+    throw new HttpError(422, '同一执行计划只能绑定同类型测试套件')
+  }
+  return resolved
+}
+
+function planSelectionFromBody(
+  body: { suiteId?: string | null; suiteIds?: string[] },
+  current?: Plan,
+): string[] | null {
+  if (body.suiteIds !== undefined) return normalizePlanSuiteIds(body.suiteIds)
+  if (body.suiteId !== undefined) return body.suiteId ? normalizePlanSuiteIds([body.suiteId]) : []
+  return current ? planSuiteIds(current) : null
+}
+
 async function assertNonProdAppSchedule(
   rc: RouteContext,
-  suiteId: string | null,
+  suiteIds: string[],
   environmentId: string | null,
   appProfileId: string | null | undefined,
 ): Promise<void> {
   const { activeProjectId, domain } = rc
   const { environments, suites } = rc.tables
-  if (!suiteId) return
-  const suite = (await suites.get(suiteId)) ?? null
-  if (!suite || suite.kind !== 'app') return
+  if (suiteIds.length === 0) return
+  const selectedSuites = await Promise.all(suiteIds.map(async (suiteId) => (await suites.get(suiteId)) ?? null))
+  if (!selectedSuites.some((suite) => suite?.kind === 'app')) return
   if (environmentId) {
     const env = (await environments.get(environmentId)) ?? null
     if ((env as (typeof env & { envTag?: string }) | null)?.envTag === 'prod') {
@@ -448,7 +481,7 @@ const dispatchSuitesPlansRoutes = createRouter([
       const id = params.id
       const current = (await suites.get(id)) ?? null
       if (!current) throw new HttpError(404, `测试套件不存在：${id}`)
-      const referencingPlans = (await collect(plans)).filter((plan) => plan.suiteId === id)
+      const referencingPlans = (await collect(plans)).filter((plan) => planSuiteIds(plan).includes(id))
       if (referencingPlans.length > 0) {
         throw new HttpError(
           409,
@@ -758,7 +791,7 @@ const dispatchSuitesPlansRoutes = createRouter([
     },
   }),
 
-  /* ---------------- 执行计划（v1.2）：保存套件与执行时间，支持立即执行 ---------------- */
+  /* ---------------- 执行计划（A20）：多套件编排、详情统计与立即执行 ---------------- */
 
   defineRoute({
     method: 'GET',
@@ -780,13 +813,141 @@ const dispatchSuitesPlansRoutes = createRouter([
             clearPlanTimer(currentPlan.id)
           }
         }
+        const presented = presentPlan(currentPlan)
         items.push({
-          ...currentPlan,
-          nextRunAt: planNextRunAt(currentPlan)?.toISOString() ?? null,
-          scheduleError: planScheduleError(currentPlan),
+          ...presented,
+          suiteCount: presented.suiteIds?.length ?? 0,
+          nextRunAt: planNextRunAt(presented)?.toISOString() ?? null,
+          scheduleError: planScheduleError(presented),
         })
       }
       send(res, 200, { ok: true, items, total: items.length })
+    },
+  }),
+
+  defineRoute({
+    method: 'GET',
+    pattern: '/tp/api/plans/:id/detail',
+    guard: 'read',
+    handler: async ({ rc, params }) => {
+      const { res, activeProjectId, domain, tableOf } = rc
+      const { plans } = rc.tables
+      const { clearPlanTimer, planNextRunAt, planScheduleError } = rc.services
+      const id = params.id
+      let plan = (await plans.get(id)) ?? null
+      if (!plan) throw new HttpError(404, `执行计划不存在：${id}`)
+      if (plan.enabled) {
+        const auth = await verifyPlanBinding(domain, tableOf, activeProjectId, plan)
+        if (!auth.ok) {
+          plan = { ...plan, enabled: false, paused: true, lastError: auth.reason, updatedAt: nowIso() }
+          await plans.put(plan.id, plan)
+          clearPlanTimer(plan.id)
+        }
+      }
+      const presented = presentPlan(plan)
+      const selectedSuiteIds = presented.suiteIds ?? []
+      const { suites } = rc.tables
+      const allRuns = ((await collect(tableOf<Run>('runs'))) as Run[])
+        .filter((run) => !run.isTrialRun)
+        .sort((a, b) => String(b.startedAt ?? b.createdAt).localeCompare(String(a.startedAt ?? a.createdAt)))
+      const runForMember = (kind: string, memberId: string) =>
+        allRuns.find((run) => {
+          const ext = run as Run & {
+            scenarioId?: string | null
+            webScriptId?: string | null
+            appScriptId?: string | null
+          }
+          const url = run.request?.url ?? ''
+          if (kind === 'web') return ext.webScriptId === memberId || url === `web://${memberId}`
+          if (kind === 'app') return ext.appScriptId === memberId || url === `app://${memberId}`
+          return ext.scenarioId === memberId || url === `scenario://${memberId}`
+        }) ?? null
+      const summarizeRun = (run: Run | null) => {
+        if (!run) return null
+        const startedMs = Date.parse(run.startedAt || run.createdAt)
+        const finishedMs = run.finishedAt ? Date.parse(run.finishedAt) : NaN
+        const durationMs =
+          Number.isFinite(startedMs) && Number.isFinite(finishedMs) ? Math.max(0, finishedMs - startedMs) : null
+        return {
+          id: run.id,
+          status: run.status,
+          startedAt: run.startedAt ?? null,
+          finishedAt: run.finishedAt ?? null,
+          durationMs,
+        }
+      }
+      const suiteDetails = []
+      for (const suiteId of selectedSuiteIds) {
+        const suite = (await suites.get(suiteId)) ?? null
+        if (!suite) {
+          suiteDetails.push({ id: suiteId, name: suiteId, exists: false, kind: null, members: [] })
+          continue
+        }
+        const inspectedMembers = await inspectSuiteMembers(tableOf, suite)
+        suiteDetails.push({
+          id: suite.id,
+          name: suite.name,
+          exists: true,
+          kind: suite.kind,
+          executionMode: suite.executionMode === 'parallel' ? 'parallel' : 'serial',
+          concurrency: suite.concurrency ?? 1,
+          disabledIds: suite.disabledIds ?? [],
+          members: inspectedMembers.map((member) => ({
+            ...member,
+            enabled: member.status !== 'disabled' && member.status !== 'missing' && member.status !== 'unconfirmed',
+            lastRun: summarizeRun(runForMember(member.kind, member.id)),
+          })),
+        })
+      }
+      const batches = (await collect(tableOf<BatchRun>('batchruns')))
+        .filter((batch) => batch.planId === id)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      const latestBatch = batches[0] ?? null
+      let lastBatch: Record<string, unknown> | null = null
+      if (latestBatch) {
+        const startedMs = Date.parse(latestBatch.createdAt)
+        const finishedMs = latestBatch.finishedAt ? Date.parse(latestBatch.finishedAt) : NaN
+        lastBatch = {
+          id: latestBatch.id,
+          status: latestBatch.status,
+          counts: latestBatch.counts,
+          skippedTargets: latestBatch.skippedTargets ?? [],
+          createdAt: latestBatch.createdAt,
+          finishedAt: latestBatch.finishedAt ?? null,
+          durationMs:
+            Number.isFinite(startedMs) && Number.isFinite(finishedMs) ? Math.max(0, finishedMs - startedMs) : null,
+          error: latestBatch.error ?? null,
+        }
+      }
+      const lastRun = summarizeRun(allRuns.find((run) => run.id === presented.lastRunId) ?? null)
+      const counts = latestBatch?.counts ?? {
+        total: lastRun ? 1 : 0,
+        passed: lastRun?.status === 'passed' ? 1 : 0,
+        failed: lastRun && (lastRun.status === 'failed' || lastRun.status === 'error') ? 1 : 0,
+        canceled: lastRun?.status === 'canceled' ? 1 : 0,
+        interrupted: lastRun?.status === 'interrupted' ? 1 : 0,
+      }
+      const stats = {
+        total: counts.total,
+        passed: counts.passed,
+        failed: counts.failed,
+        other: counts.canceled + counts.interrupted,
+        durationMs: lastBatch?.durationMs ?? lastRun?.durationMs ?? null,
+      }
+      send(res, 200, {
+        ok: true,
+        plan: {
+          ...presented,
+          suiteCount: selectedSuiteIds.length,
+          nextRunAt: planNextRunAt(presented)?.toISOString() ?? null,
+          scheduleError: planScheduleError(presented),
+          lastStatus: latestBatch?.status ?? lastRun?.status ?? null,
+        },
+        suites: suiteDetails,
+        lastBatch,
+        lastRun,
+        stats,
+      })
     },
   }),
 
@@ -802,13 +963,17 @@ const dispatchSuitesPlansRoutes = createRouter([
       if (body.enabled === true) {
         assertHumanUiAction(req, '启用定时执行计划')
       }
+      const suiteIds = planSelectionFromBody(body) ?? []
+      await resolvePlanSuites(rc, suiteIds)
       const at = nowIso()
       const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'plan')
       const item: Plan = {
         id,
         projectId: activeProjectId,
         name: body.name,
-        suiteId: body.suiteId ?? null,
+        description: body.description ?? '',
+        suiteId: suiteIds[0] ?? null,
+        suiteIds,
         environmentId: body.environmentId ?? null,
         cron: body.cron ?? '0 9 * * 1-5',
         enabled: body.enabled ?? false,
@@ -836,7 +1001,7 @@ const dispatchSuitesPlansRoutes = createRouter([
       const createError = planScheduleError(item)
       if (item.enabled && createError) throw new HttpError(422, `启用定时执行前需先完善计划：${createError}`)
       if (item.enabled) {
-        await assertNonProdAppSchedule(rc, item.suiteId, item.environmentId, item.appProfileId)
+        await assertNonProdAppSchedule(rc, suiteIds, item.environmentId, item.appProfileId)
         const auth = await verifyPlanBinding(domain, tableOf, activeProjectId, item)
         if (!auth.ok) {
           throw new HttpError(
@@ -851,7 +1016,8 @@ const dispatchSuitesPlansRoutes = createRouter([
       send(res, 201, {
         ok: true,
         item: {
-          ...item,
+          ...presentPlan(item),
+          suiteCount: suiteIds.length,
           nextRunAt: planNextRunAt(item)?.toISOString() ?? null,
           scheduleError: planScheduleError(item),
         },
@@ -875,8 +1041,18 @@ const dispatchSuitesPlansRoutes = createRouter([
       if (body.enabled === true) {
         assertHumanUiAction(req, '启用定时执行计划')
       }
-      const { expectedVersion: _ev, ...patch } = body
-      const item: Plan = { ...current, ...patch, updatedAt: nowIso(), version: nextVersion(current) }
+      const { expectedVersion: _ev, suiteId: _suiteId, suiteIds: _suiteIds, description: _description, ...patch } = body
+      const suiteIds = planSelectionFromBody(body, current) ?? []
+      await resolvePlanSuites(rc, suiteIds)
+      const item: Plan = {
+        ...current,
+        ...patch,
+        description: body.description ?? current.description ?? '',
+        suiteIds,
+        suiteId: suiteIds[0] ?? null,
+        updatedAt: nowIso(),
+        version: nextVersion(current),
+      }
       if (item.environmentId && !(await environments.get(item.environmentId))) {
         throw new HttpError(404, `测试环境不存在：${item.environmentId}`)
       }
@@ -888,7 +1064,7 @@ const dispatchSuitesPlansRoutes = createRouter([
       const patchError = planScheduleError(item)
       if (item.enabled && patchError) throw new HttpError(422, `启用定时执行前需先完善计划：${patchError}`)
       if (item.enabled) {
-        await assertNonProdAppSchedule(rc, item.suiteId, item.environmentId, item.appProfileId)
+        await assertNonProdAppSchedule(rc, suiteIds, item.environmentId, item.appProfileId)
         const auth = await verifyPlanBinding(domain, tableOf, activeProjectId, item)
         if (!auth.ok) {
           const pausedPlan: Plan = { ...item, enabled: false, paused: true, lastError: auth.reason }
@@ -913,7 +1089,8 @@ const dispatchSuitesPlansRoutes = createRouter([
       send(res, 200, {
         ok: true,
         item: {
-          ...item,
+          ...presentPlan(item),
+          suiteCount: suiteIds.length,
           nextRunAt: planNextRunAt(item)?.toISOString() ?? null,
           scheduleError: planScheduleError(item),
         },
@@ -943,23 +1120,41 @@ const dispatchSuitesPlansRoutes = createRouter([
     pattern: '/tp/api/plans/:id/run',
     guard: 'write',
     handler: async ({ rc, params }) => {
-      const { req, res, tableOf } = rc
-      const { suites, plans } = rc.tables
+      const { req, res, tableOf, activeProjectId, domain } = rc
+      const { plans } = rc.tables
       const { runSuiteScenariosShared, runSuiteWebScriptsShared, schedulePlan } = rc.services
       const runAppSuiteScripts = createRunAppSuiteScripts(rc)
       const id = params.id
       const plan = (await plans.get(id)) ?? null
       if (!plan) throw new HttpError(404, `执行计划不存在：${id}`)
-      if (!plan.suiteId) throw new HttpError(422, '执行计划尚未绑定测试套件')
-      const suite = (await suites.get(plan.suiteId)) ?? null
-      if (!suite) throw new HttpError(404, `测试套件不存在：${plan.suiteId}`)
-      const inspectedMembers = await inspectSuiteMembers(tableOf, suite)
-      const runnableIds = inspectedMembers.filter((member) => member.status === 'runnable').map((member) => member.id)
-      const skippedTargets = inspectedMembers.flatMap((member) =>
+      const selectedSuiteIds = planSuiteIds(plan)
+      if (selectedSuiteIds.length === 0) throw new HttpError(422, '执行计划尚未绑定测试套件')
+      const selectedSuites = await resolvePlanSuites(rc, selectedSuiteIds)
+      const firstSuite = selectedSuites[0]
+      const mergedMembers = new Map<string, { id: string; title: string; kind: Suite['kind']; status: string }>()
+      for (const suite of selectedSuites) {
+        for (const member of await inspectSuiteMembers(tableOf, suite)) {
+          const existing = mergedMembers.get(member.id)
+          if (!existing || (member.status === 'runnable' && existing.status !== 'runnable')) {
+            mergedMembers.set(member.id, member)
+          }
+        }
+      }
+      const members = [...mergedMembers.values()]
+      const runnableIds = members.filter((member) => member.status === 'runnable').map((member) => member.id)
+      const skippedTargets = members.flatMap((member) =>
         member.status === 'runnable'
           ? []
-          : [{ id: member.id, title: member.title, kind: member.kind, reason: member.status }],
+          : [
+              {
+                id: member.id,
+                title: member.title,
+                kind: member.kind,
+                reason: member.status as 'disabled' | 'missing' | 'unconfirmed',
+              },
+            ],
       )
+      const targets = members.map((member) => ({ id: member.id, title: member.title, kind: member.kind }))
       const body = (await readJson(req).catch(() => ({}))) as {
         environmentId?: unknown
         timeoutMs?: unknown
@@ -973,58 +1168,149 @@ const dispatchSuitesPlansRoutes = createRouter([
         typeof body.environmentId === 'string' && body.environmentId.length > 0
           ? body.environmentId
           : plan.environmentId
-      if (suite.kind !== 'app' && !environmentId) throw new HttpError(400, '立即执行需要提供环境 environmentId')
+      if (firstSuite.kind !== 'app' && !environmentId) {
+        throw new HttpError(400, '立即执行需要提供环境 environmentId')
+      }
+      const combinedSuite: Suite = {
+        ...firstSuite,
+        scenarioIds: firstSuite.kind === 'scenario' ? runnableIds : [],
+        webScriptIds: firstSuite.kind === 'web' ? runnableIds : [],
+        appScriptIds: firstSuite.kind === 'app' ? runnableIds : [],
+        disabledIds: [],
+      }
       let results: Array<{ runId: string; status: string }>
-      if (suite.kind === 'app') {
-        if (suite.appScriptIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有 APP 脚本')
-        if (runnableIds.length === 0) {
-          throw new HttpError(422, `绑定的测试套件没有可执行的 APP 脚本（${suiteSkippedSummary(inspectedMembers)}）`)
+      if (firstSuite.kind === 'app') {
+        if (selectedSuites.some((suite) => suite.appScriptIds.length === 0)) {
+          throw new HttpError(422, '绑定的测试套件还没有 APP 脚本')
         }
-        results = await runAppSuiteScripts(
-          { ...suite, appScriptIds: runnableIds },
-          {
-            deviceId: typeof body.deviceId === 'string' ? body.deviceId : (plan.deviceId ?? undefined),
-            appiumUrl: typeof body.appiumUrl === 'string' ? body.appiumUrl : undefined,
-            appProfileId: typeof body.appProfileId === 'string' ? body.appProfileId : undefined,
-            credentialId: typeof body.credentialId === 'string' ? body.credentialId : undefined,
-            timeoutMs: typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined,
-          },
-        )
-      } else if (suite.kind === 'web') {
-        if (suite.webScriptIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有 Web 用例')
         if (runnableIds.length === 0) {
-          throw new HttpError(422, `绑定的测试套件没有可执行的 Web 用例（${suiteSkippedSummary(inspectedMembers)}）`)
+          throw new HttpError(422, `绑定的测试套件没有可执行的 APP 脚本（${suiteSkippedSummary(members as never)}）`)
+        }
+        results = await runAppSuiteScripts(combinedSuite, {
+          deviceId: typeof body.deviceId === 'string' ? body.deviceId : (plan.deviceId ?? undefined),
+          appiumUrl: typeof body.appiumUrl === 'string' ? body.appiumUrl : undefined,
+          appProfileId: typeof body.appProfileId === 'string' ? body.appProfileId : undefined,
+          credentialId: typeof body.credentialId === 'string' ? body.credentialId : undefined,
+          timeoutMs: typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined,
+        })
+      } else if (firstSuite.kind === 'web') {
+        if (selectedSuites.some((suite) => suite.webScriptIds.length === 0)) {
+          throw new HttpError(422, '绑定的测试套件还没有 Web 用例')
+        }
+        if (runnableIds.length === 0) {
+          throw new HttpError(422, `绑定的测试套件没有可执行的 Web 用例（${suiteSkippedSummary(members as never)}）`)
         }
         results = await runSuiteWebScriptsShared(
           runnableIds,
           environmentId as string,
           undefined,
           typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined,
-          suite.projectId,
+          firstSuite.projectId,
         )
       } else {
-        if (suite.scenarioIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有节点流')
+        if (selectedSuites.some((suite) => suite.scenarioIds.length === 0)) {
+          throw new HttpError(422, '绑定的测试套件还没有节点流')
+        }
         if (runnableIds.length === 0) {
-          throw new HttpError(422, `绑定的测试套件没有可执行的节点流（${suiteSkippedSummary(inspectedMembers)}）`)
+          throw new HttpError(422, `绑定的测试套件没有可执行的节点流（${suiteSkippedSummary(members as never)}）`)
         }
         results = await runSuiteScenariosShared(
           runnableIds,
           environmentId as string,
           undefined,
           typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined,
-          suite.projectId,
+          firstSuite.projectId,
         )
       }
+      const finishedAt = nowIso()
+      const passed = results.filter((result) => result.status === 'passed').length
+      const failed = results.filter((result) => result.status === 'failed' || result.status === 'error').length
+      const canceled = results.filter((result) => result.status === 'canceled').length
+      const interrupted = results.filter((result) => result.status === 'interrupted').length
+      const batchId = `BRUN-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      const batchStatus: BatchRun['status'] = failed > 0 ? 'failed' : canceled + interrupted > 0 ? 'partial' : 'passed'
+      const batchRun: BatchRun = {
+        id: batchId,
+        projectId: activeProjectId,
+        kind: 'suite',
+        scope: firstSuite.kind,
+        planId: plan.id,
+        suiteId: firstSuite.id,
+        status: batchStatus,
+        childRunIds: results.map((result) => result.runId),
+        counts: { total: results.length, passed, failed, canceled, interrupted },
+        currentTitle: null,
+        targets,
+        skippedTargets,
+        executionMode: 'serial',
+        concurrency: 1,
+        background: false,
+        createdAt: finishedAt,
+        updatedAt: finishedAt,
+        finishedAt,
+      }
+      await tableOf<BatchRun>('batchruns').put(batchRun.id, batchRun)
       const updated: Plan = {
-        ...plan,
+        ...presentPlan(plan),
         lastRunId: results.at(-1)?.runId ?? null,
-        lastRunAt: nowIso(),
+        lastRunAt: finishedAt,
         lastError: null,
         updatedAt: nowIso(),
       }
       await plans.put(plan.id, updated)
       schedulePlan(updated)
-      send(res, 200, { ok: true, plan: updated, results, skippedTargets })
+      void domain
+      send(res, 200, { ok: true, plan: presentPlan(updated), results, skippedTargets, batchRun })
+    },
+  }),
+
+  defineRoute({
+    method: 'PATCH',
+    pattern: '/tp/api/plans/:id/members/:memberId',
+    guard: 'write',
+    handler: async ({ rc, params }) => {
+      const { req, res, activeProjectId } = rc
+      const { plans, suites } = rc.tables
+      const plan = (await plans.get(params.id)) ?? null
+      if (!plan) throw new HttpError(404, `执行计划不存在：${params.id}`)
+      const suiteIds = planSuiteIds(plan)
+      const selectedSuites = await resolvePlanSuites(rc, suiteIds)
+      const belongsToPlan = selectedSuites.some(
+        (suite) =>
+          suite.scenarioIds.includes(params.memberId) ||
+          suite.webScriptIds.includes(params.memberId) ||
+          suite.appScriptIds.includes(params.memberId),
+      )
+      if (!belongsToPlan) throw new HttpError(404, `执行计划未包含用例：${params.memberId}`)
+      const rawBody = (await readJson(req).catch(() => null)) as { enabled?: unknown } | null
+      if (typeof rawBody?.enabled !== 'boolean') throw new HttpError(400, 'enabled 必须为布尔值')
+      const enabled = rawBody.enabled
+      const allSuites = await collect(suites)
+      const updatedSuiteIds: string[] = []
+      for (const suite of allSuites) {
+        if (suite.projectId !== activeProjectId) continue
+        const members = [...suite.scenarioIds, ...suite.webScriptIds, ...suite.appScriptIds]
+        if (!members.includes(params.memberId)) continue
+        const disabled = new Set(suite.disabledIds ?? [])
+        if (enabled) disabled.delete(params.memberId)
+        else disabled.add(params.memberId)
+        const nextDisabled = [...disabled]
+        if (
+          nextDisabled.length === (suite.disabledIds ?? []).length &&
+          nextDisabled.every((id, index) => id === (suite.disabledIds ?? [])[index])
+        ) {
+          continue
+        }
+        const next: Suite = {
+          ...suite,
+          disabledIds: nextDisabled,
+          updatedAt: nowIso(),
+          version: nextVersion(suite),
+        }
+        await suites.put(next.id, next)
+        updatedSuiteIds.push(next.id)
+      }
+      send(res, 200, { ok: true, memberId: params.memberId, enabled, updatedSuiteIds })
     },
   }),
 ])

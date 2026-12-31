@@ -98,11 +98,23 @@ export async function runLifecycleBatchAndContracts(ctx) {
     body: JSON.stringify({ name: '巡检套件', kind: 'scenario', scenarioIds: ['SCN-001', 'SCN-999'] }),
   })
   expect(staleSuite.status === 201, `巡检套件创建失败：${JSON.stringify(staleSuite.body)}`)
+  // A20 起创建计划会校验套件存在；这里先建有效套件和计划，再直接删掉套件行，模拟历史/异常数据供巡检修复。
+  const legacySuite = await api('/tp/api/suites', {
+    method: 'POST',
+    body: JSON.stringify({ name: '巡检计划源套件', kind: 'scenario', scenarioIds: ['SCN-001'] }),
+  })
+  expect(legacySuite.status === 201, `巡检套件创建失败：${JSON.stringify(legacySuite.body)}`)
   const stalePlan = await api('/tp/api/plans', {
     method: 'POST',
-    body: JSON.stringify({ name: '巡检计划', suiteId: 'SUITE-999', enabled: false, cron: '0 9 * * 1-5' }),
+    body: JSON.stringify({
+      name: '巡检计划',
+      suiteId: legacySuite.body.item.id,
+      enabled: false,
+      cron: '0 9 * * 1-5',
+    }),
   })
   expect(stalePlan.status === 201, `巡检计划创建失败：${JSON.stringify(stalePlan.body)}`)
+  await domain.table('suites').delete(legacySuite.body.item.id)
   const mappingSource = await api('/tp/api/interfaces', {
     method: 'POST',
     body: JSON.stringify({ name: '巡检源接口', method: 'GET', path: '/__smoke/audit-source' }),

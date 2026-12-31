@@ -13,6 +13,7 @@ import type {
 } from '../../shared/entities.js'
 import { nowIso } from './http.js'
 import { isRunTerminalStatus, RUN_LEASE_MS } from './run-lifecycle.js'
+import { planSuiteIds } from './suite-members.js'
 import { collect, type KvTable } from './storage.js'
 
 export interface ConsistencyReport {
@@ -98,16 +99,22 @@ export function createConsistencyAuditor(deps: ConsistencyAuditorDeps) {
     const plans = deps.tableOf<Plan>('plans')
     for (const plan of await collect(plans)) {
       report.checkedPlans += 1
-      const missingSuite = Boolean(plan.suiteId && !suiteIds.has(plan.suiteId))
+      const referencedSuiteIds = planSuiteIds(plan)
+      const missingSuites = referencedSuiteIds.filter((id) => !suiteIds.has(id))
+      const remainingSuites = referencedSuiteIds.filter((id) => suiteIds.has(id))
       const missingEnvironment = Boolean(plan.environmentId && !environmentIds.has(plan.environmentId))
-      if (!missingSuite && !missingEnvironment) continue
+      if (missingSuites.length === 0 && !missingEnvironment) continue
       report.disabledPlans += 1
       await plans.put(plan.id, {
         ...plan,
-        suiteId: missingSuite ? null : plan.suiteId,
+        suiteIds: remainingSuites,
+        suiteId: remainingSuites[0] ?? null,
         environmentId: missingEnvironment ? null : plan.environmentId,
         enabled: false,
-        lastError: missingSuite ? `关联套件不存在：${plan.suiteId}` : `关联测试环境不存在：${plan.environmentId}`,
+        lastError:
+          missingSuites.length > 0
+            ? `关联套件不存在：${missingSuites.join('、')}`
+            : `关联测试环境不存在：${plan.environmentId}`,
         updatedAt: at,
       })
     }

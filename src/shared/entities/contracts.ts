@@ -1216,10 +1216,16 @@ export const planSchema = z.object({
   id: z.string().regex(/^PLAN-\d{3,}$/),
   projectId: z.string(),
   name: z.string().min(1).max(120),
+  description: z.string().max(500).default(''),
   suiteId: z
     .string()
     .regex(/^SUITE-\d{3,}$/)
     .nullable(),
+  /** A20：按顺序绑定的多个同类型套件；suiteId 保留为首个套件以兼容旧读取方。 */
+  suiteIds: z
+    .array(z.string().regex(/^SUITE-\d{3,}$/))
+    .max(20)
+    .optional(),
   /** 定时执行时使用的测试环境（v1.2.1 起启用调度必须绑定）。 */
   environmentId: z
     .string()
@@ -1242,6 +1248,11 @@ export const planSchema = z.object({
 
 export const planCreate = z.object({
   name: z.string().min(1).max(120),
+  description: z.string().max(500).optional(),
+  suiteIds: z
+    .array(z.string().regex(/^SUITE-\d{3,}$/))
+    .max(20)
+    .optional(),
   suiteId: z
     .string()
     .regex(/^SUITE-\d{3,}$/)
@@ -1262,6 +1273,11 @@ export const planCreate = z.object({
 
 export const planPatch = z.object({
   name: z.string().min(1).max(120).optional(),
+  description: z.string().max(500).optional(),
+  suiteIds: z
+    .array(z.string().regex(/^SUITE-\d{3,}$/))
+    .max(20)
+    .optional(),
   suiteId: z
     .string()
     .regex(/^SUITE-\d{3,}$/)

@@ -40,6 +40,7 @@ import { assertCanDeleteAutomationAsset, assertCanDeleteFunctionalAsset } from '
 import { createRouter, defineRoute } from '../core/router.js'
 import type { RouteContext } from '../core/route-context.js'
 import { collect } from '../core/storage.js'
+import { planSuiteIds } from '../core/suite-members.js'
 
 const allowlistCreateSchema = z.object({
   kind: ALLOWLIST_KIND,
@@ -175,8 +176,8 @@ const securityRouter = createRouter([
           const env = (await rc.tables.environments.get(plan.environmentId)) ?? null
           if (env?.baseUrl) urlsToCheck.push(env.baseUrl)
         }
-        if (plan.suiteId) {
-          const suite = (await rc.tables.suites.get(plan.suiteId)) ?? null
+        for (const suiteId of planSuiteIds(plan)) {
+          const suite = (await rc.tables.suites.get(suiteId)) ?? null
           if (suite?.kind === 'scenario') {
             for (const sid of suite.scenarioIds) {
               const scn = (await rc.tableOf<Scenario>('scenarios').get(sid)) ?? null

@@ -10,6 +10,16 @@ export interface InspectedSuiteMember {
   status: SuiteMemberState
 }
 
+export function normalizePlanSuiteIds(ids: Array<string | null | undefined>): string[] {
+  return Array.from(new Set(ids.filter((id): id is string => typeof id === 'string' && id.length > 0)))
+}
+
+export function planSuiteIds(plan: { suiteId?: string | null; suiteIds?: string[] | null }): string[] {
+  const list =
+    Array.isArray(plan.suiteIds) && plan.suiteIds.length > 0 ? plan.suiteIds : plan.suiteId ? [plan.suiteId] : []
+  return normalizePlanSuiteIds(list)
+}
+
 type TableGetter = <T>(name: string) => {
   get: (id: string) => Promise<T | null | undefined>
 }

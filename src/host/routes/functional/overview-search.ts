@@ -21,6 +21,7 @@ import {
 import { DEFAULT_PROJECT_ID, HttpError, nowIso, readJson, send } from '../../core/http.js'
 import { createRouter, defineRoute } from '../../core/router.js'
 import { collect, getWorkspaceSettings } from '../../core/storage.js'
+import { planSuiteIds } from '../../core/suite-members.js'
 import type { RouteContext } from '../../core/route-context.js'
 import { stringify as toYaml } from 'yaml'
 import { redactHeaders, redactText, redactUnknown } from '../../redact.js'
@@ -208,7 +209,10 @@ const dispatchFunctionalOverviewSearchRoutes = createRouter([
         const alertSuiteById = new Map(alertSuites.map((item) => [item.id, item]))
         for (const plan of await collect(plans)) {
           // 无套件无法判定所属模块，也不会被 scheduler 调度（计划页会提示未绑定套件）
-          const suite = plan.suiteId ? (alertSuiteById.get(plan.suiteId) ?? null) : null
+          const suite =
+            planSuiteIds(plan)
+              .map((suiteId) => alertSuiteById.get(suiteId))
+              .find((item) => Boolean(item)) ?? null
           if (!suite) continue
           const moduleId = hiddenPlanModuleForSuiteKind(suite.kind)
           if (!hiddenPlanModuleSet.has(moduleId)) continue

@@ -1073,7 +1073,7 @@ assert(!apiOverviewHtml.includes('undefined'), 'api:overview leaked undefined va
 const pageCases = [
   ['api', 'fixtures', ['测试夹具', '新建夹具']],
   ['api', 'suites', ['测试套件', '新建套件']],
-  ['api', 'plans', ['执行计划', '新建计划', '下次执行', 'cron']],
+  ['api', 'plans', ['执行计划', '新建计划', '搜索执行计划', '全部状态']],
   ['testsuite', 'docs', ['需求文档', '导入 / 登记', '新建文档', '全部状态', '全部来源']],
   ['testsuite', 'function-modules', ['功能模块', '新建功能模块', '全部状态']],
   ['testsuite', 'business-rules', ['业务规则', '新建业务规则', '全部模块', '全部状态', '只看待更新']],

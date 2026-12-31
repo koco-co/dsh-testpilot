@@ -3,7 +3,7 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
-import type { ApiItem, SuiteItem, FixtureItem, PlanItem } from './types.js'
+import type { ApiItem, SuiteItem, FixtureItem, PlanItem, PlanDetailData, PlanMemberDetail } from './types.js'
 import {
   emptyStepDraft,
   stepDraftOf,
@@ -62,6 +62,9 @@ export function createAutomationSection(kit: ClientKit) {
     showToast,
     startTestModeAiTask,
     buildFixtureAiTask,
+    usePageAction,
+    navigateWorkbench,
+    requestPageAction,
   } = kit
 
   function FixturesPage(): JSX.Element {
@@ -1346,6 +1349,7 @@ export function createAutomationSection(kit: ClientKit) {
     const [detailLoading, setDetailLoading] = useState(false)
     const [detailError, setDetailError] = useState<string | null>(null)
     const [detailDragId, setDetailDragId] = useState('')
+    const [pendingDetailId, setPendingDetailId] = useState('')
 
     const items = list.data?.items ?? []
     const scenarioItems = scenarios.data?.items ?? []
@@ -1450,7 +1454,12 @@ export function createAutomationSection(kit: ClientKit) {
         (scenario) =>
           scenario.status === 'confirmed' && (scenario.steps ?? []).some((step) => step.interfaceId === interfaceId),
       )
-    const detailPlans = detail ? planItems.filter((plan) => plan.suiteId === detail.id) : []
+    const detailPlans = detail
+      ? planItems.filter((plan) => {
+          const ids = plan.suiteIds?.length ? plan.suiteIds : plan.suiteId ? [plan.suiteId] : []
+          return ids.includes(detail.id)
+        })
+      : []
 
     useEffect(() => {
       if (!batch || !isRunActive(batch.status)) return
@@ -1595,6 +1604,18 @@ export function createAutomationSection(kit: ClientKit) {
       setDetailError(null)
       void plans.reload()
     }
+    usePageAction<{ suiteId?: string }>('api:open-suite', (payload) => {
+      const target = items.find((item) => item.id === payload?.suiteId)
+      if (target) openDetail(target, 'members')
+      else if (payload?.suiteId) setPendingDetailId(payload.suiteId)
+    })
+    useEffect(() => {
+      if (!pendingDetailId) return
+      const target = items.find((item) => item.id === pendingDetailId)
+      if (!target) return
+      setPendingDetailId('')
+      openDetail(target, 'members')
+    }, [items, pendingDetailId])
     const submit = async (event: React.FormEvent): Promise<void> => {
       event.preventDefault()
       setBusy(true)
@@ -2710,7 +2731,8 @@ export function createAutomationSection(kit: ClientKit) {
     const [open, setOpen] = useState(false)
     const [editing, setEditing] = useState<PlanItem | null>(null)
     const [name, setName] = useState('')
-    const [suiteId, setSuiteId] = useState('')
+    const [description, setDescription] = useState('')
+    const [suiteIds, setSuiteIds] = useState<string[]>([])
     const [cron, setCron] = useState('0 9 * * 1-5')
     const [enabled, setEnabled] = useState(false)
     const [scheduleEnv, setScheduleEnv] = useState('')
@@ -2721,112 +2743,257 @@ export function createAutomationSection(kit: ClientKit) {
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
     const [query, setQuery] = usePageMemory(`${scopeKey}-plans:query`, '')
-    const [enabledFilter, setEnabledFilter] = usePageMemory<'' | 'enabled' | 'disabled'>(
+    const [enabledFilter, setEnabledFilter] = usePageMemory<'' | 'enabled' | 'disabled' | 'paused'>(
       `${scopeKey}-plans:enabled`,
       '',
     )
+    const [candidateQuery, setCandidateQuery] = useState('')
+    const [dragSuiteId, setDragSuiteId] = useState('')
+    const [detailOpen, setDetailOpen] = useState(false)
+    const [detailData, setDetailData] = useState<PlanDetailData | null>(null)
+    const [detailLoading, setDetailLoading] = useState(false)
+    const [detailError, setDetailError] = useState<string | null>(null)
+
     const allItems = list.data?.items ?? []
     const allSuiteItems = suites.data?.items ?? []
     const envItems = environments.data?.items ?? []
     const appProfileItems = appProfiles.data?.items ?? []
-    const suiteById = new Map(allSuiteItems.map((s) => [s.id, s]))
-    const envById = new Map(envItems.map((e) => [e.id, e]))
+    const suiteById = new Map(allSuiteItems.map((entry) => [entry.id, entry]))
+    const envById = new Map(envItems.map((entry) => [entry.id, entry]))
     const kindOf = (suite: SuiteItem | undefined): 'scenario' | 'web' | 'app' =>
       suite?.kind === 'web' ? 'web' : suite?.kind === 'app' ? 'app' : 'scenario'
-    const suiteItems = moduleKind ? allSuiteItems.filter((s) => kindOf(s) === moduleKind) : allSuiteItems
+    const kindLabel = (kind: 'scenario' | 'web' | 'app'): string =>
+      kind === 'web' ? 'Web 套件' : kind === 'app' ? 'APP 套件' : '接口自动化套件'
+    const suiteIdsOf = (item: PlanItem): string[] =>
+      item.suiteIds?.length ? item.suiteIds : item.suiteId ? [item.suiteId] : []
+    const membersOfSuite = (suite: SuiteItem): string[] => {
+      const kind = kindOf(suite)
+      return kind === 'web' ? suite.webScriptIds : kind === 'app' ? suite.appScriptIds : suite.scenarioIds
+    }
+    const suiteItems = moduleKind ? allSuiteItems.filter((entry) => kindOf(entry) === moduleKind) : allSuiteItems
     const items = moduleKind
       ? allItems.filter((item) => {
-          const boundSuite = item.suiteId ? suiteById.get(item.suiteId) : undefined
-          if (!boundSuite) return moduleKind === 'scenario'
-          return kindOf(boundSuite) === moduleKind
+          const bound = suiteIdsOf(item)
+            .map((suiteId) => suiteById.get(suiteId))
+            .filter((entry): entry is SuiteItem => Boolean(entry))
+          if (bound.length === 0) return moduleKind === 'scenario'
+          return bound.some((entry) => kindOf(entry) === moduleKind)
         })
       : allItems
+    const isPaused = (item: PlanItem): boolean => Boolean(item.paused || item.lastError)
+    const stateOf = (item: PlanItem): 'enabled' | 'disabled' | 'paused' =>
+      item.enabled ? 'enabled' : isPaused(item) ? 'paused' : 'disabled'
+    const stateLabel = (state: 'enabled' | 'disabled' | 'paused'): string =>
+      state === 'enabled' ? '已启用' : state === 'disabled' ? '未启用' : '已暂停'
+    const stateClass = (state: 'enabled' | 'disabled' | 'paused'): string =>
+      state === 'enabled' ? 'tp-pill-green' : state === 'paused' ? 'tp-pill-amber' : 'tp-pill-gray'
+    const runStatusLabel = (status?: string | null): string => {
+      if (!status) return '未执行'
+      if (status === 'passed') return '通过'
+      if (status === 'failed' || status === 'error') return '失败'
+      if (status === 'running') return '执行中'
+      if (status === 'queued') return '排队中'
+      if (status === 'canceled') return '已取消'
+      if (status === 'interrupted') return '已中断'
+      if (status === 'partial') return '部分完成'
+      return status
+    }
+    const runStatusClass = (status?: string | null): string =>
+      !status
+        ? 'tp-pill-gray'
+        : status === 'passed'
+          ? 'tp-pill-green'
+          : status === 'failed' || status === 'error'
+            ? 'tp-pill-red'
+            : status === 'running'
+              ? 'tp-pill-blue'
+              : 'tp-pill-amber'
+    const durationText = (ms?: number | null): string => {
+      if (ms === null || ms === undefined || !Number.isFinite(ms)) return '—'
+      if (ms < 1000) return `${Math.round(ms)} ms`
+      return `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`
+    }
     const kw = query.trim().toLowerCase()
+    const activeFilters = (query ? 1 : 0) + (enabledFilter ? 1 : 0)
     const filtered = items.filter((item) => {
-      if (enabledFilter === 'enabled' && !item.enabled) return false
-      if (enabledFilter === 'disabled' && item.enabled) return false
+      if (enabledFilter && stateOf(item) !== enabledFilter) return false
       if (kw) {
-        const sName = suiteById.get(item.suiteId)?.name ?? ''
-        const eName = item.environmentId ? (envById.get(item.environmentId)?.name ?? '') : ''
-        if (!`${item.id} ${item.name} ${item.suiteId} ${sName} ${eName} ${item.cron}`.toLowerCase().includes(kw))
-          return false
+        const ids = suiteIdsOf(item)
+        const suiteText = ids.map((suiteId) => `${suiteId} ${suiteById.get(suiteId)?.name ?? ''}`).join(' ')
+        const envName = item.environmentId ? (envById.get(item.environmentId)?.name ?? '') : ''
+        const text =
+          `${item.id} ${item.name} ${item.description ?? ''} ${ids.join(' ')} ${suiteText} ${item.suiteId ?? ''} ${envName} ${item.cron}`.toLowerCase()
+        if (!text.includes(kw)) return false
       }
       return true
     })
     const paged = usePaged(filtered)
-    const selectedSuite = suiteItems.find((entry) => entry.id === suiteId)
-    const isAppSuite = selectedSuite?.kind === 'app'
+    const selectedSuites = suiteIds
+      .map((suiteId) => suiteById.get(suiteId))
+      .filter((entry): entry is SuiteItem => Boolean(entry))
+    const selectedKind = selectedSuites[0] ? kindOf(selectedSuites[0]) : (moduleKind ?? 'scenario')
+    const isAppSuite = selectedKind === 'app'
     const selectedProfile = appProfileItems.find((entry) => entry.id === appProfileId)
-    const kindLabel = (kind: 'scenario' | 'web' | 'app'): string =>
-      kind === 'web' ? 'Web 套件' : kind === 'app' ? 'APP 套件' : '节点流套件'
-    const unitLabel = (kind: 'scenario' | 'web' | 'app'): string =>
-      kind === 'web' ? '个 Web 用例' : kind === 'app' ? '个 APP 用例' : '个节点流'
+    const candidateKw = candidateQuery.trim().toLowerCase()
+    const candidates = suiteItems.filter((entry) => {
+      if (suiteIds.includes(entry.id)) return false
+      if (!candidateKw) return true
+      return `${entry.id} ${entry.name} ${entry.description ?? ''}`.toLowerCase().includes(candidateKw)
+    })
+    const selectedMemberCount = selectedSuites.reduce((sum, entry) => sum + membersOfSuite(entry).length, 0)
+    const uniqueMemberCount = new Set(selectedSuites.flatMap((entry) => membersOfSuite(entry))).size
+    const disabledMemberCount = selectedSuites.reduce(
+      (sum, entry) => sum + (entry.disabledIds ?? []).filter((id) => membersOfSuite(entry).includes(id)).length,
+      0,
+    )
+    const duplicateCount = Math.max(0, selectedMemberCount - uniqueMemberCount)
+
+    const addSuite = (suiteId: string): void => {
+      setSuiteIds((prev) => (prev.includes(suiteId) ? prev : [...prev, suiteId]))
+      setErrs((prev) => ({ ...prev, suiteIds: '' }))
+    }
+    const removeSuite = (suiteId: string): void => {
+      setSuiteIds((prev) => prev.filter((id) => id !== suiteId))
+    }
+    const moveSuite = (suiteId: string, direction: -1 | 1): void => {
+      setSuiteIds((prev) => {
+        const index = prev.indexOf(suiteId)
+        const target = index + direction
+        if (index < 0 || target < 0 || target >= prev.length) return prev
+        const next = [...prev]
+        ;[next[index], next[target]] = [next[target]!, next[index]!]
+        return next
+      })
+    }
+    const dropSuite = (targetId: string, sourceId: string): void => {
+      if (!sourceId || sourceId === targetId) return
+      setSuiteIds((prev) => {
+        if (!prev.includes(sourceId) || !prev.includes(targetId)) return prev
+        const next = prev.filter((id) => id !== sourceId)
+        const targetIndex = next.indexOf(targetId)
+        next.splice(targetIndex, 0, sourceId)
+        return next
+      })
+    }
     const resetForm = (): void => {
       setEditing(null)
       setName('')
-      setSuiteId('')
+      setDescription('')
+      setSuiteIds([])
       setCron('0 9 * * 1-5')
       setEnabled(false)
       setScheduleEnv('')
       setAppProfileId('')
+      setCandidateQuery('')
+      setDragSuiteId('')
       setErrs({})
     }
     const openCreate = (): void => {
       resetForm()
+      setError(null)
       setOpen(true)
     }
     const openEdit = (item: PlanItem): void => {
       setEditing(item)
       setName(item.name)
-      setSuiteId(item.suiteId ?? '')
+      setDescription(item.description ?? '')
+      setSuiteIds(suiteIdsOf(item))
       setCron(item.cron)
       setEnabled(item.enabled)
       setScheduleEnv(item.environmentId ?? '')
       setAppProfileId(item.appProfileId ?? '')
+      setCandidateQuery('')
+      setDragSuiteId('')
       setErrs({})
+      setError(null)
       setOpen(true)
     }
     const validate = (): boolean => {
       const next: Record<string, string> = {}
       if (!name.trim()) next.name = '请填写计划名称'
-      if (!suiteId) next.suiteId = '请选择要执行的测试套件'
+      if (suiteIds.length === 0) next.suiteIds = '请至少选择一个测试套件'
+      const kinds = new Set(selectedSuites.map((entry) => kindOf(entry)))
+      if (kinds.size > 1) next.suiteIds = '同一执行计划只能绑定同类型测试套件'
       if (enabled && !scheduleEnv) next.scheduleEnv = '启用定时执行前请选择执行环境'
-      const cronText = cron.trim()
-      const cronParts = cronText.length > 0 ? cronText.split(' ').filter((part) => part.length > 0) : []
+      const cronParts = cron.trim()
+        ? cron
+            .trim()
+            .split(/\s+/)
+            .filter((part) => part.length > 0)
+        : []
       if (cronParts.length === 0) next.cron = '请填写 cron 执行时间'
       else if (cronParts.length !== 5) next.cron = 'cron 表达式需要 5 段（分 时 日 月 周）'
+      if (enabled && selectedKind === 'app' && selectedProfile?.envTag === 'prod') {
+        next.appProfileId = '生产环境（prod）应用档案永久禁止启用定时计划，请切换为 dev/test 档案'
+      }
       setErrs(next)
       return Object.keys(next).length === 0
     }
     const submit = async (event: React.FormEvent): Promise<void> => {
       event.preventDefault()
       if (!validate()) return
+      if (enabled) {
+        const ok = await confirmDialog(
+          '启用执行计划将签发 L2 计划授权凭证，并按 cron 在当前宿主进程存活期间自动执行。套件、环境或并发参数变更后凭证自动失效，需重新签发。',
+          { title: '启用执行计划', confirmLabel: '签发并启用' },
+        )
+        if (!ok) return
+      }
       setBusy(true)
       setError(null)
       try {
+        // 先保存为停用状态；若用户勾选启用，再针对最终绑定内容签发 L2 凭证并二次启用，
+        // 避免凭证绑定旧套件/环境版本而立即失效。
         const payload = {
           name: name.trim(),
-          suiteId,
+          description: description.trim(),
+          suiteIds,
           environmentId: scheduleEnv || null,
           appProfileId: isAppSuite ? appProfileId || null : null,
           cron: cron.trim(),
-          enabled,
+          enabled: false,
         }
+        let savedItem: PlanItem | undefined
         if (editing) {
-          await call('/tp/api/plans/' + editing.id, {
+          const saved = await call<{ item?: PlanItem }>('/tp/api/plans/' + editing.id, {
             method: 'PATCH',
             body: JSON.stringify({
               ...payload,
               ...(typeof editing.version === 'number' ? { expectedVersion: editing.version } : {}),
             }),
           })
+          savedItem = saved.item ?? editing
         } else {
-          await call('/tp/api/plans', { method: 'POST', body: JSON.stringify(payload) })
+          const saved = await call<{ item?: PlanItem }>('/tp/api/plans', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          })
+          savedItem = saved.item
+        }
+        if (enabled && savedItem?.id) {
+          const credentialId = await issuePlanCredential(savedItem.id)
+          const enabledSaved = await call<{ item?: PlanItem }>('/tp/api/plans/' + savedItem.id, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              enabled: true,
+              authCredentialId: credentialId,
+              environmentId: scheduleEnv || null,
+              ...(typeof savedItem.version === 'number' ? { expectedVersion: savedItem.version } : {}),
+            }),
+          })
+          savedItem = enabledSaved.item ?? savedItem
         }
         setOpen(false)
-        setMessage(editing ? '执行计划已更新' : '执行计划已创建')
+        setMessage(
+          enabled
+            ? `${editing ? '执行计划已更新' : '执行计划已创建'}并启用（已签发 L2 计划授权凭证）`
+            : editing
+              ? '执行计划已更新'
+              : '执行计划已创建',
+        )
         resetForm()
         await list.reload()
+        if (detailOpen && editing) await loadDetail(editing.id)
       } catch (err) {
         const msg = toErrorMessage(err)
         setError(msg)
@@ -2834,6 +3001,35 @@ export function createAutomationSection(kit: ClientKit) {
       } finally {
         setBusy(false)
       }
+    }
+    const issuePlanCredential = async (planId: string): Promise<string> => {
+      const issued = await call<{ credential?: { id?: string } }>('/tp/api/credentials/issue', {
+        method: 'POST',
+        body: JSON.stringify({ kind: 'l2_plan_auth', action: 'plan_enable', targetId: planId }),
+      })
+      if (!issued.credential?.id) throw new Error('签发计划授权凭证失败：服务未返回凭证编号')
+      return issued.credential.id
+    }
+    const loadDetail = async (planId: string): Promise<void> => {
+      setDetailError(null)
+      setDetailLoading(true)
+      try {
+        const data = await call<PlanDetailData>(`/tp/api/plans/${encodeURIComponent(planId)}/detail`)
+        setDetailData(data)
+      } catch (err) {
+        setDetailError(toErrorMessage(err))
+      } finally {
+        setDetailLoading(false)
+      }
+    }
+    const openDetail = (item: PlanItem): void => {
+      setDetailOpen(true)
+      setDetailData(null)
+      void loadDetail(item.id)
+    }
+    const reloadAfterPlanChange = async (planId?: string): Promise<void> => {
+      await list.reload()
+      if (planId && detailOpen) await loadDetail(planId)
     }
     const runPlan = async (item: PlanItem): Promise<void> => {
       const environmentId = runEnv || item.environmentId || ''
@@ -2845,28 +3041,30 @@ export function createAutomationSection(kit: ClientKit) {
       setError(null)
       setMessage(null)
       try {
-        const res: { results: Array<{ runId: string; status: string }> } = await call(
-          '/tp/api/plans/' + item.id + '/run',
-          {
-            method: 'POST',
-            body: JSON.stringify({ environmentId }),
-          },
-        )
-        const suite = suiteItems.find((entry) => entry.id === item.suiteId)
-        const unit = unitLabel(kindOf(suite))
+        const res: {
+          results?: Array<{ runId: string; status: string }>
+          batchRun?: { id: string; status: string; counts?: { total: number; passed: number; failed: number } }
+        } = await call('/tp/api/plans/' + item.id + '/run', {
+          method: 'POST',
+          body: JSON.stringify({ environmentId }),
+        })
         const env = envItems.find((entry) => entry.id === environmentId)
         const envLabel = env ? env.id + ' · ' + env.name : environmentId
-        setMessage(
-          '已执行 ' +
-            res.results.length +
-            ' ' +
-            unit +
-            '（环境 ' +
-            envLabel +
-            '）：' +
-            res.results.map((entry) => entry.runId + '(' + entry.status + ')').join('、'),
-        )
-        await list.reload()
+        if (res.batchRun) {
+          const counts = res.batchRun.counts
+          setMessage(
+            `执行计划已执行：批次 ${res.batchRun.id} · ${runStatusLabel(res.batchRun.status)}` +
+              (counts ? `（共 ${counts.total}，通过 ${counts.passed}，失败 ${counts.failed}）` : '') +
+              ` · 环境 ${envLabel}`,
+          )
+        } else {
+          const results = res.results ?? []
+          setMessage(
+            `已执行 ${results.length} 项（环境 ${envLabel}）：` +
+              results.map((entry) => entry.runId + '(' + entry.status + ')').join('、'),
+          )
+        }
+        await reloadAfterPlanChange(item.id)
       } catch (err) {
         setError(toErrorMessage(err))
       } finally {
@@ -2875,21 +3073,59 @@ export function createAutomationSection(kit: ClientKit) {
     }
     const toggle = async (item: PlanItem): Promise<void> => {
       setError(null)
+      if (!item.enabled) {
+        if (!item.environmentId && !runEnv) {
+          setError('启用定时执行前请先为计划绑定执行环境，或在工具栏选择立即执行环境')
+          return
+        }
+        const ok = await confirmDialog(
+          `启用执行计划「${item.name}」将签发 L2 计划授权凭证，并按 cron 在当前宿主进程存活期间自动执行。是否继续？`,
+          { title: '启用执行计划', confirmLabel: '签发并启用' },
+        )
+        if (!ok) return
+      }
+      setBusy(true)
       try {
+        const authCredentialId = item.enabled ? undefined : await issuePlanCredential(item.id)
         await call('/tp/api/plans/' + item.id, {
           method: 'PATCH',
           body: JSON.stringify({
             enabled: !item.enabled,
             environmentId: item.environmentId ?? (runEnv || null),
+            ...(authCredentialId ? { authCredentialId } : {}),
             ...(item.appProfileId !== undefined ? { appProfileId: item.appProfileId } : {}),
             ...(typeof item.version === 'number' ? { expectedVersion: item.version } : {}),
           }),
         })
-        await list.reload()
+        setMessage(
+          item.enabled
+            ? '执行计划已停用'
+            : `执行计划已启用（已签发 L2 计划授权凭证${authCredentialId ? ' ' + authCredentialId : ''}）`,
+        )
+        await reloadAfterPlanChange(item.id)
       } catch (err) {
         const msg = toErrorMessage(err)
         setError(msg)
         if (msg.includes('已被他处修改')) await list.reload()
+      } finally {
+        setBusy(false)
+      }
+    }
+    const toggleMember = async (member: PlanMemberDetail, enabledValue: boolean): Promise<void> => {
+      if (!detailData) return
+      setBusy(true)
+      setDetailError(null)
+      try {
+        await call(`/tp/api/plans/${encodeURIComponent(detailData.plan.id)}/members/${encodeURIComponent(member.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ enabled: enabledValue }),
+        })
+        setMessage(`已${enabledValue ? '启用' : '停用'}用例 ${member.id}（同步所有引用该用例的套件）`)
+        await Promise.all([list.reload(), suites.reload(), loadDetail(detailData.plan.id)])
+      } catch (err) {
+        setDetailError(toErrorMessage(err))
+      } finally {
+        setBusy(false)
       }
     }
     const removePlan = async (item: PlanItem): Promise<void> => {
@@ -2901,15 +3137,46 @@ export function createAutomationSection(kit: ClientKit) {
       try {
         await call('/tp/api/plans/' + item.id, { method: 'DELETE' })
         setMessage('执行计划已删除')
+        if (detailData?.plan.id === item.id) setDetailOpen(false)
         await list.reload()
       } catch (err) {
         setError(toErrorMessage(err))
       }
     }
+    const openSuitePage = (suiteId: string): void => {
+      setDetailOpen(false)
+      if (moduleKind === 'web') navigateWorkbench('web', 'suite')
+      else if (moduleKind === 'app') navigateWorkbench('app', 'serial-suites')
+      else requestPageAction('api', 'suites', 'api:open-suite', { suiteId })
+    }
+    const detailPlan = detailData?.plan ?? null
+    const detailSuites = detailData?.suites ?? []
     return h(
       'div',
       { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? error }),
+      h(
+        'div',
+        { className: 'tp-kpis' },
+        h(StatCard, { label: '计划总数', value: items.length, hint: '当前模块执行计划' }),
+        h(StatCard, {
+          label: '已启用',
+          value: items.filter((item) => stateOf(item) === 'enabled').length,
+          hint: '按 cron 自动调度',
+          accent: 'success',
+        }),
+        h(StatCard, {
+          label: '未启用',
+          value: items.filter((item) => stateOf(item) === 'disabled').length,
+          hint: '仅支持手动运行',
+        }),
+        h(StatCard, {
+          label: '已暂停',
+          value: items.filter((item) => stateOf(item) === 'paused').length,
+          hint: '授权失效或执行异常',
+          accent: items.some((item) => stateOf(item) === 'paused') ? 'warning' : undefined,
+        }),
+      ),
       h(
         'div',
         { className: 'tp-toolbar' },
@@ -2921,7 +3188,9 @@ export function createAutomationSection(kit: ClientKit) {
             null,
             `执行计划（${filtered.length}${filtered.length !== items.length ? `/${items.length}` : ''}）`,
           ),
-          h(InfoTip, { text: '按 cron 定时执行（插件运行期间生效）或立即执行；工具栏环境优先于计划绑定环境。' }),
+          h(InfoTip, {
+            text: '按 cron 定时执行（插件运行期间生效）或立即执行；支持多套件按顺序去重执行，工具栏环境优先于计划绑定环境。',
+          }),
         ),
         h(
           'div',
@@ -2943,7 +3212,7 @@ export function createAutomationSection(kit: ClientKit) {
       h(
         FilterBar,
         {
-          activeCount: [query, enabledFilter].filter(Boolean).length,
+          activeCount: activeFilters,
           onReset: () => {
             setQuery('')
             setEnabledFilter('')
@@ -2951,10 +3220,9 @@ export function createAutomationSection(kit: ClientKit) {
         },
         h('input', {
           className: 'tp-input tp-filter-search',
-
           value: query,
           onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value),
-          placeholder: '搜索计划名称、套件、环境或 cron…',
+          placeholder: '请输入计划名称、编号、套件或环境…',
           'aria-label': '搜索执行计划',
         }),
         h(
@@ -2963,17 +3231,21 @@ export function createAutomationSection(kit: ClientKit) {
             className: 'tp-select',
             value: enabledFilter,
             onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
-              setEnabledFilter(e.target.value as '' | 'enabled' | 'disabled'),
+              setEnabledFilter(e.target.value as '' | 'enabled' | 'disabled' | 'paused'),
             'aria-label': '按启用状态筛选',
           },
           h('option', { value: '' }, '全部状态'),
           h('option', { value: 'enabled' }, '已启用'),
           h('option', { value: 'disabled' }, '未启用'),
+          h('option', { value: 'paused' }, '已暂停'),
         ),
       ),
       message ? h('div', { className: 'tp-success' }, message) : null,
       items.length === 0
-        ? h(Empty, { text: '暂无执行计划', hint: '新建并启用计划后按 cron 定时触发，列表将展示下次执行时间。' })
+        ? h(Empty, {
+            text: '暂无执行计划',
+            hint: '新建计划并选择一个或多个套件，系统按加入顺序去重执行用例。',
+          })
         : filtered.length === 0
           ? h(Empty, { text: '暂无匹配的执行计划', hint: '请调整搜索词或筛选条件。' })
           : h(
@@ -2983,11 +3255,11 @@ export function createAutomationSection(kit: ClientKit) {
                 className: 'tp-table',
                 columns: [
                   { label: '编号', narrow: 'secondary' },
-                  { label: '名称', narrow: 'primary' },
-                  { label: '套件', narrow: 'secondary' },
-                  { label: '环境', compact: true, narrow: 'hidden' },
+                  { label: '计划名称与编号', narrow: 'primary' },
+                  { label: '套件数', compact: true, narrow: 'badge' },
+                  { label: '执行环境', compact: true, narrow: 'hidden' },
                   { label: '执行时间', optional: true, narrow: 'hidden' },
-                  { label: '下次执行', optional: true, narrow: 'hidden' },
+                  { label: '更新时间', optional: true, narrow: 'hidden' },
                   { label: '状态', compact: true, narrow: 'badge' },
                   { label: '操作' },
                 ],
@@ -2996,17 +3268,52 @@ export function createAutomationSection(kit: ClientKit) {
                 'tbody',
                 null,
                 paged.items.map((item) => {
-                  const s = item.suiteId ? suiteById.get(item.suiteId) : undefined
+                  const ids = suiteIdsOf(item)
                   const e = item.environmentId ? envById.get(item.environmentId) : undefined
+                  const state = stateOf(item)
                   return h(
                     'tr',
-                    { key: item.id },
+                    { key: item.id, className: 'tp-plan-row', 'data-testid': `plan-row-${item.id}` },
                     h('td', { className: 'tp-mono' }, item.id),
-                    h('td', null, item.name),
                     h(
                       'td',
                       null,
-                      item.suiteId ? h(EntityRef, { id: item.suiteId, name: s?.name ?? item.suiteId }) : '—',
+                      h(
+                        'div',
+                        { className: 'tp-row-title-wrap' },
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tp-plan-name-btn',
+                            'aria-label': `查看计划详情 ${item.id}`,
+                            onClick: () => openDetail(item),
+                          },
+                          item.name,
+                        ),
+                        h(
+                          'div',
+                          { className: 'tp-hint' },
+                          item.id + ' · ' + (item.description?.trim() || '暂无计划描述'),
+                        ),
+                        item.lastError
+                          ? h(
+                              'div',
+                              { className: 'tp-hint tp-text-danger', title: item.lastError },
+                              '上次失败：' + item.lastError.slice(0, 60),
+                            )
+                          : null,
+                      ),
+                    ),
+                    h(
+                      'td',
+                      null,
+                      h('span', { className: 'tp-pill tp-pill-blue' }, `${ids.length} 个套件`),
+                      h(
+                        'div',
+                        { className: 'tp-hint tp-plan-suite-names' },
+                        ids.map((suiteId) => suiteById.get(suiteId)?.name ?? suiteId).join('、') || '—',
+                      ),
                     ),
                     h(
                       'td',
@@ -3019,25 +3326,31 @@ export function createAutomationSection(kit: ClientKit) {
                             'div',
                             { className: 'tp-hint' },
                             'APP档案：' +
-                              (appProfileItems.find((p) => p.id === item.appProfileId)?.name ?? item.appProfileId),
+                              (appProfileItems.find((profile) => profile.id === item.appProfileId)?.name ??
+                                item.appProfileId),
                           )
                         : null,
                     ),
                     h('td', { className: 'tp-mono' }, item.cron),
-                    h('td', { className: 'tp-mono' }, item.nextRunAt ? nowText(item.nextRunAt) : '—'),
                     h(
                       'td',
                       null,
-                      item.enabled
-                        ? h('span', { className: 'tp-pill tp-pill-green' }, '已启用')
-                        : h('span', { className: 'tp-pill tp-pill-gray' }, '未启用'),
-                      item.lastError
-                        ? h(
-                            'div',
-                            { className: 'tp-hint', title: item.lastError },
-                            '上次失败：' + item.lastError.slice(0, 60),
-                          )
+                      h(
+                        'span',
+                        { className: 'tp-hint' },
+                        item.lastRunAt ? '最近 ' + nowText(item.lastRunAt) : '尚未执行',
+                      ),
+                      h('div', { className: 'tp-mono' }, item.nextRunAt ? '下次 ' + nowText(item.nextRunAt) : '—'),
+                    ),
+                    h('td', { className: 'tp-mono' }, nowText(item.updatedAt)),
+                    h(
+                      'td',
+                      null,
+                      h('span', { className: `tp-pill ${stateClass(state)}` }, stateLabel(state)),
+                      item.lastStatus
+                        ? h('div', { className: 'tp-hint' }, '最近结果：' + runStatusLabel(item.lastStatus))
                         : null,
+                      item.scheduleError ? h('div', { className: 'tp-hint tp-text-danger' }, item.scheduleError) : null,
                     ),
                     h(
                       'td',
@@ -3051,15 +3364,16 @@ export function createAutomationSection(kit: ClientKit) {
                               void runPlan(item)
                             },
                           },
+                          { label: '详情', onClick: () => openDetail(item) },
+                        ],
+                        overflow: [
+                          { label: '编辑', onClick: () => openEdit(item) },
                           {
                             label: item.enabled ? '停用' : '启用',
                             onClick: () => {
                               void toggle(item)
                             },
                           },
-                        ],
-                        overflow: [
-                          { label: '编辑', onClick: () => openEdit(item) },
                           {
                             label: '删除',
                             danger: true,
@@ -3099,7 +3413,8 @@ export function createAutomationSection(kit: ClientKit) {
             },
             h(
               'form',
-              { id: 'tp-plan-form', noValidate: true, onSubmit: submit },
+              { id: 'tp-plan-form', noValidate: true, onSubmit: submit, className: 'tp-plan-form' },
+              error ? h(ErrorBanner, { error }) : null,
               h(
                 Field,
                 { label: '名称' },
@@ -3107,53 +3422,181 @@ export function createAutomationSection(kit: ClientKit) {
                   value: name,
                   onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value),
                   className: 'tp-input' + (errs.name ? ' tp-input-err' : ''),
+                  'aria-label': '计划名称',
                 }),
                 errs.name ? h('div', { className: 'tp-field-err' }, errs.name) : null,
               ),
               h(
                 Field,
-                { label: '测试套件' },
-                h(
-                  Select,
-                  {
-                    value: suiteId,
-                    onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setSuiteId(e.target.value),
-                    className: 'tp-select',
-                  },
-                  h('option', { value: '' }, '选择测试套件'),
-                  ...suiteItems.map((suite) =>
-                    h(
-                      'option',
-                      { key: suite.id, value: suite.id },
-                      suite.id + ' · ' + suite.name + '（' + kindLabel(kindOf(suite)) + '）',
-                    ),
-                  ),
-                ),
-                errs.suiteId ? h('div', { className: 'tp-field-err' }, errs.suiteId) : null,
-              ),
-              h(
-                Field,
-                {
-                  label:
-                    moduleKind === 'app' ? '执行环境（定时执行必选，可复用接口/全局环境）' : '执行环境（定时执行必选）',
-                },
+                { label: '默认执行环境（定时执行必选）' },
                 h(
                   Select,
                   {
                     value: scheduleEnv,
                     onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setScheduleEnv(e.target.value),
                     className: 'tp-select',
+                    'aria-label': '计划绑定环境',
                   },
                   h('option', { value: '' }, '选择执行环境'),
-                  ...envItems.map((env) => {
-                    const scopeTag =
-                      moduleKind === 'app' && env.scope
-                        ? ` · ${env.scope === 'web' ? 'Web' : env.scope === 'perf' ? '压测' : '接口'}`
-                        : ''
-                    return h('option', { key: env.id, value: env.id }, env.id + ' · ' + env.name + scopeTag)
-                  }),
+                  ...envItems.map((env) => h('option', { key: env.id, value: env.id }, env.id + ' · ' + env.name)),
                 ),
                 errs.scheduleEnv ? h('div', { className: 'tp-field-err' }, errs.scheduleEnv) : null,
+              ),
+              h(
+                Field,
+                { label: '计划描述' },
+                h('input', {
+                  value: description,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => setDescription(e.target.value),
+                  className: 'tp-input',
+                  'aria-label': '计划描述',
+                  placeholder: '例如：接口测试全量回归',
+                }),
+              ),
+              h(
+                Field,
+                { label: `测试套件（已选 ${suiteIds.length} 个，拖动调整执行顺序）` },
+                h(
+                  'div',
+                  { className: 'tp-plan-picker' },
+                  h(
+                    'div',
+                    { className: 'tp-plan-picker-panel' },
+                    h('div', { className: 'tp-plan-picker-title' }, `可选套件（${candidates.length}）`),
+                    h('input', {
+                      className: 'tp-input tp-filter-search',
+                      value: candidateQuery,
+                      onChange: (e: React.ChangeEvent<HTMLInputElement>) => setCandidateQuery(e.target.value),
+                      placeholder: '搜索套件名称或编号',
+                      'aria-label': '搜索可选套件',
+                    }),
+                    candidates.length === 0
+                      ? h(
+                          'div',
+                          { className: 'tp-hint tp-plan-picker-empty' },
+                          candidateQuery ? '未找到匹配套件' : '没有更多可选套件',
+                        )
+                      : h(
+                          'div',
+                          { className: 'tp-plan-candidate-list' },
+                          ...candidates.map((suite) =>
+                            h(
+                              'div',
+                              {
+                                key: suite.id,
+                                className: 'tp-plan-candidate-row',
+                                'data-testid': `plan-candidate-${suite.id}`,
+                              },
+                              h(
+                                'div',
+                                { className: 'tp-plan-candidate-main' },
+                                h('strong', null, `${suite.id} · ${suite.name}`),
+                                h(
+                                  'span',
+                                  { className: 'tp-hint' },
+                                  `${kindLabel(kindOf(suite))} · ${membersOfSuite(suite).length} 条用例`,
+                                ),
+                              ),
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'tp-btn tp-btn-sm',
+                                  'aria-label': `添加套件 ${suite.id}`,
+                                  onClick: () => addSuite(suite.id),
+                                },
+                                '+ 添加',
+                              ),
+                            ),
+                          ),
+                        ),
+                  ),
+                  h(
+                    'div',
+                    { className: 'tp-plan-picker-panel' },
+                    h('div', { className: 'tp-plan-picker-title' }, `已选套件（${suiteIds.length}）`),
+                    h('div', { className: 'tp-hint' }, '拖动调整执行顺序，重复用例按首次出现的顺序只执行一次'),
+                    selectedSuites.length === 0
+                      ? h('div', { className: 'tp-plan-picker-empty tp-hint' }, '从左侧选择套件，按加入顺序编排')
+                      : h(
+                          'div',
+                          { className: 'tp-plan-selected-list' },
+                          ...selectedSuites.map((suite, index) =>
+                            h(
+                              'div',
+                              {
+                                key: suite.id,
+                                className: 'tp-plan-selected-row' + (dragSuiteId === suite.id ? ' is-dragging' : ''),
+                                draggable: true,
+                                onDragStart: () => setDragSuiteId(suite.id),
+                                onDragEnd: () => setDragSuiteId(''),
+                                onDragOver: (e: React.DragEvent) => e.preventDefault(),
+                                onDrop: (e: React.DragEvent) => {
+                                  e.preventDefault()
+                                  dropSuite(suite.id, dragSuiteId)
+                                  setDragSuiteId('')
+                                },
+                                'aria-label': `计划套件 ${suite.id}`,
+                              },
+                              h('span', { className: 'tp-suite-drag', title: '拖动排序' }, '⋮⋮'),
+                              h('span', { className: 'tp-plan-order-index' }, String(index + 1)),
+                              h(
+                                'div',
+                                { className: 'tp-plan-candidate-main' },
+                                h('strong', null, `${suite.id} · ${suite.name}`),
+                                h(
+                                  'span',
+                                  { className: 'tp-hint' },
+                                  `${kindLabel(kindOf(suite))} · ${membersOfSuite(suite).length} 条用例`,
+                                ),
+                              ),
+                              h(
+                                'div',
+                                { className: 'tp-suite-order-actions' },
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'tp-icon-btn',
+                                    disabled: index === 0,
+                                    'aria-label': `上移套件 ${suite.id}`,
+                                    onClick: () => moveSuite(suite.id, -1),
+                                  },
+                                  '↑',
+                                ),
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'tp-icon-btn',
+                                    disabled: index === selectedSuites.length - 1,
+                                    'aria-label': `下移套件 ${suite.id}`,
+                                    onClick: () => moveSuite(suite.id, 1),
+                                  },
+                                  '↓',
+                                ),
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'tp-icon-btn',
+                                    'aria-label': `移除套件 ${suite.id}`,
+                                    onClick: () => removeSuite(suite.id),
+                                  },
+                                  '×',
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                  ),
+                ),
+                h(
+                  'div',
+                  { className: 'tp-hint tp-plan-picker-summary' },
+                  `已选 ${suiteIds.length} 个套件 · 用例 ${selectedMemberCount} 条 · 去重 ${duplicateCount} 条 · 已停用 ${disabledMemberCount} 条`,
+                ),
+                errs.suiteIds ? h('div', { className: 'tp-field-err' }, errs.suiteIds) : null,
               ),
               isAppSuite || Boolean(editing?.appProfileId)
                 ? h(
@@ -3165,17 +3608,18 @@ export function createAutomationSection(kit: ClientKit) {
                         value: appProfileId,
                         onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setAppProfileId(e.target.value),
                         className: 'tp-select',
+                        'aria-label': 'APP 被测应用档案',
                       },
                       h(
                         'option',
                         { value: '' },
                         appProfileItems.length > 0 ? '不指定档案（按工作区校验）' : '暂无已登记应用档案',
                       ),
-                      ...appProfileItems.map((p) =>
+                      ...appProfileItems.map((profile) =>
                         h(
                           'option',
-                          { key: p.id, value: p.id },
-                          p.name + '（' + p.packageName + ' · ' + p.envTag + '）',
+                          { key: profile.id, value: profile.id },
+                          profile.name + '（' + profile.packageName + ' · ' + profile.envTag + '）',
                         ),
                       ),
                     ),
@@ -3186,6 +3630,7 @@ export function createAutomationSection(kit: ClientKit) {
                           '生产环境（prod）应用档案永久禁止启用定时计划，请切换为 dev/test 档案',
                         )
                       : null,
+                    errs.appProfileId ? h('div', { className: 'tp-field-err' }, errs.appProfileId) : null,
                   )
                 : null,
               h(
@@ -3195,19 +3640,282 @@ export function createAutomationSection(kit: ClientKit) {
                   value: cron,
                   onChange: (e: React.ChangeEvent<HTMLInputElement>) => setCron(e.target.value),
                   className: 'tp-input' + (errs.cron ? ' tp-input-err' : ''),
+                  'aria-label': '计划 cron 表达式',
                 }),
                 errs.cron ? h('div', { className: 'tp-field-err' }, errs.cron) : null,
               ),
               h(
                 Field,
                 { label: '启用' },
-                h('input', {
-                  type: 'checkbox',
-                  checked: enabled,
-                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => setEnabled(e.target.checked),
-                }),
+                h(
+                  'label',
+                  { className: 'tp-check-inline' },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: enabled,
+                    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setEnabled(e.target.checked),
+                    'aria-label': '启用计划',
+                  }),
+                  '保存后按 cron 定时调度',
+                ),
               ),
             ),
+          )
+        : null,
+      detailOpen
+        ? h(
+            Drawer,
+            {
+              title: '执行计划详情 ' + (detailPlan?.id ?? ''),
+              onClose: () => setDetailOpen(false),
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-split' },
+                h('span', { className: 'tp-hint' }, '启用开关会同步到所有引用该用例的套件'),
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => setDetailOpen(false) }, '关闭'),
+              ),
+            },
+            detailLoading && !detailData
+              ? h('div', { className: 'tp-hint tp-plan-detail-loading' }, '正在加载执行计划详情…')
+              : detailError
+                ? h(ErrorBanner, { error: detailError })
+                : detailData && detailPlan
+                  ? h(
+                      'div',
+                      { className: 'tp-plan-detail' },
+                      h(
+                        'div',
+                        { className: 'tp-plan-detail-summary' },
+                        h(
+                          'div',
+                          { className: 'tp-plan-detail-heading' },
+                          h('strong', null, detailPlan.name),
+                          h(
+                            'span',
+                            { className: `tp-pill ${stateClass(stateOf(detailPlan))}` },
+                            stateLabel(stateOf(detailPlan)),
+                          ),
+                          detailPlan.description ? h('span', { className: 'tp-hint' }, detailPlan.description) : null,
+                        ),
+                        h(
+                          'div',
+                          { className: 'tp-plan-detail-meta' },
+                          h(
+                            'span',
+                            null,
+                            `环境：${detailPlan.environmentId ? (envById.get(detailPlan.environmentId)?.id ?? detailPlan.environmentId) : '—'}`,
+                          ),
+                          h('span', null, `cron：${detailPlan.cron}`),
+                          h('span', null, `下次执行：${detailPlan.nextRunAt ? nowText(detailPlan.nextRunAt) : '—'}`),
+                          h('span', null, `套件数：${detailSuites.length}`),
+                        ),
+                        detailPlan.scheduleError
+                          ? h('div', { className: 'tp-field-err' }, detailPlan.scheduleError)
+                          : null,
+                      ),
+                      h(
+                        'div',
+                        { className: 'tp-kpis tp-plan-detail-kpis' },
+                        h(StatCard, {
+                          label: '最近执行用例',
+                          value: detailData.stats.total,
+                          hint: detailData.lastBatch ? `批次 ${detailData.lastBatch.id}` : '尚未执行',
+                        }),
+                        h(StatCard, {
+                          label: '通过',
+                          value: detailData.stats.passed,
+                          accent: 'success',
+                        }),
+                        h(StatCard, {
+                          label: '失败',
+                          value: detailData.stats.failed,
+                          accent: detailData.stats.failed > 0 ? 'danger' : undefined,
+                        }),
+                        h(StatCard, {
+                          label: '耗时',
+                          value: durationText(detailData.stats.durationMs),
+                          hint: detailData.lastBatch
+                            ? `状态：${runStatusLabel(detailData.lastBatch.status)}`
+                            : detailData.lastRun
+                              ? `状态：${runStatusLabel(detailData.lastRun.status)}`
+                              : '未执行',
+                        }),
+                      ),
+                      detailData.lastBatch
+                        ? h(
+                            'div',
+                            { className: 'tp-plan-last-batch' },
+                            h(
+                              'span',
+                              null,
+                              `最近批次 ${detailData.lastBatch.id}`,
+                              ' · ',
+                              h(
+                                'span',
+                                { className: `tp-pill ${runStatusClass(detailData.lastBatch.status)}` },
+                                runStatusLabel(detailData.lastBatch.status),
+                              ),
+                              ` · 开始 ${nowText(detailData.lastBatch.createdAt)}` +
+                                (detailData.lastBatch.skippedTargets.length > 0
+                                  ? ` · 跳过 ${detailData.lastBatch.skippedTargets.length} 条`
+                                  : ''),
+                            ),
+                            detailData.lastBatch.error
+                              ? h('div', { className: 'tp-field-err' }, detailData.lastBatch.error)
+                              : null,
+                          )
+                        : null,
+                      h(
+                        'div',
+                        { className: 'tp-suite-section-head' },
+                        h('h3', null, `执行套件（${detailSuites.length}）`),
+                        h(RowActions, {
+                          direct: [
+                            {
+                              label: '立即执行',
+                              disabled: busy,
+                              onClick: () => {
+                                void runPlan(detailPlan)
+                              },
+                            },
+                          ],
+                          overflow: [{ label: '编辑计划', onClick: () => openEdit(detailPlan) }],
+                        }),
+                      ),
+                      detailSuites.length === 0
+                        ? h(Empty, { text: '该计划尚未绑定套件', hint: '点击编辑计划添加一个或多个套件。' })
+                        : h(
+                            'div',
+                            { className: 'tp-plan-suite-list' },
+                            ...detailSuites.map((suite, suiteIndex) =>
+                              h(
+                                'div',
+                                {
+                                  key: suite.id,
+                                  className: 'tp-plan-suite-card',
+                                  'data-testid': `plan-detail-suite-${suite.id}`,
+                                },
+                                h(
+                                  'div',
+                                  { className: 'tp-plan-suite-head' },
+                                  h(
+                                    'div',
+                                    { className: 'tp-plan-suite-title' },
+                                    h('span', { className: 'tp-plan-order-index' }, String(suiteIndex + 1)),
+                                    h('strong', null, `${suite.id} · ${suite.name}`),
+                                    h(
+                                      'span',
+                                      { className: 'tp-pill tp-pill-gray' },
+                                      suite.exists
+                                        ? kindLabel((suite.kind as 'scenario' | 'web' | 'app') ?? 'scenario')
+                                        : '套件缺失',
+                                    ),
+                                    h(
+                                      'span',
+                                      { className: 'tp-hint' },
+                                      suite.executionMode === 'parallel'
+                                        ? `并行 · ${suite.concurrency ?? 1} 并发`
+                                        : '串行',
+                                    ),
+                                  ),
+                                  h(
+                                    'div',
+                                    { className: 'tp-plan-suite-actions' },
+                                    h(
+                                      'button',
+                                      {
+                                        type: 'button',
+                                        className: 'tp-btn tp-btn-sm',
+                                        disabled: !suite.exists,
+                                        'aria-label': `查看套件 ${suite.id}`,
+                                        onClick: () => openSuitePage(suite.id),
+                                      },
+                                      '查看套件',
+                                    ),
+                                  ),
+                                ),
+                                h(
+                                  'div',
+                                  { className: 'tp-hint' },
+                                  suite.exists
+                                    ? `用例 ${suite.members.length} 条 · 启用 ${suite.members.filter((member) => member.enabled).length} 条 · 停用 ${suite.members.filter((member) => !member.enabled).length} 条`
+                                    : '套件已删除，计划执行前请先编辑并移除该套件',
+                                ),
+                                !suite.exists || suite.members.length === 0
+                                  ? h(
+                                      'div',
+                                      { className: 'tp-hint tp-plan-detail-loading' },
+                                      suite.exists ? '套件暂无成员' : '套件不可用',
+                                    )
+                                  : h(
+                                      'div',
+                                      { className: 'tp-plan-member-table' },
+                                      h(
+                                        'div',
+                                        { className: 'tp-plan-member-head' },
+                                        h('span', null, '用例名称 / 编号'),
+                                        h('span', null, '启用状态'),
+                                        h('span', null, '最近执行结果'),
+                                        h('span', null, '更新时间'),
+                                      ),
+                                      ...suite.members.map((member) =>
+                                        h(
+                                          'div',
+                                          { key: member.id, className: 'tp-plan-member-row' },
+                                          h(
+                                            'div',
+                                            { className: 'tp-plan-member-name' },
+                                            h('strong', null, member.title),
+                                            h('span', { className: 'tp-hint tp-mono' }, member.id),
+                                          ),
+                                          h(
+                                            'label',
+                                            { className: 'tp-plan-member-switch' },
+                                            h('input', {
+                                              type: 'checkbox',
+                                              checked: member.enabled,
+                                              disabled: busy || !['runnable', 'disabled'].includes(member.status),
+                                              'aria-label': `启用计划用例 ${member.id}`,
+                                              onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                                                void toggleMember(member, e.target.checked)
+                                              },
+                                            }),
+                                            member.enabled
+                                              ? '已启用'
+                                              : member.status === 'disabled'
+                                                ? '已停用'
+                                                : '不可执行',
+                                          ),
+                                          h(
+                                            'div',
+                                            { className: 'tp-plan-member-result' },
+                                            null,
+                                            member.lastRun
+                                              ? h(
+                                                  'span',
+                                                  { className: `tp-pill ${runStatusClass(member.lastRun.status)}` },
+                                                  runStatusLabel(member.lastRun.status),
+                                                )
+                                              : h('span', { className: 'tp-hint' }, '未执行'),
+                                            member.lastRun?.id
+                                              ? h('div', { className: 'tp-hint tp-mono' }, member.lastRun.id)
+                                              : null,
+                                          ),
+                                          h(
+                                            'div',
+                                            { className: 'tp-hint tp-mono tp-plan-member-time' },
+                                            member.lastRun
+                                              ? nowText(member.lastRun.finishedAt ?? member.lastRun.startedAt ?? '')
+                                              : '—',
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                              ),
+                            ),
+                          ),
+                    )
+                  : h(Empty, { text: '暂无计划详情', hint: '请关闭后重试。' }),
           )
         : null,
     )

@@ -174,18 +174,69 @@ export interface FixtureItem {
 export interface PlanItem {
   id: string
   name: string
-  suiteId: string
+  description?: string
+  suiteId: string | null
+  suiteIds?: string[]
+  suiteCount?: number
   environmentId: string
   appProfileId?: string | null
   cron: string
   enabled: boolean
+  paused?: boolean
+  authCredentialId?: string | null
   version?: number
   lastRunId: string | null
   lastRunAt: string | null
   lastStatus?: string | null
   lastError?: string | null
   nextRunAt?: string | null
+  scheduleError?: string | null
   updatedAt: string
+}
+
+export interface PlanRunSummary {
+  id: string
+  status: string
+  startedAt?: string | null
+  finishedAt?: string | null
+  durationMs?: number | null
+}
+
+export interface PlanMemberDetail {
+  id: string
+  title: string
+  kind: string
+  status: string
+  enabled: boolean
+  lastRun: PlanRunSummary | null
+}
+
+export interface PlanSuiteDetail {
+  id: string
+  name: string
+  exists: boolean
+  kind: string | null
+  executionMode?: 'serial' | 'parallel'
+  concurrency?: number
+  disabledIds?: string[]
+  members: PlanMemberDetail[]
+}
+
+export interface PlanDetailData {
+  plan: PlanItem
+  suites: PlanSuiteDetail[]
+  lastBatch: {
+    id: string
+    status: string
+    counts: { total: number; passed: number; failed: number; canceled: number; interrupted: number }
+    skippedTargets: Array<{ id: string; title?: string; kind?: string; reason?: string }>
+    createdAt: string
+    finishedAt: string | null
+    durationMs: number | null
+    error: string | null
+  } | null
+  lastRun: PlanRunSummary | null
+  stats: { total: number; passed: number; failed: number; other: number; durationMs: number | null }
 }
 
 export interface TrendDay {

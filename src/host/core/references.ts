@@ -16,6 +16,7 @@ import type {
 } from '../../shared/entities.js'
 import { HttpError, nowIso } from './http.js'
 import { collect, type KvTable } from './storage.js'
+import { planSuiteIds } from './suite-members.js'
 
 type TableOfFn = <T>(name: string) => KvTable<T>
 
@@ -85,7 +86,8 @@ export async function assertCanDeleteAutomationAsset(
     if (hit) refs.push(`套件 ${s.id}（${s.name}）`)
   }
   for (const p of plans) {
-    if (p.suiteId && refs.some((r) => r.includes(p.suiteId!))) {
+    const referencedPlans = planSuiteIds(p)
+    if (referencedPlans.length > 0 && referencedPlans.some((suiteId) => refs.some((r) => r.includes(suiteId)))) {
       refs.push(`执行计划 ${p.id}（${p.name}）`)
     }
   }

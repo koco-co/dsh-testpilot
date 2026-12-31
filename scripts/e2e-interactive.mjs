@@ -174,6 +174,10 @@ const created = {
   a19ScenarioIds: [],
   a19SuiteId: '',
   a19CopySuiteId: '',
+  a20EnvId: '',
+  a20SuiteId: '',
+  a20PlanId: '',
+  a20BatchId: '',
 }
 const consoleErrors = []
 const expectedOfflineConsoleErrors = []
@@ -4137,12 +4141,212 @@ try {
   )
   console.log('✓ E2E 49: 套件按用例/按接口选入、启停排序、并行配置、详情页签与复制通过')
 
+  // E2E 50: A20 执行计划（多套件选择/排序/去重提示、详情成员开关同步、立即执行与批次统计）
+  const a20Stamp = Date.now()
+  const a20Env = (
+    await api('/tp/api/environments', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: `E2E_A20_环境-${a20Stamp}`,
+        baseUrl: stubBase,
+        variables: [],
+      }),
+    })
+  ).item
+  created.a20EnvId = a20Env.id
+  const a20Suite2 = (
+    await api('/tp/api/suites', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: `E2E_A20_套件二-${a20Stamp}`,
+        kind: 'scenario',
+        scenarioIds: [a19B.id],
+      }),
+    })
+  ).item
+  created.a20SuiteId = a20Suite2.id
+  const a20PlanName = `E2E_A20_计划-${a20Stamp}`
+  await clickTopModule('接口自动化')
+  await clickSubmenu('执行计划')
+  await page.locator('input[aria-label="搜索执行计划"]').waitFor({ state: 'visible', timeout: 10000 })
+  await page.getByRole('button', { name: '新建计划', exact: true }).click()
+  const a20Drawer = page.locator('.tp-drawer:visible').last()
+  await a20Drawer.waitFor({ state: 'visible', timeout: 5000 })
+  await a20Drawer.getByLabel('计划名称', { exact: true }).fill(a20PlanName)
+  await a20Drawer.locator('.tp-select-trigger[aria-label="计划绑定环境"]').click()
+  await a20Drawer.locator('.tp-select-option', { hasText: a20Env.id }).first().click()
+  await a20Drawer.getByLabel('计划描述', { exact: true }).fill('A20 多套件顺序编排与去重')
+  const a20CandidateSearch = a20Drawer.getByLabel('搜索可选套件', { exact: true })
+  await a20CandidateSearch.fill(a20Suite2.name)
+  await a20Drawer.getByLabel(`添加套件 ${a20Suite2.id}`, { exact: true }).click()
+  await a20CandidateSearch.fill(a19SuiteName)
+  await a20Drawer.getByLabel(`添加套件 ${a19Saved.id}`, { exact: true }).click()
+  const a20OrderBefore = await a20Drawer
+    .locator('.tp-plan-selected-row')
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-label')))
+  assert(
+    a20OrderBefore[0] === `计划套件 ${a20Suite2.id}` && a20OrderBefore[1] === `计划套件 ${a19Saved.id}`,
+    'A20 selected suite order should follow addition order',
+  )
+  assert(
+    (await a20Drawer.locator('.tp-plan-picker-summary').innerText()).includes('去重 1 条'),
+    'A20 suite picker should summarize duplicate members across selected suites',
+  )
+  await a20Drawer.getByLabel(`上移套件 ${a19Saved.id}`, { exact: true }).click()
+  const a20OrderAfter = await a20Drawer
+    .locator('.tp-plan-selected-row')
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-label')))
+  assert(
+    a20OrderAfter[0] === `计划套件 ${a19Saved.id}` && a20OrderAfter[1] === `计划套件 ${a20Suite2.id}`,
+    'A20 moving a selected suite should change plan execution order',
+  )
+  await a20Drawer.getByRole('button', { name: '保存', exact: true }).click()
+  await page
+    .locator('.tp-success')
+    .filter({ hasText: '执行计划已创建' })
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
+  const a20Plan = (await api('/tp/api/plans')).items.find((item) => item.name === a20PlanName)
+  assert(a20Plan, 'A20 UI-created plan should persist')
+  created.a20PlanId = a20Plan.id
+  assert(
+    JSON.stringify(a20Plan.suiteIds) === JSON.stringify([a19Saved.id, a20Suite2.id]) &&
+      a20Plan.suiteId === a19Saved.id &&
+      a20Plan.suiteCount === 2 &&
+      a20Plan.description === 'A20 多套件顺序编排与去重',
+    'A20 plan should persist ordered suite references and description',
+  )
+  await page.getByLabel(`查看计划详情 ${a20Plan.id}`, { exact: true }).click()
+  const a20Detail = page.locator('.tp-drawer:visible').last()
+  await a20Detail.locator('.tp-plan-detail').waitFor({ state: 'visible', timeout: 10000 })
+  await a20Detail.locator('.tp-plan-suite-card').first().waitFor({ state: 'visible', timeout: 5000 })
+  const a20DetailSuites = await a20Detail
+    .locator('.tp-plan-suite-card')
+    .evaluateAll((cards) => cards.map((card) => card.getAttribute('data-testid')))
+  assert(
+    JSON.stringify(a20DetailSuites) ===
+      JSON.stringify([`plan-detail-suite-${a19Saved.id}`, `plan-detail-suite-${a20Suite2.id}`]),
+    'A20 plan detail should list suites in configured order',
+  )
+  const a20ToggleA = a20Detail.getByLabel(`启用计划用例 ${a19A.id}`, { exact: true })
+  await a20ToggleA.waitFor({ state: 'visible', timeout: 5000 })
+  assert(!(await a20ToggleA.isChecked()), 'A20 plan member switch should respect suite disabled flag')
+  // 受控开关需等待接口返回后刷新，不能使用会立刻校验 checked 状态的 Playwright check()。
+  await a20ToggleA.click()
+  let a20ToggleSynced = false
+  for (let i = 0; i < 30; i += 1) {
+    const suiteA = (await api('/tp/api/suites?kind=scenario')).items.find((item) => item.id === a19Saved.id)
+    if (!suiteA?.disabledIds?.includes(a19A.id)) {
+      a20ToggleSynced = true
+      break
+    }
+    await page.waitForTimeout(150)
+  }
+  assert(a20ToggleSynced, 'A20 detail member switch should sync the disabled flag to the suite')
+  let a20ToggleChecked = false
+  for (let i = 0; i < 30; i += 1) {
+    if (await a20ToggleA.isChecked().catch(() => false)) {
+      a20ToggleChecked = true
+      break
+    }
+    await page.waitForTimeout(150)
+  }
+  assert(a20ToggleChecked, 'A20 detail should refresh the enabled switch after syncing')
+  await a20Detail.getByRole('button', { name: '立即执行', exact: true }).click()
+  let a20RunDetail = null
+  for (let i = 0; i < 60; i += 1) {
+    const detail = await api(`/tp/api/plans/${a20Plan.id}/detail`).catch(() => null)
+    if (detail?.lastBatch) {
+      a20RunDetail = detail
+      break
+    }
+    await page.waitForTimeout(250)
+  }
+  assert(a20RunDetail, 'A20 plan run should create a batch and persist lastBatch')
+  created.a20BatchId = a20RunDetail.lastBatch.id
+  assert(
+    a20RunDetail.stats.total === 2 &&
+      a20RunDetail.stats.passed === 2 &&
+      a20RunDetail.stats.failed === 0 &&
+      a20RunDetail.lastBatch.counts.total === 2 &&
+      a20RunDetail.lastBatch.counts.passed === 2,
+    `A20 plan should deduplicate shared members and pass both scenarios: ${JSON.stringify(a20RunDetail.stats)}`,
+  )
+  await a20Detail
+    .getByText(`最近批次 ${a20RunDetail.lastBatch.id}`, { exact: false })
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
+  const a20DetailText = await a20Detail.innerText()
+  assert(
+    a20DetailText.includes('最近执行用例') &&
+      a20DetailText.includes('执行套件（2）') &&
+      a20DetailText.includes(a19SuiteName) &&
+      a20DetailText.includes(a20Suite2.name),
+    'A20 plan detail should render last-run statistics and both suites',
+  )
+  // 回归：计划详情“查看套件”应跨页打开目标套件详情（含加载中重试），关闭后可返回执行计划。
+  await a20Detail.getByRole('button', { name: `查看套件 ${a20Suite2.id}`, exact: true }).click()
+  const a20OpenSuiteDrawer = page.locator('.tp-drawer:visible').last()
+  await a20OpenSuiteDrawer
+    .getByText(`测试套件详情 · ${a20Suite2.name}`, { exact: true })
+    .waitFor({ state: 'visible', timeout: 10000 })
+  assert(
+    (await a20OpenSuiteDrawer.innerText()).includes(a19B.name),
+    'A20 plan detail should open the target suite drawer with its members',
+  )
+  await a20OpenSuiteDrawer.locator('.tp-drawer-foot').getByRole('button', { name: '关闭', exact: true }).click()
+  await a20OpenSuiteDrawer.waitFor({ state: 'hidden', timeout: 5000 })
+  await page.locator('.tp-return-btn').filter({ hasText: '返回执行计划' }).click()
+  const a20PlanRow = page.locator(`tr[data-testid="plan-row-${a20Plan.id}"]`)
+  await a20PlanRow.waitFor({ state: 'visible', timeout: 10000 })
+  await a20PlanRow.locator('.tp-row-actions-more-btn').click()
+  await page.locator('.tp-row-actions-menu').last().getByRole('menuitem', { name: '启用', exact: true }).click()
+  const a20EnableConfirm = page.locator('.tp-modal').last()
+  await a20EnableConfirm.waitFor({ state: 'visible', timeout: 5000 })
+  assert(
+    (await a20EnableConfirm.innerText()).includes('L2 计划授权凭证'),
+    'A20 enabling a plan should require explicit human confirmation for L2 plan authorization',
+  )
+  await a20EnableConfirm.getByRole('button', { name: '签发并启用', exact: true }).click()
+  let a20EnabledPlan = null
+  for (let i = 0; i < 40; i += 1) {
+    const current = (await api('/tp/api/plans')).items.find((item) => item.id === a20Plan.id)
+    if (
+      current?.enabled === true &&
+      typeof current.authCredentialId === 'string' &&
+      current.authCredentialId.length > 0
+    ) {
+      a20EnabledPlan = current
+      break
+    }
+    await page.waitForTimeout(150)
+  }
+  assert(a20EnabledPlan, 'A20 UI enable should sign an L2 credential and persist enabled state')
+  await page
+    .locator('.tp-success')
+    .filter({ hasText: '执行计划已启用' })
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
+  await a20PlanRow.locator('.tp-row-actions-more-btn').click()
+  await page.locator('.tp-row-actions-menu').last().getByRole('menuitem', { name: '停用', exact: true }).click()
+  let a20Disabled = false
+  for (let i = 0; i < 40; i += 1) {
+    const current = (await api('/tp/api/plans')).items.find((item) => item.id === a20Plan.id)
+    if (current?.enabled === false) {
+      a20Disabled = true
+      break
+    }
+    await page.waitForTimeout(150)
+  }
+  assert(a20Disabled, 'A20 UI disable should persist disabled state')
+  console.log('✓ E2E 50: 执行计划多套件选择/排序/去重提示、成员开关同步、L2 授权启停、立即执行与批次统计通过')
+
   const unexpectedConsoleErrors = filterExternalHostConsoleErrors(consoleErrors)
   assert(
     unexpectedConsoleErrors.length === 0,
     `unexpected browser console errors:\n${unexpectedConsoleErrors.join('\n')}`,
   )
-  console.log('ALL E2E PASSED (49/49, 0 console errors)')
+  console.log('ALL E2E PASSED (50/50, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', {
@@ -4228,6 +4432,15 @@ try {
   if (created.a18EnvId) await api(`/tp/api/environments/${created.a18EnvId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a18CloneEnvId)
     await api(`/tp/api/environments/${created.a18CloneEnvId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a20PlanId) await api(`/tp/api/plans/${created.a20PlanId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a20BatchId) {
+    const detail = await api(`/tp/api/batch-runs/${created.a20BatchId}`).catch(() => null)
+    for (const child of detail?.childRuns ?? [])
+      await api(`/tp/api/runs/${child.id}?deleteArtifacts=1`, { method: 'DELETE' }).catch(() => {})
+    await api(`/tp/api/batch-runs/${created.a20BatchId}`, { method: 'DELETE' }).catch(() => {})
+  }
+  if (created.a20SuiteId) await api(`/tp/api/suites/${created.a20SuiteId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a20EnvId) await api(`/tp/api/environments/${created.a20EnvId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a19CopySuiteId)
     await api(`/tp/api/suites/${created.a19CopySuiteId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a19SuiteId) await api(`/tp/api/suites/${created.a19SuiteId}`, { method: 'DELETE' }).catch(() => {})

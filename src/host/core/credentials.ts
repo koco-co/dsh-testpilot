@@ -20,6 +20,7 @@ import type {
   WebScript,
 } from '../../shared/entities.js'
 import { HttpError, getGlobalSecurityLimits, nowIso, unwrapSettingValue } from './http.js'
+import { planSuiteIds } from './suite-members.js'
 
 type SettingsTableLike = {
   get(key: string): Promise<unknown>
@@ -130,13 +131,19 @@ export async function buildPlanBindingPayload(
   _domain: DomainLike,
   tableOf: <T>(name: string) => { get(id: string): Promise<T | undefined> },
   _projectId: string,
-  plan: Pick<Plan, 'id' | 'suiteId' | 'environmentId' | 'appProfileId' | 'deviceId' | 'concurrency'>,
+  plan: Pick<Plan, 'id' | 'suiteId' | 'suiteIds' | 'environmentId' | 'appProfileId' | 'deviceId' | 'concurrency'>,
 ): Promise<Record<string, unknown>> {
-  const suite = plan.suiteId ? ((await tableOf<Suite>('suites').get(plan.suiteId)) ?? null) : null
+  const suiteIds = planSuiteIds(plan)
+  const suites: Suite[] = []
+  for (const suiteId of suiteIds) {
+    const found = (await tableOf<Suite>('suites').get(suiteId)) ?? null
+    if (found) suites.push(found)
+  }
+  const suite = suites[0] ?? null
   const scriptFingerprints: Array<{ id: string; version: number; updatedAt: string; status: string }> = []
-  if (suite) {
-    if (suite.kind === 'web') {
-      for (const id of suite.webScriptIds) {
+  for (const targetSuite of suites) {
+    if (targetSuite.kind === 'web') {
+      for (const id of targetSuite.webScriptIds) {
         const s = await tableOf<WebScript>('webscripts').get(id)
         if (s)
           scriptFingerprints.push({
@@ -146,8 +153,8 @@ export async function buildPlanBindingPayload(
             status: s.status ?? 'confirmed',
           })
       }
-    } else if (suite.kind === 'app') {
-      for (const id of suite.appScriptIds) {
+    } else if (targetSuite.kind === 'app') {
+      for (const id of targetSuite.appScriptIds) {
         const s = await tableOf<AppScript>('appscripts').get(id)
         if (s)
           scriptFingerprints.push({
@@ -158,7 +165,7 @@ export async function buildPlanBindingPayload(
           })
       }
     } else {
-      for (const id of suite.scenarioIds) {
+      for (const id of targetSuite.scenarioIds) {
         const s = await tableOf<Scenario>('scenarios').get(id)
         if (s)
           scriptFingerprints.push({
@@ -171,9 +178,9 @@ export async function buildPlanBindingPayload(
     }
   }
   const env = plan.environmentId ? ((await tableOf<Environment>('environments').get(plan.environmentId)) ?? null) : null
-  return {
+  const payload: Record<string, unknown> = {
     planId: plan.id,
-    suiteId: plan.suiteId ?? null,
+    suiteId: suiteIds[0] ?? null,
     suiteVersion: suite ? (suite.version ?? 1) : null,
     suiteUpdatedAt: suite?.updatedAt ?? null,
     scripts: scriptFingerprints,
@@ -184,6 +191,16 @@ export async function buildPlanBindingPayload(
     deviceId: plan.deviceId ?? null,
     concurrency: plan.concurrency ?? 1,
   }
+  // 旧单套件计划保持原始载荷结构，避免升级后既有 L2 凭证全部失效；多套件追加顺序与版本指纹。
+  if (suiteIds.length > 1) {
+    payload.suiteIds = suiteIds
+    payload.suiteVersions = suites.map((item) => ({
+      id: item.id,
+      version: item.version ?? 1,
+      updatedAt: item.updatedAt,
+    }))
+  }
+  return payload
 }
 
 export async function verifyPlanBinding(
@@ -192,7 +209,7 @@ export async function verifyPlanBinding(
   projectId: string,
   plan: Pick<
     Plan,
-    'id' | 'suiteId' | 'environmentId' | 'appProfileId' | 'deviceId' | 'concurrency' | 'authCredentialId'
+    'id' | 'suiteId' | 'suiteIds' | 'environmentId' | 'appProfileId' | 'deviceId' | 'concurrency' | 'authCredentialId'
   >,
 ): Promise<{ ok: true; record: CredentialRecord } | { ok: false; reason: string }> {
   const payload = await buildPlanBindingPayload(domain, tableOf, projectId, plan)

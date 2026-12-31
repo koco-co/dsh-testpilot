@@ -194,6 +194,36 @@ export function apply(ctx: {
     tableOf,
     runSuiteScenariosShared: scenarioRunner.runSuiteScenariosShared,
     runSuiteWebScriptsShared: scenarioRunner.runSuiteWebScriptsShared,
+    runAppSuiteScripts: async (suite, opts) => {
+      const baseUrl = origin()
+      if (!baseUrl) throw new HttpError(503, '宿主服务地址尚未就绪，稍后重试')
+      const results: Array<{ scriptId: string; runId: string; status: string; error?: string | null }> = []
+      for (const scriptId of suite.appScriptIds) {
+        const response = await fetch(`${baseUrl}/tp/api/appscripts/${encodeURIComponent(scriptId)}/run`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-tp-token': token,
+            'x-tp-workspace': suite.projectId,
+          },
+          body: JSON.stringify({
+            deviceId: opts.deviceId,
+            appProfileId: opts.appProfileId,
+            credentialId: opts.credentialId,
+            timeoutMs: opts.timeoutMs,
+          }),
+          signal: AbortSignal.timeout(Math.max(30_000, (opts.timeoutMs ?? 120_000) + 30_000)),
+        })
+        const data = (await response.json().catch(() => ({}))) as {
+          error?: string
+          run?: { id: string; status: string; error?: string | null }
+        }
+        if (!response.ok || !data.run)
+          throw new HttpError(response.status >= 400 ? response.status : 502, data.error ?? 'APP 用例执行失败')
+        results.push({ scriptId, runId: data.run.id, status: data.run.status, error: data.run.error ?? null })
+      }
+      return results
+    },
     runPerfScenarioShared: perfService.runPerfScenarioShared,
     verifyPlanAuth: async (plan) => {
       if (!domain) return { ok: false, reason: '存储域未就绪' }
