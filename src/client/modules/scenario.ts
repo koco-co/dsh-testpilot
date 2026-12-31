@@ -29,6 +29,39 @@ import { caseRunResultData } from './scenario-shared.js'
 import { caseSpecCoverageLabel } from '../../shared/case-spec-fields.js'
 import type { ScenarioInventory, ScenarioMatchResult } from '../../shared/scenario-discovery.js'
 
+interface FlowBatchStep {
+  index: number
+  name: string
+  kind: string
+  status: string
+  statusCode: number | null
+  ms: number
+  skipped: boolean
+  error: string | null
+}
+
+interface FlowBatchTarget {
+  id: string
+  title: string
+  kind?: string
+  status: string
+  runId?: string | null
+  stepSummary?: { total: number; passed: number; failed: number; skipped: number; running: number } | null
+  steps?: FlowBatchStep[]
+  error?: string | null
+}
+
+interface FlowBatchRun {
+  id: string
+  status: string
+  counts?: { total?: number; passed?: number; failed?: number; canceled?: number; interrupted?: number }
+  currentTitle?: string | null
+  currentTargetId?: string | null
+  targets?: Array<{ id: string; title: string; kind?: string }>
+  error?: string | null
+  childRunIds?: string[]
+}
+
 export interface StepDraft {
   kind: 'request' | 'wait' | 'condition' | 'loop' | 'db_assert' | 'fixture_ref'
   interfaceId: string
@@ -684,14 +717,9 @@ export function createScenarioModule(kit: ClientKit) {
     const [statusFilter, setStatusFilter] = useState<'all' | 'confirmed' | 'draft'>('all')
     const [moduleFilter, setModuleFilter] = useState('all')
     const [flowEnvId, setFlowEnvId] = useState('')
-    const [flowBatch, setFlowBatch] = useState<{
-      id: string
-      status: string
-      counts?: { total?: number; passed?: number; failed?: number; canceled?: number; interrupted?: number }
-      currentTitle?: string | null
-      error?: string | null
-      childRunIds?: string[]
-    } | null>(null)
+    const [flowBatch, setFlowBatch] = useState<FlowBatchRun | null>(null)
+    const [flowTargets, setFlowTargets] = useState<FlowBatchTarget[]>([])
+    const [flowExpandedRunIds, setFlowExpandedRunIds] = useState<Record<string, boolean>>({})
     const [flowProgressOpen, setFlowProgressOpen] = useState(false)
     const [flowAiMode, setFlowAiMode] = useState<'inventory' | 'scenario' | null>(null)
     const [flowAiText, setFlowAiText] = useState('')
@@ -980,17 +1008,23 @@ export function createScenarioModule(kit: ClientKit) {
       if (!batch || !isRunActive(batch.status)) return
       let cancelled = false
       const timer = window.setInterval(() => {
-        void call<{ batch?: typeof batch }>(`/tp/api/batch-runs/${encodeURIComponent(batch.id)}`)
+        void call<{ batch?: FlowBatchRun; targets?: FlowBatchTarget[] }>(
+          `/tp/api/batch-runs/${encodeURIComponent(batch.id)}`,
+        )
           .then((res) => {
             if (cancelled || !res.batch) return
             const next = res.batch
             setFlowBatch((prev) => (prev && prev.id === next.id ? { ...prev, ...next } : prev))
+            if (Array.isArray(res.targets)) setFlowTargets(res.targets)
             if (!isRunActive(next.status)) {
               window.clearInterval(timer)
               list.reload()
               runs.reload()
+              const notRun = (res.targets ?? []).filter((target) => target.status === 'not_run').length
               setFlowNotice(
-                `批量执行已结束：通过 ${next.counts?.passed ?? 0} 条，失败 ${next.counts?.failed ?? 0} 条。`,
+                `批量执行已结束：通过 ${next.counts?.passed ?? 0} 条，失败 ${next.counts?.failed ?? 0} 条${
+                  notRun > 0 ? `，未执行 ${notRun} 条` : ''
+                }。`,
               )
             }
           })
@@ -1305,11 +1339,31 @@ export function createScenarioModule(kit: ClientKit) {
       setFlowBusy(true)
       setError(null)
       try {
-        const res = await call<{ batchRun: typeof flowBatch }>('/tp/api/scenarios/run-all', {
+        const res = await call<{ batchRun: FlowBatchRun | null }>('/tp/api/scenarios/run-all', {
           method: 'POST',
           body: JSON.stringify({ environmentId: flowEnvId, scenarioIds }),
         })
-        if (res.batchRun) setFlowBatch(res.batchRun)
+        if (res.batchRun) {
+          setFlowBatch(res.batchRun)
+          const planned =
+            res.batchRun.targets ??
+            scenarioIds.map((id) => ({
+              id,
+              title: flowRunnable.find((item) => item.id === id)?.name ?? id,
+              kind: 'scenario',
+            }))
+          setFlowTargets(
+            planned.map((target) => ({
+              ...target,
+              status: target.id === res.batchRun?.currentTargetId ? 'running' : 'pending',
+              runId: null,
+              stepSummary: null,
+              steps: [],
+              error: null,
+            })),
+          )
+          setFlowExpandedRunIds({})
+        }
         setFlowNotice(`已启动批量执行：共 ${scenarioIds.length} 条业务流程。`)
       } catch (err) {
         setError(toErrorMessage(err))
@@ -1414,6 +1468,32 @@ export function createScenarioModule(kit: ClientKit) {
                 )
               : null,
           )
+
+    const flowBatchSummary = (() => {
+      const counted = flowTargets.length > 0
+      const count = (status: string): number => flowTargets.filter((target) => target.status === status).length
+      const passed = counted ? count('passed') : (flowBatch?.counts?.passed ?? 0)
+      const failed = counted ? count('failed') + count('error') : (flowBatch?.counts?.failed ?? 0)
+      const canceled = counted ? count('canceled') : (flowBatch?.counts?.canceled ?? 0)
+      const interrupted = counted ? count('interrupted') : (flowBatch?.counts?.interrupted ?? 0)
+      const pending = counted ? count('pending') : 0
+      const running = counted ? count('running') : 0
+      const notRun = counted ? count('not_run') : 0
+      const total = counted ? flowTargets.length : (flowBatch?.counts?.total ?? 0)
+      const done = passed + failed + canceled + interrupted + notRun
+      return {
+        counted,
+        passed,
+        failed,
+        canceled,
+        interrupted,
+        pending,
+        running,
+        notRun,
+        total,
+        percent: total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0,
+      }
+    })()
 
     return h(
       'div',
@@ -2832,6 +2912,30 @@ export function createScenarioModule(kit: ClientKit) {
             footer: h(
               React.Fragment,
               null,
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn',
+                  onClick: () => {
+                    setFlowProgressOpen(false)
+                    navigateWorkbench('api', 'reports')
+                  },
+                },
+                '查看测试报告',
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn',
+                  onClick: () => {
+                    setFlowProgressOpen(false)
+                    navigateWorkbench('api', 'coverage')
+                  },
+                },
+                '查看接口覆盖率',
+              ),
               h('button', { type: 'button', className: 'tp-btn', onClick: () => setFlowProgressOpen(false) }, '关闭'),
             ),
             children: h(
@@ -2843,7 +2947,7 @@ export function createScenarioModule(kit: ClientKit) {
                 h(Badge, { status: flowBatch.status }),
                 h(
                   'span',
-                  null,
+                  { 'data-testid': 'flow-batch-summary' },
                   `通过 ${flowBatch.counts?.passed ?? 0} / 共 ${flowBatch.counts?.total ?? 0}，失败 ${
                     flowBatch.counts?.failed ?? 0
                   }，取消 ${flowBatch.counts?.canceled ?? 0}，中断 ${flowBatch.counts?.interrupted ?? 0}`,
@@ -2857,21 +2961,113 @@ export function createScenarioModule(kit: ClientKit) {
                 h('div', {
                   className: 'tp-progress-fill',
                   style: {
-                    width: `${Math.min(
-                      100,
-                      Math.round(
-                        (((flowBatch.counts?.passed ?? 0) +
-                          (flowBatch.counts?.failed ?? 0) +
-                          (flowBatch.counts?.canceled ?? 0) +
-                          (flowBatch.counts?.interrupted ?? 0)) /
-                          Math.max(1, flowBatch.counts?.total ?? 0)) *
-                          100,
-                      ),
-                    )}%`,
+                    width: `${flowBatchSummary.percent}%`,
                   },
                 }),
               ),
-              h('div', { className: 'tp-hint' }, '运行期间每 1.5 秒刷新；可在 run 记录中查看每个业务流程的步骤详情。'),
+              h(
+                'div',
+                { className: 'tp-row tp-gap-2 tp-flex-wrap', 'data-testid': 'flow-batch-target-summary' },
+                h('span', null, `流程 ${flowBatchSummary.total}`),
+                h('span', null, `成功 ${flowBatchSummary.passed}`),
+                h('span', null, `失败 ${flowBatchSummary.failed}`),
+                h('span', null, `未执行 ${flowBatchSummary.notRun}`),
+                flowBatchSummary.pending > 0 ? h('span', null, `待执行 ${flowBatchSummary.pending}`) : null,
+                flowBatchSummary.running > 0 ? h('span', null, `执行中 ${flowBatchSummary.running}`) : null,
+                flowBatchSummary.canceled > 0 ? h('span', null, `已取消 ${flowBatchSummary.canceled}`) : null,
+                flowBatchSummary.interrupted > 0 ? h('span', null, `已中断 ${flowBatchSummary.interrupted}`) : null,
+              ),
+              h(
+                'div',
+                { className: 'tp-hint' },
+                '运行期间每 1.5 秒刷新；可展开流程查看步骤结果，或前往测试报告与接口覆盖率查看联动数据。',
+              ),
+              flowTargets.length === 0
+                ? h('div', { className: 'tp-hint' }, '正在加载逐流程明细…')
+                : h(
+                    'div',
+                    { className: 'tp-batch-targets', 'data-testid': 'flow-batch-targets' },
+                    flowTargets.map((target) => {
+                      const expanded = Boolean(flowExpandedRunIds[target.id])
+                      const steps = target.steps ?? []
+                      const summary = target.stepSummary
+                      const summaryText = summary
+                        ? `步骤 ${summary.passed}/${summary.total} 通过${summary.failed > 0 ? ` · ${summary.failed} 失败` : ''}${summary.skipped > 0 ? ` · ${summary.skipped} 跳过` : ''}`
+                        : ''
+                      return h(
+                        'div',
+                        {
+                          key: target.id,
+                          className: 'tp-batch-target',
+                          'data-testid': `flow-batch-target-${target.id}`,
+                        },
+                        h(
+                          'div',
+                          { className: 'tp-row tp-gap-2 tp-items-center tp-flex-wrap' },
+                          h(Badge, { status: target.status }),
+                          h(
+                            'div',
+                            { className: 'tp-batch-target-main' },
+                            h('div', { className: 'tp-batch-target-title' }, target.title),
+                            h(
+                              'div',
+                              { className: 'tp-hint' },
+                              [target.id, target.runId, summaryText].filter(Boolean).join(' · '),
+                            ),
+                          ),
+                          steps.length > 0
+                            ? h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'tp-btn tp-btn-sm',
+                                  'aria-label': `${expanded ? '收起' : '展开'}步骤 ${target.title}`,
+                                  'aria-expanded': expanded,
+                                  'data-testid': `flow-batch-toggle-${target.id}`,
+                                  onClick: () =>
+                                    setFlowExpandedRunIds((prev) => ({ ...prev, [target.id]: !prev[target.id] })),
+                                },
+                                expanded ? '收起步骤' : `展开步骤（${steps.length}）`,
+                              )
+                            : null,
+                        ),
+                        target.error
+                          ? h('div', { className: 'tp-batch-target-error', role: 'alert' }, target.error)
+                          : null,
+                        expanded && steps.length > 0
+                          ? h(
+                              'div',
+                              {
+                                className: 'tp-batch-steps',
+                                'data-testid': `flow-batch-steps-${target.id}`,
+                              },
+                              steps.map((step) =>
+                                h(
+                                  'div',
+                                  {
+                                    key: `${target.id}-${step.index}`,
+                                    className: 'tp-batch-step',
+                                    'data-testid': `flow-batch-step-${target.id}-${step.index}`,
+                                  },
+                                  h(Badge, { status: step.skipped ? 'canceled' : step.status }),
+                                  h(
+                                    'span',
+                                    { className: 'tp-batch-step-name' },
+                                    `${step.index + 1}. ${step.name || step.kind}${step.skipped ? '（跳过）' : ''}`,
+                                  ),
+                                  h(
+                                    'span',
+                                    { className: 'tp-hint' },
+                                    `${step.kind}${step.statusCode !== null ? ` · HTTP ${step.statusCode}` : ''} · ${step.ms}ms`,
+                                  ),
+                                  step.error ? h('span', { className: 'tp-batch-step-error' }, step.error) : null,
+                                ),
+                              ),
+                            )
+                          : null,
+                      )
+                    }),
+                  ),
             ),
           })
         : null,

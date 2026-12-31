@@ -1026,7 +1026,17 @@ try {
   await page.locator('[role="menuitem"]', { hasText: '设为基线' }).click()
   const baseModal = page.locator('.tp-modal')
   await baseModal.waitFor({ state: 'visible', timeout: 5000 })
-  await baseModal.locator('button', { hasText: '设为基线' }).click()
+  const [baselineResponse] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        /\/tp\/api\/perf\/scenarios\/[^/]+\/baseline$/.test(new URL(response.url()).pathname),
+    ),
+    baseModal.locator('button', { hasText: '设为基线' }).click(),
+  ])
+  if (!baselineResponse.ok()) {
+    throw new Error(`压测记录设为基线失败：HTTP ${baselineResponse.status()}`)
+  }
   await baseModal.waitFor({ state: 'hidden', timeout: 10000 })
 
   // 点击「对比基线」并验证 P95/TPS/错误率 对比表渲染
@@ -2850,9 +2860,17 @@ try {
   await a8Drawer.getByRole('button', { name: '刷新接口', exact: true }).click()
   await a8Drawer.getByText('已刷新接口详情与关联用例', { exact: true }).waitFor({ state: 'visible', timeout: 5000 })
 
-  await a8Drawer.getByRole('button', { name: '按场景生成用例', exact: true }).click()
   const a8ScenarioModal = page.getByRole('dialog', { name: '生成用例' }).last()
-  await a8ScenarioModal.waitFor({ state: 'visible', timeout: 5000 })
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    await a8Drawer.getByRole('button', { name: '按场景生成用例', exact: true }).click()
+    try {
+      await a8ScenarioModal.waitFor({ state: 'visible', timeout: 1000 })
+      break
+    } catch {
+      // 接口详情刚刷新后关联节点流列表可能仍在加载，短暂等待后重试点击。
+      await page.waitForTimeout(500)
+    }
+  }
   assert((await a8ScenarioModal.innerText()).includes(a8Scenario.id), 'A8 scenario generate should name scenario')
   await a8ScenarioModal.getByRole('button', { name: '暂不生成', exact: true }).click()
   await a8ScenarioModal.waitFor({ state: 'hidden', timeout: 5000 })
@@ -3617,6 +3635,51 @@ try {
       a14BatchChildren.some((child) => child.target === `scenario://${created.a14ScenarioIds[1]}`),
     'A14 flow batch should create scenario runs for both confirmed flows',
   )
+  const a16BatchDetail = await api(`/tp/api/batch-runs/${a14Batch.id}`)
+  assert(
+    a16BatchDetail.targets?.length === 2 &&
+      a16BatchDetail.targets.every((item) => item.status === 'passed' && item.stepSummary?.passed === 1),
+    'A16 batch detail should summarize both passed flows and their steps',
+  )
+  await page
+    .getByRole('button', { name: /查看批量进度/ })
+    .first()
+    .click()
+  const a16Progress = page
+    .locator('.tp-modal[role="dialog"]:visible')
+    .filter({ hasText: '业务流程批量执行进度' })
+    .first()
+  await a16Progress.waitFor({ state: 'visible', timeout: 5000 })
+  const a16Summary = await a16Progress.getByTestId('flow-batch-target-summary').innerText()
+  assert(
+    a16Summary.includes('流程 2') &&
+      a16Summary.includes('成功 2') &&
+      a16Summary.includes('失败 0') &&
+      a16Summary.includes('未执行 0'),
+    `A16 progress modal should show flow outcome summary: ${a16Summary}`,
+  )
+  const a16FirstTarget = a16Progress.getByTestId(`flow-batch-target-${created.a14ScenarioIds[0]}`)
+  assert(
+    (await a16FirstTarget.innerText()).includes('步骤 1/1 通过'),
+    'A16 progress modal should show per-flow step summary',
+  )
+  await a16FirstTarget.getByTestId(`flow-batch-toggle-${created.a14ScenarioIds[0]}`).click()
+  const a16FirstStep = await a16FirstTarget.getByTestId(`flow-batch-step-${created.a14ScenarioIds[0]}-0`).innerText()
+  assert(
+    a16FirstStep.includes('1.') && a16FirstStep.includes('HTTP 200'),
+    `A16 expanded step should show name, sequence and HTTP status: ${a16FirstStep}`,
+  )
+  assert(
+    (await a16Progress.getByRole('button', { name: '查看测试报告', exact: true }).count()) === 1 &&
+      (await a16Progress.getByRole('button', { name: '查看接口覆盖率', exact: true }).count()) === 1,
+    'A16 progress modal should link to test reports and interface coverage',
+  )
+  await a16Progress
+    .locator('button.tp-btn')
+    .filter({ hasText: /^关闭$/ })
+    .last()
+    .click()
+  await a16Progress.waitFor({ state: 'hidden', timeout: 5000 })
 
   await a14MainRow.getByRole('button', { name: /更多/ }).click()
   const a14ActionMenu = page.locator('.tp-row-actions-menu').last()
@@ -3658,7 +3721,7 @@ try {
   )
   await a14AiModal.getByRole('button', { name: '取消', exact: true }).click()
   await a14AiModal.waitFor({ state: 'hidden', timeout: 5000 })
-  console.log('✓ E2E 45: 业务流程独立页面/模块筛选/批量进度/复制与AI提示词预填通过')
+  console.log('✓ E2E 45: 业务流程独立页面/模块筛选/批量进度/逐流程步骤结果/报告覆盖率入口/复制与AI提示词预填通过')
 
   // E2E 46: 业务流程「场景生成」弹窗（A15：真实模型提交在 verify-a15 验收，此处校验表单与按钮门控）
   await page.getByRole('button', { name: '场景生成', exact: true }).click()

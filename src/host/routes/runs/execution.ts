@@ -585,6 +585,17 @@ const dispatchRunExecutionRoutes = createRouter([
         error: string | null
         startedAt: string
         durationMs: number | null
+        stepSummary: { total: number; passed: number; failed: number; skipped: number; running: number }
+        steps: Array<{
+          index: number
+          name: string
+          kind: string
+          status: string
+          statusCode: number | null
+          ms: number
+          skipped: boolean
+          error: string | null
+        }>
       }> = []
       const counts = { total: 0, passed: 0, failed: 0, canceled: 0, interrupted: 0 }
       for (const rid of batch.childRunIds ?? []) {
@@ -595,18 +606,60 @@ const dispatchRunExecutionRoutes = createRouter([
         else if (r.status === 'failed') counts.failed += 1
         else if (r.status === 'canceled') counts.canceled += 1
         else if (r.status === 'interrupted') counts.interrupted += 1
+        const safe = sanitizeRun(r)
+        const safeSteps = safe.steps ?? []
+        const steps = safeSteps.map((step) => {
+          const failedAssertions = (step.assertions ?? [])
+            .filter((assertion) => !assertion.ok)
+            .map((assertion) => assertion.message)
+            .filter(Boolean)
+          return {
+            index: step.index,
+            name: step.name,
+            kind: step.kind,
+            status: step.status,
+            statusCode: step.statusCode ?? null,
+            ms: Number.isFinite(step.ms) ? step.ms : 0,
+            skipped: step.skipped === true,
+            error: step.error ?? (failedAssertions.length > 0 ? `断言未通过：${failedAssertions.join('；')}` : null),
+          }
+        })
         childRuns.push({
           id: r.id,
           kind: r.kind,
           status: r.status,
           target: r.request?.url ?? r.interfaceId ?? r.app?.scriptId ?? r.id,
-          error: r.error ?? null,
+          error: safe.error ?? null,
           startedAt: r.startedAt,
           durationMs: (r as { durationMs?: number; ms?: number }).durationMs ?? (r as { ms?: number }).ms ?? null,
+          stepSummary: {
+            total: steps.length,
+            passed: steps.filter((step) => !step.skipped && step.status === 'passed').length,
+            failed: steps.filter(
+              (step) => !step.skipped && ['failed', 'error', 'canceled', 'interrupted'].includes(step.status),
+            ).length,
+            skipped: steps.filter((step) => step.skipped).length,
+            running: steps.filter((step) => step.status === 'queued' || step.status === 'running').length,
+          },
+          steps,
         })
       }
       const effectiveCounts = batch.background ? (batch.counts ?? counts) : counts.total > 0 ? counts : batch.counts
-      send(res, 200, { ok: true, batch: { ...batch, counts: effectiveCounts }, childRuns })
+      const active = batch.status === 'queued' || batch.status === 'running'
+      const targets = (batch.targets ?? []).map((target) => {
+        const child = childRuns.find((run) => run.target === `scenario://${target.id}`)
+        const status =
+          child?.status ?? (active ? (batch.currentTargetId === target.id ? 'running' : 'pending') : 'not_run')
+        return {
+          ...target,
+          status,
+          runId: child?.id ?? null,
+          stepSummary: child?.stepSummary ?? null,
+          steps: child?.steps ?? [],
+          error: child?.error ?? null,
+        }
+      })
+      send(res, 200, { ok: true, batch: { ...batch, counts: effectiveCounts }, childRuns, targets })
     },
   }),
 

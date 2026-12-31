@@ -191,6 +191,12 @@ const dispatchApiScenarioRoutes = createRouter([
         childRunIds: [],
         counts: { total: candidates.length, passed: 0, failed: 0, canceled: 0, interrupted: 0 },
         currentTitle: (candidates[0]?.name ?? candidates[0]?.id ?? '').slice(0, 200) || null,
+        targets: candidates.map((item) => ({
+          id: item.id,
+          title: (item.name || item.id).slice(0, 200),
+          kind: 'scenario',
+        })),
+        currentTargetId: candidates[0]?.id ?? null,
         background: true,
         createdAt,
         updatedAt: createdAt,
@@ -211,12 +217,14 @@ const dispatchApiScenarioRoutes = createRouter([
         currentTitle: string | null,
         finishedAt: string | null = null,
         error?: string,
+        currentTargetId: string | null = null,
       ): Promise<void> => {
         const updatedAt = nowIso()
         await batchTbl.put(batchId, {
           ...batch,
           status,
           currentTitle,
+          currentTargetId,
           childRunIds: [...childRunIds],
           counts: { total: candidates.length, passed, failed, canceled, interrupted },
           updatedAt,
@@ -228,7 +236,7 @@ const dispatchApiScenarioRoutes = createRouter([
         try {
           for (let index = 0; index < candidates.length; index += 1) {
             const scenario = candidates[index]!
-            await snapshot('running', (scenario.name || scenario.id).slice(0, 200))
+            await snapshot('running', (scenario.name || scenario.id).slice(0, 200), null, undefined, scenario.id)
             try {
               const executed = await executeScenarioAndRecord(
                 scenario,
@@ -291,9 +299,9 @@ const dispatchApiScenarioRoutes = createRouter([
                 : canceled > 0 || interrupted > 0
                   ? 'partial'
                   : 'passed'
-          await snapshot(status, null, nowIso())
+          await snapshot(status, null, nowIso(), undefined, null)
         } catch (err) {
-          await snapshot('failed', null, nowIso(), toErrorMessage(err).slice(0, 4000)).catch(() => undefined)
+          await snapshot('failed', null, nowIso(), toErrorMessage(err).slice(0, 4000), null).catch(() => undefined)
         } finally {
           releaseBatch()
         }

@@ -485,3 +485,14 @@ button.tp-cov-legend-item:hover { background: var(--tp-fill-hover); }
   .tp-fixture-stats { grid-template-columns: minmax(0, 1fr); }
   .tp-fixture-stat { flex-direction: row; align-items: baseline; justify-content: space-between; }
 }
+
+/* A16 业务流程批量结果：逐流程状态与步骤摘要 */
+.tp-batch-targets { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-height: 420px; overflow: auto; padding-right: 2px; }
+.tp-batch-target { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px 12px; border: 1px solid var(--tp-border-2); border-radius: var(--tp-radius-md); background: var(--tp-bg-layer-1); }
+.tp-batch-target-main { flex: 1 1 180px; min-width: 0; }
+.tp-batch-target-title { font-weight: 600; overflow-wrap: anywhere; }
+.tp-batch-target-error { font-size: var(--tp-fs-sm); color: var(--tp-danger-text); overflow-wrap: anywhere; }
+.tp-batch-steps { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-top: 8px; border-top: 1px solid var(--tp-border-2); }
+.tp-batch-step { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.tp-batch-step-name { flex: 1 1 200px; min-width: 120px; overflow-wrap: anywhere; }
+.tp-batch-step-error { max-width: 100%; font-size: var(--tp-fs-sm); color: var(--tp-danger-text); overflow-wrap: anywhere; }

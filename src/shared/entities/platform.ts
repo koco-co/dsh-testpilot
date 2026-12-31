@@ -366,6 +366,14 @@ export const appProfileSchema = z.object({
 })
 export type AppProfile = z.infer<typeof appProfileSchema>
 
+/** 后台批次的计划执行目标（如业务流程运行前的已确认流程清单）；只存标识与展示名。 */
+export const batchTargetSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1).max(200),
+  kind: z.string().max(40).default('scenario'),
+})
+export type BatchTarget = z.infer<typeof batchTargetSchema>
+
 export const batchRunSchema = z.object({
   id: z.string().min(1),
   projectId: z.string().default('PROJ-001'),
@@ -388,6 +396,10 @@ export const batchRunSchema = z.object({
     .default({ total: 0, passed: 0, failed: 0, canceled: 0, interrupted: 0 }),
   /** 后台套件当前正在执行的目标名称（仅后台批次填写）。 */
   currentTitle: z.string().max(200).nullable().optional(),
+  /** A16：计划执行目标列表，用于在批次详情中呈现未执行/待执行项；旧批次可缺省。 */
+  targets: z.array(batchTargetSchema).max(500).optional(),
+  /** A16：当前正在执行的目标 ID，仅后台场景批次填写。 */
+  currentTargetId: z.string().nullable().optional(),
   /** 是否由宿主后台任务执行；用于区分进程退出后的陈旧 running 批次。 */
   background: z.boolean().optional(),
   error: z.string().max(4000).nullable().optional(),
