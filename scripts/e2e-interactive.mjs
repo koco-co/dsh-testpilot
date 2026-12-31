@@ -160,6 +160,10 @@ const created = {
   a12BatchId: '',
   a12ScenarioIds: [],
   a12CaseIds: [],
+  a13BaseId: '',
+  a13ParentId: '',
+  a13DraftId: '',
+  a13ScenarioId: '',
 }
 const consoleErrors = []
 const expectedOfflineConsoleErrors = []
@@ -179,6 +183,7 @@ let uiWorkspaceId = ''
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const context = await browser.newContext({ viewport: { width: 1600, height: 944 }, acceptDownloads: true })
+await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {})
 const page = await context.newPage()
 page.on('response', (res) => {
   if (res.status() === 424 && /\/tp\/api\/perf\/collectors\/[^/]+\/query/.test(res.url())) {
@@ -3160,9 +3165,12 @@ try {
   await a11Drawer.waitFor({ state: 'hidden', timeout: 5000 })
 
   await clickSubmenu('测试夹具')
-  const a11FixtureRow = page.locator('.tp-content tbody tr').filter({ hasText: a11FixtureName }).first()
-  await a11FixtureRow.waitFor({ state: 'visible', timeout: 10000 })
-  await a11FixtureRow.getByRole('button', { name: '编辑', exact: true }).click()
+  const a11FixtureCard = page.getByRole('button', { name: `查看测试夹具 ${a11FixtureName}`, exact: true })
+  await a11FixtureCard.waitFor({ state: 'visible', timeout: 10000 })
+  await a11FixtureCard.click()
+  const a11FixtureDetail = page.locator('.tp-fixture-detail').filter({ hasText: a11FixtureName }).first()
+  await a11FixtureDetail.waitFor({ state: 'visible', timeout: 5000 })
+  await a11FixtureDetail.getByRole('button', { name: '编辑', exact: true }).click()
   const a11FixtureDrawer = page.locator('.tp-drawer[role="dialog"]:visible').filter({ hasText: '编辑测试夹具' }).first()
   await a11FixtureDrawer.waitFor({ state: 'visible', timeout: 5000 })
   const a11FixtureText = await a11FixtureDrawer.innerText()
@@ -3345,12 +3353,156 @@ try {
   await a12CaseResultModal.waitFor({ state: 'hidden', timeout: 5000 })
   console.log('✓ E2E 43: 套件后台执行、运行记录自动刷新及接口批量进度/结果明细通过')
 
+  // E2E 44: 公共测试夹具目录、引用关系、复制引用/副本与 AI 草稿入口（A13）
+  const a13Stamp = Date.now()
+  const a13BaseName = `E2E_A13_基础夹具-${a13Stamp}`
+  const a13ParentName = `E2E_A13_父夹具-${a13Stamp}`
+  const a13DraftName = `E2E_A13_草稿夹具-${a13Stamp}`
+  const a13ScenarioName = `E2E_A13_引用节点流-${a13Stamp}`
+  const a13BaseResp = await api('/tp/api/fixtures', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: a13BaseName,
+      description: 'A13 基础夹具',
+      outputs: ['token', 'order_id'],
+      steps: [{ kind: 'request', interfaceId: a11Iface.id, name: 'A13 基础准备' }],
+      afterSteps: [{ kind: 'request', interfaceId: a11Iface.id, name: 'A13 基础清理' }],
+    }),
+  })
+  assert(a13BaseResp?.item?.id, `A13 base fixture seed failed: ${JSON.stringify(a13BaseResp)}`)
+  const a13Base = a13BaseResp.item
+  created.a13BaseId = a13Base.id
+  const a13ParentResp = await api('/tp/api/fixtures', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: a13ParentName,
+      description: 'A13 引用基础夹具',
+      steps: [{ kind: 'fixture_ref', fixtureId: a13Base.id, name: '引用基础夹具' }],
+    }),
+  })
+  assert(a13ParentResp?.item?.id, `A13 parent fixture seed failed: ${JSON.stringify(a13ParentResp)}`)
+  const a13Parent = a13ParentResp.item
+  created.a13ParentId = a13Parent.id
+  const a13DraftResp = await api('/tp/api/fixtures', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: a13DraftName,
+      description: 'A13 待人工确认草稿',
+      status: 'draft',
+      steps: [{ kind: 'wait', waitMs: 5, name: 'A13 草稿步骤' }],
+    }),
+  })
+  assert(a13DraftResp?.item?.id, `A13 draft fixture seed failed: ${JSON.stringify(a13DraftResp)}`)
+  const a13Draft = a13DraftResp.item
+  created.a13DraftId = a13Draft.id
+  const a13ScenarioResp = await api('/tp/api/scenarios', {
+    method: 'POST',
+    body: JSON.stringify({ name: a13ScenarioName, description: 'A13 引用验证', fixtureId: a13Base.id, steps: [] }),
+  })
+  assert(a13ScenarioResp?.item?.id, `A13 scenario seed failed: ${JSON.stringify(a13ScenarioResp)}`)
+  created.a13ScenarioId = a13ScenarioResp.item.id
+
+  await clickTopModule('接口自动化')
+  await clickSubmenu('测试夹具')
+  await page.locator('.tp-content').getByRole('button', { name: '筛选', exact: true }).first().click()
+  const a13Search = page.getByLabel('搜索测试夹具', { exact: true })
+  await a13Search.waitFor({ state: 'visible', timeout: 10000 })
+  await a13Search.fill('order_id')
+  const a13BaseCard = page.getByRole('button', { name: `查看测试夹具 ${a13BaseName}`, exact: true })
+  await a13BaseCard.waitFor({ state: 'visible', timeout: 5000 })
+  await a13BaseCard.click()
+  const a13Detail = page.locator('.tp-fixture-detail').filter({ hasText: a13BaseName }).first()
+  await a13Detail.waitFor({ state: 'visible', timeout: 5000 })
+  const a13DetailText = await a13Detail.innerText()
+  for (const expected of ['已确认', 'token', 'order_id', '准备步骤（1）', '清理步骤（1）']) {
+    assert(a13DetailText.includes(expected), `A13 fixture detail should include ${expected}: ${a13DetailText}`)
+  }
+  await a13Detail.getByRole('tab', { name: /引用关系/ }).click()
+  const a13RefsText = await a13Detail.innerText()
+  assert(a13RefsText.includes(a13ParentName), `A13 fixture refs should show parent fixture: ${a13RefsText}`)
+  assert(a13RefsText.includes(a13ScenarioName), `A13 fixture refs should show scenario: ${a13RefsText}`)
+  await a13Detail.getByRole('tab', { name: '原始 JSON', exact: true }).click()
+  const a13Json = await a13Detail.locator('.tp-fixture-json').innerText()
+  assert(a13Json.includes(a13Base.id) && a13Json.includes('"outputs"'), 'A13 raw JSON should show fixture data')
+  await a13Detail.getByRole('button', { name: '复制引用', exact: true }).click()
+  await page.getByText(`已复制夹具引用 ${a13Base.id}`, { exact: true }).waitFor({ state: 'visible', timeout: 5000 })
+  assert(
+    (await page.evaluate(() => navigator.clipboard.readText())) === a13Base.id,
+    'A13 copy ref should put fixture id on clipboard',
+  )
+  await a13Detail.getByRole('button', { name: '复制为新夹具', exact: true }).click()
+  const a13CopyDrawer = page.locator('.tp-drawer[role="dialog"]:visible').filter({ hasText: '新建测试夹具' }).first()
+  await a13CopyDrawer.waitFor({ state: 'visible', timeout: 5000 })
+  assert(
+    (await a13CopyDrawer.locator('.tp-field').filter({ hasText: '名称' }).first().locator('input').inputValue()) ===
+      `${a13BaseName}（副本）`,
+    'A13 copy-as-new should prefill fixture name',
+  )
+  await a13CopyDrawer.getByRole('button', { name: '取消', exact: true }).click()
+  await a13CopyDrawer.waitFor({ state: 'hidden', timeout: 5000 })
+
+  await a13Search.fill(a13ParentName)
+  const a13ParentCard = page.getByRole('button', { name: `查看测试夹具 ${a13ParentName}`, exact: true })
+  await a13ParentCard.waitFor({ state: 'visible', timeout: 5000 })
+  await a13ParentCard.click()
+  const a13ParentDetail = page.locator('.tp-fixture-detail').filter({ hasText: a13ParentName }).first()
+  await a13ParentDetail.waitFor({ state: 'visible', timeout: 5000 })
+  await a13ParentDetail.getByRole('button', { name: '编辑', exact: true }).click()
+  const a13ParentDrawer = page.locator('.tp-drawer[role="dialog"]:visible').filter({ hasText: '编辑测试夹具' }).first()
+  await a13ParentDrawer.waitFor({ state: 'visible', timeout: 5000 })
+  const a13RefSelect = a13ParentDrawer.getByLabel('夹具第 1 步类型', { exact: true })
+  await a13RefSelect.waitFor({ state: 'visible', timeout: 5000 })
+  assert((await a13RefSelect.innerText()).includes('引用夹具'), 'A13 parent editing should show fixture_ref step kind')
+  assert(
+    (await a13ParentDrawer.innerText()).includes('引用夹具'),
+    'A13 parent drawer should render fixture_ref selector',
+  )
+  await a13ParentDrawer.getByRole('button', { name: '取消', exact: true }).click()
+  await a13ParentDrawer.waitFor({ state: 'hidden', timeout: 5000 })
+
+  await a13Search.fill(a13DraftName)
+  const a13DraftCard = page.getByRole('button', { name: `查看测试夹具 ${a13DraftName}`, exact: true })
+  await a13DraftCard.waitFor({ state: 'visible', timeout: 5000 })
+  await a13DraftCard.click()
+  const a13DraftDetail = page.locator('.tp-fixture-detail').filter({ hasText: a13DraftName }).first()
+  await a13DraftDetail.waitFor({ state: 'visible', timeout: 5000 })
+  await a13DraftDetail.getByRole('button', { name: '确认夹具', exact: true }).click()
+  await page.getByText(`已确认测试夹具 ${a13Draft.id}`, { exact: true }).waitFor({ state: 'visible', timeout: 5000 })
+  const a13DraftConfirmed = (await api('/tp/api/fixtures')).items.find((item) => item.id === a13Draft.id)
+  assert(a13DraftConfirmed?.status === 'confirmed', 'A13 draft should be confirmed by human UI')
+  await a13DraftDetail
+    .getByRole('button', { name: '确认夹具', exact: true })
+    .waitFor({ state: 'hidden', timeout: 5000 })
+
+  await page.getByRole('button', { name: '从接口生成', exact: true }).click()
+  const a13AiModal = page
+    .locator('.tp-modal[role="dialog"]:visible')
+    .filter({ hasText: '从接口生成测试夹具草稿' })
+    .first()
+  await a13AiModal.waitFor({ state: 'visible', timeout: 5000 })
+  for (const label of [
+    'AI 生成夹具名称',
+    'AI 生成执行环境',
+    'AI 生成期望产出变量',
+    'AI 生成用途约束',
+    'AI 生成参数澄清',
+  ]) {
+    assert((await a13AiModal.getByLabel(label, { exact: true }).count()) === 1, `A13 AI modal should expose ${label}`)
+  }
+  assert(
+    (await a13AiModal.locator(`input[type="checkbox"][aria-label="选择接口 ${a11Iface.id}"]`).count()) === 1,
+    'A13 AI modal should allow selecting interfaces',
+  )
+  await a13AiModal.getByRole('button', { name: '取消', exact: true }).click()
+  await a13AiModal.waitFor({ state: 'hidden', timeout: 5000 })
+  console.log('✓ E2E 44: 公共测试夹具目录/引用关系/复制/AI草稿与人工确认通过')
+
   const unexpectedConsoleErrors = filterExternalHostConsoleErrors(consoleErrors)
   assert(
     unexpectedConsoleErrors.length === 0,
     `unexpected browser console errors:\n${unexpectedConsoleErrors.join('\n')}`,
   )
-  console.log('ALL E2E PASSED (43/43, 0 console errors)')
+  console.log('ALL E2E PASSED (44/44, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', {
@@ -3392,6 +3544,11 @@ try {
     await api(`/tp/api/scenarios/${scenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a12InterfaceId)
     await api(`/tp/api/interfaces/${created.a12InterfaceId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a13ScenarioId)
+    await api(`/tp/api/scenarios/${created.a13ScenarioId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a13ParentId) await api(`/tp/api/fixtures/${created.a13ParentId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a13DraftId) await api(`/tp/api/fixtures/${created.a13DraftId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a13BaseId) await api(`/tp/api/fixtures/${created.a13BaseId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a11ScenarioId)
     await api(`/tp/api/scenarios/${created.a11ScenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a11FixtureId) await api(`/tp/api/fixtures/${created.a11FixtureId}`, { method: 'DELETE' }).catch(() => {})

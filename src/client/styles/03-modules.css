@@ -450,3 +450,38 @@ button.tp-cov-legend-item:hover { background: var(--tp-fill-hover); }
 @media (prefers-reduced-motion: reduce) {
   .tp-module *, .tp-drawer, .tp-modal, .tp-cmd-dialog, .tp-toast-item, .tp-skeleton-bar, .tp-live-runs-dot, .tp-exec-flash { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* A13：公共夹具目录、详情与 AI 生成 */
+.tp-fixture-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tp-fixture-stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--tp-border-card); border-radius: var(--tp-radius-md); background: var(--tp-bg-layer-2); }
+.tp-fixture-stat strong { font-size: var(--tp-fs-lg); font-variant-numeric: tabular-nums; }
+.tp-fixture-layout { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 12px; align-items: start; }
+.tp-fixture-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tp-fixture-item { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--tp-border-card); border-radius: var(--tp-radius-md); background: var(--tp-bg-layer-2); }
+.tp-fixture-item-active { border-color: var(--tp-info-text); background: var(--tp-fill-active); }
+.tp-fixture-item-btn { display: flex; flex-direction: column; gap: 5px; width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tp-fixture-item-btn:focus-visible { outline: 2px solid var(--tp-link); outline-offset: 2px; border-radius: var(--tp-radius-sm); }
+.tp-fixture-item-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-width: 0; }
+.tp-fixture-item-title { overflow-wrap: anywhere; }
+.tp-fixture-item-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.tp-fixture-detail { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px; }
+.tp-fixture-detail-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; min-width: 0; }
+.tp-fixture-detail-title-wrap { min-width: 0; }
+.tp-fixture-detail-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.tp-fixture-detail-title strong { overflow-wrap: anywhere; }
+.tp-fixture-detail-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.tp-fixture-section-title { margin-bottom: 6px; font-size: var(--tp-fs-sm); font-weight: 600; color: var(--tp-text-secondary); }
+.tp-fixture-step { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px; border: 1px solid var(--tp-border-1); border-radius: var(--tp-radius-sm); background: var(--tp-bg-layer-1); }
+.tp-fixture-step-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.tp-fixture-step-head strong { overflow-wrap: anywhere; }
+.tp-fixture-chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.tp-fixture-chip { display: inline-flex; align-items: center; max-width: 100%; padding: 2px 8px; border: 1px solid var(--tp-border-2); border-radius: var(--tp-radius-pill); background: var(--tp-bg-layer-1); font-family: var(--tp-font-mono, ui-monospace, monospace); font-size: var(--tp-fs-sm); overflow-wrap: anywhere; }
+.tp-fixture-ref-row { padding: 6px 8px; border: 1px solid var(--tp-border-1); border-radius: var(--tp-radius-sm); background: var(--tp-bg-layer-1); font-size: var(--tp-fs-sm); overflow-wrap: anywhere; }
+.tp-fixture-json { max-height: 360px; margin: 0; padding: 10px; border: 1px solid var(--tp-border-1); border-radius: var(--tp-radius-sm); background: var(--tp-bg-layer-1); overflow: auto; font-size: var(--tp-fs-sm); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tp-fixture-ai-apis { display: flex; flex-direction: column; gap: 6px; max-height: 180px; padding: 8px; border: 1px solid var(--tp-border-2); border-radius: var(--tp-radius-sm); overflow: auto; }
+.tp-fixture-ai-option { display: flex; align-items: flex-start; gap: 8px; min-width: 0; font-size: var(--tp-fs-sm); overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .tp-fixture-layout { grid-template-columns: minmax(0, 1fr); }
+  .tp-fixture-stats { grid-template-columns: minmax(0, 1fr); }
+  .tp-fixture-stat { flex-direction: row; align-items: baseline; justify-content: space-between; }
+}

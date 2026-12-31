@@ -481,6 +481,49 @@ export function createPromptBuilders(call: ApiCallFn) {
     }
   }
 
+  /** 构造 AI 生成公共夹具草稿任务：接口范围 + 环境 + 期望产出变量 + 用途约束 + 参数澄清（A13）。 */
+  function buildFixtureAiTask(input: {
+    name?: string
+    interfaces: Array<{ id: string; method?: string; path?: string; name?: string }>
+    environment?: { id: string; name?: string; baseUrl?: string } | null
+    expectedOutputs?: string[]
+    constraints?: string
+    clarification?: string
+    existingFixture?: { id: string; name: string; outputs?: string[]; stepCount?: number } | null
+  }): AiSessionTask {
+    const ifaceLines = input.interfaces.slice(0, 30).map((iface) => {
+      const title = [iface.name, iface.method, iface.path].filter(Boolean).join(' · ')
+      return `- ${iface.id}：${title}`
+    })
+    const outputs = (input.expectedOutputs ?? []).map((item) => item.trim()).filter(Boolean)
+    return {
+      title: `请根据所选接口与约束生成公共测试夹具${input.name?.trim() ? `「${input.name.trim()}」` : ''}草稿：`,
+      skill: 'api-case-orchestration',
+      instruction: [
+        '请依据 `api-case-orchestration` 技能的夹具编排流程完成设计，具体要求如下：',
+        '',
+        '1. **先澄清再生成**：若目标地址、凭据引用、测试数据或关键参数不足以安全执行，请先列出需要我补充确认的问题，不要编造真实令牌或敏感数据。',
+        '2. **统一写入草稿**：仅使用 `tp draft fixtures --stdin` 创建或更新夹具草稿（CLI 会强制 status 为 draft），由我在界面人工确认后生效；不得直接确认、删除或改动安全配置。',
+        '3. **可执行步骤**：`steps` 为准备步骤、`afterSteps` 为清理步骤，支持 `request`（必须关联已存在接口）、`wait` 与 `fixture_ref`（引用已确认的其他夹具）。请求地址与参数只使用工作区白名单内的目标和环境/变量占位符。',
+        '4. **产出变量与清理**：每个期望产出变量都必须在步骤中通过 `extracts` 或脚本写入运行变量，并在 `outputs` 中声明；清理步骤须可重复执行且不得破坏共享数据。',
+        '5. **引用关系**：`fixture_ref` 仅能引用已确认夹具且不得形成循环；草稿夹具可复用已确认夹具，但人工确认前不能被节点流或其他夹具引用或执行。写入前查询现有夹具，存在同名/相似夹具时先说明复用或新建理由。',
+        '6. **结果汇总**：完成后汇总夹具编号、步骤、产出变量、引用关系及需人工确认的参数或未完成项。',
+      ].join('\n'),
+      context: [
+        input.existingFixture
+          ? `- 当前夹具：${input.existingFixture.id}（${input.existingFixture.name}，${input.existingFixture.stepCount ?? 0} 步，已声明产出 ${(input.existingFixture.outputs ?? []).join('、') || '无'}）；如需修改请通过 \`tp update fixtures --id ${input.existingFixture.id} --version <版本> --stdin\` 写入草稿修订。`
+          : '- 当前夹具：新建',
+        `- 所选接口（${input.interfaces.length}）：\n${ifaceLines.join('\n') || '- 未选择接口（可按用途约束从现有接口中挑选）'}`,
+        input.environment
+          ? `- 目标环境：${input.environment.id}（${input.environment.name ?? '未命名'}${input.environment.baseUrl ? ` · ${input.environment.baseUrl}` : ''}）`
+          : '- 目标环境：未指定（请先询问或从工作区环境选择）',
+        `- 期望产出变量：${outputs.length > 0 ? outputs.join('、') : '未指定（按登录/鉴权或数据准备需要设计）'}`,
+        `- 用途约束：${input.constraints?.trim() || '未补充（请根据接口用途设计可复用、可清理的准备夹具）'}`,
+        `- 参数澄清：${input.clarification?.trim() || '无额外说明'}`,
+      ].join('\n'),
+    }
+  }
+
   /** 构造「整理需求」的上下文：文档索引与现有资产统计。 */
   async function buildRequirementOrganizeTask(): Promise<AiSessionTask> {
     const [docData, moduleData, ruleData, tpData, clarData] = await Promise.all([
@@ -679,6 +722,7 @@ export function createPromptBuilders(call: ApiCallFn) {
     buildInterfaceAiTask,
     buildInterfaceBatchAiTask,
     buildScenarioAiTask,
+    buildFixtureAiTask,
     buildRequirementOrganizeTask,
     buildPerfAiTask,
     buildCoverageGapAiTask,

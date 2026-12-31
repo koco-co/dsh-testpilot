@@ -36,6 +36,7 @@ import {
   substituteOrHttpError,
 } from '../core/http.js'
 import { createScopedDomain, nextEntityId, type Domain, type KvTable } from '../core/storage.js'
+import { fixtureStatus } from './fixtures.js'
 
 export interface ScenarioRunnerService {
   scenarioWithFixture: (
@@ -116,41 +117,117 @@ export function createScenarioRunnerService(deps: {
     if (!domain) return { scenario, teardownSteps: [] }
     const fixtureTable = createScopedDomain(domain, workspaceId).table<Fixture>('fixtures')
     const prefixSteps: ScenarioStep[] = []
-    const teardownSteps: ScenarioStep[] = []
+    const loadFixture = async (id: string): Promise<Fixture> => {
+      const fixture = (await fixtureTable.get(id)) ?? null
+      if (!fixture) throw new HttpError(422, `测试夹具不存在或已删除：${id}`)
+      if (fixtureStatus(fixture) !== 'confirmed') {
+        throw new HttpError(409, `测试夹具尚未确认，不能执行：${id}`)
+      }
+      return fixture
+    }
+    const placeholderFor = (step: ScenarioStep): ScenarioStep => ({
+      nodeId: step.nodeId,
+      name: step.name,
+      kind: 'wait',
+      interfaceId: null,
+      waitMs: 0,
+      body: null,
+      assertions: [],
+      extracts: [],
+      disabled: true,
+      ...(step.group ? { group: step.group } : {}),
+    })
+    const pushCleanupStep = (queue: ScenarioStep[], step: ScenarioStep): void => {
+      queue.push(step.kind === 'fixture_ref' ? placeholderFor(step) : step)
+    }
+    const appendCleanupFixture = async (id: string, stack: string[], queue: ScenarioStep[]): Promise<void> => {
+      if (stack.includes(id)) throw new HttpError(422, `测试夹具引用存在循环：${[...stack, id].join(' → ')}`)
+      if (stack.length >= 20) throw new HttpError(422, '测试夹具引用层级过深（最多 20 层）')
+      const fixture = await loadFixture(id)
+      const nextStack = [...stack, id]
+      for (const step of fixture.steps) {
+        if (step.kind !== 'fixture_ref') {
+          pushCleanupStep(queue, step)
+          continue
+        }
+        if (step.disabled) {
+          pushCleanupStep(queue, step)
+          continue
+        }
+        if (!step.fixtureId) throw new HttpError(422, `夹具 ${fixture.id} 的引用步骤缺少 fixtureId`)
+        await appendCleanupFixture(step.fixtureId, nextStack, queue)
+      }
+      for (const step of fixture.afterSteps ?? []) {
+        if (step.kind !== 'fixture_ref') {
+          pushCleanupStep(queue, step)
+          continue
+        }
+        if (step.disabled) {
+          pushCleanupStep(queue, step)
+          continue
+        }
+        if (!step.fixtureId) throw new HttpError(422, `夹具 ${fixture.id} 的清理步骤缺少 fixtureId`)
+        await appendCleanupFixture(step.fixtureId, nextStack, queue)
+      }
+    }
+    const expandPrefixFixture = async (id: string, stack: string[], label: string): Promise<ScenarioStep[]> => {
+      if (stack.includes(id)) throw new HttpError(422, `测试夹具引用存在循环：${[...stack, id].join(' → ')}`)
+      if (stack.length >= 20) throw new HttpError(422, '测试夹具引用层级过深（最多 20 层）')
+      const fixture = await loadFixture(id)
+      const nextStack = [...stack, id]
+      const childCleanups: ScenarioStep[][] = []
+      for (const step of fixture.steps) {
+        if (step.kind === 'fixture_ref') {
+          if (step.disabled) {
+            const placeholder = placeholderFor(step)
+            prefixSteps.push({
+              ...placeholder,
+              nodeId: `P${prefixSteps.length + 1}`,
+              name: step.name,
+            })
+            continue
+          }
+          if (!step.fixtureId) throw new HttpError(422, `夹具 ${fixture.id} 的引用步骤缺少 fixtureId`)
+          childCleanups.push(await expandPrefixFixture(step.fixtureId, nextStack, '夹具'))
+          continue
+        }
+        const name = step.name.startsWith(label) ? step.name : `${label}·${step.name}`
+        prefixSteps.push({ ...step, nodeId: `P${prefixSteps.length + 1}`, name })
+      }
+      // 当前夹具的清理排在它引用的子夹具清理之前（子夹具后清理）。
+      const ownCleanup: ScenarioStep[] = []
+      for (const step of fixture.afterSteps ?? []) {
+        if (step.kind !== 'fixture_ref') {
+          pushCleanupStep(ownCleanup, step)
+          continue
+        }
+        if (step.disabled) {
+          pushCleanupStep(ownCleanup, step)
+          continue
+        }
+        if (!step.fixtureId) throw new HttpError(422, `夹具 ${fixture.id} 的清理步骤缺少 fixtureId`)
+        await appendCleanupFixture(step.fixtureId, nextStack, ownCleanup)
+      }
+      for (const cleanup of childCleanups) ownCleanup.push(...cleanup)
+      return ownCleanup
+    }
 
     const loginFixtureId = env?.authConfig?.type === 'login_fixture' ? (env.authConfig.fixtureId ?? null) : null
+    let loginCleanup: ScenarioStep[] = []
+    let scenarioCleanup: ScenarioStep[] = []
     if (loginFixtureId && loginFixtureId !== scenario.fixtureId) {
-      const loginFixture = (await fixtureTable.get(loginFixtureId)) ?? null
-      if (loginFixture) {
-        prefixSteps.push(
-          ...loginFixture.steps.map((step, index) => ({
-            ...step,
-            nodeId: `P${prefixSteps.length + index + 1}`,
-            name: step.name.startsWith('登录鉴权') ? step.name : `登录鉴权·${step.name}`,
-          })),
-        )
-      }
+      loginCleanup = await expandPrefixFixture(loginFixtureId, [], '登录鉴权')
     }
-
     if (scenario.fixtureId) {
-      const fixture = (await fixtureTable.get(scenario.fixtureId)) ?? null
-      if (fixture) {
-        prefixSteps.push(
-          ...fixture.steps.map((step, index) => ({
-            ...step,
-            nodeId: `P${prefixSteps.length + index + 1}`,
-            name: step.name.startsWith('夹具') ? step.name : `夹具·${step.name}`,
-          })),
-        )
-        teardownSteps.push(
-          ...(fixture.afterSteps ?? []).map((step, index) => ({
-            ...step,
-            nodeId: `T${index + 1}`,
-            name: step.name.startsWith('清理') ? step.name : `清理·${step.name}`,
-          })),
-        )
-      }
+      scenarioCleanup = await expandPrefixFixture(scenario.fixtureId, [], '夹具')
     }
+    // scenario-required login fixture and scenario fixture execute setup in order, cleanup in reverse.
+    const prefixQueue = [...scenarioCleanup, ...loginCleanup]
+    const teardownSteps: ScenarioStep[] = prefixQueue.map((step, index) => ({
+      ...step,
+      nodeId: `T${index + 1}`,
+      name: step.name.startsWith('清理') ? step.name : `清理·${step.name}`.slice(0, 120),
+    }))
 
     return {
       scenario: prefixSteps.length > 0 ? { ...scenario, steps: [...prefixSteps, ...scenario.steps] } : scenario,

@@ -720,8 +720,15 @@ export async function normalizeScenarioSteps(
     if (input.kind === 'request' && !interfaceId) {
       throw new HttpError(422, `第 ${index + 1} 步 request 缺少 interfaceId`)
     }
+    const fixtureId = input.fixtureId ?? null
+    if (input.kind === 'fixture_ref' && !fixtureId) {
+      throw new HttpError(422, `第 ${index + 1} 步 fixture_ref 缺少 fixtureId`)
+    }
     if (input.parallel_with_next && (input.kind === 'condition' || input.kind === 'loop')) {
       throw new HttpError(422, `第 ${index + 1} 步控制流步骤不支持 parallel_with_next`)
+    }
+    if (input.parallel_with_next && input.kind === 'fixture_ref') {
+      throw new HttpError(422, `第 ${index + 1} 步夹具引用不支持 parallel_with_next`)
     }
     const name = input.name?.trim() || (input.kind === 'wait' ? `等待 ${input.waitMs ?? 0}ms` : `步骤 ${index + 1}`)
     steps.push({
@@ -729,6 +736,7 @@ export async function normalizeScenarioSteps(
       name,
       kind: input.kind,
       interfaceId,
+      ...(fixtureId ? { fixtureId } : {}),
       waitMs: input.kind === 'wait' ? (input.waitMs ?? 0) : 0,
       ...(input.conditionExpr !== undefined ? { conditionExpr: input.conditionExpr } : {}),
       ...(input.loopCount !== undefined ? { loopCount: input.loopCount } : {}),
@@ -745,12 +753,13 @@ export async function normalizeScenarioSteps(
       body: input.kind === 'request' || input.kind === 'db_assert' ? (input.body ?? null) : null,
       ...(input.continueOnError ? { continueOnError: true } : {}),
       ...(input.parallel_with_next ? { parallel_with_next: true } : {}),
-      assertions: input.assertions ?? [],
-      extracts: input.extracts ?? [],
+      assertions: input.kind === 'fixture_ref' ? [] : (input.assertions ?? []),
+      extracts: input.kind === 'fixture_ref' ? [] : (input.extracts ?? []),
       ...(input.kind === 'request' && input.retry ? { retry: input.retry } : {}),
       ...(input.kind === 'request' && input.preScript !== undefined ? { preScript: input.preScript } : {}),
       ...(input.kind === 'request' && input.postScript !== undefined ? { postScript: input.postScript } : {}),
       ...(input.kind === 'request' && input.postScriptAlways ? { postScriptAlways: true } : {}),
+      ...(input.kind === 'fixture_ref' ? { fixtureId } : {}),
     })
   }
   return steps

@@ -84,21 +84,28 @@
 ```
 
 ## 4. 前置/后置夹具（`tp draft fixtures --stdin`）
-`steps` 在节点流开始前串行执行，`afterSteps` 无论主流程成败都在 `finally` 中执行：
+`tp draft fixtures --stdin` 创建的都是草稿（`status: "draft"`），必须由人在界面的测试夹具详情里点击「确认夹具」后才能被节点流或父夹具引用；AI 不得调用确认。每个夹具可用 `outputs` 声明可供后续步骤 `{{变量}}` 引用的产出变量，实际值在步骤的 `extracts` 或前后置脚本中写入；`before`/`after` 仍是说明文字，真正执行的是 `steps`/`afterSteps`。`steps` 在节点流开始前串行执行；`afterSteps` 无论主流程成败都在 `finally` 中执行。清理顺序为：当前夹具清理 → 子夹具清理 → 登录夹具清理。
+
+夹具步骤支持 `request`、`wait`、`fixture_ref`（不能使用 `condition`、`loop`、`db_assert`）。`fixture_ref` 只允许出现在夹具的 `steps`/`afterSteps` 中，用 `fixtureId` 引用另一个**已确认**的夹具；草稿夹具也可引用已确认夹具（草稿在人工确认前不能被节点流或其他夹具引用或执行）；禁止引用自己或形成循环，不能设置 `parallel_with_next`，也不能带断言/提取。被其他夹具引用的夹具不能删除。
 ```json
 {
   "name": "测试订单夹具",
   "description": "前置创建测试订单，后置自动清理",
   "before": "调用创建订单接口并提取 orderId",
   "after": "调用删除订单接口释放测试数据",
+  "outputs": ["orderId"],
   "steps": [
-    { "name": "造测试订单", "kind": "request", "interfaceId": "API-010", "extracts": [{ "name": "orderId", "from": "jsonpath", "expr": "$.data.id" }] }
+    { "name": "造测试订单", "kind": "request", "interfaceId": "API-010", "extracts": [{ "name": "orderId", "from": "jsonpath", "expr": "$.data.id" }] },
+    { "name": "复用已确认的登录夹具", "kind": "fixture_ref", "fixtureId": "FIX-001" }
   ],
   "afterSteps": [
     { "name": "清理测试订单", "kind": "request", "interfaceId": "API-011", "continueOnError": true }
   ]
 }
 ```
+
+`steps` 中引用的子夹具会在其主步骤完成后自动纳入清理顺序；不要在同一个夹具的 `afterSteps` 中再次引用它，以免清理重复执行。`afterSteps` 中的 `fixture_ref` 适用于只提供清理步骤的夹具或确实需要额外清理的夹具。
+若引用了尚未确认的夹具或目标已不可用，执行前校验会失败，节点流结果会把它标为禁用占位步骤而不是静默跳过。
 
 ## 5. 依赖映射草稿（`tp api deps-draft --stdin`）
 - 可传 JSON 数组，或 `{ "items": [ ... ] }`；提交后返回 `created` 与 `skipped`（含 `index`、`reason`）。

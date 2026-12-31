@@ -21,6 +21,7 @@ import { isHttpMethod } from '../shared/entities.js'
 import { joinUrl, substitutePathParams, substituteVars } from './http-util.js'
 import { redactText } from '../shared/redact.js'
 import { toErrorMessage } from '../shared/utils.js'
+import { HttpError } from './core/http.js'
 
 const SCENARIO_SCRIPT_RUNNER = resolve(dirname(fileURLToPath(import.meta.url)), '../runner/scenario-script.cjs')
 
@@ -260,8 +261,24 @@ function mergeExtracts(ifaceExtracts: ExtractRule[], stepExtracts: ExtractRule[]
   return [...map.values()]
 }
 
+type RunnableScenarioStep = Omit<ScenarioStep, 'kind'> & {
+  kind: Exclude<ScenarioStep['kind'], 'fixture_ref'>
+}
+
+function executableStepsOf(steps: readonly ScenarioStep[] | undefined, label: string): RunnableScenarioStep[] {
+  const list = steps ?? []
+  for (let index = 0; index < list.length; index += 1) {
+    if (list[index].kind === 'fixture_ref') {
+      throw new HttpError(422, `${label}第 ${index + 1} 步为夹具引用，执行前必须由夹具展开器解析`)
+    }
+  }
+  return list as RunnableScenarioStep[]
+}
+
 export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortSignal): Promise<ScenarioOutcome> {
   const { scenario, environment, lookupInterface } = spec
+  const scenarioSteps = executableStepsOf(scenario.steps, '节点流')
+  const teardownSteps = executableStepsOf(spec.teardownSteps, '夹具清理')
   const variables: Record<string, string> = {}
   for (const item of environment.variables) variables[item.key] = item.value
   Object.assign(variables, spec.variables ?? {})
@@ -293,11 +310,11 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
 
   const mainLimit =
     typeof spec.stopAfterStep === 'number' && spec.stopAfterStep >= 0
-      ? Math.min(scenario.steps.length, spec.stopAfterStep + 1)
-      : scenario.steps.length
+      ? Math.min(scenarioSteps.length, spec.stopAfterStep + 1)
+      : scenarioSteps.length
 
   const runSingleStep = async (
-    step: ScenarioStep,
+    step: RunnableScenarioStep,
     index: number,
     isTeardown: boolean,
   ): Promise<{ ok: boolean; stepStatus: RunStep['status']; errMsg: string | null; aborted: boolean }> => {
@@ -721,7 +738,7 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
 
   try {
     for (let index = 0; index < mainLimit; index += 1) {
-      const step = scenario.steps[index]
+      const step = scenarioSteps[index]
       if (step.kind === 'condition') {
         const expr = step.conditionExpr ?? 'true'
         const matched = evaluateConditionExpr(expr, variables)
@@ -741,7 +758,7 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
         steps.push(condStep)
         spec.onStep?.(condStep, mainLimit + (spec.teardownSteps?.length ?? 0))
         if (!matched && index + 1 < mainLimit) {
-          const skipped = scenario.steps[index + 1]
+          const skipped = scenarioSteps[index + 1]
           const skipStep: RunStep = {
             index: index + 1,
             nodeId: skipped.nodeId,
@@ -763,7 +780,7 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
       if (step.kind === 'loop') {
         const loopCount = Math.min(Math.max(step.loopCount ?? 1, 1), 100)
         if (index + 1 < mainLimit) {
-          const targetStep = scenario.steps[index + 1]
+          const targetStep = scenarioSteps[index + 1]
           let passedIter = 0
           let loopFailedRes: {
             ok: boolean
@@ -818,7 +835,7 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
           continue
         }
       }
-      const nextStep = scenario.steps[index + 1]
+      const nextStep = scenarioSteps[index + 1]
       if (
         step.parallel_with_next &&
         index + 1 < mainLimit &&
@@ -868,14 +885,13 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
   } finally {
     if (timeoutHandle) clearTimeout(timeoutHandle)
     signal?.removeEventListener('abort', onExternalAbort)
-    const teardown = spec.teardownSteps ?? []
-    for (let i = 0; i < teardown.length; i += 1) {
-      const step = teardown[i]
+    for (let i = 0; i < teardownSteps.length; i += 1) {
+      const step = teardownSteps[i]
       await runSingleStep(step, steps.length, true)
     }
   }
 
-  if (scenario.steps.length === 0 && status === 'passed') {
+  if (scenarioSteps.length === 0 && status === 'passed') {
     status = 'failed'
     error = '节点流没有可执行步骤'
   }

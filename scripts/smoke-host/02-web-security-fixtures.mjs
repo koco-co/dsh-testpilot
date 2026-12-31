@@ -466,7 +466,9 @@ export async function runWebSecurityAndFixtures(ctx) {
   const fixtureUnused = await api('/tp/api/fixtures', { method: 'POST', body: JSON.stringify({ name: '待删除夹具' }) })
   const fixtureBlocked = await api(`/tp/api/fixtures/${fixture.body.item.id}`, { method: 'DELETE' })
   expect(
-    fixtureBlocked.status === 409 && String(fixtureBlocked.body.error).includes('正被节点流引用'),
+    fixtureBlocked.status === 409 &&
+      String(fixtureBlocked.body.error).includes('正被引用') &&
+      String(fixtureBlocked.body.error).includes('节点流'),
     `被引用的夹具应 409：${JSON.stringify(fixtureBlocked.body)}`,
   )
   const fixtureDeleted = await api(`/tp/api/fixtures/${fixtureUnused.body.item.id}`, { method: 'DELETE' })

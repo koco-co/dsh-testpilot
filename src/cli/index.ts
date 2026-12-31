@@ -833,6 +833,14 @@ async function main(): Promise<void> {
         return
       }
     }
+    if (resource === 'fixtures') {
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        failJson({ code: 'INVALID_INPUT', error: '夹具草稿必须提供 JSON 对象' })
+      }
+      // A13：AI/CLI 生成的公共夹具强制为草稿，确认必须由人工在界面完成。
+      printJson(await request('POST', base, { ...(payload as Record<string, unknown>), status: 'draft' }), flags)
+      return
+    }
     printJson(await request('POST', base, payload), flags)
     return
   }

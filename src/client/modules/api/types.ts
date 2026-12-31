@@ -146,6 +146,8 @@ export interface FixtureItem {
   after: string
   steps?: ScenarioStepRecord[]
   afterSteps?: ScenarioStepRecord[]
+  outputs?: string[]
+  status?: 'draft' | 'confirmed'
   version?: number
   updatedAt: string
 }

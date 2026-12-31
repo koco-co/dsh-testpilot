@@ -219,7 +219,7 @@ export const runStepAttemptSchema = z.object({
 export type RunStepAttempt = z.infer<typeof runStepAttemptSchema>
 
 /** 节点流（用例编排）步骤：request 调接口，wait 等待。 */
-export const SCENARIO_STEP_KIND = z.enum(['request', 'wait', 'condition', 'loop', 'db_assert'])
+export const SCENARIO_STEP_KIND = z.enum(['request', 'wait', 'condition', 'loop', 'db_assert', 'fixture_ref'])
 
 export const scenarioStepSchema = z.object({
   nodeId: z.string().regex(/^[NPT]\d{1,3}$/),
@@ -230,6 +230,12 @@ export const scenarioStepSchema = z.object({
     .regex(/^API-\d{3,}$/)
     .nullable()
     .default(null),
+  /** 夹具引用步骤：执行时递归展开目标夹具的前置与清理步骤（仅夹具允许）。 */
+  fixtureId: z
+    .string()
+    .regex(/^FIX-\d{3,}$/)
+    .nullable()
+    .optional(),
   waitMs: z.number().int().min(0).max(10_000).default(0),
   conditionExpr: z.string().max(500).optional(),
   loopCount: z.number().int().min(1).max(100).optional(),

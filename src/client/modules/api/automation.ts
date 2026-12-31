@@ -11,9 +11,11 @@ import {
   WAIT_MAX_MS,
   type StepDraft,
   type ScenarioRecord,
+  type ScenarioStepRecord,
 } from '../scenario.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 import { isRunActive } from '../../workbench-config.js'
+import { copyText } from '../../ui/clipboard.js'
 
 export interface SuiteBatchSnapshot {
   id: string
@@ -50,34 +52,136 @@ export function createAutomationSection(kit: ClientKit) {
     FilterBar,
     Pager,
     usePaged,
+    showToast,
+    startTestModeAiTask,
+    buildFixtureAiTask,
   } = kit
 
   function FixturesPage(): JSX.Element {
     const list = useLoad<{ items: FixtureItem[] }>(() => call('/tp/api/fixtures'), [])
     const apis = useLoad<{ items: ApiItem[] }>(() => call('/tp/api/interfaces'), [])
+    const envs = useLoad<{
+      items: Array<{
+        id: string
+        name: string
+        baseUrl?: string
+        authConfig?: { type?: string; fixtureId?: string } | null
+      }>
+    }>(() => call('/tp/api/environments'), [])
+    const scenarios = useLoad<{ items: ScenarioRecord[] }>(() => call('/tp/api/scenarios'), [])
     const [open, setOpen] = useState(false)
     const [editing, setEditing] = useState<FixtureItem | null>(null)
     const [name, setName] = useState('')
     const [description, setDescription] = useState('')
     const [before, setBefore] = useState('')
     const [after, setAfter] = useState('')
+    const [outputsText, setOutputsText] = useState('')
     const [steps, setSteps] = useState<StepDraft[]>([])
     const [afterSteps, setAfterSteps] = useState<StepDraft[]>([])
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
     const [query, setQuery] = usePageMemory('api-fixtures:query', '')
+    const [detailId, setDetailId] = useState('')
+    const [detailTab, setDetailTab] = useState<'steps' | 'refs' | 'json'>('steps')
+    const [confirming, setConfirming] = useState(false)
+    const [aiOpen, setAiOpen] = useState(false)
+    const [aiName, setAiName] = useState('')
+    const [aiSelected, setAiSelected] = useState<string[]>([])
+    const [aiEnvId, setAiEnvId] = useState('')
+    const [aiOutputs, setAiOutputs] = useState('')
+    const [aiConstraints, setAiConstraints] = useState('')
+    const [aiClarification, setAiClarification] = useState('')
+    const [aiBusy, setAiBusy] = useState(false)
     const items = list.data?.items ?? []
+    const apiItems = apis.data?.items ?? []
+    const envItems = envs.data?.items ?? []
+    const scenarioItems = scenarios.data?.items ?? []
     const kw = query.trim().toLowerCase()
     const filtered = items.filter(
-      (item) => !kw || `${item.id} ${item.name} ${item.description}`.toLowerCase().includes(kw),
+      (item) =>
+        !kw ||
+        `${item.id} ${item.name} ${item.description} ${(item.outputs ?? []).join(' ')}`.toLowerCase().includes(kw),
     )
     const paged = usePaged(filtered)
+    const selected = items.find((item) => item.id === detailId) ?? filtered[0] ?? items[0] ?? null
+    const fixtureName = (id?: string | null): string => {
+      if (!id) return '未选择'
+      const found = items.find((item) => item.id === id)
+      return found ? found.name : '夹具不存在'
+    }
+    const selectedRefs = {
+      fixtures: items.filter(
+        (item) =>
+          selected !== null &&
+          item.id !== selected.id &&
+          [...(item.steps ?? []), ...(item.afterSteps ?? [])].some(
+            (step) => step.kind === 'fixture_ref' && step.fixtureId === selected.id,
+          ),
+      ),
+      scenarios: scenarioItems.filter((item) => selected !== null && item.fixtureId === selected.id),
+      environments: envItems.filter(
+        (item) =>
+          selected !== null && item.authConfig?.type === 'login_fixture' && item.authConfig.fixtureId === selected.id,
+      ),
+      parents:
+        selected === null
+          ? []
+          : [
+              ...new Set(
+                [...(selected.steps ?? []), ...(selected.afterSteps ?? [])]
+                  .filter((step) => step.kind === 'fixture_ref' && step.fixtureId)
+                  .map((step) => step.fixtureId as string),
+              ),
+            ],
+    }
+    const fixtureCandidates = items.filter(
+      (item) => item.id !== editing?.id && (item.status ?? 'confirmed') === 'confirmed',
+    )
+    const totalSteps = items.reduce((sum, item) => sum + (item.steps ?? []).length + (item.afterSteps ?? []).length, 0)
+    const uniqueOutputsCount = new Set(items.flatMap((item) => item.outputs ?? [])).size
+    const stepKindLabel = (kind: string): string =>
+      kind === 'request' ? '调用接口' : kind === 'wait' ? '等待' : kind === 'fixture_ref' ? '引用夹具' : kind
+    const stepSummaryText = (step: ScenarioStepRecord): string => {
+      if (step.kind === 'request') return `调用接口 ${step.interfaceId ?? '未选择'}`
+      if (step.kind === 'fixture_ref') {
+        return `引用夹具 ${step.fixtureId ?? '未选择'}${step.fixtureId ? `（${fixtureName(step.fixtureId)}）` : ''}`
+      }
+      if (step.kind === 'wait') return `等待 ${step.waitMs ?? 0} ms`
+      return stepKindLabel(step.kind)
+    }
+    const renderStepList = (
+      listSteps: ScenarioStepRecord[] | undefined,
+      prefix: string,
+      emptyText: string,
+    ): JSX.Element => {
+      const rows = listSteps ?? []
+      if (rows.length === 0) return h('div', { className: 'tp-hint' }, emptyText)
+      return h(
+        'div',
+        { className: 'tp-stack' },
+        rows.map((step, index) =>
+          h(
+            'div',
+            { key: `${prefix}-${index}`, className: 'tp-fixture-step' },
+            h(
+              'div',
+              { className: 'tp-fixture-step-head' },
+              h('span', { className: 'tp-flow-node' }, `${prefix}${index + 1}`),
+              h('strong', null, step.name || stepKindLabel(step.kind)),
+              step.disabled ? h('span', { className: 'tp-badge tp-badge-deprecated' }, '已禁用') : null,
+            ),
+            h('div', { className: 'tp-hint' }, stepSummaryText(step)),
+          ),
+        ),
+      )
+    }
     const openCreate = (): void => {
       setEditing(null)
       setName('')
       setDescription('')
       setBefore('')
       setAfter('')
+      setOutputsText('')
       setSteps([])
       setAfterSteps([])
       setError(null)
@@ -89,12 +193,24 @@ export function createAutomationSection(kit: ClientKit) {
       setDescription(item.description)
       setBefore(item.before)
       setAfter(item.after)
+      setOutputsText((item.outputs ?? []).join('\n'))
       setSteps((item.steps ?? []).map((step) => stepDraftOf(step)))
       setAfterSteps((item.afterSteps ?? []).map((step) => stepDraftOf(step)))
       setError(null)
       setOpen(true)
     }
-    const apiItems = apis.data?.items ?? []
+    const openCopy = (item: FixtureItem): void => {
+      setEditing(null)
+      setName(`${item.name}（副本）`)
+      setDescription(item.description)
+      setBefore(item.before)
+      setAfter(item.after)
+      setOutputsText((item.outputs ?? []).join('\n'))
+      setSteps((item.steps ?? []).map((step) => stepDraftOf(step)))
+      setAfterSteps((item.afterSteps ?? []).map((step) => stepDraftOf(step)))
+      setError(null)
+      setOpen(true)
+    }
     const updateStep = (index: number, patch: Partial<StepDraft>): void =>
       setSteps((prev) => prev.map((step, at) => (at === index ? { ...step, ...patch } : step)))
     const addStep = (): void => setSteps((prev) => (prev.length >= 15 ? prev : [...prev, emptyStepDraft()]))
@@ -130,9 +246,77 @@ export function createAutomationSection(kit: ClientKit) {
       if (!confirmed) return
       try {
         await call(`/tp/api/fixtures/${item.id}`, { method: 'DELETE' })
+        if (selected?.id === item.id) setDetailId('')
         await list.reload()
       } catch (err) {
         setError(toErrorMessage(err))
+      }
+    }
+    const confirmFixture = async (item: FixtureItem): Promise<void> => {
+      setConfirming(true)
+      setError(null)
+      try {
+        await call(`/tp/api/fixtures/${item.id}/confirm`, {
+          method: 'POST',
+          body: JSON.stringify(typeof item.version === 'number' ? { expectedVersion: item.version } : {}),
+        })
+        showToast.success(`已确认测试夹具 ${item.id}`)
+        await list.reload()
+      } catch (err) {
+        const msg = toErrorMessage(err)
+        setError(msg)
+        if (msg.includes('已被他处修改')) await list.reload()
+      } finally {
+        setConfirming(false)
+      }
+    }
+    const openAi = (): void => {
+      const usedInterfaceIds =
+        selected === null
+          ? []
+          : [
+              ...new Set(
+                [...(selected.steps ?? []), ...(selected.afterSteps ?? [])]
+                  .map((step) => step.interfaceId)
+                  .filter((id): id is string => Boolean(id)),
+              ),
+            ]
+      setAiName(selected ? `${selected.name} · AI 草稿` : '')
+      setAiSelected(usedInterfaceIds)
+      setAiEnvId(selectedRefs.environments[0]?.id ?? envItems[0]?.id ?? '')
+      setAiOutputs((selected?.outputs ?? []).join('\n'))
+      setAiConstraints('')
+      setAiClarification('')
+      setAiOpen(true)
+    }
+    const submitAi = async (): Promise<void> => {
+      if (!aiName.trim()) {
+        showToast.error('请填写夹具名称')
+        return
+      }
+      const environment = envItems.find((item) => item.id === aiEnvId) ?? null
+      setAiBusy(true)
+      try {
+        const sessionId = await startTestModeAiTask(
+          buildFixtureAiTask({
+            name: aiName.trim(),
+            interfaces: apiItems
+              .filter((api) => aiSelected.includes(api.id))
+              .map((api) => ({ id: api.id, method: api.method, path: api.path, name: api.name })),
+            environment: environment
+              ? { id: environment.id, name: environment.name, baseUrl: environment.baseUrl }
+              : null,
+            expectedOutputs: aiOutputs.split(/[\n,，]+/),
+            constraints: aiConstraints,
+            clarification: aiClarification,
+          }),
+        )
+        showToast.success(`已创建 AI 会话 ${sessionId}，生成结果将保存为待确认夹具草稿`)
+        setAiOpen(false)
+      } catch (err) {
+        showToast.error(toErrorMessage(err))
+      } finally {
+        setAiBusy(false)
       }
     }
     const submit = async (event: React.FormEvent): Promise<void> => {
@@ -142,38 +326,66 @@ export function createAutomationSection(kit: ClientKit) {
           setError(`夹具第 ${index + 1} 步是调用接口，请选择接口。`)
           return
         }
+        if (steps[index].kind === 'fixture_ref' && !steps[index].fixtureId) {
+          setError(`夹具第 ${index + 1} 步是夹具引用，请选择夹具。`)
+          return
+        }
       }
       for (let index = 0; index < afterSteps.length; index += 1) {
         if (afterSteps[index].kind === 'request' && !afterSteps[index].interfaceId) {
           setError(`夹具后置第 ${index + 1} 步是调用接口，请选择接口。`)
           return
         }
+        if (afterSteps[index].kind === 'fixture_ref' && !afterSteps[index].fixtureId) {
+          setError(`夹具后置第 ${index + 1} 步是夹具引用，请选择夹具。`)
+          return
+        }
       }
+      const outputs = [
+        ...new Set(
+          outputsText
+            .split(/[\n,，]+/)
+            .map((item) => item.trim())
+            .filter(Boolean),
+        ),
+      ]
       setBusy(true)
       setError(null)
       try {
+        let saved: FixtureItem | null = null
         if (editing) {
           const patchBody = JSON.stringify({
             name: name.trim(),
             description,
             before,
             after,
+            outputs,
             steps: steps.map(stepDraftPayload),
             afterSteps: afterSteps.map(stepDraftPayload),
             ...(typeof editing.version === 'number' ? { expectedVersion: editing.version } : {}),
           })
-          await call(`/tp/api/fixtures/${editing.id}`, { method: 'PATCH', body: patchBody })
+          const res = await call<{ item?: FixtureItem }>(`/tp/api/fixtures/${editing.id}`, {
+            method: 'PATCH',
+            body: patchBody,
+          })
+          saved = res.item ?? null
         } else {
           const createBody = JSON.stringify({
             name: name.trim(),
             description,
             before,
             after,
+            outputs,
             steps: steps.map(stepDraftPayload),
             afterSteps: afterSteps.map(stepDraftPayload),
           })
-          await call('/tp/api/fixtures', { method: 'POST', body: createBody })
+          const res = await call<{ item?: FixtureItem }>('/tp/api/fixtures', {
+            method: 'POST',
+            body: createBody,
+          })
+          saved = res.item ?? null
         }
+        if (saved?.id) setDetailId(saved.id)
         setOpen(false)
         await list.reload()
       } catch (err) {
@@ -200,80 +412,479 @@ export function createAutomationSection(kit: ClientKit) {
             `测试夹具（${filtered.length}${filtered.length !== items.length ? `/${items.length}` : ''}）`,
           ),
           h(InfoTip, {
-            text: '节点流绑定夹具后，会先执行夹具前置步骤，结束后在 finally 中执行后置清理步骤（成功或失败都会执行）。',
+            text: '节点流绑定夹具后，会先执行夹具准备步骤，结束后在 finally 中执行清理步骤（成功或失败都会执行）。夹具可引用其他已确认夹具，并声明供后续步骤引用的产出变量。',
           }),
         ),
-        h('button', { className: 'tp-btn tp-btn-primary', onClick: openCreate }, '新建夹具'),
+        h(
+          'div',
+          { className: 'tp-row' },
+          h('button', { type: 'button', className: 'tp-btn', onClick: openAi }, '从接口生成'),
+          h('button', { type: 'button', className: 'tp-btn tp-btn-primary', onClick: openCreate }, '新建夹具'),
+        ),
       ),
       h(
-        FilterBar,
-        { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
-        h('input', {
-          className: 'tp-input tp-filter-search',
-
-          value: query,
-          onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value),
-          placeholder: '搜索夹具编号、名称或说明…',
-          'aria-label': '搜索测试夹具',
-        }),
+        'div',
+        { className: 'tp-fixture-stats' },
+        h(
+          'div',
+          { className: 'tp-fixture-stat' },
+          h('span', { className: 'tp-hint' }, '测试夹具'),
+          h('strong', null, String(items.length)),
+        ),
+        h(
+          'div',
+          { className: 'tp-fixture-stat' },
+          h('span', { className: 'tp-hint' }, '可执行步骤'),
+          h('strong', null, String(totalSteps)),
+        ),
+        h(
+          'div',
+          { className: 'tp-fixture-stat' },
+          h('span', { className: 'tp-hint' }, '唯一产出变量'),
+          h('strong', null, String(uniqueOutputsCount)),
+        ),
       ),
-      items.length === 0
-        ? h(Empty, { text: '暂无测试夹具', hint: '新建登录鉴权或前置数据准备夹具，供多条接口用例复用。' })
-        : filtered.length === 0
-          ? h(Empty, { text: '暂无匹配的测试夹具', hint: '请调整搜索词或筛选条件。' })
-          : h(
-              TableFrame,
-              {
-                tableId: 'api-fixtures',
-                className: 'tp-table',
-                columns: [
-                  { label: '编号', compact: true },
-                  { label: '名称' },
-                  { label: '执行步骤' },
-                  { label: '前置步骤', optional: true },
-                  { label: '后置步骤', optional: true },
-                  { label: '操作' },
-                ],
-              },
-              h(
-                'tbody',
-                null,
-                paged.items.map((item) =>
+      h(
+        'div',
+        { className: 'tp-fixture-layout' },
+        h(
+          'div',
+          { className: 'tp-fixture-side' },
+          h(
+            FilterBar,
+            { activeCount: query ? 1 : 0, onReset: () => setQuery('') },
+            h('input', {
+              className: 'tp-input tp-filter-search',
+              value: query,
+              onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value),
+              placeholder: '搜索夹具编号、名称或产出变量…',
+              'aria-label': '搜索测试夹具',
+            }),
+          ),
+          items.length === 0
+            ? h(Empty, { text: '暂无测试夹具', hint: '新建登录鉴权或前置数据准备夹具，供多条接口用例复用。' })
+            : filtered.length === 0
+              ? h(Empty, { text: '暂无匹配的测试夹具', hint: '请调整搜索词或筛选条件。' })
+              : paged.items.map((item) =>
                   h(
-                    'tr',
-                    { key: item.id },
-                    h('td', { className: 'tp-mono' }, item.id),
-                    h('td', null, item.name, h('div', { className: 'tp-hint' }, item.description)),
+                    'div',
+                    {
+                      key: item.id,
+                      className: `tp-fixture-item${selected?.id === item.id ? ' tp-fixture-item-active' : ''}`,
+                    },
                     h(
-                      'td',
-                      { className: 'tp-hint' },
-                      `${(item.steps ?? []).length} 步${
-                        (item.afterSteps ?? []).length > 0 ? ` + 后置 ${item.afterSteps?.length ?? 0} 步` : ''
-                      }`,
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'tp-fixture-item-btn',
+                        'aria-label': `查看测试夹具 ${item.name}`,
+                        onClick: () => {
+                          setDetailId(item.id)
+                          setDetailTab('steps')
+                        },
+                      },
+                      h(
+                        'div',
+                        { className: 'tp-fixture-item-top' },
+                        h('strong', { className: 'tp-fixture-item-title' }, item.name),
+                        h(Badge, { status: item.status ?? 'confirmed' }),
+                      ),
+                      h('div', { className: 'tp-mono tp-hint' }, item.id),
+                      h(
+                        'div',
+                        { className: 'tp-hint' },
+                        `${(item.steps ?? []).length} 前置 + ${(item.afterSteps ?? []).length} 清理 · ${(item.outputs ?? []).length} 个产出变量`,
+                      ),
+                      h('div', { className: 'tp-hint tp-pre-wrap' }, item.description || '—'),
                     ),
-                    h('td', { className: 'tp-hint tp-pre-wrap' }, item.before || '—'),
-                    h('td', { className: 'tp-hint tp-pre-wrap' }, item.after || '—'),
                     h(
-                      'td',
-                      { className: 'tp-table-actions' },
-                      h(RowActions, {
-                        direct: [{ label: '编辑', onClick: () => openEdit(item) }],
-                        overflow: [
+                      'div',
+                      { className: 'tp-fixture-item-actions' },
+                      h('button', { type: 'button', className: 'tp-btn', onClick: () => openEdit(item) }, '编辑'),
+                      h(
+                        'button',
+                        { type: 'button', className: 'tp-btn', onClick: () => void removeFixture(item) },
+                        '删除',
+                      ),
+                    ),
+                  ),
+                ),
+          h(Pager, { page: paged.page, total: filtered.length, onPage: paged.setPage }),
+        ),
+        selected
+          ? h(
+              'div',
+              { className: 'tp-card tp-fixture-detail' },
+              h(
+                'div',
+                { className: 'tp-fixture-detail-head' },
+                h(
+                  'div',
+                  { className: 'tp-fixture-detail-title-wrap' },
+                  h(
+                    'div',
+                    { className: 'tp-fixture-detail-title' },
+                    h('strong', null, selected.name),
+                    h(Badge, { status: selected.status ?? 'confirmed' }),
+                  ),
+                  h(
+                    'div',
+                    { className: 'tp-hint' },
+                    `${selected.id} · ${(selected.steps ?? []).length} 前置 + ${(selected.afterSteps ?? []).length} 清理 · 更新于 ${selected.updatedAt || '—'}`,
+                  ),
+                ),
+                h(
+                  'div',
+                  { className: 'tp-fixture-detail-actions' },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn',
+                      onClick: () => {
+                        void copyText(selected.id).then((ok) => {
+                          if (ok) showToast.success(`已复制夹具引用 ${selected.id}`)
+                          else showToast.error('复制失败，请检查剪贴板权限')
+                        })
+                      },
+                    },
+                    '复制引用',
+                  ),
+                  h(
+                    'button',
+                    { type: 'button', className: 'tp-btn', onClick: () => openCopy(selected) },
+                    '复制为新夹具',
+                  ),
+                  h('button', { type: 'button', className: 'tp-btn', onClick: () => openEdit(selected) }, '编辑'),
+                  (selected.status ?? 'confirmed') === 'draft'
+                    ? h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tp-btn tp-btn-primary',
+                          disabled: confirming,
+                          onClick: () => void confirmFixture(selected),
+                        },
+                        confirming ? '确认中…' : '确认夹具',
+                      )
+                    : null,
+                  h(
+                    'button',
+                    { type: 'button', className: 'tp-btn tp-btn-danger', onClick: () => void removeFixture(selected) },
+                    '删除',
+                  ),
+                ),
+              ),
+              h(
+                'div',
+                { className: 'tp-tabs', role: 'tablist', 'aria-label': '夹具详情视图' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'tab',
+                    className: `tp-tab${detailTab === 'steps' ? ' tp-tab-active' : ''}`,
+                    'aria-selected': detailTab === 'steps',
+                    onClick: () => setDetailTab('steps'),
+                  },
+                  `步骤（${(selected.steps ?? []).length + (selected.afterSteps ?? []).length}）`,
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'tab',
+                    className: `tp-tab${detailTab === 'refs' ? ' tp-tab-active' : ''}`,
+                    'aria-selected': detailTab === 'refs',
+                    onClick: () => setDetailTab('refs'),
+                  },
+                  `引用关系（${selectedRefs.fixtures.length + selectedRefs.scenarios.length + selectedRefs.environments.length + selectedRefs.parents.length}）`,
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'tab',
+                    className: `tp-tab${detailTab === 'json' ? ' tp-tab-active' : ''}`,
+                    'aria-selected': detailTab === 'json',
+                    onClick: () => setDetailTab('json'),
+                  },
+                  '原始 JSON',
+                ),
+              ),
+              detailTab === 'steps'
+                ? h(
+                    'div',
+                    { className: 'tp-stack' },
+                    h(
+                      'div',
+                      null,
+                      h('div', { className: 'tp-fixture-section-title' }, '产出变量'),
+                      (selected.outputs ?? []).length > 0
+                        ? h(
+                            'div',
+                            { className: 'tp-fixture-chip-row' },
+                            (selected.outputs ?? []).map((output) =>
+                              h('span', { key: output, className: 'tp-fixture-chip' }, output),
+                            ),
+                          )
+                        : h('div', { className: 'tp-hint' }, '未声明产出变量'),
+                    ),
+                    h(
+                      'div',
+                      null,
+                      h(
+                        'div',
+                        { className: 'tp-fixture-section-title' },
+                        `准备步骤（${(selected.steps ?? []).length}）`,
+                      ),
+                      renderStepList(selected.steps, 'N', '未配置准备步骤'),
+                    ),
+                    h(
+                      'div',
+                      null,
+                      h(
+                        'div',
+                        { className: 'tp-fixture-section-title' },
+                        `清理步骤（${(selected.afterSteps ?? []).length}）`,
+                      ),
+                      renderStepList(selected.afterSteps, 'C', '未配置清理步骤'),
+                    ),
+                    selected.before || selected.after
+                      ? h(
+                          'div',
+                          { className: 'tp-stack' },
+                          selected.before
+                            ? h(
+                                'div',
+                                null,
+                                h('div', { className: 'tp-fixture-section-title' }, '前置说明'),
+                                h('div', { className: 'tp-hint tp-pre-wrap' }, selected.before),
+                              )
+                            : null,
+                          selected.after
+                            ? h(
+                                'div',
+                                null,
+                                h('div', { className: 'tp-fixture-section-title' }, '后置说明'),
+                                h('div', { className: 'tp-hint tp-pre-wrap' }, selected.after),
+                              )
+                            : null,
+                        )
+                      : null,
+                  )
+                : detailTab === 'refs'
+                  ? h(
+                      'div',
+                      { className: 'tp-stack' },
+                      (
+                        [
                           {
-                            label: '删除',
-                            danger: true,
+                            label: '引用其他夹具',
+                            lines: selectedRefs.parents.map((id) => `${id} · ${fixtureName(id)}`),
+                          },
+                          {
+                            label: '被节点流引用',
+                            lines: selectedRefs.scenarios.map((item) => `${item.id} · ${item.name}`),
+                          },
+                          {
+                            label: '被其他夹具引用',
+                            lines: selectedRefs.fixtures.map((item) => `${item.id} · ${item.name}`),
+                          },
+                          {
+                            label: '被环境引用',
+                            lines: selectedRefs.environments.map((item) => `${item.id} · ${item.name}`),
+                          },
+                        ] as Array<{ label: string; lines: string[] }>
+                      ).map((group) =>
+                        h(
+                          'div',
+                          { key: group.label },
+                          h('div', { className: 'tp-fixture-section-title' }, group.label),
+                          group.lines.length > 0
+                            ? h(
+                                'div',
+                                { className: 'tp-stack' },
+                                group.lines.map((line) =>
+                                  h('div', { key: line, className: 'tp-fixture-ref-row' }, line),
+                                ),
+                              )
+                            : h('div', { className: 'tp-hint' }, '暂无引用'),
+                        ),
+                      ),
+                    )
+                  : h(
+                      'div',
+                      { className: 'tp-stack' },
+                      h(
+                        'div',
+                        { className: 'tp-fixture-detail-head' },
+                        h('div', { className: 'tp-hint' }, '当前夹具的原始 JSON 数据（含服务端版本与更新时间）'),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tp-btn',
                             onClick: () => {
-                              void removeFixture(item)
+                              void copyText(JSON.stringify(selected, null, 2)).then((ok) => {
+                                if (ok) showToast.success('已复制夹具 JSON')
+                                else showToast.error('复制失败，请检查剪贴板权限')
+                              })
                             },
                           },
-                        ],
-                      }),
+                          '复制 JSON',
+                        ),
+                      ),
+                      h('pre', { className: 'tp-fixture-json' }, JSON.stringify(selected, null, 2)),
+                    ),
+            )
+          : h(Empty, {
+              text: '请选择一个测试夹具',
+              hint: '从左侧目录选择，或新建/从接口生成夹具草稿。',
+            }),
+      ),
+      aiOpen
+        ? h(
+            Modal,
+            {
+              title: '从接口生成测试夹具草稿',
+              description: 'AI 会创建新的 test-mode 会话并自动发送预填提示词。生成结果需要你在界面确认后才会生效。',
+              onClose: () => {
+                if (!aiBusy) setAiOpen(false)
+              },
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-group' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn',
+                    disabled: aiBusy,
+                    onClick: () => setAiOpen(false),
+                  },
+                  '取消',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn tp-btn-primary',
+                    disabled: aiBusy,
+                    onClick: () => void submitAi(),
+                  },
+                  aiBusy ? '正在创建会话…' : '发送给 AI 生成草稿',
+                ),
+              ),
+            },
+            h(
+              'div',
+              { className: 'tp-stack' },
+              h(
+                Field,
+                { label: '夹具名称' },
+                h('input', {
+                  className: 'tp-input',
+                  value: aiName,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setAiName(event.target.value),
+                  placeholder: '例如：下单前置夹具',
+                  'aria-label': 'AI 生成夹具名称',
+                }),
+              ),
+              h(
+                Field,
+                { label: '基于接口（可多选）' },
+                apiItems.length > 0
+                  ? h(
+                      'div',
+                      { className: 'tp-fixture-ai-apis' },
+                      apiItems.map((api) =>
+                        h(
+                          'label',
+                          { key: api.id, className: 'tp-fixture-ai-option' },
+                          h('input', {
+                            type: 'checkbox',
+                            checked: aiSelected.includes(api.id),
+                            'aria-label': `选择接口 ${api.id}`,
+                            onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                              setAiSelected((prev) =>
+                                event.target.checked
+                                  ? prev.includes(api.id)
+                                    ? prev
+                                    : [...prev, api.id]
+                                  : prev.filter((id) => id !== api.id),
+                              ),
+                          }),
+                          h('span', null, `${api.id} · ${api.method} ${api.path}${api.name ? ` · ${api.name}` : ''}`),
+                        ),
+                      ),
+                    )
+                  : h('div', { className: 'tp-hint' }, '暂无接口，可先创建接口后再生成。'),
+              ),
+              h(
+                Field,
+                { label: '目标执行环境' },
+                h(
+                  Select,
+                  {
+                    value: aiEnvId,
+                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setAiEnvId(event.target.value),
+                    'aria-label': 'AI 生成执行环境',
+                  },
+                  h('option', { value: '' }, '未指定环境'),
+                  envItems.map((environment) =>
+                    h(
+                      'option',
+                      { key: environment.id, value: environment.id },
+                      `${environment.id} · ${environment.name}`,
                     ),
                   ),
                 ),
               ),
+              h(
+                Field,
+                { label: '期望产出变量（每行一个）' },
+                h('textarea', {
+                  className: 'tp-input',
+                  rows: 3,
+                  value: aiOutputs,
+                  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setAiOutputs(event.target.value),
+                  placeholder: '例如：\norder_id\nauth_token',
+                  'aria-label': 'AI 生成期望产出变量',
+                }),
+              ),
+              h(
+                Field,
+                { label: '用途约束' },
+                h('textarea', {
+                  className: 'tp-input',
+                  rows: 3,
+                  value: aiConstraints,
+                  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setAiConstraints(event.target.value),
+                  placeholder: '例如：准备一条未支付订单，清理时取消订单；仅使用公共测试账号。',
+                  'aria-label': 'AI 生成用途约束',
+                }),
+              ),
+              h(
+                Field,
+                { label: '参数澄清（可空）' },
+                h('textarea', {
+                  className: 'tp-input',
+                  rows: 2,
+                  value: aiClarification,
+                  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setAiClarification(event.target.value),
+                  placeholder: '补充参数或回答 AI 的澄清问题；缺少关键信息时 AI 应先询问。',
+                  'aria-label': 'AI 生成参数澄清',
+                }),
+              ),
+              h(
+                'div',
+                { className: 'tp-hint' },
+                'AI 只能通过 CLI 将夹具写入草稿，不能确认、删除或改动安全配置；如需澄清关键参数，AI 会先在会话内提问。',
+              ),
             ),
-      h(Pager, { page: paged.page, total: filtered.length, onPage: paged.setPage }),
+          )
+        : null,
       open
         ? h(
             Drawer,
@@ -349,11 +960,20 @@ export function createAutomationSection(kit: ClientKit) {
                               {
                                 value: step.kind,
                                 onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
-                                  updateStep(index, { kind: event.target.value === 'wait' ? 'wait' : 'request' }),
+                                  updateStep(index, {
+                                    kind:
+                                      event.target.value === 'wait'
+                                        ? 'wait'
+                                        : event.target.value === 'fixture_ref'
+                                          ? 'fixture_ref'
+                                          : 'request',
+                                    parallelWithNext: false,
+                                  }),
                                 'aria-label': `夹具第 ${index + 1} 步类型`,
                               },
                               h('option', { value: 'request' }, '调用接口'),
                               h('option', { value: 'wait' }, '等待'),
+                              h('option', { value: 'fixture_ref' }, '引用夹具'),
                             ),
                             h(
                               'div',
@@ -385,58 +1005,81 @@ export function createAutomationSection(kit: ClientKit) {
                               ),
                             ),
                           ),
-                          step.kind === 'request'
+                          step.kind === 'fixture_ref'
                             ? h(
-                                'div',
-                                { className: 'tp-step-grid' },
+                                Field,
+                                { label: '引用夹具' },
                                 h(
-                                  Field,
-                                  { label: '接口' },
+                                  Select,
+                                  {
+                                    value: step.fixtureId ?? '',
+                                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                      updateStep(index, { fixtureId: event.target.value }),
+                                    'aria-label': `夹具第 ${index + 1} 步引用夹具`,
+                                    searchable: true,
+                                  },
                                   h(
-                                    Select,
-                                    {
-                                      value: step.interfaceId,
-                                      onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
-                                        updateStep(index, { interfaceId: event.target.value }),
-                                      'aria-label': `夹具第 ${index + 1} 步接口`,
-                                      searchable: true,
-                                    },
-                                    h('option', { value: '' }, apiItems.length > 0 ? '选择接口…' : '还没有接口'),
-                                    apiItems.map((api) =>
-                                      h(
-                                        'option',
-                                        { key: api.id, value: api.id },
-                                        `${api.id} · ${api.method} ${api.path}`,
+                                    'option',
+                                    { value: '' },
+                                    fixtureCandidates.length > 0 ? '选择已确认夹具…' : '还没有可引用的已确认夹具',
+                                  ),
+                                  fixtureCandidates.map((item) =>
+                                    h('option', { key: item.id, value: item.id }, `${item.id} · ${item.name}`),
+                                  ),
+                                ),
+                              )
+                            : step.kind === 'request'
+                              ? h(
+                                  'div',
+                                  { className: 'tp-step-grid' },
+                                  h(
+                                    Field,
+                                    { label: '接口' },
+                                    h(
+                                      Select,
+                                      {
+                                        value: step.interfaceId,
+                                        onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                          updateStep(index, { interfaceId: event.target.value }),
+                                        'aria-label': `夹具第 ${index + 1} 步接口`,
+                                        searchable: true,
+                                      },
+                                      h('option', { value: '' }, apiItems.length > 0 ? '选择接口…' : '还没有接口'),
+                                      apiItems.map((api) =>
+                                        h(
+                                          'option',
+                                          { key: api.id, value: api.id },
+                                          `${api.id} · ${api.method} ${api.path}`,
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                                h(
+                                  h(
+                                    Field,
+                                    { label: '步骤名（可空，留空自动）' },
+                                    h('input', {
+                                      value: step.name,
+                                      maxLength: 120,
+                                      onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                        updateStep(index, { name: event.target.value }),
+                                      placeholder: '例如：前置 登录',
+                                    }),
+                                  ),
+                                )
+                              : h(
                                   Field,
-                                  { label: '步骤名（可空，留空自动）' },
+                                  { label: '等待毫秒（0–10000）' },
                                   h('input', {
-                                    value: step.name,
-                                    maxLength: 120,
+                                    type: 'number',
+                                    min: 0,
+                                    max: WAIT_MAX_MS,
+                                    step: 100,
+                                    value: step.waitMs,
                                     onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-                                      updateStep(index, { name: event.target.value }),
-                                    placeholder: '例如：前置 登录',
+                                      updateStep(index, { waitMs: event.target.value }),
+                                    'aria-label': `夹具第 ${index + 1} 步等待毫秒`,
                                   }),
                                 ),
-                              )
-                            : h(
-                                Field,
-                                { label: '等待毫秒（0–10000）' },
-                                h('input', {
-                                  type: 'number',
-                                  min: 0,
-                                  max: WAIT_MAX_MS,
-                                  step: 100,
-                                  value: step.waitMs,
-                                  onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-                                    updateStep(index, { waitMs: event.target.value }),
-                                  'aria-label': `夹具第 ${index + 1} 步等待毫秒`,
-                                }),
-                              ),
                         ),
                       ),
                     ),
@@ -477,12 +1120,19 @@ export function createAutomationSection(kit: ClientKit) {
                                 value: step.kind,
                                 onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
                                   updateAfterStep(index, {
-                                    kind: event.target.value === 'wait' ? 'wait' : 'request',
+                                    kind:
+                                      event.target.value === 'wait'
+                                        ? 'wait'
+                                        : event.target.value === 'fixture_ref'
+                                          ? 'fixture_ref'
+                                          : 'request',
+                                    parallelWithNext: false,
                                   }),
                                 'aria-label': `夹具后置第 ${index + 1} 步类型`,
                               },
                               h('option', { value: 'request' }, '调用接口'),
                               h('option', { value: 'wait' }, '等待'),
+                              h('option', { value: 'fixture_ref' }, '引用夹具'),
                             ),
                             h(
                               'div',
@@ -514,58 +1164,81 @@ export function createAutomationSection(kit: ClientKit) {
                               ),
                             ),
                           ),
-                          step.kind === 'request'
+                          step.kind === 'fixture_ref'
                             ? h(
-                                'div',
-                                { className: 'tp-step-grid' },
+                                Field,
+                                { label: '引用夹具' },
                                 h(
-                                  Field,
-                                  { label: '接口' },
+                                  Select,
+                                  {
+                                    value: step.fixtureId ?? '',
+                                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                      updateAfterStep(index, { fixtureId: event.target.value }),
+                                    'aria-label': `夹具后置第 ${index + 1} 步引用夹具`,
+                                    searchable: true,
+                                  },
                                   h(
-                                    Select,
-                                    {
-                                      value: step.interfaceId,
-                                      onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
-                                        updateAfterStep(index, { interfaceId: event.target.value }),
-                                      'aria-label': `夹具后置第 ${index + 1} 步接口`,
-                                      searchable: true,
-                                    },
-                                    h('option', { value: '' }, apiItems.length > 0 ? '选择接口…' : '还没有接口'),
-                                    apiItems.map((api) =>
-                                      h(
-                                        'option',
-                                        { key: api.id, value: api.id },
-                                        `${api.id} · ${api.method} ${api.path}`,
+                                    'option',
+                                    { value: '' },
+                                    fixtureCandidates.length > 0 ? '选择已确认夹具…' : '还没有可引用的已确认夹具',
+                                  ),
+                                  fixtureCandidates.map((item) =>
+                                    h('option', { key: item.id, value: item.id }, `${item.id} · ${item.name}`),
+                                  ),
+                                ),
+                              )
+                            : step.kind === 'request'
+                              ? h(
+                                  'div',
+                                  { className: 'tp-step-grid' },
+                                  h(
+                                    Field,
+                                    { label: '接口' },
+                                    h(
+                                      Select,
+                                      {
+                                        value: step.interfaceId,
+                                        onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                          updateAfterStep(index, { interfaceId: event.target.value }),
+                                        'aria-label': `夹具后置第 ${index + 1} 步接口`,
+                                        searchable: true,
+                                      },
+                                      h('option', { value: '' }, apiItems.length > 0 ? '选择接口…' : '还没有接口'),
+                                      apiItems.map((api) =>
+                                        h(
+                                          'option',
+                                          { key: api.id, value: api.id },
+                                          `${api.id} · ${api.method} ${api.path}`,
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                                h(
+                                  h(
+                                    Field,
+                                    { label: '步骤名（可空，留空自动）' },
+                                    h('input', {
+                                      value: step.name,
+                                      maxLength: 120,
+                                      onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                        updateAfterStep(index, { name: event.target.value }),
+                                      placeholder: '例如：清理 测试数据',
+                                    }),
+                                  ),
+                                )
+                              : h(
                                   Field,
-                                  { label: '步骤名（可空，留空自动）' },
+                                  { label: '等待毫秒（0–10000）' },
                                   h('input', {
-                                    value: step.name,
-                                    maxLength: 120,
+                                    type: 'number',
+                                    min: 0,
+                                    max: WAIT_MAX_MS,
+                                    step: 100,
+                                    value: step.waitMs,
                                     onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-                                      updateAfterStep(index, { name: event.target.value }),
-                                    placeholder: '例如：清理 测试数据',
+                                      updateAfterStep(index, { waitMs: event.target.value }),
+                                    'aria-label': `夹具后置第 ${index + 1} 步等待毫秒`,
                                   }),
                                 ),
-                              )
-                            : h(
-                                Field,
-                                { label: '等待毫秒（0–10000）' },
-                                h('input', {
-                                  type: 'number',
-                                  min: 0,
-                                  max: WAIT_MAX_MS,
-                                  step: 100,
-                                  value: step.waitMs,
-                                  onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-                                    updateAfterStep(index, { waitMs: event.target.value }),
-                                  'aria-label': `夹具后置第 ${index + 1} 步等待毫秒`,
-                                }),
-                              ),
                         ),
                       ),
                     ),
@@ -583,6 +1256,18 @@ export function createAutomationSection(kit: ClientKit) {
                     '添加后置清理步骤',
                   ),
                 ),
+              ),
+              h(
+                Field,
+                { label: '产出变量（每行一个，供后续步骤 {{变量}} 引用）' },
+                h('textarea', {
+                  value: outputsText,
+                  onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setOutputsText(e.target.value),
+                  rows: 3,
+                  className: 'tp-input',
+                  'aria-label': '夹具产出变量',
+                  placeholder: '例如：\nauth_token\norder_id',
+                }),
               ),
               h(
                 Field,

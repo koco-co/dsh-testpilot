@@ -37,6 +37,13 @@ import { collect, nextEntityId, normalizeScenarioSteps } from '../../core/storag
 import type { RouteContext } from '../../core/route-context.js'
 import { cronNext } from '../../core/cron.js'
 import { assertConfirmedSuiteScripts, createRunAppSuiteScripts } from './shared.js'
+import {
+  assertFixtureManifestValues,
+  assertFixtureNotReferenced,
+  collectFixtureReferences,
+  fixtureOutputs,
+  validateFixtureGraph,
+} from '../../services/fixtures.js'
 
 /** 当前宿主进程内仍在执行的后台套件批次（用于区分手工批次与进程退出遗留批次）。 */
 const activeSuiteBatches = new Set<string>()
@@ -111,7 +118,13 @@ const dispatchSuitesPlansRoutes = createRouter([
     handler: async ({ rc }) => {
       const { res } = rc
       const { fixtures } = rc.tables
-      const items = (await collect(fixtures)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      const items = (await collect(fixtures))
+        .map((fixture) => ({
+          ...fixture,
+          outputs: fixtureOutputs(fixture),
+          status: fixture.status ?? 'confirmed',
+        }))
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       send(res, 200, { ok: true, items, total: items.length })
     },
   }),
@@ -130,6 +143,8 @@ const dispatchSuitesPlansRoutes = createRouter([
       const afterSteps = await normalizeScenarioSteps(body.afterSteps ?? [], (key) =>
         Promise.resolve(interfaces.get(key)).then((v) => v ?? null),
       )
+      const outputs = assertFixtureManifestValues({ outputs: body.outputs ?? [] })
+      const status = body.status === 'draft' ? 'draft' : 'confirmed'
       const at = nowIso()
       const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'fixture')
       const item: Fixture = {
@@ -141,10 +156,15 @@ const dispatchSuitesPlansRoutes = createRouter([
         after: body.after ?? '',
         steps,
         afterSteps,
+        outputs,
+        status,
         createdAt: at,
         updatedAt: at,
         createdBy: createdByOf(req),
       }
+      // 草稿也可复用已确认夹具（AI 生成的组合夹具需先落草稿、再由人工确认）；
+      // 引用目标、自引用与循环约束对草稿和已确认夹具一致。
+      validateFixtureGraph([...(await collect(fixtures)), item], item)
       await fixtures.put(id, item)
       send(res, 201, { ok: true, item })
     },
@@ -176,14 +196,50 @@ const dispatchSuitesPlansRoutes = createRouter([
           : await normalizeScenarioSteps(input.data.afterSteps, (key) =>
               Promise.resolve(interfaces.get(key)).then((v) => v ?? null),
             )
+      const outputs =
+        input.data.outputs === undefined
+          ? fixtureOutputs(current)
+          : assertFixtureManifestValues({ outputs: input.data.outputs })
       const item: Fixture = {
         ...current,
         ...input.data,
         steps,
         afterSteps,
+        outputs,
         updatedAt: nowIso(),
         version: nextVersion(current),
       }
+      validateFixtureGraph([...(await collect(fixtures)), item], item)
+      await fixtures.put(id, item)
+      send(res, 200, { ok: true, item })
+    },
+  }),
+
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/fixtures/:id/confirm',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '确认公共夹具草稿',
+    handler: async ({ rc, params }) => {
+      const { req, res } = rc
+      const { fixtures } = rc.tables
+      const id = params.id
+      const current = (await fixtures.get(id)) ?? null
+      if (!current) throw new HttpError(404, `测试夹具不存在：${id}`)
+      const rawBody = (await readJson(req)) as Record<string, unknown>
+      assertVersionMatch(current, rawBody?.expectedVersion ?? rawBody?.version)
+      if ((current.status ?? 'confirmed') !== 'draft') {
+        throw new HttpError(409, '仅草稿状态的测试夹具可以确认')
+      }
+      const item: Fixture = {
+        ...current,
+        status: 'confirmed',
+        outputs: fixtureOutputs(current),
+        updatedAt: nowIso(),
+        version: nextVersion(current),
+      }
+      validateFixtureGraph([...(await collect(fixtures)), item], item)
       await fixtures.put(id, item)
       send(res, 200, { ok: true, item })
     },
@@ -195,16 +251,15 @@ const dispatchSuitesPlansRoutes = createRouter([
     guard: 'write',
     handler: async ({ rc, params }) => {
       const { res } = rc
-      const { scenarios, fixtures } = rc.tables
+      const { scenarios, fixtures, environments } = rc.tables
       const id = params.id
       if (!(await fixtures.get(id))) throw new HttpError(404, `测试夹具不存在：${id}`)
-      const referencing = (await collect(scenarios)).filter((scenario) => scenario.fixtureId === id)
-      if (referencing.length > 0) {
-        throw new HttpError(
-          409,
-          `测试夹具正被节点流引用：${referencing.map((scenario) => scenario.id).join('、')}，请先解除引用后再删除`,
-        )
-      }
+      const report = collectFixtureReferences(id, {
+        fixtures: await collect(fixtures),
+        scenarios: await collect(scenarios),
+        environments: await collect(environments),
+      })
+      assertFixtureNotReferenced(id, report)
       await fixtures.delete?.(id)
       send(res, 200, { ok: true, id })
     },

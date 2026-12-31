@@ -450,6 +450,11 @@ export const scenarioStepInput = z.object({
     .regex(/^API-\d{3,}$/)
     .nullable()
     .optional(),
+  fixtureId: z
+    .string()
+    .regex(/^FIX-\d{3,}$/)
+    .nullable()
+    .optional(),
   waitMs: z.number().int().min(0).max(10_000).optional(),
   conditionExpr: z.string().max(500).optional(),
   loopCount: z.number().int().min(1).max(100).optional(),
@@ -1013,6 +1018,10 @@ export const fixtureSchema = z.object({
   steps: z.array(scenarioStepSchema).max(15).default([]),
   /** 可执行后置清理步骤：无论节点流成功或失败，结束后均在 finally 中执行（T1、T2…）。 */
   afterSteps: z.array(scenarioStepSchema).max(15).default([]),
+  /** 夹具对外产出变量名；执行时由步骤 extracts 或脚本写入同一运行变量表（A13）。 */
+  outputs: z.array(z.string().min(1).max(80)).max(30).default([]),
+  /** 公共夹具状态：AI 产出默认草稿，经界面人工确认后才可被引用和执行（A13）。 */
+  status: z.enum(['draft', 'confirmed']).default('confirmed'),
   ...meta,
 })
 
@@ -1023,6 +1032,8 @@ export const fixtureCreate = z.object({
   after: z.string().max(20_000).optional(),
   steps: z.array(scenarioStepInput).max(15).optional(),
   afterSteps: z.array(scenarioStepInput).max(15).optional(),
+  outputs: z.array(z.string().min(1).max(80)).max(30).optional(),
+  status: z.enum(['draft', 'confirmed']).optional(),
 })
 
 export const fixturePatch = z.object({
@@ -1032,6 +1043,7 @@ export const fixturePatch = z.object({
   after: z.string().max(20_000).optional(),
   steps: z.array(scenarioStepInput).max(15).optional(),
   afterSteps: z.array(scenarioStepInput).max(15).optional(),
+  outputs: z.array(z.string().min(1).max(80)).max(30).optional(),
 })
 
 export const SUITE_KIND = z.enum(['scenario', 'web', 'app'])

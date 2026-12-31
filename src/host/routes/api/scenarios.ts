@@ -7,6 +7,7 @@ import {
   scenarioPatch,
   type Run,
   type Scenario,
+  type ScenarioStep,
   type BatchRun,
 } from '../../../shared/entities.js'
 import { toErrorMessage } from '../../../shared/utils.js'
@@ -36,6 +37,12 @@ import { consumeOneTimeCredential } from '../../core/credentials.js'
 import { recomputeCasesForRun } from '../../core/traceability.js'
 import { RUN_WORKER_ID, putRunIfNotTerminal, startRunHeartbeat } from '../../core/run-lifecycle.js'
 
+function assertScenarioStepKinds(steps: readonly ScenarioStep[]): void {
+  if (steps.some((step) => step.kind === 'fixture_ref')) {
+    throw new HttpError(422, '节点流步骤不支持夹具引用（fixture_ref），请仅在测试夹具中引用其他夹具')
+  }
+}
+
 const dispatchApiScenarioRoutes = createRouter([
   /* ---------- M3：用例编排（节点流） ---------- */
 
@@ -63,10 +70,14 @@ const dispatchApiScenarioRoutes = createRouter([
       const steps = await normalizeScenarioSteps(body.steps ?? [], (id) =>
         Promise.resolve(interfaces.get(id)).then((v) => v ?? null),
       )
+      assertScenarioStepKinds(steps)
       const fixtureId = body.fixtureId ?? null
       if (fixtureId) {
         const fixture = (await fixtures.get(fixtureId)) ?? null
         if (!fixture) throw new HttpError(422, `测试夹具不存在：${fixtureId}`)
+        if ((fixture.status ?? 'confirmed') !== 'confirmed') {
+          throw new HttpError(422, `测试夹具尚未确认，不能绑定到节点流：${fixtureId}`)
+        }
       }
       const at = nowIso()
       const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'scenario')
@@ -524,9 +535,13 @@ const dispatchApiScenarioRoutes = createRouter([
           : await normalizeScenarioSteps(input.data.steps, (key) =>
               Promise.resolve(interfaces.get(key)).then((v) => v ?? null),
             )
+      assertScenarioStepKinds(steps)
       if (input.data.fixtureId) {
         const fixture = (await fixtures.get(input.data.fixtureId)) ?? null
         if (!fixture) throw new HttpError(422, `测试夹具不存在：${input.data.fixtureId}`)
+        if ((fixture.status ?? 'confirmed') !== 'confirmed') {
+          throw new HttpError(422, `测试夹具尚未确认，不能绑定到节点流：${input.data.fixtureId}`)
+        }
       }
       const item: Scenario = {
         ...existing,

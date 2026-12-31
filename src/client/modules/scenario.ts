@@ -29,8 +29,10 @@ import { caseRunResultData } from './scenario-shared.js'
 import { caseSpecCoverageLabel } from '../../shared/case-spec-fields.js'
 
 export interface StepDraft {
-  kind: 'request' | 'wait' | 'condition' | 'loop' | 'db_assert'
+  kind: 'request' | 'wait' | 'condition' | 'loop' | 'db_assert' | 'fixture_ref'
   interfaceId: string
+  /** 夹具引用步骤（仅测试夹具）：被引用的夹具 ID。 */
+  fixtureId?: string
   name: string
   waitMs: string
   /** 步骤级请求体覆盖（request）或内联只读 SQL（db_assert）。 */
@@ -65,6 +67,7 @@ export const WAIT_MAX_MS = 10_000
 export const emptyStepDraft = (): StepDraft => ({
   kind: 'request',
   interfaceId: '',
+  fixtureId: '',
   name: '',
   waitMs: '0',
   body: '',
@@ -97,6 +100,7 @@ export const clampWaitMs = (text: string): number => {
 export const stepDraftOf = (step: {
   kind?: string | null
   interfaceId?: string | null
+  fixtureId?: string | null
   name?: string | null
   waitMs?: number | null
   body?: string | null
@@ -119,10 +123,15 @@ export const stepDraftOf = (step: {
   parallel_with_next?: boolean | null
 }): StepDraft => ({
   kind:
-    step.kind === 'wait' || step.kind === 'condition' || step.kind === 'loop' || step.kind === 'db_assert'
+    step.kind === 'wait' ||
+    step.kind === 'condition' ||
+    step.kind === 'loop' ||
+    step.kind === 'db_assert' ||
+    step.kind === 'fixture_ref'
       ? step.kind
       : 'request',
   interfaceId: step.interfaceId ?? '',
+  fixtureId: step.fixtureId ?? '',
   name: step.name ?? '',
   waitMs: String(step.waitMs ?? 0),
   body: step.body ?? '',
@@ -153,8 +162,12 @@ export const stepDraftPayload = (step: StepDraft): Record<string, unknown> => {
   const group = (step.group ?? '').trim()
   if (group) payload.group = group
   if (step.disabled) payload.disabled = true
-  if (step.parallelWithNext) payload.parallel_with_next = true
-  if (step.kind === 'wait') {
+  if (step.parallelWithNext && step.kind !== 'fixture_ref') payload.parallel_with_next = true
+  if (step.kind === 'fixture_ref') {
+    payload.interfaceId = null
+    payload.waitMs = 0
+    payload.fixtureId = step.fixtureId?.trim() || null
+  } else if (step.kind === 'wait') {
     payload.interfaceId = null
     payload.waitMs = clampWaitMs(step.waitMs)
   } else if (step.kind === 'condition') {
@@ -197,8 +210,9 @@ export const stepDraftPayload = (step: StepDraft): Record<string, unknown> => {
 export interface ScenarioStepRecord {
   nodeId: string
   name: string
-  kind: 'request' | 'wait' | 'condition' | 'loop' | 'db_assert'
+  kind: 'request' | 'wait' | 'condition' | 'loop' | 'db_assert' | 'fixture_ref'
   interfaceId: string | null
+  fixtureId?: string | null
   waitMs: number
   body?: string | null
   conditionExpr?: string
@@ -208,6 +222,7 @@ export interface ScenarioStepRecord {
   expectedRowCount?: number
   assertions: ApiAssertion[]
   extracts: ApiExtract[]
+  disabled?: boolean
   parallel_with_next?: boolean
 }
 
