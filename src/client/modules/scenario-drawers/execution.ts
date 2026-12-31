@@ -11,6 +11,7 @@ import { formatBodyPreview, mergeExtracted, runToResultData, runsOfScenario } fr
 import type { EnvItem } from '../api/types.js'
 import { copyText as copyToClipboard } from '../../ui/clipboard.js'
 import { toErrorMessage } from '../../../shared/utils.js'
+import { buildCurlCommand } from '../../../shared/curl.js'
 
 export function createScenarioExecutionDrawers(kit: ClientKit) {
   const {
@@ -64,7 +65,7 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
   function ScenarioResultView(props: { data: ScenarioResultData; envName: string }): JSX.Element {
     const data = props.data
     const [expanded, setExpanded] = useState<Record<string, boolean>>({})
-    const [stepTab, setStepTab] = useState<Record<string, 'assert' | 'request' | 'response'>>({})
+    const [stepTab, setStepTab] = useState<Record<string, 'assert' | 'request' | 'response' | 'logs'>>({})
     const [copiedKey, setCopiedKey] = useState<string | null>(null)
     const extracted = mergeExtracted(data.steps)
     const isOpen = (step: ScenarioRunStep, index: number): boolean => {
@@ -131,8 +132,19 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
               const key = `${step.nodeId}-${index}`
               const open = isOpen(step, index)
               const hasHttpDetail = Boolean(step.request || step.response)
-              const activeTab = stepTab[key] ?? 'assert'
+              const savedTab = stepTab[key] ?? 'assert'
+              const activeTab = step.kind === 'request' ? savedTab : savedTab === 'logs' ? 'logs' : 'assert'
               const reqBody = formatBodyPreview(step.request?.body)
+              const curlCommand = step.request
+                ? buildCurlCommand({
+                    method: step.request.method,
+                    url: step.request.url,
+                    headers: step.request.headers,
+                    body: step.request.body ?? undefined,
+                  })
+                : ''
+              const hasLogs =
+                Boolean(step.errorDetail) || (step.scriptLogs?.length ?? 0) > 0 || (step.protocolLogs?.length ?? 0) > 0
               const resBody = formatBodyPreview(step.response?.bodyPreview)
               return h(
                 'div',
@@ -166,6 +178,7 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                         }
                       },
                     },
+                    h('span', { className: 'tp-mono tp-hint' }, `#${index + 1}`),
                     step.request?.method ? h(MethodPill, { method: step.request.method }) : null,
                     h('span', { className: 'tp-flow-title' }, step.name || step.nodeId),
                     h('span', { className: 'tp-hint' }, STEP_KIND_LABEL[step.kind] ?? step.kind),
@@ -199,20 +212,20 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                     ? h(
                         'div',
                         { className: 'tp-flow-detail' },
-                        step.kind === 'request'
-                          ? h(
-                              'div',
-                              { className: 'tp-step-detail-tabs' },
-                              h(
-                                'button',
-                                {
-                                  type: 'button',
-                                  className: `tp-step-detail-tab${activeTab === 'assert' ? ' tp-step-detail-tab-active' : ''}`,
-                                  onClick: () => setStepTab((prev) => ({ ...prev, [key]: 'assert' })),
-                                },
-                                `断言与变量${step.assertions.length > 0 ? ` (${step.assertions.length})` : ''}`,
-                              ),
-                              h(
+                        h(
+                          'div',
+                          { className: 'tp-step-detail-tabs' },
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: `tp-step-detail-tab${activeTab === 'assert' ? ' tp-step-detail-tab-active' : ''}`,
+                              onClick: () => setStepTab((prev) => ({ ...prev, [key]: 'assert' })),
+                            },
+                            `断言与变量${step.assertions.length > 0 ? ` (${step.assertions.length})` : ''}`,
+                          ),
+                          step.kind === 'request'
+                            ? h(
                                 'button',
                                 {
                                   type: 'button',
@@ -220,8 +233,10 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                                   onClick: () => setStepTab((prev) => ({ ...prev, [key]: 'request' })),
                                 },
                                 '请求详情',
-                              ),
-                              h(
+                              )
+                            : null,
+                          step.kind === 'request'
+                            ? h(
                                 'button',
                                 {
                                   type: 'button',
@@ -229,10 +244,19 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                                   onClick: () => setStepTab((prev) => ({ ...prev, [key]: 'response' })),
                                 },
                                 '响应详情',
-                              ),
-                            )
-                          : null,
-                        activeTab === 'assert' || step.kind !== 'request'
+                              )
+                            : null,
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: `tp-step-detail-tab${activeTab === 'logs' ? ' tp-step-detail-tab-active' : ''}`,
+                              onClick: () => setStepTab((prev) => ({ ...prev, [key]: 'logs' })),
+                            },
+                            '执行日志',
+                          ),
+                        ),
+                        activeTab === 'assert'
                           ? h(
                               React.Fragment,
                               null,
@@ -283,6 +307,17 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                                     { className: 'tp-step-url-bar' },
                                     h(MethodPill, { method: step.request.method }),
                                     h('span', { className: 'tp-mono tp-break' }, step.request.url),
+                                    curlCommand
+                                      ? h(
+                                          'button',
+                                          {
+                                            type: 'button',
+                                            className: 'tp-btn tp-btn-sm',
+                                            onClick: () => copyText(`curl-${key}`, curlCommand),
+                                          },
+                                          copiedKey === `curl-${key}` ? '已复制 cURL' : '复制 cURL',
+                                        )
+                                      : null,
                                   ),
                                   h('div', { className: 'tp-step-subhead' }, '请求头（Headers）'),
                                   renderHeadersTable(step.request.headers, '无自定义请求头。'),
@@ -310,61 +345,95 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                                     ? h('pre', { className: 'tp-code tp-step-pre' }, reqBody.text)
                                     : h('div', { className: 'tp-hint' }, '（无请求体）'),
                                 )
-                            : !hasHttpDetail || !step.response
+                            : activeTab === 'response' && (!hasHttpDetail || !step.response)
                               ? h(
                                   'div',
                                   { className: 'tp-hint' },
                                   '该历史执行记录未采集原始响应明细，重新执行节点流后即可查看。',
                                 )
-                              : h(
-                                  'div',
-                                  { className: 'tp-step-http-panel' },
-                                  h(
+                              : activeTab === 'logs'
+                                ? h(
                                     'div',
-                                    { className: 'tp-step-url-bar' },
-                                    h('span', { className: 'tp-hint' }, 'HTTP 状态码'),
-                                    h(
-                                      'span',
-                                      { className: 'tp-mono' },
-                                      step.response.status == null ? '—' : String(step.response.status),
-                                    ),
-                                    h('span', { className: 'tp-hint' }, '耗时'),
-                                    h('span', { className: 'tp-mono' }, `${Math.round(step.ms)}ms`),
-                                  ),
-                                  step.protocolLogs && step.protocolLogs.length > 0
-                                    ? h(
-                                        React.Fragment,
-                                        null,
-                                        h('div', { className: 'tp-step-subhead' }, '协议交互日志'),
-                                        h('pre', { className: 'tp-code tp-step-pre' }, step.protocolLogs.join('\n')),
-                                      )
-                                    : null,
-                                  h('div', { className: 'tp-step-subhead' }, '响应头（Headers）'),
-                                  renderHeadersTable(step.response.headers, '无响应头记录。'),
-                                  h(
-                                    'div',
-                                    { className: 'tp-step-subhead-row' },
-                                    h(
-                                      'span',
-                                      { className: 'tp-step-subhead' },
-                                      `响应体${resBody.isJson ? '（JSON）' : ''}`,
-                                    ),
-                                    resBody.text
+                                    { className: 'tp-step-http-panel' },
+                                    step.errorDetail
                                       ? h(
-                                          'button',
-                                          {
-                                            type: 'button',
-                                            className: 'tp-btn tp-btn-sm',
-                                            onClick: () => copyText(`res-${key}`, resBody.text),
-                                          },
-                                          copiedKey === `res-${key}` ? '已复制' : resBody.isJson ? '复制 JSON' : '复制',
+                                          React.Fragment,
+                                          null,
+                                          h('div', { className: 'tp-step-subhead' }, '原始错误'),
+                                          h('pre', { className: 'tp-code tp-step-pre' }, step.errorDetail),
                                         )
                                       : null,
+                                    step.scriptLogs && step.scriptLogs.length > 0
+                                      ? h(
+                                          React.Fragment,
+                                          null,
+                                          h('div', { className: 'tp-step-subhead' }, '前置/后置脚本日志'),
+                                          h('pre', { className: 'tp-code tp-step-pre' }, step.scriptLogs.join('\n')),
+                                        )
+                                      : null,
+                                    step.protocolLogs && step.protocolLogs.length > 0
+                                      ? h(
+                                          React.Fragment,
+                                          null,
+                                          h('div', { className: 'tp-step-subhead' }, '协议交互日志'),
+                                          h('pre', { className: 'tp-code tp-step-pre' }, step.protocolLogs.join('\n')),
+                                        )
+                                      : null,
+                                    hasLogs ? null : h('div', { className: 'tp-hint' }, '本次节点没有执行日志。'),
+                                  )
+                                : h(
+                                    'div',
+                                    { className: 'tp-step-http-panel' },
+                                    h(
+                                      'div',
+                                      { className: 'tp-step-url-bar' },
+                                      h('span', { className: 'tp-hint' }, 'HTTP 状态码'),
+                                      h(
+                                        'span',
+                                        { className: 'tp-mono' },
+                                        step.response?.status == null ? '—' : String(step.response.status),
+                                      ),
+                                      h('span', { className: 'tp-hint' }, '耗时'),
+                                      h('span', { className: 'tp-mono' }, `${Math.round(step.ms)}ms`),
+                                    ),
+                                    step.protocolLogs && step.protocolLogs.length > 0
+                                      ? h(
+                                          React.Fragment,
+                                          null,
+                                          h('div', { className: 'tp-step-subhead' }, '协议交互日志'),
+                                          h('pre', { className: 'tp-code tp-step-pre' }, step.protocolLogs.join('\n')),
+                                        )
+                                      : null,
+                                    h('div', { className: 'tp-step-subhead' }, '响应头（Headers）'),
+                                    renderHeadersTable(step.response?.headers, '无响应头记录。'),
+                                    h(
+                                      'div',
+                                      { className: 'tp-step-subhead-row' },
+                                      h(
+                                        'span',
+                                        { className: 'tp-step-subhead' },
+                                        `响应体${resBody.isJson ? '（JSON）' : ''}`,
+                                      ),
+                                      resBody.text
+                                        ? h(
+                                            'button',
+                                            {
+                                              type: 'button',
+                                              className: 'tp-btn tp-btn-sm',
+                                              onClick: () => copyText(`res-${key}`, resBody.text),
+                                            },
+                                            copiedKey === `res-${key}`
+                                              ? '已复制'
+                                              : resBody.isJson
+                                                ? '复制 JSON'
+                                                : '复制',
+                                          )
+                                        : null,
+                                    ),
+                                    resBody.text
+                                      ? h('pre', { className: 'tp-code tp-step-pre' }, resBody.text)
+                                      : h('div', { className: 'tp-hint' }, '（空响应体）'),
                                   ),
-                                  resBody.text
-                                    ? h('pre', { className: 'tp-code tp-step-pre' }, resBody.text)
-                                    : h('div', { className: 'tp-hint' }, '（空响应体）'),
-                                ),
                       )
                     : null,
                 ),

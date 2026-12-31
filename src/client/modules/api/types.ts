@@ -113,7 +113,14 @@ export interface RunRecord extends BaseRunRecord {
   }>
   interfaceId?: string | null
   protocolLogs?: string[]
-  response?: { status: number; ms?: number; body?: string; bodyPreview?: string; durationMs?: number } | null
+  response?: {
+    status: number
+    ms?: number
+    headers?: Record<string, string>
+    body?: string
+    bodyPreview?: string
+    durationMs?: number
+  } | null
   extracted?: Record<string, string>
   assertions?: Array<{
     name?: string

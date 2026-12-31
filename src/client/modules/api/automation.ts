@@ -13,17 +13,32 @@ import {
   type ScenarioRecord,
 } from '../scenario.js'
 import { toErrorMessage } from '../../../shared/utils.js'
+import { isRunActive } from '../../workbench-config.js'
+
+export interface SuiteBatchSnapshot {
+  id: string
+  status: string
+  currentTitle?: string | null
+  error?: string | null
+  counts?: { total: number; passed: number; failed: number; canceled: number; interrupted: number }
+  childRunIds?: string[]
+  finishedAt?: string | null
+}
 
 export function createAutomationSection(kit: ClientKit) {
   const {
     h,
     useState,
+    useEffect,
     call,
     confirmDialog,
     useLoad,
     usePageMemory,
     nowText,
     Select,
+    Badge,
+    Button,
+    Modal,
     TableFrame,
     ErrorBanner,
     Drawer,
@@ -616,6 +631,10 @@ export function createAutomationSection(kit: ClientKit) {
     const [result, setResult] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
+    const [batch, setBatch] = useState<SuiteBatchSnapshot | null>(null)
+    const [batchSuiteName, setBatchSuiteName] = useState('')
+    const [batchEnvName, setBatchEnvName] = useState('')
+    const [batchHidden, setBatchHidden] = useState(false)
     const [query, setQuery] = usePageMemory('api-suites:query', '')
     const [kindFilter, setKindFilter] = usePageMemory<'' | 'scenario' | 'web' | 'app'>('api-suites:kind', '')
     const items = list.data?.items ?? []
@@ -637,6 +656,28 @@ export function createAutomationSection(kit: ClientKit) {
     const unitLabel = (kind: 'scenario' | 'web' | 'app'): string =>
       kind === 'web' ? '个 Web 用例' : kind === 'app' ? '个 APP 用例' : '个节点流'
     const drawerKindLabel = (): string => (editing ? kindLabel(kindOf(editing)) : kindLabel('scenario'))
+    useEffect(() => {
+      if (!batch || !isRunActive(batch.status)) return
+      let cancelled = false
+      const poll = async (): Promise<void> => {
+        try {
+          const data = await call<{ batch: SuiteBatchSnapshot }>(`/tp/api/batch-runs/${encodeURIComponent(batch.id)}`)
+          if (cancelled) return
+          setBatch(data.batch)
+          if (!isRunActive(data.batch.status)) await list.reload()
+        } catch (err) {
+          if (!cancelled) setError(toErrorMessage(err))
+        }
+      }
+      const timer = setInterval(() => {
+        void poll()
+      }, 1000)
+      void poll()
+      return () => {
+        cancelled = true
+        clearInterval(timer)
+      }
+    }, [batch?.id, batch?.status, list.reload])
     const contentOf = (item: SuiteItem): string => {
       const kind = kindOf(item)
       const ids = kind === 'web' ? item.webScriptIds : kind === 'app' ? item.appScriptIds : item.scenarioIds
@@ -732,15 +773,25 @@ export function createAutomationSection(kit: ClientKit) {
       setResult(null)
       try {
         const res: {
-          batchRun?: { id: string; status: string }
-          results: Array<{ scenarioId?: string; scriptId?: string; runId: string; status: string; flaky?: boolean }>
+          async?: boolean
+          batchRun?: SuiteBatchSnapshot
+          results?: Array<{ scenarioId?: string; scriptId?: string; runId: string; status: string; flaky?: boolean }>
         } = await call(`/tp/api/suites/${item.id}/run`, {
           method: 'POST',
-          body: JSON.stringify({ environmentId }),
+          body: JSON.stringify({ environmentId, async: true }),
         })
+        if (res.async && res.batchRun) {
+          setBatch(res.batchRun)
+          setBatchSuiteName(item.name)
+          setBatchEnvName(envItems.find((entry) => entry.id === environmentId)?.name ?? environmentId)
+          setBatchHidden(false)
+          await list.reload()
+          return
+        }
+        const results = res.results ?? []
         const batchHint = res.batchRun ? `（批次 ${res.batchRun.id}）` : ''
         setResult(
-          `已执行 ${res.results.length} ${unitLabel(kind)}${batchHint}：${res.results
+          `已执行 ${results.length} ${unitLabel(kind)}${batchHint}：${results
             .map((entry) => `${entry.runId}(${entry.status}${entry.flaky ? '/偶发' : ''})`)
             .join('、')}`,
         )
@@ -821,6 +872,18 @@ export function createAutomationSection(kit: ClientKit) {
         }),
       ),
       result ? h('div', { className: 'tp-success' }, result) : null,
+      batch && batchHidden
+        ? h(
+            'div',
+            { className: 'tp-success' },
+            `批次 ${batch.id} · ${isRunActive(batch.status) ? '后台执行中' : '执行已结束'}`,
+            h(
+              'button',
+              { type: 'button', className: 'tp-qs-step-link', onClick: () => setBatchHidden(false) },
+              '查看进度',
+            ),
+          )
+        : null,
       items.length === 0
         ? h(Empty, { text: '暂无测试套件', hint: '新建套件后可选择多个节点流组合执行。' })
         : filtered.length === 0
@@ -891,6 +954,74 @@ export function createAutomationSection(kit: ClientKit) {
               ),
             ),
       h(Pager, { page: paged.page, total: filtered.length, onPage: paged.setPage }),
+      batch && !batchHidden
+        ? (() => {
+            const counts = batch.counts ?? { total: 0, passed: 0, failed: 0, canceled: 0, interrupted: 0 }
+            const pending = Math.max(
+              0,
+              counts.total - counts.passed - counts.failed - counts.canceled - counts.interrupted,
+            )
+            const finished = counts.passed + counts.failed + counts.canceled + counts.interrupted
+            return h(
+              Modal,
+              {
+                title: `套件执行进度 · ${batchSuiteName || batch.id}`,
+                description: `批次 ${batch.id} · 执行环境 ${batchEnvName || '—'}`,
+                onClose: () => setBatchHidden(true),
+                footer: h(
+                  'div',
+                  { className: 'tp-flex-row tp-flex-end' },
+                  isRunActive(batch.status)
+                    ? h(Button, { onClick: () => setBatchHidden(true) }, '后台运行')
+                    : h(Button, { onClick: () => setBatch(null) }, '关闭'),
+                ),
+              },
+              h(
+                'div',
+                { className: 'tp-stack tp-gap-3' },
+                h(
+                  'div',
+                  { className: 'tp-flex-row tp-gap-2' },
+                  h(Badge, { status: batch.status }),
+                  h('span', { className: 'tp-hint' }, `已结束 ${finished} / 总计 ${counts.total}`),
+                  batch.currentTitle && isRunActive(batch.status)
+                    ? h('span', { className: 'tp-hint' }, `当前执行项：${batch.currentTitle}`)
+                    : null,
+                ),
+                h(
+                  'div',
+                  { className: 'tp-progress', style: { height: 8 } },
+                  h('div', {
+                    className: 'tp-progress-fill',
+                    style: {
+                      width: `${Math.round((finished / Math.max(1, counts.total)) * 100)}%`,
+                      height: '100%',
+                      borderRadius: 'var(--tp-radius-pill)',
+                      transition: 'width .2s ease',
+                    },
+                  }),
+                ),
+                h(
+                  'div',
+                  { className: 'tp-flex-row tp-gap-3 tp-wrap' },
+                  h('span', { className: 'tp-hint' }, `通过 ${counts.passed}`),
+                  h('span', { className: 'tp-hint' }, `失败 ${counts.failed}`),
+                  h('span', { className: 'tp-hint' }, `取消 ${counts.canceled}`),
+                  h('span', { className: 'tp-hint' }, `中断 ${counts.interrupted}`),
+                  h('span', { className: 'tp-hint' }, `待执行 ${pending}`),
+                ),
+                batch.error ? h(ErrorBanner, { error: batch.error }) : null,
+                h(
+                  'div',
+                  { className: 'tp-hint' },
+                  isRunActive(batch.status)
+                    ? '套件正在宿主后台执行，关闭进度弹窗不会中断任务；可点击「查看进度」重新打开。'
+                    : '套件执行已结束，可在运行记录中查看批次与子运行详情。',
+                ),
+              ),
+            )
+          })()
+        : null,
       open
         ? h(
             Drawer,

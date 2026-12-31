@@ -15,7 +15,7 @@ import { emitRunEvent } from '../../core/run-events.js'
 import { RUN_WORKER_ID, putRunIfNotTerminal, startRunHeartbeat } from '../../core/run-lifecycle.js'
 import { collect, nextEntityId } from '../../core/storage.js'
 import { describeHostError } from '../../errors.js'
-import { redactText } from '../../redact.js'
+import { redactText, sanitizeRun } from '../../redact.js'
 import { runScenarioScript } from '../../scenario.js'
 
 const apiExecutionRouter = createRouter([
@@ -57,7 +57,7 @@ const apiExecutionRouter = createRouter([
         protocolQos: data.protocolQos,
         protocolRetain: data.protocolRetain,
       })
-      send(rc.res, 200, { ok: true, run, result: outcome })
+      send(rc.res, 200, { ok: true, run: sanitizeRun(run), result: outcome })
     },
   }),
   defineRoute({

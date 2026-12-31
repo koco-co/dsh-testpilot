@@ -176,7 +176,7 @@ export function createInterfacesSection(kit: ClientKit) {
       id: string
       title: string
       runId: string
-      status: 'passed' | 'failed' | 'error'
+      status: 'passed' | 'failed' | 'error' | 'canceled' | 'interrupted'
       startedAt: string
       ms: number
       error?: string | null
@@ -198,6 +198,11 @@ export function createInterfacesSection(kit: ClientKit) {
       total: number
       completed: number
       currentTitle: string
+      executing: boolean
+      passed: number
+      failed: number
+      canceled: number
+      interrupted: number
       hidden: boolean
     } | null>(null)
     const [batchResult, setBatchResult] = useState<{
@@ -225,6 +230,11 @@ export function createInterfacesSection(kit: ClientKit) {
           total: 1,
           completed: 0,
           currentTitle: `${item.name}（接口调试）`,
+          executing: true,
+          passed: 0,
+          failed: 0,
+          canceled: 0,
+          interrupted: 0,
           hidden: false,
         })
         const started = Date.now()
@@ -285,17 +295,22 @@ export function createInterfacesSection(kit: ClientKit) {
       setExpandedCaseIds({})
       const results: BatchRunCaseResult[] = []
       try {
+        const progress = { passed: 0, failed: 0, canceled: 0, interrupted: 0 }
         setBatchProgress({
           api: item,
           envName,
           total: targets.length,
           completed: 0,
           currentTitle: targets[0]?.title ?? '',
+          executing: true,
+          ...progress,
           hidden: false,
         })
         for (let idx = 0; idx < targets.length; idx += 1) {
           const entry = targets[idx]
-          setBatchProgress((p) => (p ? { ...p, completed: idx, currentTitle: entry.title } : null))
+          setBatchProgress((p) =>
+            p ? { ...p, completed: idx, currentTitle: entry.title, executing: true, ...progress } : null,
+          )
           const started = Date.now()
           try {
             const data = await call(`/tp/api/scenarios/${encodeURIComponent(entry.scenarioId as string)}/execute`, {
@@ -315,17 +330,31 @@ export function createInterfacesSection(kit: ClientKit) {
                   errorDetail: s.errorDetail ? String(s.errorDetail) : null,
                 }))
               : []
+            const normalizedStatus: BatchRunCaseResult['status'] =
+              run.status === 'passed'
+                ? 'passed'
+                : run.status === 'canceled'
+                  ? 'canceled'
+                  : run.status === 'interrupted'
+                    ? 'interrupted'
+                    : run.status === 'error'
+                      ? 'error'
+                      : 'failed'
             results.push({
               id: entry.id,
               title: entry.title,
               runId: run.id,
-              status: run.status === 'passed' ? 'passed' : run.status === 'error' ? 'error' : 'failed',
+              status: normalizedStatus,
               startedAt: run.startedAt,
               ms: Number(run.ms ?? Date.now() - started),
               error: run.error ?? null,
               errorDetail: run.errorDetail ?? null,
               steps: runSteps,
             })
+            if (normalizedStatus === 'passed') progress.passed += 1
+            else if (normalizedStatus === 'canceled') progress.canceled += 1
+            else if (normalizedStatus === 'interrupted') progress.interrupted += 1
+            else progress.failed += 1
           } catch (err) {
             results.push({
               id: entry.id,
@@ -337,7 +366,9 @@ export function createInterfacesSection(kit: ClientKit) {
               error: toErrorMessage(err),
               steps: [],
             })
+            progress.failed += 1
           }
+          setBatchProgress((p) => (p ? { ...p, completed: idx + 1, executing: false, ...progress } : null))
         }
         setBatchProgress((p) => (p ? { ...p, completed: targets.length } : null))
         setBatchProgress(null)

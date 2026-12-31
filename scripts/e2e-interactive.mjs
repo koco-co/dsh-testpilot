@@ -155,6 +155,11 @@ const created = {
   a11InterfaceId: '',
   a11FixtureId: '',
   a11ScenarioId: '',
+  a12InterfaceId: '',
+  a12SuiteId: '',
+  a12BatchId: '',
+  a12ScenarioIds: [],
+  a12CaseIds: [],
 }
 const consoleErrors = []
 const expectedOfflineConsoleErrors = []
@@ -3185,12 +3190,167 @@ try {
   )
   console.log('✓ E2E 42: 节点流 JSON 校验/应用/并行标记与测试夹具后置清理 UI 通过')
 
+  // E2E 43: 套件后台执行进度弹窗、隐藏后查看与运行记录自动刷新（A12）
+  const a12Stamp = Date.now()
+  const a12Iface = (
+    await api('/tp/api/interfaces', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: `E2E_A12_接口-${a12Stamp}`,
+        method: 'GET',
+        path: `/e2e/step?delay=1200&stamp=${a12Stamp}`,
+        module: 'E2E_A12',
+        summary: 'A12 suite progress UI validation',
+        status: 'confirmed',
+      }),
+    })
+  ).item
+  created.a12InterfaceId = a12Iface.id
+  const a12ScenarioIds = []
+  for (const suffix of ['一', '二']) {
+    const scenario = (
+      await api('/tp/api/scenarios', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: `E2E_A12_节点流${suffix}-${a12Stamp}`,
+          steps: [{ kind: 'request', interfaceId: a12Iface.id, name: `A12 步骤${suffix}` }],
+        }),
+      })
+    ).item
+    const confirmed = await api(`/tp/api/scenarios/${scenario.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'confirmed' }),
+    })
+    assert(confirmed.item?.status === 'confirmed', 'A12 scenarios should be confirmed for suite execution')
+    created.a12ScenarioIds.push(scenario.id)
+    a12ScenarioIds.push(scenario.id)
+  }
+  for (const [suffix, scenarioId] of [
+    ['一', a12ScenarioIds[0]],
+    ['二', a12ScenarioIds[1]],
+  ]) {
+    const a12Case = (
+      await api('/tp/api/cases', {
+        method: 'POST',
+        body: JSON.stringify({
+          kind: 'api',
+          title: `E2E_A12_用例${suffix}-${a12Stamp}`,
+          priority: 'P1',
+          steps: ['A12 用例批量执行进度与结果明细'],
+          interfaceId: a12Iface.id,
+          scenarioId,
+        }),
+      })
+    ).item
+    const a12CaseConfirmed = await api(`/tp/api/cases/${a12Case.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'confirmed' }),
+    })
+    assert(a12CaseConfirmed.item?.status === 'confirmed', 'A12 cases should be confirmed for batch execution')
+    created.a12CaseIds.push(a12Case.id)
+  }
+  const a12SuiteName = `E2E_A12_套件-${a12Stamp}`
+  const a12Suite = (
+    await api('/tp/api/suites', {
+      method: 'POST',
+      body: JSON.stringify({ name: a12SuiteName, kind: 'scenario', scenarioIds: a12ScenarioIds }),
+    })
+  ).item
+  created.a12SuiteId = a12Suite.id
+
+  await clickTopModule('接口自动化')
+  await clickSubmenu('测试套件')
+  const a12Row = page.locator('.tp-content tbody tr').filter({ hasText: a12SuiteName }).first()
+  await a12Row.waitFor({ state: 'visible', timeout: 10000 })
+  const a12EnvTrigger = page.locator('.tp-content .tp-select-trigger[aria-label="执行环境"]').first()
+  await a12EnvTrigger.click()
+  const a12EnvMenu = page.locator('.tp-select-menu').last()
+  await a12EnvMenu.waitFor({ state: 'visible', timeout: 5000 })
+  await a12EnvMenu.getByRole('option', { name: new RegExp(created.envId) }).click()
+  await a12EnvMenu.waitFor({ state: 'hidden', timeout: 5000 })
+  await a12Row.getByRole('button', { name: '执行', exact: true }).click()
+  const a12Modal = page.locator('.tp-modal[role="dialog"]:visible').filter({ hasText: '套件执行进度' }).first()
+  await a12Modal.waitFor({ state: 'visible', timeout: 5000 })
+  const a12ModalText = await a12Modal.innerText()
+  assert(a12ModalText.includes('总计 2'), 'A12 progress modal should show total of two scenarios')
+  assert(a12ModalText.includes('当前执行项：'), 'A12 progress modal should show current scenario title')
+  assert(a12ModalText.includes('待执行 2'), 'A12 progress modal should show pending count')
+  const a12BatchMatch = a12ModalText.match(/批次 (BRUN-[A-Za-z0-9-]+)/)
+  assert(a12BatchMatch, `A12 progress modal should expose batch id: ${a12ModalText}`)
+  created.a12BatchId = a12BatchMatch[1]
+  await a12Modal.getByRole('button', { name: '后台运行', exact: true }).click()
+  await a12Modal.waitFor({ state: 'hidden', timeout: 5000 })
+  assert(
+    (await page.locator('.tp-content').innerText()).includes(`批次 ${created.a12BatchId} · 后台执行中`),
+    'A12 hidden progress should keep background batch banner',
+  )
+  await clickSubmenu('测试报告')
+  await page.locator('.tp-surface-box').filter({ hasText: created.a12BatchId }).first().waitFor({
+    state: 'visible',
+    timeout: 10000,
+  })
+  const a12FinishedCard = page
+    .locator('.tp-surface-box')
+    .filter({ hasText: created.a12BatchId })
+    .filter({ hasText: '通过 2/2' })
+    .first()
+  await a12FinishedCard.waitFor({ state: 'visible', timeout: 15000 })
+  const a12CardText = await a12FinishedCard.innerText()
+  assert(
+    a12CardText.includes('失败 0') && a12CardText.includes('待执行 0'),
+    'A12 run batch summary should show terminal counts',
+  )
+  const a12Detail = await api(`/tp/api/batch-runs/${created.a12BatchId}`)
+  assert(a12Detail.batch?.status === 'passed', 'A12 background suite should finish as passed')
+  assert(a12Detail.batch?.childRunIds?.length === 2, 'A12 background suite should persist two child runs')
+
+  // 接口页批量执行：总数/通过/失败/执行中/待执行实时计数与步骤级结果弹窗
+  await clickSubmenu('接口管理')
+  const a12IfaceSearch = page.getByPlaceholder('搜索接口名称或路径…').first()
+  await a12IfaceSearch.waitFor({ state: 'visible', timeout: 10000 })
+  await a12IfaceSearch.fill(a12Iface.name)
+  await page.waitForTimeout(900)
+  const a12IfaceRow = page.locator('.tp-content tbody tr').filter({ hasText: a12Iface.name }).first()
+  await a12IfaceRow.waitFor({ state: 'visible', timeout: 10000 })
+  await a12IfaceRow.getByRole('button', { name: '运行全部用例', exact: true }).click()
+  const a12CaseProgressModal = page
+    .locator('.tp-modal[role="dialog"]:visible')
+    .filter({ hasText: `用例执行进度 · ${a12Iface.name}` })
+    .first()
+  await a12CaseProgressModal.waitFor({ state: 'visible', timeout: 5000 })
+  const a12CaseProgressText = await a12CaseProgressModal.innerText()
+  for (const expected of ['已完成 0 / 2 条用例', '通过 0', '失败 0', '执行中 1', '待执行 1']) {
+    assert(
+      a12CaseProgressText.includes(expected),
+      `A12 case batch progress should include ${expected}: ${a12CaseProgressText}`,
+    )
+  }
+  await a12CaseProgressModal.getByText('通过 1', { exact: true }).waitFor({ state: 'visible', timeout: 6000 })
+  const a12CaseProgressSecond = await a12CaseProgressModal.innerText()
+  assert(
+    a12CaseProgressSecond.includes('执行中 1') && a12CaseProgressSecond.includes('待执行 0'),
+    `A12 case batch progress should update to second case: ${a12CaseProgressSecond}`,
+  )
+  const a12CaseResultModal = page
+    .locator('.tp-modal[role="dialog"]:visible')
+    .filter({ hasText: `运行结果 · ${a12Iface.name}` })
+    .first()
+  await a12CaseResultModal.waitFor({ state: 'visible', timeout: 15000 })
+  const a12CaseResultText = await a12CaseResultModal.innerText()
+  assert(
+    a12CaseResultText.includes('通过 2') && a12CaseResultText.includes('已返回 2 条用例结果'),
+    `A12 case result modal should show both passed cases: ${a12CaseResultText}`,
+  )
+  await a12CaseResultModal.locator('.tp-modal-foot').getByRole('button', { name: '关闭', exact: true }).click()
+  await a12CaseResultModal.waitFor({ state: 'hidden', timeout: 5000 })
+  console.log('✓ E2E 43: 套件后台执行、运行记录自动刷新及接口批量进度/结果明细通过')
+
   const unexpectedConsoleErrors = filterExternalHostConsoleErrors(consoleErrors)
   assert(
     unexpectedConsoleErrors.length === 0,
     `unexpected browser console errors:\n${unexpectedConsoleErrors.join('\n')}`,
   )
-  console.log('ALL E2E PASSED (42/42, 0 console errors)')
+  console.log('ALL E2E PASSED (43/43, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', {
@@ -3220,6 +3380,18 @@ try {
   if (created.modBId) await api(`/tp/api/function-modules/${created.modBId}`, { method: 'DELETE' }).catch(() => {})
   if (created.perfId) await api(`/tp/api/perf/scenarios/${created.perfId}`, { method: 'DELETE' }).catch(() => {})
   if (created.webId) await api(`/tp/api/webscripts/${created.webId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a12BatchId) {
+    const detail = await api(`/tp/api/batch-runs/${created.a12BatchId}`).catch(() => null)
+    for (const child of detail?.childRuns ?? [])
+      await api(`/tp/api/runs/${child.id}?deleteArtifacts=1`, { method: 'DELETE' }).catch(() => {})
+    await api(`/tp/api/batch-runs/${created.a12BatchId}`, { method: 'DELETE' }).catch(() => {})
+  }
+  if (created.a12SuiteId) await api(`/tp/api/suites/${created.a12SuiteId}`, { method: 'DELETE' }).catch(() => {})
+  for (const caseId of created.a12CaseIds) await api(`/tp/api/cases/${caseId}`, { method: 'DELETE' }).catch(() => {})
+  for (const scenarioId of created.a12ScenarioIds)
+    await api(`/tp/api/scenarios/${scenarioId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a12InterfaceId)
+    await api(`/tp/api/interfaces/${created.a12InterfaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a11ScenarioId)
     await api(`/tp/api/scenarios/${created.a11ScenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a11FixtureId) await api(`/tp/api/fixtures/${created.a11FixtureId}`, { method: 'DELETE' }).catch(() => {})

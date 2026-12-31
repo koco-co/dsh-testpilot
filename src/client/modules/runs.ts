@@ -78,6 +78,8 @@ export function createRunsSection(kit: ClientKit) {
         status: string
         childRunIds: string[]
         counts: { total: number; passed: number; failed: number; canceled: number; interrupted: number }
+        currentTitle?: string | null
+        error?: string | null
         createdAt: string
       }>
     }>(() => call('/tp/api/batch-runs'), [])
@@ -351,6 +353,11 @@ export function createRunsSection(kit: ClientKit) {
       items.some((item) => isRunActive(item.status)),
       list.reload,
       2000,
+    )
+    useAutoRefresh(
+      batchItems.some((batch) => isRunActive(batch.status)),
+      batchRuns.reload,
+      1500,
     )
     const applyCanceled = (run: RunItem): void => {
       setCancelError(null)
@@ -633,11 +640,22 @@ export function createRunsSection(kit: ClientKit) {
                       h('span', { className: 'tp-mono' }, batch.id),
                       h('span', { className: 'tp-pill tp-pill-gray' }, batchKindLabel(batch.kind)),
                       h(Badge, { status: batch.status }),
-                      h(
-                        'span',
-                        { className: 'tp-hint' },
-                        `通过 ${batch.counts?.passed ?? 0}/${batch.counts?.total ?? batch.childRunIds.length} · 失败 ${batch.counts?.failed ?? 0}`,
-                      ),
+                      (() => {
+                        const counts = batch.counts
+                        const total = counts?.total ?? batch.childRunIds.length
+                        const passed = counts?.passed ?? 0
+                        const failed = counts?.failed ?? 0
+                        const canceled = counts?.canceled ?? 0
+                        const interrupted = counts?.interrupted ?? 0
+                        const pending = Math.max(0, total - passed - failed - canceled - interrupted)
+                        return h(
+                          'span',
+                          {
+                            className: 'tp-hint',
+                          },
+                          `通过 ${passed}/${total} · 失败 ${failed} · 取消 ${canceled} · 中断 ${interrupted} · 待执行 ${pending}`,
+                        )
+                      })(),
                     ),
                     h(
                       'button',
@@ -649,6 +667,10 @@ export function createRunsSection(kit: ClientKit) {
                       expanded ? '收起子运行' : `展开子运行（${batch.childRunIds.length}）`,
                     ),
                   ),
+                  isRunActive(batch.status) && batch.currentTitle
+                    ? h('div', { className: 'tp-hint' }, `当前执行项：${batch.currentTitle}`)
+                    : null,
+                  batch.error ? h('div', { className: 'tp-error' }, batch.error) : null,
                   expanded
                     ? h(
                         'div',

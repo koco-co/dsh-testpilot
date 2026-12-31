@@ -386,6 +386,11 @@ export const batchRunSchema = z.object({
       interrupted: z.number().int().nonnegative().default(0),
     })
     .default({ total: 0, passed: 0, failed: 0, canceled: 0, interrupted: 0 }),
+  /** 后台套件当前正在执行的目标名称（仅后台批次填写）。 */
+  currentTitle: z.string().max(200).nullable().optional(),
+  /** 是否由宿主后台任务执行；用于区分进程退出后的陈旧 running 批次。 */
+  background: z.boolean().optional(),
+  error: z.string().max(4000).nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
   finishedAt: z.string().nullable().default(null),

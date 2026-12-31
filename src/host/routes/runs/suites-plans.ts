@@ -7,6 +7,7 @@ import {
   suiteCreate,
   suitePatch,
   type AppProfile,
+  type AppScript,
   type BatchRun,
   type Fixture,
   type Plan,
@@ -36,6 +37,13 @@ import { collect, nextEntityId, normalizeScenarioSteps } from '../../core/storag
 import type { RouteContext } from '../../core/route-context.js'
 import { cronNext } from '../../core/cron.js'
 import { assertConfirmedSuiteScripts, createRunAppSuiteScripts } from './shared.js'
+
+/** 当前宿主进程内仍在执行的后台套件批次（用于区分手工批次与进程退出遗留批次）。 */
+const activeSuiteBatches = new Set<string>()
+
+export function isSuiteBatchActive(batchId: string): boolean {
+  return activeSuiteBatches.has(batchId)
+}
 
 async function assertNonProdAppSchedule(
   rc: RouteContext,
@@ -350,6 +358,7 @@ const dispatchSuitesPlansRoutes = createRouter([
         appProfileId?: unknown
         credentialId?: unknown
         browsers?: unknown
+        async?: unknown
       }
       const variables =
         body.variables && typeof body.variables === 'object' && !Array.isArray(body.variables)
@@ -357,22 +366,42 @@ const dispatchSuitesPlansRoutes = createRouter([
           : undefined
       const timeoutMs = typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined
       const maxRetries = Math.min(Math.max(suite.retryCount ?? 0, 0), 3)
+      const asyncRequested =
+        new URL(req.url ?? '/', 'http://localhost').searchParams.get('async') === '1' ||
+        body.async === true ||
+        body.async === 1 ||
+        body.async === '1'
       const batchStartAt = nowIso()
       const batchId = `BRUN-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
       const batchRunsTbl = tableOf<BatchRun>('batchruns')
+      const titleOf = async (target: string): Promise<string> => {
+        if (suite.kind === 'scenario') {
+          const item = await rc.tables.scenarios.get(target)
+          return (item?.name ?? target).slice(0, 200)
+        }
+        if (suite.kind === 'app') {
+          const item = await tableOf<AppScript>('appscripts').get(target)
+          return (item?.name ?? target).slice(0, 200)
+        }
+        const [browser, scriptId] = target.split('::')
+        const item = await rc.tables.webscripts.get(scriptId ?? target)
+        return (item ? `${browser ?? ''} · ${item.name}`.replace(/^ · /, '') : target).slice(0, 200)
+      }
       const executeWithRetry = async <T extends { runId: string; status: string; error?: string | null }>(
         scriptIds: string[],
         runOne: (scriptId: string) => Promise<T>,
       ): Promise<{ batchRun: BatchRun; results: Array<T & { retryCount: number; flaky: boolean }> }> => {
+        const firstTitle = scriptIds.length > 0 ? await titleOf(scriptIds[0]!) : null
         const batch: BatchRun = {
           id: batchId,
           projectId: activeProjectId,
           kind: 'suite',
           scope: suite.kind,
           suiteId: suite.id,
-          status: 'running',
+          status: asyncRequested ? 'queued' : 'running',
           childRunIds: [],
           counts: { total: scriptIds.length, passed: 0, failed: 0, canceled: 0, interrupted: 0 },
+          ...(asyncRequested ? { currentTitle: firstTitle, background: true } : { currentTitle: null }),
           createdAt: batchStartAt,
           updatedAt: batchStartAt,
           finishedAt: null,
@@ -381,81 +410,100 @@ const dispatchSuitesPlansRoutes = createRouter([
 
         const finalResults: Array<T & { retryCount: number; flaky: boolean }> = []
         const childRunIds: string[] = []
-        try {
-          for (const scriptId of scriptIds) {
-            let lastEntry: T | null = null
-            let attemptsUsed = 0
-            for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
-              attemptsUsed = attempt
-              const resItem = await runOne(scriptId)
-              lastEntry = resItem
-              childRunIds.push(resItem.runId)
-              const isFlakyPass = attempt > 0 && resItem.status === 'passed'
-              const existingRun = await runs.get(resItem.runId)
-              if (existingRun) {
-                const patchedRun: Run = {
-                  ...existingRun,
-                  parentBatchId: batch.id,
-                  retryCount: attempt,
-                  flaky: isFlakyPass,
-                  updatedAt: nowIso(),
-                }
-                await runs.put(resItem.runId, patchedRun)
-                if (resItem.status === 'passed' || attempt === maxRetries) {
-                  await recomputeCasesForRun(tableOf, patchedRun)
-                }
-              }
-              if (resItem.status === 'passed') break
-            }
-            if (lastEntry) {
-              finalResults.push({
-                ...lastEntry,
-                retryCount: attemptsUsed,
-                flaky: attemptsUsed > 0 && lastEntry.status === 'passed',
-              })
-            }
-          }
-        } catch (err) {
-          const failedAt = nowIso()
-          await batchRunsTbl.put(batch.id, {
+        const snapshot = async (
+          status: BatchRun['status'],
+          currentTitle?: string | null,
+          finishedAt?: string | null,
+          error?: string | null,
+        ): Promise<BatchRun> => {
+          const passed = finalResults.filter((r) => r.status === 'passed').length
+          const failedRaw = finalResults.filter((r) => r.status === 'failed' || r.status === 'error').length
+          const failed = Math.max(failedRaw, status === 'failed' ? 1 : 0)
+          const canceled = finalResults.filter((r) => r.status === 'canceled').length
+          const interrupted = finalResults.filter((r) => r.status === 'interrupted').length
+          const updatedAt = nowIso()
+          const next: BatchRun = {
             ...batch,
-            childRunIds,
-            counts: {
-              total: scriptIds.length,
-              passed: finalResults.filter((r) => r.status === 'passed').length,
-              failed: Math.max(1, scriptIds.length - finalResults.filter((r) => r.status === 'passed').length),
-              canceled: finalResults.filter((r) => r.status === 'canceled').length,
-              interrupted: finalResults.filter((r) => r.status === 'interrupted').length,
-            },
-            status: 'failed',
-            updatedAt: failedAt,
-            finishedAt: failedAt,
-          })
-          throw err
+            childRunIds: [...childRunIds],
+            counts: { total: scriptIds.length, passed, failed, canceled, interrupted },
+            status,
+            currentTitle: currentTitle === undefined ? (batch.currentTitle ?? null) : currentTitle,
+            updatedAt,
+            finishedAt: finishedAt === undefined ? (batch.finishedAt ?? null) : finishedAt,
+            ...(error ? { error } : {}),
+          }
+          await batchRunsTbl.put(next.id, next)
+          return next
         }
+        const work = async (): Promise<{
+          batchRun: BatchRun
+          results: Array<T & { retryCount: number; flaky: boolean }>
+        }> => {
+          try {
+            for (const scriptId of scriptIds) {
+              let lastEntry: T | null = null
+              let attemptsUsed = 0
+              await snapshot('running', await titleOf(scriptId), null)
+              for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+                attemptsUsed = attempt
+                const resItem = await runOne(scriptId)
+                lastEntry = resItem
+                childRunIds.push(resItem.runId)
+                const isFlakyPass = attempt > 0 && resItem.status === 'passed'
+                const existingRun = await runs.get(resItem.runId)
+                if (existingRun) {
+                  const patchedRun: Run = {
+                    ...existingRun,
+                    parentBatchId: batch.id,
+                    retryCount: attempt,
+                    flaky: isFlakyPass,
+                    updatedAt: nowIso(),
+                  }
+                  await runs.put(resItem.runId, patchedRun)
+                  if (resItem.status === 'passed' || attempt === maxRetries) {
+                    await recomputeCasesForRun(tableOf, patchedRun)
+                  }
+                }
+                await snapshot('running', await titleOf(scriptId), null)
+                if (resItem.status === 'passed') break
+              }
+              if (lastEntry) {
+                finalResults.push({
+                  ...lastEntry,
+                  retryCount: attemptsUsed,
+                  flaky: attemptsUsed > 0 && lastEntry.status === 'passed',
+                })
+              }
+            }
+          } catch (err) {
+            await snapshot('failed', null, nowIso(), errorText(err).slice(0, 4000))
+            throw err
+          }
 
-        const passed = finalResults.filter((r) => r.status === 'passed').length
-        const failed = finalResults.filter((r) => r.status === 'failed' || r.status === 'error').length
-        const canceled = finalResults.filter((r) => r.status === 'canceled').length
-        const interrupted = finalResults.filter((r) => r.status === 'interrupted').length
-        const finishedAt = nowIso()
-        const finalBatch: BatchRun = {
-          ...batch,
-          childRunIds,
-          counts: { total: finalResults.length, passed, failed, canceled, interrupted },
-          status:
+          const failed = finalResults.filter((r) => r.status === 'failed' || r.status === 'error').length
+          const canceled = finalResults.filter((r) => r.status === 'canceled').length
+          const interrupted = finalResults.filter((r) => r.status === 'interrupted').length
+          const status: BatchRun['status'] =
             failed > 0
               ? 'failed'
               : canceled === finalResults.length && finalResults.length > 0
                 ? 'canceled'
                 : canceled > 0 || interrupted > 0
                   ? 'partial'
-                  : 'passed',
-          updatedAt: finishedAt,
-          finishedAt,
+                  : 'passed'
+          const finalBatch = await snapshot(status, null, nowIso())
+          return { batchRun: finalBatch, results: finalResults }
         }
-        await batchRunsTbl.put(finalBatch.id, finalBatch)
-        return { batchRun: finalBatch, results: finalResults }
+        if (asyncRequested) {
+          activeSuiteBatches.add(batch.id)
+          setTimeout(() => {
+            void work()
+              .catch(() => undefined)
+              .finally(() => activeSuiteBatches.delete(batch.id))
+          }, 0)
+          return { batchRun: batch, results: [] }
+        }
+        return await work()
       }
 
       if (suite.kind === 'app') {
@@ -474,7 +522,13 @@ const dispatchSuitesPlansRoutes = createRouter([
           )
           return list[0]
         })
-        send(res, 200, { ok: true, suite, batchRun, results })
+        send(res, asyncRequested ? 202 : 200, {
+          ok: true,
+          suite,
+          batchRun,
+          results,
+          ...(asyncRequested ? { async: true } : {}),
+        })
         return
       }
       if (typeof body.environmentId !== 'string' || body.environmentId.length === 0) {
@@ -500,7 +554,14 @@ const dispatchSuitesPlansRoutes = createRouter([
           })
           return list[0]
         })
-        send(res, 200, { ok: true, suite, browsers, batchRun, results })
+        send(res, asyncRequested ? 202 : 200, {
+          ok: true,
+          suite,
+          browsers,
+          batchRun,
+          results,
+          ...(asyncRequested ? { async: true } : {}),
+        })
         return
       }
       if (suite.scenarioIds.length === 0) throw new HttpError(422, '该测试套件还没有节点流')
@@ -509,7 +570,13 @@ const dispatchSuitesPlansRoutes = createRouter([
         const list = await runSuiteScenariosShared([scriptId], envId, variables, timeoutMs, suite.projectId)
         return list[0]
       })
-      send(res, 200, { ok: true, suite, batchRun, results })
+      send(res, asyncRequested ? 202 : 200, {
+        ok: true,
+        suite,
+        batchRun,
+        results,
+        ...(asyncRequested ? { async: true } : {}),
+      })
     },
   }),
 

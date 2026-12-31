@@ -7,6 +7,9 @@ import type { ClientKit } from '../../kit.js'
 import type { SummaryMetric } from '../../summary.js'
 import type { ApiItem } from './types.js'
 import type { ImportRecordItem } from './interfaces.js'
+import type { ScenarioRunRecord } from '../scenario.js'
+import { caseRunResultData } from '../scenario-shared.js'
+import { createScenarioExecutionDrawers } from '../scenario-drawers/execution.js'
 
 export interface BatchProgressState {
   api: ApiItem
@@ -14,6 +17,11 @@ export interface BatchProgressState {
   total: number
   completed: number
   currentTitle: string
+  executing: boolean
+  passed: number
+  failed: number
+  canceled: number
+  interrupted: number
   hidden: boolean
 }
 
@@ -21,7 +29,7 @@ export interface BatchResultItem {
   id: string
   title: string
   runId: string
-  status: 'passed' | 'failed' | 'error'
+  status: 'passed' | 'failed' | 'error' | 'canceled' | 'interrupted'
   startedAt: string
   ms: number
   error?: string | null
@@ -155,7 +163,46 @@ export interface InterfacesOverlaysProps {
 }
 
 export function createInterfacesOverlays(kit: ClientKit) {
-  const { React, h, nowText, Badge, Button, Drawer, Empty, ErrorBanner, Modal, navigateWorkbench } = kit
+  const {
+    React,
+    h,
+    call,
+    useEffect,
+    useState,
+    nowText,
+    Badge,
+    Button,
+    Drawer,
+    Empty,
+    ErrorBanner,
+    Modal,
+    navigateWorkbench,
+  } = kit
+  const { ScenarioResultView } = createScenarioExecutionDrawers(kit)
+
+  function ApiRunResultDetail(props: { runId: string; envName: string }): JSX.Element {
+    const [run, setRun] = useState<ScenarioRunRecord | null>(null)
+    const [error, setError] = useState<string | null>(null)
+    useEffect(() => {
+      let cancelled = false
+      setRun(null)
+      setError(null)
+      if (!props.runId || props.runId === '—') return () => undefined
+      void call<{ item: ScenarioRunRecord }>(`/tp/api/runs/${encodeURIComponent(props.runId)}`)
+        .then((data) => {
+          if (!cancelled) setRun(data.item)
+        })
+        .catch((err: unknown) => {
+          if (!cancelled) setError(err instanceof Error ? err.message : String(err))
+        })
+      return () => {
+        cancelled = true
+      }
+    }, [props.runId])
+    if (error) return h(ErrorBanner, { error: '加载步骤详情失败', detail: error })
+    if (!run) return h('div', { className: 'tp-hint' }, '正在加载步骤详情…')
+    return h(ScenarioResultView, { data: caseRunResultData(run), envName: props.envName })
+  }
 
   function renderInterfacesOverlays(p: InterfacesOverlaysProps): JSX.Element {
     const {
@@ -753,7 +800,25 @@ export function createInterfacesOverlays(kit: ClientKit) {
                   },
                 }),
               ),
-              h('div', { className: 'tp-hint' }, `正在执行用例：${batchProgress.currentTitle}`),
+              h(
+                'div',
+                { className: 'tp-flex-row tp-gap-3 tp-wrap' },
+                h('span', { className: 'tp-hint' }, `通过 ${batchProgress.passed}`),
+                h('span', { className: 'tp-hint' }, `失败 ${batchProgress.failed}`),
+                h('span', { className: 'tp-hint' }, `取消 ${batchProgress.canceled}`),
+                h('span', { className: 'tp-hint' }, `中断 ${batchProgress.interrupted}`),
+                h('span', { className: 'tp-hint' }, `执行中 ${batchProgress.executing ? 1 : 0}`),
+                h(
+                  'span',
+                  { className: 'tp-hint' },
+                  `待执行 ${Math.max(0, batchProgress.total - batchProgress.completed - (batchProgress.executing ? 1 : 0))}`,
+                ),
+              ),
+              h(
+                'div',
+                { className: 'tp-hint' },
+                batchProgress.executing ? `正在执行用例：${batchProgress.currentTitle}` : '正在整理运行结果…',
+              ),
             ),
           )
         : null,
@@ -878,6 +943,9 @@ export function createInterfacesOverlays(kit: ClientKit) {
                                 `${res.runId} · 开始时间 ${nowText(res.startedAt)} · 耗时 ${(res.ms / 1000).toFixed(2)} 秒`,
                               ),
                               res.error ? h(ErrorBanner, { error: res.error, detail: res.errorDetail }) : null,
+                              res.runId && res.runId !== '—'
+                                ? h(ApiRunResultDetail, { runId: res.runId, envName: batchResult.envName })
+                                : null,
                               res.steps.length > 0
                                 ? h(
                                     'div',

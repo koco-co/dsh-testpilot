@@ -27,6 +27,7 @@ import type { RouteContext } from '../../core/route-context.js'
 import { rm } from 'node:fs/promises'
 import { basename, dirname, resolve } from 'node:path'
 import { sanitizeRun } from '../../redact.js'
+import { isSuiteBatchActive } from './suites-plans.js'
 import { buildDefectDraftFromRun, buildRunReport, buildRunsReport, renderReportPdf } from '../../core/reports.js'
 import { emitRunEvent, subscribeRunEvents, type RunStreamEvent } from '../../core/run-events.js'
 import { toErrorMessage } from '../../../shared/utils.js'
@@ -37,6 +38,30 @@ import {
 } from '../../release-readiness.js'
 
 const RUN_ID_RE = /^RUN-\d{3,}$/
+
+/** 后台套件进程退出后，把遗留的 queued/running 批次校正为 interrupted（含未执行项计数）。 */
+async function reconcileStaleBatch(
+  tbl: { put: (id: string, value: BatchRun) => Promise<void> },
+  batch: BatchRun,
+): Promise<BatchRun> {
+  if (!batch.background || (batch.status !== 'queued' && batch.status !== 'running')) return batch
+  if (isSuiteBatchActive(batch.id)) return batch
+  const at = nowIso()
+  const counts = batch.counts ?? { total: 0, passed: 0, failed: 0, canceled: 0, interrupted: 0 }
+  const terminal = counts.passed + counts.failed + counts.canceled + counts.interrupted
+  const interrupted = counts.interrupted + Math.max(0, counts.total - terminal)
+  const next: BatchRun = {
+    ...batch,
+    status: 'interrupted',
+    counts: { ...counts, interrupted },
+    currentTitle: null,
+    error: batch.error || '宿主执行进程已退出，批次执行被中断',
+    updatedAt: at,
+    finishedAt: batch.finishedAt ?? at,
+  }
+  await tbl.put(next.id, next)
+  return next
+}
 
 async function runConfigPayload(rc: RouteContext): Promise<Record<string, unknown>> {
   const { activeProjectId } = rc
@@ -475,9 +500,10 @@ const dispatchRunExecutionRoutes = createRouter([
     guard: 'read',
     handler: async ({ rc }) => {
       const { res, url, tableOf } = rc
-      const allItems = (await collect(tableOf<BatchRun>('batchruns'))).sort((a, b) =>
-        b.createdAt.localeCompare(a.createdAt),
-      )
+      const batchTable = tableOf<BatchRun>('batchruns')
+      const rawItems = await collect(batchTable)
+      const reconciled = await Promise.all(rawItems.map((batch) => reconcileStaleBatch(batchTable, batch)))
+      const allItems = reconciled.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       const milestoneFilter = (url.searchParams.get('milestone') ?? '').trim()
       const items = milestoneFilter
         ? allItems.filter((item) => (item.milestone ?? '').trim() === milestoneFilter)
@@ -547,8 +573,10 @@ const dispatchRunExecutionRoutes = createRouter([
       const { res, tableOf } = rc
       const { runs } = rc.tables
       const batchId = params.id
-      const batch = await tableOf<BatchRun>('batchruns').get(batchId)
-      if (!batch) throw new HttpError(404, `批次运行不存在：${batchId}`)
+      const batchTable = tableOf<BatchRun>('batchruns')
+      const storedBatch = await batchTable.get(batchId)
+      if (!storedBatch) throw new HttpError(404, `批次运行不存在：${batchId}`)
+      const batch = await reconcileStaleBatch(batchTable, storedBatch)
       const childRuns: Array<{
         id: string
         kind: string
@@ -577,7 +605,8 @@ const dispatchRunExecutionRoutes = createRouter([
           durationMs: (r as { durationMs?: number; ms?: number }).durationMs ?? (r as { ms?: number }).ms ?? null,
         })
       }
-      send(res, 200, { ok: true, batch: { ...batch, counts: counts.total > 0 ? counts : batch.counts }, childRuns })
+      const effectiveCounts = batch.background ? (batch.counts ?? counts) : counts.total > 0 ? counts : batch.counts
+      send(res, 200, { ok: true, batch: { ...batch, counts: effectiveCounts }, childRuns })
     },
   }),
 
