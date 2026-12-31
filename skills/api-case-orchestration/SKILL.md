@@ -2,13 +2,15 @@
 name: api-case-orchestration
 description: 导入 OpenAPI/Postman 或非标接口文档，基于接口定义、上下游依赖与环境配置设计单接口测试用例草稿，编排多接口业务节点流与前置/后置夹具，按上游功能用例快照同步修订节点流，并按需执行单接口或节点流试跑验证。只要用户提到导入接口文档、补登记接口、为接口或业务流生成测试用例、补全断言与变量提取、按依赖链路编排场景、配置接口夹具、或调试接口执行，即使未显式点名技能也应触发。不用于纯需求文档拆解（改用 requirement-design），也不用于性能压测场景设计与瓶颈分析（改用 perf-analysis）。
 whenToUse: 当用户要求导入接口文档、为接口或节点流生成用例、编排多接口链路与夹具、按上游用例同步节点流、或试跑调试接口时使用。
-version: 2.2.0
+version: 2.3.0
 cli:
   - query interfaces
   - draft interfaces
   - update interfaces
   - api import
   - api run
+  - api inventory
+  - api match-scenario
   - query dependencies
   - api deps-draft
   - api deps-parse
@@ -102,6 +104,13 @@ entryPoints:
    - **缺依据项**：单列因接口文档、字段示例、期望值或数据库结构缺失而无法判断的用例，说明缺少什么；这些项不得标为通过。
    - **未执行项**：单列未选择环境、非只读接口/步骤、缺少变量或凭据、环境不可达、等待确认/被拒绝等未执行项及原因；这些项不得标为通过。
 
+### 场景 G：按自然语言场景盘点、匹配或新建业务流（A15）
+1. **先盘点再判断**：执行 `tp api inventory` 读取当前工作区的接口、依赖、已有业务流程、夹具与用例摘要；再执行 `tp api match-scenario --text '<用户场景>'` 获取候选流程和相关接口。先用 `tp query interfaces --limit 200`、`tp query scenarios --limit 200` 与 `tp query dependencies` 复核，禁止凭经验臆造接口、字段或夹具。
+2. **优先复用匹配流程**：候选流程的业务目标与接口链路一致时，直接复用其 `SCN-###` 并用 `tp cases generate --scenario <SCN-###>` 补充草稿用例，不得重复创建相似流程；只有候选不匹配、缺失必要接口/字段或用户明确要求新建独立流程时，才执行 `tp draft scenarios --stdin` 新建草稿。
+3. **真实字段优先**：新流程的 `steps` 只能引用盘点结果中真实存在的 `interfaceId`、参数名与响应字段；响应字段未定义时不要虚构 JSON 路径，保留接口自带断言并在“缺依据项”列明缺口。并发/同时执行的需求通过相邻非控制流 request 步骤的 `parallel_with_next: true` 表达；`fixtureId` 仅可绑定已确认且语义匹配的夹具，否则留空。
+4. **配套用例与草稿边界**：流程创建或匹配后执行 `tp cases generate --scenario <SCN-###>`；生成器失败时用 `tp draft cases --stdin` 写入关联真实 `scenarioId` 的草稿用例。全部产出保持草稿，**暂不运行**：不传 `--env`，不调用接口、不确认/删除资产、不改写安全配置；需要正式使用时由人在界面确认。
+5. **必须按四节汇总**：盘点摘要（接口/依赖/流程/夹具/用例数量与模块）、匹配或新建结果（复用的 SCN 或新建 SCN 及理由）、草稿用例编号与真实夹具、缺依据项与未执行项（所有未运行的项均不得标为通过）。
+
 ### 场景 E：依赖分析草稿（AI 深度分析 / 独立解析）
 1. 先执行 `tp query interfaces` 与 `tp query dependencies`，核对已有参数映射、接口 params/headers、responseFields 与鉴权方式，避免重复提交目标参数已覆盖的映射。
 2. **独立解析**可执行 `tp api deps-parse` 复用规则引擎（鉴权 token → 目标鉴权头、`goods/commodity → product` 等同义字段），结果写入待确认草稿。
@@ -122,6 +131,7 @@ entryPoints:
 - [ ] 预执行仅使用所选环境；未选环境、非只读、缺变量/凭据、等待确认或被拒绝的项均列入「未执行项」
 - [ ] 缺依据项单列且不标通过，预执行结果引用真实 runId 与断言；草稿未经人工确认不作为正式用例
 - [ ] 数据库仅用只读连接与只读查询，不写库、不泄露凭据
+- [ ] 场景生成先从 `tp api inventory` / `tp api match-scenario` 核实真实资产；优先复用匹配流程，未编造接口/字段/夹具，产出全部保持草稿且未运行
 
 ## Few-Shot 示例
 

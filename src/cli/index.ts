@@ -130,7 +130,7 @@ const CLI_SUBCOMMANDS: Record<string, string[]> = {
   status: [],
   doc: ['read', 'normalize'],
   source: ['overview'],
-  api: ['import', 'extract', 'run', 'deps-draft', 'deps-parse'],
+  api: ['import', 'extract', 'run', 'inventory', 'match-scenario', 'deps-draft', 'deps-parse'],
   cases: ['generate'],
   run: ['get', 'analyze', 'scenario', 'web', 'app', 'suite'],
   db: ['connections', 'schema', 'sql', 'snippet-save', 'field-mappings'],
@@ -431,6 +431,8 @@ function printHelp(topic?: string): void {
       '  tp api import (--file <path>|--data|--stdin) [--mode preview|apply]  导入 OpenAPI/Postman 接口',
       '  tp api extract (--file <path>|--data|--stdin)                    提取 PDF/Word/Markdown/文本接口文档文本',
       '  tp api run <interfaceId> [--env <envId>] [--vars <json>]             单接口试运行',
+      '  tp api inventory                                                  只读盘点接口、依赖、业务流程、夹具与用例摘要',
+      '  tp api match-scenario --text <自然语言场景>                        匹配已有业务流程并推荐相关接口',
       '  tp api deps-draft (--data|--file|--stdin)                       提交依赖映射草稿（数组或 {"items":[...]}），保持待确认',
       '  tp api deps-parse                                               独立解析接口字段，生成依赖映射草稿',
       '  tp cases generate (--interface <id> | --scenario <id>) [--data|--stdin] 自动生成草稿用例',
@@ -975,6 +977,21 @@ async function main(): Promise<void> {
       printJson(await request('POST', '/tp/api/interfaces/extract', body), flags)
       return
     }
+    if (sub === 'inventory') {
+      printJson(await request('GET', '/tp/api/scenarios/inventory', undefined), flags)
+      return
+    }
+    if (sub === 'match-scenario') {
+      const text = typeof flags.text === 'string' ? flags.text.trim() : ''
+      if (!text) {
+        failJson({
+          code: 'MISSING_TEXT',
+          error: '用法：tp api match-scenario --text <自然语言场景>',
+        })
+      }
+      printJson(await request('POST', '/tp/api/scenarios/match', { text }), flags)
+      return
+    }
     if (sub === 'deps-draft') {
       const parsed = readJsonInput(flags)
       const body = Array.isArray(parsed) ? { items: parsed } : parsed
@@ -988,7 +1005,7 @@ async function main(): Promise<void> {
     failJson({
       code: 'UNKNOWN_SUBCOMMAND',
       error: `未知 api 子命令：${sub ?? ''}`,
-      hint: '支持：import, extract, run, deps-draft, deps-parse',
+      hint: '支持：import, extract, run, inventory, match-scenario, deps-draft, deps-parse',
     })
   }
 

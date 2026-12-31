@@ -440,6 +440,7 @@ window.__ModuleLoader__.load({
       buildDefectTriageAiTask,
       buildFlowInventoryAiTask,
       buildFlowScenarioAiTask,
+      buildScenarioFlowGenerateAiTask,
     } = createPromptBuilders(call)
 
     const { StatCard, RunTrendPanel, ResultDonutPanel } = createChartComponents({ h, Skeleton, Empty })
@@ -552,6 +553,7 @@ window.__ModuleLoader__.load({
       buildDefectTriageAiTask,
       buildFlowInventoryAiTask,
       buildFlowScenarioAiTask,
+      buildScenarioFlowGenerateAiTask,
       getCachedToken,
       activeWorkspaceId: () => workspaceState.getSnapshot().activeId,
       useActiveWorkspaceId: () => useHostWorkspaces().activeId,

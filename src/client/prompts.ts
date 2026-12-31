@@ -1,6 +1,7 @@
 /**
  * dsh-testpilot 测试模式 AI 会话预填提示词构造器（规范中文书面语 + 明确技能名）。
  */
+import type { ScenarioInventory, ScenarioMatchResult } from '../shared/scenario-discovery.js'
 
 export interface AiSessionTask {
   title: string
@@ -756,6 +757,55 @@ export function createPromptBuilders(call: ApiCallFn) {
     }
   }
 
+  /** 构造「按场景生成业务流」任务（A15）：盘点真实资产，匹配或新建流程并生成配套用例草稿，不自动运行。 */
+  function buildScenarioFlowGenerateAiTask(input: {
+    scenario: string
+    match: ScenarioMatchResult
+    inventory: ScenarioInventory
+  }): AiSessionTask {
+    const { scenario, match, inventory } = input
+    const candidateLines =
+      match.candidates.length > 0
+        ? match.candidates
+            .slice(0, 3)
+            .map(
+              (item) =>
+                `- ${item.scenarioId}「${item.name}」状态=${item.status} 模块=${item.module} 得分=${item.score} 覆盖率=${item.coverage}；${item.reason}`,
+            )
+        : ['- 暂无候选匹配']
+    const suggestedLines =
+      match.suggestedInterfaces.length > 0
+        ? match.suggestedInterfaces.map(
+            (item) =>
+              `- ${item.id} ${item.method} ${item.path}「${item.name}」（模块 ${item.module}，状态 ${item.status}）；params=[${item.params.join(', ')}]；responseFields=[${item.responseFields.join(', ')}]；errorCodes=[${item.errorCodes.join(', ')}]`,
+          )
+        : ['- 无直接命中的接口，请从完整盘点中按真实定义选择']
+    return {
+      title: '请按自然语言测试场景生成业务流程与配套用例草稿：',
+      skill: 'api-case-orchestration',
+      instruction: [
+        '请依据 `api-case-orchestration` 技能，把下面的测试场景交给真实业务资产处理；不得凭空编造接口、字段或流程。',
+        '',
+        `**用户测试场景**：${scenario}`,
+        '',
+        '1. **先盘点再动手**：执行 `tp api inventory` 读取接口、依赖、已有业务流程、夹具与用例摘要；再执行 `tp api match-scenario --text <用户测试场景>` 核对匹配结果。下方“预匹配参考”仅作导航，必须用 CLI 结果核实。',
+        '2. **匹配或新建**：若候选流程的业务目标、接口链路与用户场景一致，必须复用该已有流程（记录其 SCN 编号），不得新建重复流程；若用户明确要求新建独立流程，或确实没有合适候选，才通过 `tp draft scenarios --stdin` 新建流程草稿。新建时只使用盘点结果中真实存在的 interfaceId、params 与 responseFields，并选择真实已确认的夹具（fixtureId，可为空）；禁止编造接口编号、字段名或不存在的夹具。',
+        '3. **并发表述**：用户要求并发/同时执行时，把相邻的非控制流 request 步骤通过 `parallel_with_next: true` 关联；失败处理与清理步骤按顺序编排。响应字段依据不足时不要虚构 JSON 路径，保留接口真实断言并在“缺依据项”说明。',
+        '4. **生成配套用例**：流程创建或匹配成功后，执行 `tp cases generate --scenario <SCN-ID>` 生成草稿用例；若生成器失败，再用 `tp draft cases --stdin` 手工写入关联该 scenarioId 的草稿用例（仅引用真实接口与字段）。',
+        '5. **草稿与边界**：全部保持草稿；本任务“暂不运行”，禁止带 `--env` 生成并运行、禁止执行任何接口、禁止确认/删除/启用流程或修改接口与夹具；不要写入真实凭据。',
+        '6. **必须汇总**：盘点数量与模块；最终选择复用的已有流程编号或新建流程编号及原因；关联/生成的用例编号；使用的夹具（如有）；已发现但缺失的真实接口/字段依据（缺依据项）；所有产出均为草稿，需在界面人工确认后才能正式执行。',
+      ].join('\n'),
+      context: [
+        `- 实时盘点摘要：接口 ${inventory.counts.interfaces}（已确认 ${inventory.counts.confirmedInterfaces}）、依赖 ${inventory.counts.dependencies}、流程 ${inventory.counts.scenarios}（已确认 ${inventory.counts.confirmedScenarios}/草稿 ${inventory.counts.draftScenarios}）、夹具 ${inventory.counts.fixtures}（已确认 ${inventory.counts.confirmedFixtures}）、用例 ${inventory.counts.cases}。`,
+        `- 服务端预匹配建议：${match.recommendation === 'match' ? '优先核对是否复用已有流程' : '倾向新建流程'}（置信度 ${match.confidence}）`,
+        '- 预匹配候选（仅参考，最终以 CLI 核对为准）：',
+        ...candidateLines,
+        '- 预匹配相关接口（字段仅来自现有接口定义）：',
+        ...suggestedLines,
+      ].join('\n'),
+    }
+  }
+
   return {
     buildFailureTriageAiTask,
     buildDbSqlAiTask,
@@ -777,6 +827,7 @@ export function createPromptBuilders(call: ApiCallFn) {
     buildDefectTriageAiTask,
     buildFlowInventoryAiTask,
     buildFlowScenarioAiTask,
+    buildScenarioFlowGenerateAiTask,
   }
 }
 

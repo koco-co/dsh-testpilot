@@ -522,6 +522,11 @@ export const scenarioPatch = z.object({
   status: z.enum(['draft', 'confirmed']).optional(),
 })
 
+/** A15：按自然语言场景匹配已有业务流程并推荐相关接口。 */
+export const scenarioMatchRequest = z.object({
+  text: z.string().trim().min(1).max(4000),
+})
+
 /** 执行节点流：选环境（必填，用于 baseUrl/变量），可覆盖变量与超时。 */
 export const scenarioExecuteRequest = z.object({
   environmentId: z.string().regex(/^ENV-\d{3,}$/),

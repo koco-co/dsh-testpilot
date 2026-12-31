@@ -3660,12 +3660,29 @@ try {
   await a14AiModal.waitFor({ state: 'hidden', timeout: 5000 })
   console.log('✓ E2E 45: 业务流程独立页面/模块筛选/批量进度/复制与AI提示词预填通过')
 
+  // E2E 46: 业务流程「场景生成」弹窗（A15：真实模型提交在 verify-a15 验收，此处校验表单与按钮门控）
+  await page.getByRole('button', { name: '场景生成', exact: true }).click()
+  const a15Modal = page.locator('.tp-modal[role="dialog"]:visible').filter({ hasText: '按场景生成业务流用例' }).first()
+  await a15Modal.waitFor({ state: 'visible', timeout: 5000 })
+  assert(
+    (await a15Modal.innerText()).includes('自动匹配或新建业务流，生成并保存用例，暂不运行。'),
+    'A15 scene modal should explain generate-without-run scope',
+  )
+  const a15Scene = a15Modal.getByLabel('测试场景', { exact: true })
+  const a15Generate = a15Modal.getByRole('button', { name: '生成用例', exact: true })
+  assert(await a15Generate.isDisabled(), 'A15 generate button should be disabled when scene text is empty')
+  await a15Scene.fill('并发检查商城健康状态后查询可售商品列表，只读且暂不运行')
+  assert(await a15Generate.isEnabled(), 'A15 generate button should enable with scene text')
+  await a15Modal.getByRole('button', { name: '取消', exact: true }).click()
+  await a15Modal.waitFor({ state: 'hidden', timeout: 5000 })
+  console.log('✓ E2E 46: 业务流程场景生成弹窗、场景说明与生成按钮门控通过')
+
   const unexpectedConsoleErrors = filterExternalHostConsoleErrors(consoleErrors)
   assert(
     unexpectedConsoleErrors.length === 0,
     `unexpected browser console errors:\n${unexpectedConsoleErrors.join('\n')}`,
   )
-  console.log('ALL E2E PASSED (45/45, 0 console errors)')
+  console.log('ALL E2E PASSED (46/46, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', {

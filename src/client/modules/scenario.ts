@@ -27,6 +27,7 @@ import {
 import { toErrorMessage } from '../../shared/utils.js'
 import { caseRunResultData } from './scenario-shared.js'
 import { caseSpecCoverageLabel } from '../../shared/case-spec-fields.js'
+import type { ScenarioInventory, ScenarioMatchResult } from '../../shared/scenario-discovery.js'
 
 export interface StepDraft {
   kind: 'request' | 'wait' | 'condition' | 'loop' | 'db_assert' | 'fixture_ref'
@@ -322,6 +323,7 @@ export function createScenarioModule(kit: ClientKit) {
     startTestModeAiTask,
     buildFlowInventoryAiTask,
     buildFlowScenarioAiTask,
+    buildScenarioFlowGenerateAiTask,
   } = kit
 
   const {
@@ -694,6 +696,9 @@ export function createScenarioModule(kit: ClientKit) {
     const [flowAiMode, setFlowAiMode] = useState<'inventory' | 'scenario' | null>(null)
     const [flowAiText, setFlowAiText] = useState('')
     const [flowAiBusy, setFlowAiBusy] = useState(false)
+    const [flowSceneOpen, setFlowSceneOpen] = useState(false)
+    const [flowSceneText, setFlowSceneText] = useState('')
+    const [flowSceneBusy, setFlowSceneBusy] = useState(false)
     const [flowNotice, setFlowNotice] = useState<string | null>(null)
     const [flowBusy, setFlowBusy] = useState(false)
     const [error, setError] = useState<string | null>(null)
@@ -1356,6 +1361,36 @@ export function createScenarioModule(kit: ClientKit) {
         setFlowAiBusy(false)
       }
     }
+    const submitFlowSceneGenerate = async (): Promise<void> => {
+      const scenarioText = flowSceneText.trim()
+      if (!scenarioText) {
+        setError('请输入测试场景')
+        return
+      }
+      setFlowSceneBusy(true)
+      setError(null)
+      try {
+        const [match, inventory] = await Promise.all([
+          call<ScenarioMatchResult>('/tp/api/scenarios/match', {
+            method: 'POST',
+            body: JSON.stringify({ text: scenarioText }),
+          }),
+          call<ScenarioInventory>('/tp/api/scenarios/inventory'),
+        ])
+        const task = buildScenarioFlowGenerateAiTask({ scenario: scenarioText, match, inventory })
+        const sessionId = await startTestModeAiTask(task)
+        setFlowSceneOpen(false)
+        setFlowSceneText('')
+        setFlowNotice(
+          `已开启测试模式 AI 会话并发送场景生成提示词${sessionId ? `（${sessionId}）` : ''}；完成后点击刷新查看业务流程与用例草稿。`,
+        )
+        showToast.success('已开启测试模式 AI 会话并发送场景生成提示词')
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setFlowSceneBusy(false)
+      }
+    }
 
     const bgNoticeNode =
       bgNotice === null
@@ -2007,6 +2042,17 @@ export function createScenarioModule(kit: ClientKit) {
                 'div',
                 { className: 'tp-row tp-gap-2 tp-flex-wrap' },
                 h('button', { className: 'tp-btn', onClick: reloadAll }, '刷新'),
+                h(
+                  'button',
+                  {
+                    className: 'tp-btn',
+                    onClick: () => {
+                      setError(null)
+                      setFlowSceneOpen(true)
+                    },
+                  },
+                  '场景生成',
+                ),
                 h('button', { className: 'tp-btn', onClick: () => openFlowAi('inventory') }, 'AI 盘点业务流程'),
                 h('button', { className: 'tp-btn', onClick: () => openFlowAi('scenario') }, 'AI 生成测试场景'),
                 h(
@@ -2826,6 +2872,60 @@ export function createScenarioModule(kit: ClientKit) {
                 }),
               ),
               h('div', { className: 'tp-hint' }, '运行期间每 1.5 秒刷新；可在 run 记录中查看每个业务流程的步骤详情。'),
+            ),
+          })
+        : null,
+      flowSceneOpen
+        ? h(Modal, {
+            title: '按场景生成业务流用例',
+            description: '自动匹配或新建业务流，生成并保存用例，暂不运行。',
+            wide: true,
+            onClose: () => {
+              if (!flowSceneBusy) setFlowSceneOpen(false)
+            },
+            footer: h(
+              React.Fragment,
+              null,
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn',
+                  disabled: flowSceneBusy,
+                  onClick: () => setFlowSceneOpen(false),
+                },
+                '取消',
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn tp-btn-primary',
+                  disabled: flowSceneBusy || !flowSceneText.trim(),
+                  onClick: () => void submitFlowSceneGenerate(),
+                },
+                flowSceneBusy ? '生成中…' : '生成用例',
+              ),
+            ),
+            children: h(
+              'div',
+              { className: 'tp-field' },
+              h('label', { className: 'tp-field-label', htmlFor: 'tp-flow-scene-text' }, '测试场景'),
+              h('textarea', {
+                id: 'tp-flow-scene-text',
+                className: 'tp-input tp-textarea',
+                value: flowSceneText,
+                rows: 6,
+                placeholder:
+                  '例如：大促前并发探活，先检查商城健康状态，再查询商品列表确认可售商品；只做只读检查，不修改数据。',
+                'aria-label': '测试场景',
+                onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setFlowSceneText(event.target.value),
+              }),
+              h(
+                'div',
+                { className: 'tp-hint' },
+                'AI 将先盘点真实接口、依赖与已有业务流程，优先复用匹配流程；必要时创建草稿流程和草稿用例，需人工确认后才可执行。',
+              ),
             ),
           })
         : null,

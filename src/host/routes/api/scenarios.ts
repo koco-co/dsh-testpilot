@@ -4,12 +4,15 @@ import {
   generateAndRunRequest,
   scenarioCreate,
   scenarioExecuteRequest,
+  scenarioMatchRequest,
   scenarioPatch,
+  type DependencyMappingRecord,
   type Run,
   type Scenario,
   type ScenarioStep,
   type BatchRun,
 } from '../../../shared/entities.js'
+import { buildScenarioInventory, matchScenarioText } from '../../../shared/scenario-discovery.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 import {
   DEFAULT_PROJECT_ID,
@@ -99,6 +102,41 @@ const dispatchApiScenarioRoutes = createRouter([
       await scenarios.put(id, item)
       await recordGenerated('scenario', [id])
       send(res, 200, { ok: true, item })
+    },
+  }),
+
+  defineRoute({
+    method: 'GET',
+    pattern: '/tp/api/scenarios/inventory',
+    guard: 'read',
+    handler: async ({ rc }) => {
+      const { res, tables, tableOf } = rc
+      const inventory = buildScenarioInventory({
+        interfaces: await collect(tables.interfaces),
+        dependencies: await collect(tableOf<DependencyMappingRecord>('dependencymaps')),
+        scenarios: await collect(tables.scenarios),
+        fixtures: await collect(tables.fixtures),
+        cases: await collect(tables.cases),
+      })
+      send(res, 200, { ok: true, ...inventory })
+    },
+  }),
+
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/scenarios/match',
+    guard: 'write',
+    schema: scenarioMatchRequest,
+    handler: async ({ rc, body }) => {
+      const { res, tables, tableOf } = rc
+      const result = matchScenarioText(body.text, {
+        interfaces: await collect(tables.interfaces),
+        dependencies: await collect(tableOf<DependencyMappingRecord>('dependencymaps')),
+        scenarios: await collect(tables.scenarios),
+        fixtures: await collect(tables.fixtures),
+        cases: await collect(tables.cases),
+      })
+      send(res, 200, { ok: true, ...result })
     },
   }),
 
