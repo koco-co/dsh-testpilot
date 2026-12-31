@@ -10,9 +10,12 @@ import type {
   Clarification,
   Defect,
   Doc,
+  DocVersion,
   Environment,
   Fixture,
   FunctionModule,
+  KnowledgeFolder,
+  PublicSpec,
   GenerationRecord,
   AiGenerationKind,
   ImportRecord,
@@ -27,6 +30,8 @@ import type {
   Scenario,
   ScenarioStep,
   SelfHealProposal,
+  SourceArchive,
+  SourceReport,
   Suite,
   TestCase,
   TestPoint,
@@ -283,10 +288,15 @@ export interface RouteContext {
   tables: {
     projects: KvTable<Project>
     docs: KvTable<Doc>
+    docVersions: KvTable<DocVersion>
     testpoints: KvTable<TestPoint>
     cases: KvTable<TestCase>
     functionModules: KvTable<FunctionModule>
     businessRules: KvTable<BusinessRule>
+    publicSpecs: KvTable<PublicSpec>
+    knowledgeFolders: KvTable<KnowledgeFolder>
+    sourceArchives: KvTable<SourceArchive>
+    sourceReports: KvTable<SourceReport>
     interfaces: KvTable<Interface>
     environments: KvTable<Environment>
     webscripts: KvTable<WebScript>

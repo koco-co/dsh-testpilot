@@ -116,6 +116,7 @@ export function createWorkbenchPageRegistry(
     ExperiencePage,
     TraceabilityPage,
     ChangeImpactPage,
+    FunctionalParityPage,
   } = createFunctionalModule(fullKit)
 
   const PAGE_RENDERERS: Record<string, () => JSX.Element> = {
@@ -123,6 +124,7 @@ export function createWorkbenchPageRegistry(
     'db:quickstart': DbQuickstartPage,
     'defect:quickstart': DefectQuickstartPage,
     'testsuite:overview': OverviewTab,
+    'testsuite:parity': FunctionalParityPage,
     'testsuite:docs': DocsTab,
     'testsuite:testpoints': TestPointsTab,
     'testsuite:case-specs': CaseSpecsPage,

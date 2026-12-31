@@ -16,6 +16,7 @@ import {
   type CaseSpec,
   type CaseSpecSuggestion,
   type Doc,
+  type DocVersion,
   type TestCase,
 } from '../../../shared/entities.js'
 import {
@@ -459,6 +460,22 @@ const dispatchFunctionalDocsSpecsRoutes = createRouter([
         if (!designPlatform) throw new HttpError(422, '登记设计稿时必须提供设计平台（figma/lanhu/other）')
         if ((body.sourceFiles ?? []).length === 0)
           throw new HttpError(422, '设计稿需至少提供链接或导出素材文件；请上传 PNG/PDF/JSON 导出文件或登记设计稿链接')
+        for (const sourceFile of body.sourceFiles ?? []) {
+          if (sourceFile.length > 300) throw new HttpError(422, '设计稿链接或素材路径不能超过 300 字符')
+          if (/^https?:\/\//i.test(sourceFile)) {
+            try {
+              const parsed = new URL(sourceFile)
+              if (
+                [...parsed.searchParams.keys()].some((key) => /^(token|access_token|sign|signature|code)$/i.test(key))
+              ) {
+                throw new HttpError(422, '设计稿链接包含访问令牌等查询参数，请先移除敏感参数后重试')
+              }
+            } catch (err) {
+              if (err instanceof HttpError) throw err
+              throw new HttpError(422, '设计稿链接格式不合法，请使用 http(s) 地址')
+            }
+          }
+        }
       }
       const at = nowIso()
       const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'doc')
@@ -478,11 +495,32 @@ const dispatchFunctionalDocsSpecsRoutes = createRouter([
         isIteration: body.isIteration ?? false,
         version: 0,
         sourceDocId: body.sourceDocId ?? null,
+        archived: false,
+        parseStatus: (body.content ?? '').trim() ? 'parsed' : 'unparsed',
+        parseError: null,
+        currentVersion: 1,
+        archivedAt: null,
         createdAt: at,
         updatedAt: at,
         createdBy: createdByOf(req),
       }
       await docs.put(id, doc)
+      const versionId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'docv')
+      await rc.tables.docVersions.put(versionId, {
+        id: versionId,
+        projectId: activeProjectId,
+        docId: id,
+        version: 1,
+        title: doc.title,
+        content: doc.content,
+        format: doc.format,
+        sourceType: doc.sourceType ?? 'file',
+        sourceFiles: doc.sourceFiles ?? [],
+        parseStatus: doc.parseStatus ?? 'parsed',
+        parseError: null,
+        createdAt: at,
+        createdBy: createdByOf(req),
+      } as DocVersion)
       send(res, 201, { ok: true, item: doc })
     },
   }),
@@ -568,11 +606,32 @@ const dispatchFunctionalDocsSpecsRoutes = createRouter([
         isIteration: false,
         version: 0,
         sourceDocId: null,
+        archived: false,
+        parseStatus: 'unparsed',
+        parseError: null,
+        currentVersion: 1,
+        archivedAt: null,
         createdAt: at,
         updatedAt: at,
         createdBy: createdByOf(req),
       }
       await docs.put(id, doc)
+      const versionId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'docv')
+      await rc.tables.docVersions.put(versionId, {
+        id: versionId,
+        projectId: activeProjectId,
+        docId: id,
+        version: 1,
+        title: doc.title,
+        content: doc.content,
+        format: doc.format,
+        sourceType: doc.sourceType ?? 'file',
+        sourceFiles: doc.sourceFiles ?? [],
+        parseStatus: 'unparsed',
+        parseError: null,
+        createdAt: at,
+        createdBy: createdByOf(req),
+      } as DocVersion)
       send(res, 201, { ok: true, item: doc })
     },
   }),
@@ -659,8 +718,8 @@ const dispatchFunctionalDocsSpecsRoutes = createRouter([
     pattern: '/tp/api/docs/:id',
     guard: 'write',
     handler: async ({ rc, params }) => {
-      const { req, res, tableOf } = rc
-      const { docs } = rc.tables
+      const { req, res, tableOf, activeProjectId } = rc
+      const { docs, docVersions } = rc.tables
       const { recordGenerated } = rc.services
       const id = params.id
       const existing = await docs.get(id)
@@ -677,8 +736,28 @@ const dispatchFunctionalDocsSpecsRoutes = createRouter([
       const input = docPatch.safeParse(rawBody)
       if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
       const contentChanged = input.data.title !== undefined || input.data.content !== undefined
-      const item: Doc = { ...existing, ...input.data, updatedAt: nowIso() }
+      const currentVersion = contentChanged ? (existing.currentVersion ?? 1) + 1 : (existing.currentVersion ?? 1)
+      const item: Doc = { ...existing, ...input.data, currentVersion, updatedAt: nowIso() }
       await docs.put(id, item)
+      if (contentChanged) {
+        const versionId = await nextEntityId(rc.domain, DEFAULT_PROJECT_ID, 'docv')
+        const snapshot: DocVersion = {
+          id: versionId,
+          projectId: activeProjectId,
+          docId: id,
+          version: currentVersion,
+          title: item.title,
+          content: item.content,
+          format: item.format,
+          sourceType: item.sourceType ?? 'file',
+          sourceFiles: item.sourceFiles ?? [],
+          parseStatus: item.parseStatus ?? 'parsed',
+          parseError: item.parseError ?? null,
+          createdAt: nowIso(),
+          createdBy: createdByOf(req),
+        }
+        await docVersions.put(versionId, snapshot)
+      }
       await recordGenerated('docNormalize', [id], { op: 'update' })
       const shouldPropagate =
         (existing.status === 'confirmed' && contentChanged) ||

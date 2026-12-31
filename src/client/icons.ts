@@ -245,6 +245,19 @@ export function createIconHelpers(h: typeof React.createElement) {
           h('rect', { x: 8.7, y: 7.2, width: 5, height: 6.5, rx: 1.2, stroke: 'currentColor', strokeWidth: 1.25 }),
           h('rect', { x: 2.3, y: 8.8, width: 5, height: 4.9, rx: 1.2, stroke: 'currentColor', strokeWidth: 1.25 }),
         )
+      case 'parity':
+        // 功能对齐工作台
+        return h(
+          'svg',
+          common,
+          h('rect', { x: 2.3, y: 2.5, width: 11.4, height: 11, rx: 2, stroke: 'currentColor', strokeWidth: 1.25 }),
+          h('path', {
+            d: 'M5 6h6M5 8.5h6M5 11h3.5',
+            stroke: 'currentColor',
+            strokeWidth: 1.25,
+            strokeLinecap: 'round',
+          }),
+        )
       case 'case-specs':
         // 规范清单尺标
         return h(

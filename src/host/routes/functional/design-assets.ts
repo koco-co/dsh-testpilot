@@ -172,6 +172,18 @@ const dispatchFunctionalDesignAssetsRoutes = createRouter([
         name,
         description: body.description ?? '',
         status: 'draft',
+        requirementDocId: body.requirementDocId ?? null,
+        requirementText: body.requirementText ?? '',
+        attachments: [],
+        revisions: [
+          {
+            id: `MREV-${Date.now()}${Math.floor(Math.random() * 900 + 100)}`,
+            at,
+            actor: createdByOf(req),
+            summary: '创建功能模块',
+            changedFields: ['name', 'description'],
+          },
+        ],
         createdAt: at,
         updatedAt: at,
         createdBy: createdByOf(req),
@@ -203,7 +215,24 @@ const dispatchFunctionalDesignAssetsRoutes = createRouter([
         )
         if (duplicate) throw new HttpError(409, `功能模块名称已存在：${name}（${duplicate.id}），请换一个名称`)
       }
-      const item: FunctionModule = { ...existing, ...input.data, updatedAt: nowIso(), version: nextVersion(existing) }
+      const changedFields = Object.keys(input.data)
+      const item: FunctionModule = {
+        ...existing,
+        ...input.data,
+        attachments: existing.attachments ?? [],
+        revisions: [
+          ...(existing.revisions ?? []),
+          {
+            id: `MREV-${Date.now()}${Math.floor(Math.random() * 900 + 100)}`,
+            at: nowIso(),
+            actor: createdByOf(req),
+            summary: `更新功能模块：${changedFields.join('、') || '无字段变化'}`,
+            changedFields,
+          },
+        ],
+        updatedAt: nowIso(),
+        version: nextVersion(existing),
+      }
       await functionModules.put(id, item)
       send(res, 200, { ok: true, item })
     },
@@ -279,6 +308,7 @@ const dispatchFunctionalDesignAssetsRoutes = createRouter([
         moduleId: body.moduleId ?? null,
         title: body.title,
         content: body.content ?? '',
+        priority: body.priority ?? 'P1',
         status: body.status ?? 'draft',
         createdAt: at,
         updatedAt: at,
@@ -310,6 +340,7 @@ const dispatchFunctionalDesignAssetsRoutes = createRouter([
           moduleId: data.moduleId ?? null,
           title: data.title,
           content: data.content ?? '',
+          priority: data.priority ?? 'P1',
           status: data.status ?? 'draft',
           createdAt: at,
           updatedAt: at,

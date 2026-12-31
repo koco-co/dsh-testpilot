@@ -79,6 +79,21 @@ function assert(cond, msg) {
   if (!cond) throw new Error(`Assertion failed: ${msg}`)
 }
 
+async function waitUntil(fn, msg, timeout = 20000) {
+  const deadline = Date.now() + timeout
+  let lastError = null
+  while (Date.now() < deadline) {
+    try {
+      const value = await fn()
+      if (value) return value
+    } catch (error) {
+      lastError = error
+    }
+    await page.waitForTimeout(250)
+  }
+  throw new Error(`等待超时：${msg}${lastError ? `（${lastError.message}）` : ''}`)
+}
+
 // 1. 启动本地回环桩服务，供接口调试与异步节点流使用
 const stubServer = http.createServer((req, res) => {
   const url = new URL(req.url || '/', 'http://127.0.0.1')
@@ -110,6 +125,8 @@ const stubServer = http.createServer((req, res) => {
 await new Promise((resolve) => stubServer.listen(0, '127.0.0.1', resolve))
 const stubPort = stubServer.address().port
 const stubBase = `http://127.0.0.1:${stubPort}`
+let fParityZipPath = ''
+let fParityZipSource = ''
 
 // 2. 创建临时 SQLite 数据库
 const dbFile = `/tmp/tp-e2e-sql-${process.pid}.db`
@@ -175,6 +192,10 @@ const created = {
   a19SuiteId: '',
   a19CopySuiteId: '',
   a20EnvId: '',
+  fDocIds: [],
+  fModuleIds: [],
+  fFolderIds: [],
+  fArchiveIds: [],
   a20SuiteId: '',
   a20PlanId: '',
   a20BatchId: '',
@@ -4498,12 +4519,122 @@ try {
   )
   console.log('✓ E2E 52: AI 自愈核查/接口问题清单页签、缺陷关联与解除双向同步通过')
 
+  // E2E 53: 功能测试 F1–F9 对齐工作台入口、文档归档、模块关联、目录与源码 ZIP
+  await clickTopModule('功能测试')
+  await clickSubmenu('对齐工作台')
+  const fParity = page.locator('.tp-parity-page')
+  await fParity.waitFor({ state: 'visible', timeout: 15000 })
+  const fParityTabs = await fParity.getByRole('tab').allInnerTexts()
+  assert(
+    fParityTabs.length === 7 &&
+      fParityTabs.some((label) => label.includes('F1 项目概览')) &&
+      fParityTabs.some((label) => label.includes('F9 源码与回归')),
+    'F1–F9 parity page should render seven tabs',
+  )
+  const fParityStamp = Date.now()
+  const fParityModal = page.locator('.tp-modal[role="dialog"]:visible').last()
+  await fParity.getByRole('tab', { name: 'F2–F3 文档与设计', exact: true }).click()
+  const fDocTitle = `E2E_F2_文档_${fParityStamp}`
+  await fParity.getByRole('button', { name: '新建文档', exact: true }).click()
+  await fParityModal.waitFor({ state: 'visible', timeout: 5000 })
+  await fParityModal.locator('input[name="title"]').fill(fDocTitle)
+  await fParityModal.locator('textarea[name="content"]').fill(`E2E F2 功能测试需求正文 ${fParityStamp}`)
+  await fParityModal.getByRole('button', { name: '保存文档', exact: true }).click()
+  await fParityModal.waitFor({ state: 'hidden', timeout: 20000 })
+  const fDoc = await waitUntil(
+    async () => (await api('/tp/api/docs')).items.find((item) => item.title === fDocTitle),
+    '功能测试文档创建持久化',
+  )
+  created.fDocIds.push(fDoc.id)
+  let fRow = fParity.locator('tbody tr').filter({ hasText: fDocTitle }).first()
+  await fRow.waitFor({ state: 'visible', timeout: 10000 })
+  await fRow.getByRole('button', { name: '归档', exact: true }).click()
+  await waitUntil(async () => (await api(`/tp/api/docs/${fDoc.id}`)).item.archived === true, '功能测试文档归档')
+  await fParity.getByRole('button', { name: '查看已归档', exact: true }).click()
+  fRow = fParity.locator('tbody tr').filter({ hasText: fDocTitle }).first()
+  await fRow.waitFor({ state: 'visible', timeout: 10000 })
+  assert((await fRow.innerText()).includes('取消归档'), 'archived document row should offer unarchive action')
+  await fRow.getByRole('button', { name: '取消归档', exact: true }).click()
+  await waitUntil(async () => (await api(`/tp/api/docs/${fDoc.id}`)).item.archived !== true, '功能测试文档取消归档')
+  await fParity.getByRole('button', { name: '返回当前文档', exact: true }).click()
+
+  await fParity.getByRole('tab', { name: 'F4 模块需求', exact: true }).click()
+  const fModName = `E2E_F4_模块_${fParityStamp}`
+  await fParity.getByRole('button', { name: '新建功能模块', exact: true }).click()
+  await fParityModal.waitFor({ state: 'visible', timeout: 5000 })
+  await fParityModal.locator('input[name="name"]').fill(fModName)
+  await fParityModal.locator('textarea[name="description"]').fill('E2E F4 模块需求与文档关联')
+  await fParityModal.getByRole('button', { name: '保存模块', exact: true }).click()
+  await fParityModal.waitFor({ state: 'hidden', timeout: 20000 })
+  const fMod = await waitUntil(
+    async () => (await api('/tp/api/function-modules')).items.find((item) => item.name === fModName),
+    '功能模块创建持久化',
+  )
+  created.fModuleIds.push(fMod.id)
+  fRow = fParity.locator('tbody tr').filter({ hasText: fModName }).first()
+  await fRow.getByRole('button', { name: '需求与附件', exact: true }).click()
+  await fParityModal.waitFor({ state: 'visible', timeout: 5000 })
+  await fParityModal.locator('select[name="requirementDocId"]').selectOption(fDoc.id)
+  await fParityModal.locator('textarea[name="requirementText"]').fill('E2E F4 模块需求正文关联到 F2 文档')
+  await fParityModal.getByRole('button', { name: '保存需求', exact: true }).click()
+  const fModSaved = await waitUntil(async () => {
+    const item = (await api('/tp/api/function-modules')).items.find((entry) => entry.id === fMod.id)
+    return item?.requirementDocId === fDoc.id && String(item.requirementText).includes('F2 文档') ? item : null
+  }, '模块需求关联文档并持久化')
+  assert(fModSaved.revisions.length >= 1, 'module requirement save should record a revision')
+  await fParityModal.getByRole('button', { name: '取消', exact: true }).click()
+  await fParityModal.waitFor({ state: 'hidden', timeout: 5000 })
+
+  await fParity.getByRole('tab', { name: 'F8 知识库', exact: true }).click()
+  const fFolderName = `E2E_F8_目录_${fParityStamp}`
+  await fParity.getByRole('button', { name: '新建目录', exact: true }).click()
+  await fParityModal.waitFor({ state: 'visible', timeout: 5000 })
+  await fParityModal.locator('input[name="name"]').fill(fFolderName)
+  await fParityModal.getByRole('button', { name: '保存目录', exact: true }).click()
+  await fParityModal.waitFor({ state: 'hidden', timeout: 20000 })
+  const fFolder = await waitUntil(
+    async () => (await api('/tp/api/knowledge/folders')).items.find((item) => item.name === fFolderName),
+    '知识目录创建持久化',
+  )
+  created.fFolderIds.push(fFolder.id)
+  await fParity.getByRole('button', { name: new RegExp(fFolderName) }).waitFor({ state: 'visible', timeout: 10000 })
+
+  await fParity.getByRole('tab', { name: 'F9 源码与回归', exact: true }).click()
+  const fArchiveName = `E2E_F9_源码_${fParityStamp}`
+  fParityZipSource = `/tmp/tp-e2e-f9-${process.pid}.ts`
+  fParityZipPath = `/tmp/tp-e2e-f9-${process.pid}.zip`
+  fs.writeFileSync(fParityZipSource, "export function e2eRefund() {\n  // E2E F9 源码版本归档\n  return 'refund'\n}\n")
+  execFileSync('zip', ['-q', '-j', fParityZipPath, fParityZipSource])
+  await fParity.getByRole('button', { name: '上传源码 ZIP', exact: true }).click()
+  await fParityModal.waitFor({ state: 'visible', timeout: 5000 })
+  await fParityModal.locator('input[name="name"]').fill(fArchiveName)
+  await fParityModal.locator('input[name="version"]').fill('v1.0.0')
+  await fParityModal.locator('input[type="file"]').setInputFiles(fParityZipPath)
+  await fParityModal.getByText(/已选择：/).waitFor({ state: 'visible', timeout: 5000 })
+  await fParityModal.getByRole('button', { name: '上传并归档', exact: true }).click()
+  await fParityModal.waitFor({ state: 'hidden', timeout: 20000 })
+  const fArchive = await waitUntil(
+    async () => (await api('/tp/api/source/archives')).items.find((item) => item.name === fArchiveName),
+    '源码 ZIP 归档持久化',
+  )
+  created.fArchiveIds.push(fArchive.id)
+  assert(
+    fArchive.fileCount === 1 && fArchive.status === 'ready',
+    'source ZIP archive should persist ready with fileCount',
+  )
+  await fParity
+    .locator('tbody tr')
+    .filter({ hasText: fArchiveName })
+    .getByRole('button', { name: 'AI 版本分析', exact: true })
+    .waitFor({ state: 'visible', timeout: 10000 })
+  console.log('✓ E2E 53: 功能测试 F1–F9 对齐工作台文档/模块/目录/源码 ZIP 交互闭环通过')
+
   const unexpectedConsoleErrors = filterExternalHostConsoleErrors(consoleErrors)
   assert(
     unexpectedConsoleErrors.length === 0,
     `unexpected browser console errors:\n${unexpectedConsoleErrors.join('\n')}`,
   )
-  console.log('ALL E2E PASSED (52/52, 0 console errors)')
+  console.log('ALL E2E PASSED (53/53, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', {
@@ -4602,6 +4733,13 @@ try {
     await api(`/tp/api/runs/${created.a22RunId}?deleteArtifacts=1`, { method: 'DELETE' }).catch(() => {})
   if (created.a22InterfaceId)
     await api(`/tp/api/interfaces/${created.a22InterfaceId}`, { method: 'DELETE' }).catch(() => {})
+  for (const archiveId of created.fArchiveIds)
+    await api(`/tp/api/source/archives/${archiveId}`, { method: 'DELETE' }).catch(() => {})
+  for (const folderId of created.fFolderIds)
+    await api(`/tp/api/knowledge/folders/${folderId}`, { method: 'DELETE' }).catch(() => {})
+  for (const moduleId of created.fModuleIds)
+    await api(`/tp/api/function-modules/${moduleId}`, { method: 'DELETE' }).catch(() => {})
+  for (const docId of created.fDocIds) await api(`/tp/api/docs/${docId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a19CopySuiteId)
     await api(`/tp/api/suites/${created.a19CopySuiteId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a19SuiteId) await api(`/tp/api/suites/${created.a19SuiteId}`, { method: 'DELETE' }).catch(() => {})
@@ -4623,5 +4761,13 @@ try {
     fs.unlinkSync(offlineDbFile)
   } catch {
     /* ignore */
+  }
+  for (const tempFile of [fParityZipPath, fParityZipSource]) {
+    if (!tempFile) continue
+    try {
+      fs.unlinkSync(tempFile)
+    } catch {
+      /* ignore */
+    }
   }
 }

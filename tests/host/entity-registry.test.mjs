@@ -15,10 +15,15 @@ import {
 const EXPECTED_TABLES = [
   'projects',
   'docs',
+  'docversions',
   'testpoints',
   'cases',
   'functionmodules',
   'businessrules',
+  'publicspecs',
+  'knowledgefolders',
+  'sourcearchives',
+  'sourcereports',
   'interfaces',
   'environments',
   'runs',
@@ -63,6 +68,11 @@ const EXPECTED_TABLES = [
 
 const EXPECTED_PREFIX = {
   doc: 'DOC',
+  docv: 'DOCV',
+  pspec: 'PSPEC',
+  kfolder: 'KFOLDER',
+  srca: 'SRCA',
+  sana: 'SANA',
   tp: 'TP',
   case: 'CASE',
   mod: 'MOD',
@@ -102,10 +112,15 @@ const EXPECTED_PREFIX = {
 
 const EXPECTED_STRICT_BACKUP = {
   docs: 'DOC',
+  docversions: 'DOCV',
   testpoints: 'TP',
   cases: 'CASE',
   functionmodules: 'MOD',
   businessrules: 'BR',
+  publicspecs: 'PSPEC',
+  knowledgefolders: 'KFOLDER',
+  sourcearchives: 'SRCA',
+  sourcereports: 'SANA',
   interfaces: 'API',
   environments: 'ENV',
   defects: 'BUG',
@@ -148,9 +163,9 @@ const EXPECTED_LOOSE_BACKUP = {
   dependencymaps: 'MAP',
 }
 
-test('entity-registry 派生表清单与 domainSpec v28 逐项一致', () => {
+test('entity-registry 派生表清单与 domainSpec v29 逐项一致', () => {
   assert.deepStrictEqual(DOMAIN_SPEC_TABLES, EXPECTED_TABLES)
-  assert.equal(DOMAIN_SPEC_TABLES.length, 46)
+  assert.equal(DOMAIN_SPEC_TABLES.length, 51)
 })
 
 test('entity-registry 派生 PREFIX 与现有 CounterKind 映射逐项一致', () => {

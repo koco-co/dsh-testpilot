@@ -1,8 +1,8 @@
 /**
  * testpilot 存储域定义（由 core/entity-registry.ts 派生）。
  *
- * 表清单与 docs/architecture/data-model.md §3 一一对应（共 46 张表）；
- * smoke 表保留用于安装与存储域自检。当前域版本 28，兼容读取 v1–v27 数据。
+ * 表清单与 docs/architecture/data-model.md §3 一一对应（共 51 张表）；
+ * smoke 表保留用于安装与存储域自检。当前域版本 29，兼容读取 v1–v28 数据。
  */
 
 import { DOMAIN_TABLE_SPECS, settingSchema, smokeSchema } from './core/entity-registry.js'
@@ -11,9 +11,9 @@ export { settingSchema, smokeSchema }
 
 export const domainSpec = {
   name: 'testpilot',
-  version: 28,
+  version: 29,
   compatibleVersions: [
-    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28,
   ],
   layout: 'per-record' as const,
   tables: DOMAIN_TABLE_SPECS,

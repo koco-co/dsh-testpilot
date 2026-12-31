@@ -15,6 +15,7 @@ export const dictionaries = {
     pageDefects: '缺陷列表',
     navSettings: '设置',
     pageTestsuiteOverview: '快速开始',
+    pageTestsuiteParity: '对齐工作台',
     pageTestsuiteDocs: '项目文档',
     pageTestsuiteExperience: '经验沉淀',
     pageTestsuiteChangeImpact: '变更影响',
@@ -82,6 +83,8 @@ export const dictionaries = {
     groupDbWorkbench: '数据库工作台',
     groupDefectWorkbench: '缺陷工作台',
     pageTestsuiteOverviewSub: '项目测试资产总览、近期 AI 写入批次快捷入口与隐藏模块后台计划异常提醒。',
+    pageTestsuiteParitySub:
+      'F1–F9 功能测试对齐工作台：项目概览、需求与设计汇总、模块需求、公共规范、规则与用例洞察、知识库与源码回归。',
     pageTestsuiteDocsSub: '上传或粘贴需求文档，确认后作为测试点与用例的来源依据。',
     pageTestsuiteExperienceSub: '记录可复用的测试经验与踩坑结论，供后续用例设计参考。',
     pageTestsuiteFunctionModulesSub: '从需求拆出的功能模块清单，详情内只读聚合规则、测试点与用例并支持跳转编辑。',
@@ -145,6 +148,7 @@ export const dictionaries = {
     pageDefects: 'Defects',
     navSettings: 'Settings',
     pageTestsuiteOverview: 'Quick Start',
+    pageTestsuiteParity: 'Parity Workbench',
     pageTestsuiteDocs: 'Project Docs',
     pageTestsuiteExperience: 'Experience Notes',
     pageTestsuiteChangeImpact: 'Change Impact',
@@ -214,6 +218,8 @@ export const dictionaries = {
     groupDefectWorkbench: 'Defect Workbench',
     pageTestsuiteOverviewSub:
       'Project test asset overview, recent AI write batches, and background schedule alerts for hidden modules.',
+    pageTestsuiteParitySub:
+      'F1–F9 parity workbench for overview, requirements and design summaries, module requirements, shared specs, rules and case insights, knowledge, and source regression.',
     pageTestsuiteDocsSub: 'Upload or paste requirement documents as the confirmed source for test points and cases.',
     pageTestsuiteExperienceSub: 'Capture reusable testing notes and lessons learned for future test design.',
     pageTestsuiteFunctionModulesSub:

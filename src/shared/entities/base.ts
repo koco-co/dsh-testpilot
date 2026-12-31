@@ -14,6 +14,7 @@ export const CREATED_BY = z.enum(['human', 'ai'])
 export const DOC_SOURCE = z.enum(['paste', 'file', 'openapi'])
 export const DOC_FORMAT = z.enum(['md', 'txt', 'json', 'yaml', 'docx', 'pdf', 'image', 'link', 'design'])
 export const DOC_STATUS = z.enum(['draft', 'confirmed'])
+export const DOC_PARSE_STATUS = z.enum(['unparsed', 'parsed', 'failed'])
 export const DOC_SOURCE_TYPE = z.enum(['file', 'paste', 'pdf', 'image', 'link', 'design'])
 export const DOC_DESIGN_PLATFORM = z.enum(['figma', 'lanhu', 'other'])
 export const NORMALIZE_STATUS = z.enum(['draft', 'confirmed'])
@@ -110,6 +111,11 @@ export const projectSchema = z.object({
     csrc: z.number().int().nonnegative().default(0),
     cimp: z.number().int().nonnegative().default(0),
     aspec: z.number().int().nonnegative().default(0),
+    docv: z.number().int().nonnegative().default(0),
+    pspec: z.number().int().nonnegative().default(0),
+    kfolder: z.number().int().nonnegative().default(0),
+    srca: z.number().int().nonnegative().default(0),
+    sana: z.number().int().nonnegative().default(0),
   }),
   ...meta,
 })
@@ -166,7 +172,33 @@ export const docSchema = z.object({
   ...meta,
   /** 规范化版本：每次确认 +1。 */
   version: z.number().int().nonnegative().default(0),
+  /** 文档归档标记（F2）：归档后保留在「已归档」页签，不参与当前文档统计。 */
+  archived: z.boolean().default(false),
+  /** 文档解析状态（F2）：新上传文件默认未解析，解析后标记 parsed。 */
+  parseStatus: DOC_PARSE_STATUS.default('parsed'),
+  parseError: z.string().max(1000).nullable().optional(),
+  /** 文档版本号（F2）：每次内容变更生成一个版本快照，从 1 起递增。 */
+  currentVersion: z.number().int().nonnegative().default(1),
+  archivedAt: z.string().max(64).nullable().optional(),
 })
+
+/** 需求文档版本快照（F2）：保留内容、来源与解析状态，支持查看历史版本与恢复。 */
+export const docVersionSchema = z.object({
+  id: z.string().regex(/^DOCV-\d{3,}$/),
+  projectId: z.string(),
+  docId: z.string().regex(/^DOC-\d{3,}$/),
+  version: z.number().int().positive(),
+  title: z.string().min(1).max(200),
+  content: z.string().max(200_000),
+  format: DOC_FORMAT,
+  sourceType: DOC_SOURCE_TYPE.default('file'),
+  sourceFiles: z.array(z.string().max(500)).max(20).default([]),
+  parseStatus: DOC_PARSE_STATUS.default('parsed'),
+  parseError: z.string().max(1000).nullable().optional(),
+  createdAt: z.string(),
+  createdBy: CREATED_BY.default('human'),
+})
+export type DocVersion = z.infer<typeof docVersionSchema>
 
 export const testPointSchema = z.object({
   id: z.string().regex(/^TP-\d{3,}$/),
@@ -275,6 +307,8 @@ export const testCaseSchema = z.object({
   preconditions: z.string().max(2000).optional(),
   testData: z.string().max(4000).optional(),
   tags: z.array(z.string().max(40)).max(20).optional(),
+  /** AI 需求解析草稿确认时保留的原文来源引用（文档/片段/附图）。 */
+  sourceRefs: z.array(z.string().max(300)).max(20).optional(),
   steps: z.array(z.string().max(500)).max(100),
   structuredSteps: z
     .array(z.object({ seq: z.number().int().min(1), action: z.string().max(500), expected: z.string().max(500) }))
@@ -309,12 +343,47 @@ export const testCaseSchema = z.object({
 /** 功能测试·功能模块。 */
 export const FUNCTION_MODULE_STATUS = z.enum(['draft', 'confirmed', 'deprecated'])
 
+export const MODULE_ATTACHMENT_STATUS = z.enum(['pending', 'recognized', 'failed'])
+
+export const moduleAttachmentSchema = z.object({
+  id: z.string().regex(/^MIMG-\d{3,}$/),
+  fileName: z.string().trim().min(1).max(240),
+  mimeType: z.string().max(100).default('image/png'),
+  /** 可选的图片预览/素材地址（data URL 或链接）；未提供时展示占位图。 */
+  url: z.string().max(400_000).default(''),
+  astNo: z.string().trim().max(80).default(''),
+  description: z.string().max(1000).default(''),
+  status: MODULE_ATTACHMENT_STATUS.default('pending'),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+export type ModuleAttachment = z.infer<typeof moduleAttachmentSchema>
+
+export const moduleRevisionSchema = z.object({
+  id: z.string().regex(/^MREV-\d{3,}$/),
+  at: z.string(),
+  actor: CREATED_BY.default('human'),
+  summary: z.string().max(500).default(''),
+  changedFields: z.array(z.string().max(60)).max(20).default([]),
+})
+export type ModuleRevision = z.infer<typeof moduleRevisionSchema>
+
 export const functionModuleSchema = z.object({
   id: z.string().regex(/^MOD-\d{3,}$/),
   projectId: z.string(),
   name: z.string().min(1).max(120),
   description: z.string().max(4000).default(''),
   status: FUNCTION_MODULE_STATUS.default('draft'),
+  /** 关联需求文档（F4）：模块需求正文与附图、修订记录。 */
+  requirementDocId: z
+    .string()
+    .regex(/^DOC-\d{3,}$/)
+    .nullable()
+    .default(null),
+  requirementText: z.string().max(200_000).default(''),
+  attachments: z.array(moduleAttachmentSchema).max(30).default([]),
+  revisions: z.array(moduleRevisionSchema).max(100).default([]),
+  sourceRefs: z.array(z.string().max(300)).max(20).optional(),
   ...meta,
 })
 
@@ -352,9 +421,108 @@ export const businessRuleSchema = z.object({
   aggregatedStatus: z.enum(['passed', 'failed', 'incomplete', 'unlinked']).optional(),
   title: z.string().min(1).max(200),
   content: z.string().max(4000).default(''),
+  sourceRefs: z.array(z.string().max(300)).max(20).optional(),
+  priority: TP_PRIORITY.default('P1'),
   status: z.enum(['draft', 'confirmed', 'deprecated']).default('draft'),
   ...meta,
 })
+
+/** 功能测试·公共规范库（F5）：人工/AI 草稿经确认后生效，可被接口测试规范与用例生成引用。 */
+export const PUBLIC_SPEC_STATUS = z.enum(['draft', 'confirmed', 'deprecated'])
+export const publicSpecSchema = z.object({
+  id: z.string().regex(/^PSPEC-\d{3,}$/),
+  projectId: z.string(),
+  title: z.string().trim().min(1).max(200),
+  content: z.string().max(20_000).default(''),
+  moduleId: z
+    .string()
+    .regex(/^MOD-\d{3,}$/)
+    .nullable()
+    .default(null),
+  status: PUBLIC_SPEC_STATUS.default('draft'),
+  source: z.enum(['manual', 'ai', 'doc']).default('manual'),
+  sourceRef: z.string().max(300).default(''),
+  confirmedAt: z.string().max(64).nullable().default(null),
+  confirmedBy: CREATED_BY.nullable().default(null),
+  ...meta,
+})
+export type PublicSpec = z.infer<typeof publicSpecSchema>
+
+/** 功能测试·项目知识库目录（F8）。经验文章复用 experiences 表并通过 folderId 挂到目录。 */
+export const knowledgeFolderSchema = z.object({
+  id: z.string().regex(/^KFOLDER-\d{3,}$/),
+  projectId: z.string(),
+  name: z.string().trim().min(1).max(120),
+  parentId: z
+    .string()
+    .regex(/^KFOLDER-\d{3,}$/)
+    .nullable()
+    .default(null),
+  ...meta,
+})
+export type KnowledgeFolder = z.infer<typeof knowledgeFolderSchema>
+
+/** 功能测试·源码归档与版本快照（F9）：上传合规 ZIP 后登记，不落盘原文件字节。 */
+export const SOURCE_ARCHIVE_STATUS = z.enum(['ready', 'invalid'])
+export const sourceArchiveSchema = z.object({
+  id: z.string().regex(/^SRCA-\d{3,}$/),
+  projectId: z.string(),
+  name: z.string().trim().min(1).max(160),
+  archiveVersion: z.string().trim().max(120).default(''),
+  fileName: z.string().trim().min(1).max(240),
+  remark: z.string().max(1000).default(''),
+  size: z.number().int().nonnegative(),
+  fileCount: z.number().int().nonnegative(),
+  checksum: z.string().max(128).default(''),
+  files: z
+    .array(
+      z.object({
+        path: z.string().max(500),
+        size: z.number().int().nonnegative().default(0),
+        preview: z.string().max(4000).optional(),
+      }),
+    )
+    .max(500)
+    .default([]),
+  status: SOURCE_ARCHIVE_STATUS.default('ready'),
+  ...meta,
+})
+export type SourceArchive = z.infer<typeof sourceArchiveSchema>
+
+/** 功能测试·版本分析/回归清单草稿（F9）：AI 生成草稿，人工确认后生效。 */
+export const SOURCE_REPORT_KIND = z.enum(['version', 'regression'])
+export const SOURCE_REPORT_STATUS = z.enum(['draft', 'confirmed'])
+export const sourceReportSchema = z.object({
+  id: z.string().regex(/^SANA-\d{3,}$/),
+  projectId: z.string(),
+  kind: SOURCE_REPORT_KIND,
+  archiveId: z
+    .string()
+    .regex(/^SRCA-\d{3,}$/)
+    .nullable()
+    .default(null),
+  title: z.string().trim().min(1).max(200),
+  summary: z.string().max(4000).default(''),
+  risks: z.array(z.string().max(1000)).max(30).default([]),
+  testSuggestions: z.array(z.string().max(1000)).max(30).default([]),
+  affectedModuleIds: z
+    .array(z.string().regex(/^MOD-\d{3,}$/))
+    .max(100)
+    .default([]),
+  affectedCaseIds: z
+    .array(z.string().regex(/^CASE-\d{3,}$/))
+    .max(500)
+    .default([]),
+  scripts: z
+    .array(z.object({ id: z.string().max(80), name: z.string().max(200), domain: z.string().max(20) }))
+    .max(500)
+    .default([]),
+  model: z.string().max(200).default(''),
+  status: SOURCE_REPORT_STATUS.default('draft'),
+  confirmedAt: z.string().max(64).nullable().default(null),
+  ...meta,
+})
+export type SourceReport = z.infer<typeof sourceReportSchema>
 
 /** 平台设置：顶部模块与左侧子菜单显隐（仅功能测试锁定开启）。 */
 export const WORKSPACE_SETTINGS_KEY = 'workspace'
@@ -474,7 +642,12 @@ export function formatId(
     | 'PBASE'
     | 'CSRC'
     | 'CIMP'
-    | 'ASPEC',
+    | 'ASPEC'
+    | 'DOCV'
+    | 'PSPEC'
+    | 'KFOLDER'
+    | 'SRCA'
+    | 'SANA',
   n: number,
 ): string {
   return `${prefix}-${String(n).padStart(ID_WIDTH, '0')}`

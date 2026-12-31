@@ -177,6 +177,7 @@ export const MODULES: WorkbenchModuleDef[] = [
         titleKey: 'groupTestsuiteProject',
         items: [
           { id: 'overview', labelKey: 'pageTestsuiteOverview', subtitleKey: 'pageTestsuiteOverviewSub', ownHead: true },
+          { id: 'parity', labelKey: 'pageTestsuiteParity', subtitleKey: 'pageTestsuiteParitySub' },
           { id: 'docs', labelKey: 'pageTestsuiteDocs', subtitleKey: 'pageTestsuiteDocsSub' },
           { id: 'experience', labelKey: 'pageTestsuiteExperience', subtitleKey: 'pageTestsuiteExperienceSub' },
         ],

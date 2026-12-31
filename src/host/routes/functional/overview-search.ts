@@ -9,6 +9,7 @@ import {
   type AppScript,
   type AppFlow,
   type Doc,
+  type ExperienceRecord,
   type Interface,
   type Overview,
   type PerfPlan,
@@ -435,7 +436,89 @@ const dispatchFunctionalOverviewSearchRoutes = createRouter([
           minor: allDefects.filter((item) => item.severity === 'minor').length,
         },
       }
-      send(res, 200, { ok: true, ...overview, hiddenPlanAlerts })
+      const publicSpecs = await collect(rc.tables.publicSpecs)
+      const knowledgeFolders = await collect(rc.tables.knowledgeFolders)
+      const knowledgeArticles = (await collect(rc.tableOf<ExperienceRecord>('experiences'))).filter(
+        (item) => (item.kind ?? 'experience') === 'project',
+      )
+      const sourceArchives = await collect(rc.tables.sourceArchives)
+      const sourceReports = await collect(rc.tables.sourceReports)
+      const allInterfaces = await collect(interfaces)
+      const allScenarios = await collect(scenarios)
+      const coveredInterfaceIds = new Set(
+        allScenarios.flatMap((scenario) => scenario.steps.map((step) => step.interfaceId).filter(Boolean)),
+      )
+      const coveredScenarioIds = new Set(
+        allCases.flatMap((item) => [...(item.scenarioId ? [item.scenarioId] : []), ...(item.linkedScenarios ?? [])]),
+      )
+      const scenarioCoverage = {
+        interfaces: {
+          total: allInterfaces.length,
+          covered: allInterfaces.filter((item) => coveredInterfaceIds.has(item.id)).length,
+        },
+        scenarios: {
+          total: allScenarios.length,
+          covered: allScenarios.filter((item) => coveredScenarioIds.has(item.id)).length,
+        },
+        cases: {
+          total: allCases.length,
+          effective: allCases.filter((item) => (item.structuredSteps?.length ?? 0) > 0 || (item.steps?.length ?? 0) > 0)
+            .length,
+        },
+      }
+      const functionalBoard = {
+        docs: {
+          total: allDocs.length,
+          archived: allDocs.filter((item) => item.archived === true).length,
+          parsed: allDocs.filter((item) => item.parseStatus === 'parsed').length,
+          unparsed: allDocs.filter((item) => item.parseStatus === 'unparsed' || !item.parseStatus).length,
+          failed: allDocs.filter((item) => item.parseStatus === 'failed').length,
+        },
+        publicSpecs: {
+          total: publicSpecs.length,
+          confirmed: publicSpecs.filter((item) => item.status === 'confirmed').length,
+          draft: publicSpecs.filter((item) => item.status === 'draft').length,
+          deprecated: publicSpecs.filter((item) => item.status === 'deprecated').length,
+        },
+        knowledge: {
+          folders: knowledgeFolders.length,
+          articles: knowledgeArticles.length,
+          interfaceArticles: knowledgeArticles.filter((item) => Boolean(item.interfaceId)).length,
+        },
+        source: {
+          archives: sourceArchives.length,
+          reports: sourceReports.length,
+          confirmedReports: sourceReports.filter((item) => item.status === 'confirmed').length,
+          drafts: sourceReports.filter((item) => item.status === 'draft').length,
+        },
+        rulesByPriority: {
+          P0: allRules.filter((item) => (item.priority ?? 'P1') === 'P0').length,
+          P1: allRules.filter((item) => (item.priority ?? 'P1') === 'P1').length,
+          P2: allRules.filter((item) => (item.priority ?? 'P1') === 'P2').length,
+          P3: allRules.filter((item) => (item.priority ?? 'P1') === 'P3').length,
+        },
+        cases: {
+          total: allCases.length,
+          effective: allCases.filter((item) => (item.structuredSteps?.length ?? 0) > 0 || (item.steps?.length ?? 0) > 0)
+            .length,
+          pending: allCases.filter(
+            (item) => !((item.structuredSteps?.length ?? 0) > 0 || (item.steps?.length ?? 0) > 0),
+          ).length,
+          pendingUpdate: allCases.filter((item) => item.pendingUpdate === true).length,
+        },
+        coverage: scenarioCoverage,
+        modules: allModules.map((module) => ({
+          id: module.id,
+          name: module.name,
+          status: module.status,
+          ruleCount: allRules.filter((rule) => rule.moduleId === module.id).length,
+          caseCount: allCases.filter((item) => item.moduleId === module.id).length,
+          testpointCount: allTestpoints.filter((item) => item.moduleId === module.id).length,
+          attachmentCount: (module.attachments ?? []).length,
+          pendingAttachmentCount: (module.attachments ?? []).filter((item) => item.status === 'pending').length,
+        })),
+      }
+      send(res, 200, { ok: true, ...overview, hiddenPlanAlerts, functionalBoard })
     },
   }),
 

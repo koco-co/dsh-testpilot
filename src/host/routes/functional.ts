@@ -6,6 +6,9 @@ import { handleFunctionalOverviewSearchRoutes } from './functional/overview-sear
 import { handleFunctionalDocsSpecsRoutes } from './functional/docs-specs.js'
 import { handleFunctionalDesignAssetsRoutes } from './functional/design-assets.js'
 import { handleFunctionalCasesRoutes } from './functional/cases.js'
+import { createFunctionalExtrasHandler } from './functional/extras.js'
+
+const handleFunctionalExtrasRoutes = createFunctionalExtrasHandler()
 
 export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean> {
   if (await handleFunctionalSourceWorkspaceRoutes(rc)) return true
@@ -13,5 +16,6 @@ export async function handleFunctionalRoutes(rc: RouteContext): Promise<boolean>
   if (await handleFunctionalDocsSpecsRoutes(rc)) return true
   if (await handleFunctionalDesignAssetsRoutes(rc)) return true
   if (await handleFunctionalCasesRoutes(rc)) return true
+  if (await handleFunctionalExtrasRoutes(rc)) return true
   return false
 }

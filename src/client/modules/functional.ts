@@ -13,6 +13,7 @@ import { createQualitySection } from './functional/quality.js'
 import { createDataSection } from './functional/data.js'
 import { createKnowledgeSection } from './functional/knowledge.js'
 import { createCaseSpecsSection } from './functional/case-specs.js'
+import { createParitySection } from './functional/parity.js'
 
 export function createFunctionalModule(kit: ClientKit) {
   const modulesSection = createModulesSection(kit)
@@ -26,5 +27,6 @@ export function createFunctionalModule(kit: ClientKit) {
     ...createDataSection(kit),
     ...createKnowledgeSection(kit),
     ...createCaseSpecsSection(kit),
+    ...createParitySection(kit),
   }
 }

@@ -12,6 +12,7 @@ import {
   CASE_STATUS,
   DOC_DESIGN_PLATFORM,
   DOC_FORMAT,
+  DOC_PARSE_STATUS,
   DOC_SOURCE,
   DOC_SOURCE_TYPE,
   DOC_STATUS,
@@ -91,6 +92,9 @@ export const docPatch = z.object({
     .regex(/^DOC-\d{3,}$/)
     .nullable()
     .optional(),
+  archived: z.boolean().optional(),
+  parseStatus: DOC_PARSE_STATUS.optional(),
+  parseError: z.string().max(1000).nullable().optional(),
 })
 
 /** 保存规范化草稿：章节文本 + 原文片段引用。 */
@@ -607,12 +611,51 @@ export const experienceSchema = z.object({
   title: z.string().trim().min(1).max(120),
   content: z.string().max(50_000).default(''),
   tags: z.array(z.string().max(24)).max(10).default([]),
+  folderId: z
+    .string()
+    .regex(/^KFOLDER-\d{3,}$/)
+    .nullable()
+    .optional(),
+  kind: z.enum(['experience', 'project']).default('experience'),
+  channel: z.string().max(80).default(''),
+  observation: z.string().max(2000).default(''),
+  businessContext: z.string().max(4000).default(''),
+  externalNo: z.string().max(120).default(''),
+  moduleIds: z
+    .array(z.string().regex(/^MOD-\d{3,}$/))
+    .max(50)
+    .default([]),
+  sourceBasis: z.string().max(1000).default(''),
+  attachmentName: z.string().max(240).default(''),
+  attachmentContent: z.string().max(50_000).default(''),
+  interfaceId: z
+    .string()
+    .regex(/^API-\d{3,}$/)
+    .nullable()
+    .optional(),
   meta: z.object({ createdAt: z.string(), updatedAt: z.string(), createdBy: z.enum(['human', 'ai']).default('human') }),
 })
 export const experienceCreate = z.object({
   title: z.string().trim().min(1).max(120),
   content: z.string().max(50_000).optional(),
   tags: z.array(z.string().max(24)).max(10).optional(),
+  folderId: z
+    .string()
+    .regex(/^KFOLDER-\d{3,}$/)
+    .nullable()
+    .optional(),
+  kind: z.enum(['experience', 'project']).optional(),
+  channel: z.string().max(80).optional(),
+  observation: z.string().max(2000).optional(),
+  businessContext: z.string().max(4000).optional(),
+  externalNo: z.string().max(120).optional(),
+  moduleIds: z
+    .array(z.string().regex(/^MOD-\d{3,}$/))
+    .max(50)
+    .optional(),
+  sourceBasis: z.string().max(1000).optional(),
+  attachmentName: z.string().max(240).optional(),
+  attachmentContent: z.string().max(50_000).optional(),
 })
 export const experiencePatch = experienceCreate.partial()
 
@@ -762,12 +805,24 @@ export const testCaseRestore = z.object({
 export const functionModuleCreate = z.object({
   name: z.string().trim().min(1).max(120),
   description: z.string().max(4000).optional(),
+  requirementDocId: z
+    .string()
+    .regex(/^DOC-\d{3,}$/)
+    .nullable()
+    .optional(),
+  requirementText: z.string().max(200_000).optional(),
 })
 
 export const functionModulePatch = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   description: z.string().max(4000).optional(),
   status: FUNCTION_MODULE_STATUS.optional(),
+  requirementDocId: z
+    .string()
+    .regex(/^DOC-\d{3,}$/)
+    .nullable()
+    .optional(),
+  requirementText: z.string().max(200_000).optional(),
 })
 
 export const businessRuleCreate = z.object({
@@ -778,6 +833,7 @@ export const businessRuleCreate = z.object({
     .optional(),
   title: z.string().trim().min(1).max(200),
   content: z.string().max(4000).optional(),
+  priority: TP_PRIORITY.optional(),
   status: z.enum(['draft', 'confirmed']).optional(),
 })
 
@@ -789,7 +845,78 @@ export const businessRulePatch = z.object({
     .optional(),
   title: z.string().trim().min(1).max(200).optional(),
   content: z.string().max(4000).optional(),
+  priority: TP_PRIORITY.optional(),
   status: z.enum(['draft', 'confirmed', 'deprecated']).optional(),
+})
+
+export const publicSpecCreate = z.object({
+  title: z.string().trim().min(1).max(200),
+  content: z.string().max(20_000).optional(),
+  moduleId: z
+    .string()
+    .regex(/^MOD-\d{3,}$/)
+    .nullable()
+    .optional(),
+  source: z.enum(['manual', 'ai', 'doc']).optional(),
+  sourceRef: z.string().max(300).optional(),
+  status: z.enum(['draft', 'confirmed']).optional(),
+})
+export const publicSpecPatch = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  content: z.string().max(20_000).optional(),
+  moduleId: z
+    .string()
+    .regex(/^MOD-\d{3,}$/)
+    .nullable()
+    .optional(),
+  sourceRef: z.string().max(300).optional(),
+  status: z.enum(['draft', 'confirmed', 'deprecated']).optional(),
+})
+
+export const knowledgeFolderCreate = z.object({
+  name: z.string().trim().min(1).max(120),
+  parentId: z
+    .string()
+    .regex(/^KFOLDER-\d{3,}$/)
+    .nullable()
+    .optional(),
+})
+export const knowledgeFolderPatch = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  parentId: z
+    .string()
+    .regex(/^KFOLDER-\d{3,}$/)
+    .nullable()
+    .optional(),
+})
+
+export const sourceArchiveCreate = z.object({
+  name: z.string().trim().min(1).max(160),
+  version: z.string().trim().max(120).optional(),
+  fileName: z.string().trim().min(1).max(240),
+  remark: z.string().max(1000).optional(),
+  base64: z.string().min(1),
+})
+export const sourceArchiveAnalyze = z.object({
+  name: z.string().trim().max(160).optional(),
+  hint: z.string().max(500).optional(),
+})
+export const sourceReportCreate = z.object({
+  kind: z.enum(['version', 'regression']).optional(),
+  archiveId: z
+    .string()
+    .regex(/^SRCA-\d{3,}$/)
+    .nullable()
+    .optional(),
+  changedFiles: z.array(z.string().max(500)).max(5000).optional(),
+  hint: z.string().max(500).optional(),
+  markPendingUpdate: z.boolean().optional(),
+})
+export const sourceReportConfirm = z.object({
+  reportId: z
+    .string()
+    .regex(/^SANA-\d{3,}$/)
+    .optional(),
 })
 
 export const workspaceSettingsPatch = z.object({
@@ -1345,6 +1472,7 @@ export const clarificationSchema = z.object({
   pendingUpdate: z.boolean().optional(),
   aggregatedStatus: z.enum(['passed', 'failed', 'incomplete', 'unlinked']).optional(),
   title: z.string().min(1).max(200),
+  sourceRefs: z.array(z.string().max(300)).max(20).optional(),
   detail: z.string().max(20_000).default(''),
   /** 为什么问 / 问题背景说明（#314 结构化升级）。 */
   background: z.string().max(10_000).optional(),
@@ -1392,6 +1520,7 @@ export const clarificationCreate = z.object({
   pendingUpdate: z.boolean().optional(),
   aggregatedStatus: z.enum(['passed', 'failed', 'incomplete', 'unlinked']).optional(),
   title: z.string().min(1).max(200),
+  sourceRefs: z.array(z.string().max(300)).max(20).optional(),
   detail: z.string().max(20_000).optional(),
   background: z.string().max(10_000).optional(),
   impact: z.string().max(5_000).optional(),

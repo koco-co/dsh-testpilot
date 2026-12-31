@@ -390,7 +390,7 @@ export function createPromptBuilders(call: ApiCallFn) {
   async function loadPublishedApiSpecs(): Promise<PublishedApiSpec[]> {
     try {
       const data = await call('/tp/api/api-specs?status=published')
-      return asItems(data)
+      const published = asItems(data)
         .filter((item) => item.status === 'published')
         .map((item) => ({
           id: String(item.id ?? ''),
@@ -401,6 +401,22 @@ export function createPromptBuilders(call: ApiCallFn) {
           content: String(item.content ?? ''),
         }))
         .filter((item) => item.id)
+      const publicSpecs = await call('/tp/api/public-specs?status=confirmed')
+        .then((res) =>
+          asItems(res)
+            .filter((item) => item.status === 'confirmed')
+            .map((item) => ({
+              id: String(item.id ?? ''),
+              version: Number(item.version) || 1,
+              title: String(item.title ?? ''),
+              category: '公共规范',
+              scope: '*',
+              content: `${String(item.content ?? '')}${item.moduleId ? `\n（所属模块：${String(item.moduleId)}）` : ''}`,
+            }))
+            .filter((item) => item.id),
+        )
+        .catch(() => [])
+      return [...published, ...publicSpecs]
     } catch {
       return []
     }

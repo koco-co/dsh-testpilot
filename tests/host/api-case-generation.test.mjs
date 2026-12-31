@@ -72,6 +72,7 @@ test('buildInterfaceBatchAiTask：批量提示词含查重复用、团队规范�
     'GET /tp/api/api-specs?status=published',
     'GET /tp/api/case-specs?status=confirmed',
     'GET /tp/api/cases',
+    'GET /tp/api/public-specs?status=confirmed',
   ])
   const prompt = aiTaskPrompt(task)
   assert.match(prompt, /api-case-orchestration/)
