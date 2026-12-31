@@ -1,5 +1,5 @@
 /**
- * TestPilot 与 DSH 宿主服务桥接：AI 测试模式会话创建与工作区列表同步。
+ * TestPilot 与 DSH 宿主服务桥接：AI 测试模式会话创建、自动发送与工作区列表同步。
  * 从 src/client/client.tsx 拆出，隔离宿主 API 适配逻辑。
  */
 import type { AiSessionTask } from '../prompts.js'
@@ -8,6 +8,40 @@ export interface HostWorkspaceRow {
   workspaceId: string
   title: string
   path?: string
+}
+
+interface PromptResult {
+  ok?: boolean
+  error?: { code?: string; message?: string }
+}
+
+interface SessionBindingLike {
+  session?: {
+    beginSubmission?: (input: { mode: 'queue' | 'steer'; text: string; attachments: [] }) => {
+      requestId?: string
+      abandon?: () => void
+    }
+    prompt?: (
+      content: Array<{ type: 'text'; text: string }>,
+      mode: 'queue' | 'steer',
+      signal?: AbortSignal,
+      requestId?: string,
+    ) => Promise<PromptResult> | PromptResult
+  }
+}
+
+interface SessionReferenceLike {
+  ready?: Promise<SessionBindingLike>
+  binding?: SessionBindingLike
+}
+
+interface SessionsLike {
+  create?: (opts?: Record<string, unknown>) => Promise<string>
+  using?: <T>(
+    target: string,
+    options: { source: string },
+    operation: (reference: SessionReferenceLike) => Promise<T> | T,
+  ) => Promise<T>
 }
 
 export function bindHostBridge(
@@ -24,7 +58,7 @@ export function bindHostBridge(
     inject?: (
       deps: string[],
       callback: (scope: {
-        sessions?: { create?: (opts?: Record<string, unknown>) => Promise<string> }
+        sessions?: SessionsLike
         uiWorkspace?: {
           startSession?: (workspaceId: string | undefined, opts: Record<string, unknown>) => Promise<unknown> | unknown
           openSession?: (id: string) => Promise<unknown> | unknown
@@ -46,9 +80,52 @@ export function bindHostBridge(
     try {
       const sessions = scope.sessions
       const uiWorkspace = scope.uiWorkspace
+      const sendPrompt = async (sessionId: string, text: string): Promise<void> => {
+        const using = sessions?.using
+        if (typeof using !== 'function') throw new Error('当前宿主未提供会话发送服务')
+        await using.call(sessions, sessionId, { source: 'plugin' }, async (reference) => {
+          const binding = (await reference.ready) ?? reference.binding
+          const session = binding?.session
+          if (!session || typeof session.prompt !== 'function') {
+            throw new Error('测试模式会话尚未就绪，无法发送提示词')
+          }
+          const handle = session.beginSubmission?.({ mode: 'queue', text, attachments: [] })
+          let result: PromptResult
+          try {
+            result = await session.prompt([{ type: 'text', text }], 'queue', undefined, handle?.requestId)
+          } catch (error) {
+            handle?.abandon?.()
+            throw error
+          }
+          if (result && result.ok === false) {
+            const detail = result.error?.message || result.error?.code || '未知错误'
+            throw new Error(`测试模式会话发送失败：${detail}`)
+          }
+        })
+      }
       deps.setAiSessionBridge(async (task: AiSessionTask): Promise<string> => {
         const text = deps.aiTaskPrompt(task)
         const targetWorkspaceId = deps.getActiveWorkspaceId() || undefined
+        const createSession = sessions?.create
+        if (typeof createSession === 'function' && typeof sessions?.using === 'function') {
+          const sessionId = await createSession.call(sessions, {
+            agentPreset: 'test-mode',
+            ...(targetWorkspaceId ? { workspaceId: targetWorkspaceId } : {}),
+          })
+          if (!sessionId) throw new Error('未能创建测试模式会话，请检查当前工作区后重试')
+          if (typeof uiWorkspace?.openSession === 'function') {
+            try {
+              await Promise.resolve(uiWorkspace.openSession(sessionId))
+            } catch (error) {
+              console.warn('[dsh-testpilot] openSession failed:', error)
+            }
+          } else if (typeof uiWorkspace?.selectSession === 'function') {
+            uiWorkspace.selectSession(sessionId)
+          }
+          await sendPrompt(sessionId, text)
+          return 'test-mode-sent'
+        }
+        // 兼容旧宿主：无 sessions.using 时至少预填草稿，由用户在输入框确认发送。
         if (typeof uiWorkspace?.startSession === 'function') {
           try {
             await Promise.resolve(
@@ -63,7 +140,7 @@ export function bindHostBridge(
             console.warn('[dsh-testpilot] startSession failed, fallback to explicit create:', error)
           }
         }
-        const sessionId = await sessions?.create?.({
+        const sessionId = await createSession?.call(sessions, {
           agentPreset: 'test-mode',
           ...(targetWorkspaceId ? { workspaceId: targetWorkspaceId } : {}),
         })

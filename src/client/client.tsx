@@ -132,7 +132,7 @@ window.__ModuleLoader__.load({
       current?.resolve(ok)
     }
     // AI 会话联动：apply 阶段从宿主 ctx（sessions / uiWorkspace）装配；面板里的 AI 按钮
-    // 调用 startTestModeAiTask 即可“新开测试模式会话 + 预填上下文提示词草稿（不自动发送）”。
+    // 调用 startTestModeAiTask 即可“新开测试模式会话 + 自动发送上下文提示词”（ADR-0044/0073）。
     let aiSessionBridge: ((task: AiSessionTask) => Promise<string>) | null = null
     const workspaceState = createWorkspaceState({ useState, useEffect, call: (path, init) => call(path, init) })
     const {
@@ -1382,7 +1382,7 @@ window.__ModuleLoader__.load({
               startAiOrganize: () => {
                 void buildRequirementOrganizeTask()
                   .then((task) => startTestModeAiTask(task))
-                  .then(() => showToast.success('已新开测试模式会话并预填需求拆解提示词'))
+                  .then(() => showToast.success('已新开测试模式会话并发送需求拆解提示词'))
                   .catch((err: unknown) => showToast.error(toErrorMessage(err)))
               },
             })
@@ -1405,8 +1405,8 @@ window.__ModuleLoader__.load({
           ensureStyle(document)
           ctx.effect(() => ctx.locale.register('testpilot', dictionaries))
           const t = ctx.locale.bind('testpilot')
-          // AI 会话联动：宿主提供 uiWorkspace / sessions 时，点击 AI 按钮可新开「测试模式」会话
-          // 并自动预填提示词草稿（不自动发送，由用户确认或补充后再发送）。
+          // AI 会话联动：宿主提供 uiWorkspace / sessions 时，点击 AI 按钮新开「测试模式」会话
+          // 并自动发送提示词（草稿与确认约束仍由 test-mode 技能与界面守卫控制）。
           bindHostBridge(ctx, {
             aiTaskPrompt,
             setAiSessionBridge: (bridge) => {

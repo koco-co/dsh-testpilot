@@ -837,7 +837,7 @@ export function createPerfModule(kit: ClientKit) {
                   setError(toErrorMessage(err)),
                 )
               },
-              title: '新开测试模式会话并预填上下文，让 AI 设计压测场景草稿',
+              title: '新开测试模式会话并发送上下文，让 AI 设计压测场景草稿',
             },
             'AI 生成场景',
           ),

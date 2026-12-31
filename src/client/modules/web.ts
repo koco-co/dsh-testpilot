@@ -1153,7 +1153,7 @@ export function createWebModule(kit: ClientKit) {
                   setBgNotice(toErrorMessage(err)),
                 )
               },
-              title: '新开测试模式会话并预填脚本生成提示词，确认后发送',
+              title: '新开测试模式会话并发送脚本生成提示词',
             },
             'AI 生成脚本',
           ),

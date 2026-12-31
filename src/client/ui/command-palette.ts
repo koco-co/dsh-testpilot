@@ -534,7 +534,7 @@ export function createGlobalControls(deps: {
         group: 'action',
         groupLabel: '快捷动作',
         title: 'AI 整理需求（测试模式）',
-        subtitle: '新开测试模式会话并预填需求拆解提示词',
+        subtitle: '新开测试模式会话并发送需求拆解提示词',
         badge: 'AI',
         keywords: 'ai 整理 需求 测试模式',
         onSelect: () => {

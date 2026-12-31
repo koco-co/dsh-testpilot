@@ -441,7 +441,7 @@ export function createInterfacesSection(kit: ClientKit) {
           context: targetLines.join('\n'),
         })
         setShowImport(false)
-        setMessage('已打开测试模式新会话并预填文档路径与任务说明，确认后即可发送解析。')
+        setMessage('已打开测试模式新会话并发送文档路径与任务说明，AI 正在解析接口文档。')
       } catch (err) {
         setError(toErrorMessage(err))
       } finally {

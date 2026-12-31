@@ -256,7 +256,7 @@ export function createRunDetailSection(kit: RunDetailKit) {
                 setError(toErrorMessage(err)),
               )
             },
-            title: '新开测试模式会话并预填本次失败上下文，确认后发送排查',
+            title: '新开测试模式会话并发送本次失败上下文，AI 进行排查',
           },
           '在测试模式排查',
         ),

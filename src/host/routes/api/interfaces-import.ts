@@ -44,9 +44,69 @@ import { parseNewmanReport } from '../../newman.js'
 import { parseOpenApi } from '../../openapi.js'
 import { isPostmanCollection, parsePostmanCollection } from '../../postman.js'
 import { parseCurlImport } from '../../curl.js'
+import {
+  extractInterfaceDocument,
+  findEmbeddedContract,
+  type InterfaceDocFormat,
+} from '../../interface-doc.js'
 import { isCurlCommand } from '../../../shared/curl.js'
 import { artifactsRoot, prepareArtifactDir } from '../../web.js'
 import { toErrorMessage } from '../../../shared/utils.js'
+
+function parseContractText(
+  text: string,
+  fileName: string,
+): { parsed: ReturnType<typeof parseOpenApi>; content: string } {
+  const curlDocument = isCurlCommand(text)
+  const postmanDocument = !curlDocument && isPostmanCollection(text)
+  const parsed = curlDocument
+    ? parseCurlImport(text, { fileName })
+    : postmanDocument
+      ? parsePostmanCollection(text, { fileName })
+      : parseOpenApi(text, { fileName })
+  return { parsed, content: text }
+}
+
+/**
+ * A4：解析接口导入内容。PDF/Word 必须从中提取到内嵌契约；
+ * Markdown/文本直接解析失败时回退到内嵌的 OpenAPI/Postman/cURL 片段。
+ */
+function parseInterfaceDocumentText(
+  text: string,
+  fileName: string,
+  format: InterfaceDocFormat | null,
+): { parsed: ReturnType<typeof parseOpenApi>; content: string } {
+  if (format === 'pdf' || format === 'docx') {
+    const embedded = findEmbeddedContract(text, fileName)
+    if (!embedded) {
+      throw new HttpError(
+        422,
+        `未能从 ${format === 'pdf' ? 'PDF' : 'Word'} 文档中提取到可导入的 OpenAPI/Postman/cURL 定义。非标文档请使用页面「解析并进入 AI 对话」，由 AI 转为接口草稿后再确认。`,
+      )
+    }
+    return parseContractText(embedded.content, fileName)
+  }
+  try {
+    return parseContractText(text, fileName)
+  } catch (error) {
+    const embedded = findEmbeddedContract(text, fileName)
+    if (embedded) return parseContractText(embedded.content, fileName)
+    const lowerName = fileName.toLowerCase()
+    const looksMarkdown =
+      format === 'markdown' ||
+      lowerName.endsWith('.md') ||
+      lowerName.endsWith('.markdown') ||
+      /^#{1,6}\s/m.test(text)
+    const looksText = format === 'text' && (lowerName.endsWith('.txt') || !/\.(json|ya?ml)$/i.test(lowerName))
+    if (looksMarkdown || looksText) {
+      throw new HttpError(
+        422,
+        `未能从文档中提取到可导入的 OpenAPI/Postman/cURL 定义。非标文档请使用页面「解析并进入 AI 对话」，由 AI 转为接口草稿后再确认（解析器提示：${toErrorMessage(error)}）`,
+      )
+    }
+    throw new HttpError(422, toErrorMessage(error))
+  }
+}
 
 const dispatchApiInterfaceRoutes = createRouter([
   /* ---------- M2：接口 ---------- */
@@ -126,6 +186,45 @@ const dispatchApiInterfaceRoutes = createRouter([
   }),
 
   defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/interfaces/extract',
+    guard: 'write',
+    handler: async ({ rc }) => {
+      const { req, res } = rc
+      const body = (await readJson(req, 12_000_000)) as {
+        filePath?: unknown
+        fileName?: unknown
+        content?: unknown
+      }
+      const filePath = typeof body.filePath === 'string' ? body.filePath.trim() : ''
+      const fileNameInput = typeof body.fileName === 'string' ? body.fileName.trim() : ''
+      let buffer: Buffer
+      let fileName: string
+      if (typeof body.content === 'string' && body.content.length > 0) {
+        buffer = Buffer.from(body.content, 'utf8')
+        fileName = fileNameInput || 'pasted.txt'
+      } else if (filePath) {
+        try {
+          buffer = await readFile(filePath)
+        } catch (error) {
+          throw new HttpError(422, `无法读取文件：${toErrorMessage(error)}`)
+        }
+        fileName = fileNameInput || basename(filePath).replace(/^\d+-[0-9a-f]+-/, '')
+      } else {
+        throw new HttpError(422, '缺少 filePath 或 content')
+      }
+      const extracted = extractInterfaceDocument(buffer, fileName)
+      send(res, 200, {
+        ok: true,
+        fileName: extracted.fileName,
+        format: extracted.format,
+        text: extracted.text,
+        charCount: extracted.text.length,
+      })
+    },
+  }),
+
+  defineRoute({
     method: 'GET',
     pattern: '/tp/api/mock-preview',
     guard: 'read',
@@ -169,17 +268,6 @@ const dispatchApiInterfaceRoutes = createRouter([
         selectedFields?: unknown
       }
       const mode = rawBody.mode === 'preview' ? 'preview' : 'apply'
-      let rawContent = typeof rawBody.content === 'string' ? rawBody.content : ''
-      if (!rawContent && typeof rawBody.filePath === 'string' && rawBody.filePath.trim()) {
-        try {
-          rawContent = await readFile(rawBody.filePath.trim(), 'utf8')
-        } catch (error) {
-          throw new HttpError(422, `无法读取文件：${toErrorMessage(error)}`)
-        }
-      }
-      const input = interfaceImport.safeParse({ content: rawContent })
-      if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
-      const definitionHash = createHash('sha256').update(input.data.content).digest('hex')
       const rawFileName =
         typeof rawBody.fileName === 'string' && rawBody.fileName.trim()
           ? basename(rawBody.fileName.trim())
@@ -187,18 +275,33 @@ const dispatchApiInterfaceRoutes = createRouter([
             ? basename(rawBody.filePath.trim()).replace(/^\d+-[0-9a-f]+-/, '')
             : ''
       const fileName = rawFileName.slice(0, 200)
-      const curlDocument = isCurlCommand(input.data.content)
-      const postmanDocument = !curlDocument && isPostmanCollection(input.data.content)
+      let rawContent = typeof rawBody.content === 'string' ? rawBody.content : ''
+      let documentFormat: InterfaceDocFormat | null = null
+      if (!rawContent && typeof rawBody.filePath === 'string' && rawBody.filePath.trim()) {
+        try {
+          const buffer = await readFile(rawBody.filePath.trim())
+          const extracted = extractInterfaceDocument(buffer, fileName || basename(rawBody.filePath.trim()))
+          rawContent = extracted.text
+          documentFormat = extracted.format
+        } catch (error) {
+          if (error instanceof HttpError) throw error
+          throw new HttpError(422, `无法读取文件：${toErrorMessage(error)}`)
+        }
+      }
+      const input = interfaceImport.safeParse({ content: rawContent })
+      if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
+      let parseResult: { parsed: ReturnType<typeof parseOpenApi>; content: string }
       let parsed: ReturnType<typeof parseOpenApi>
       try {
-        parsed = curlDocument
-          ? parseCurlImport(input.data.content, { fileName })
-          : postmanDocument
-            ? parsePostmanCollection(input.data.content, { fileName })
-            : parseOpenApi(input.data.content, { fileName })
+        parseResult = parseInterfaceDocumentText(input.data.content, fileName, documentFormat)
+        parsed = parseResult.parsed
       } catch (error) {
+        if (error instanceof HttpError) throw error
         throw new HttpError(422, toErrorMessage(error))
       }
+      const definitionHash = createHash('sha256').update(parseResult.content).digest('hex')
+      const curlDocument = isCurlCommand(parseResult.content)
+      const postmanDocument = !curlDocument && isPostmanCollection(parseResult.content)
 
       const contractSources = tableOf<ContractSource>('contractsources')
       const snapshotsTable = tableOf<InterfaceContractSnapshot>('interfacecontractsnapshots')

@@ -130,7 +130,7 @@ const CLI_SUBCOMMANDS: Record<string, string[]> = {
   status: [],
   doc: ['read', 'normalize'],
   source: ['overview'],
-  api: ['import', 'run'],
+  api: ['import', 'extract', 'run'],
   cases: ['generate'],
   run: ['get', 'analyze', 'scenario', 'web', 'app', 'suite'],
   db: ['connections', 'schema', 'sql', 'snippet-save', 'field-mappings'],
@@ -429,6 +429,7 @@ function printHelp(topic?: string): void {
       '  tp doc normalize <docId> (--data|--file|--stdin) 保存文档规范化草稿',
       '  tp source overview                              查看源码仓库与变更概览',
       '  tp api import (--file <path>|--data|--stdin) [--mode preview|apply]  导入 OpenAPI/Postman 接口',
+      '  tp api extract (--file <path>|--data|--stdin)                    提取 PDF/Word/Markdown/文本接口文档文本',
       '  tp api run <interfaceId> [--env <envId>] [--vars <json>]             单接口试运行',
       '  tp cases generate (--interface <id> | --scenario <id>) [--data|--stdin] 自动生成草稿用例',
       '  tp run get <runId>                              查看运行详情、请求/响应与步骤日志',
@@ -945,7 +946,22 @@ async function main(): Promise<void> {
       printJson(await request('POST', '/tp/api/execute', body), flags)
       return
     }
-    failJson({ code: 'UNKNOWN_SUBCOMMAND', error: `未知 api 子命令：${sub ?? ''}`, hint: '支持：import, run' })
+    if (sub === 'extract') {
+      const body: Record<string, unknown> = {}
+      if (flags.file) {
+        const absPath = resolve(flags.file)
+        body.filePath = absPath
+        body.fileName = basename(absPath)
+      } else {
+        const raw = readRawInput(flags, 'data')
+        if (!raw) failJson({ code: 'MISSING_INPUT', error: '用法：tp api extract --file <path> | (--data <text> | --stdin) [--name <fileName>]' })
+        body.content = raw
+        body.fileName = typeof flags.name === 'string' && flags.name.trim() ? flags.name.trim() : 'pasted.txt'
+      }
+      printJson(await request('POST', '/tp/api/interfaces/extract', body), flags)
+      return
+    }
+    failJson({ code: 'UNKNOWN_SUBCOMMAND', error: `未知 api 子命令：${sub ?? ''}`, hint: '支持：import, extract, run' })
   }
 
   if (cmd === 'cases') {

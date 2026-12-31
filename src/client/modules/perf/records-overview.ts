@@ -277,7 +277,7 @@ export function createPerfRecordsOverviewSection(
               : '- 监控快照：暂无',
           ].join('\n'),
         })
-        setDeleteMessage('已打开测试模式新会话并预填压测瓶颈诊断与监控快照上下文')
+        setDeleteMessage('已打开测试模式新会话并发送压测瓶颈诊断与监控快照上下文')
       } catch (cause) {
         setDeleteError(toErrorMessage(cause))
       }
@@ -1222,7 +1222,7 @@ export function createPerfRecordsOverviewSection(
               onClick: () => {
                 void launchAi()
               },
-              title: '新开测试模式会话并预填压测上下文，确认后分析性能瓶颈',
+              title: '新开测试模式会话并发送压测上下文，AI 分析性能瓶颈',
               'aria-label': '使用 AI 分析压测瓶颈',
               'data-testid': 'perf-quick-ai-analysis',
             },
@@ -1252,7 +1252,7 @@ export function createPerfRecordsOverviewSection(
         ],
       }),
       aiSessionId
-        ? h('p', { className: 'tp-hint' }, '已打开测试模式新会话并预填好压测上下文，确认或补充后即可发送分析。')
+        ? h('p', { className: 'tp-hint' }, '已打开测试模式新会话并发送压测上下文，AI 正在分析。')
         : null,
       h(QuickStartGrid, {
         cards: [

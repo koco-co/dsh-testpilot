@@ -366,7 +366,7 @@ export function createOverviewSection(kit: ClientKit) {
                 void organize()
               },
               disabled: aiBusy,
-              title: '新开测试模式会话并预填提示词，把需求文档拆解为业务规则与测试点草稿',
+              title: '新开测试模式会话并发送提示词，把需求文档拆解为业务规则与测试点草稿',
             },
             aiBusy ? '准备中…' : '整理需求',
           ),
@@ -382,7 +382,7 @@ export function createOverviewSection(kit: ClientKit) {
         ],
       }),
       aiSessionId
-        ? h('div', { className: 'tp-hint' }, '已打开测试模式新会话并预填好提示词，你可以在输入框审阅或补充要求后发送。')
+        ? h('div', { className: 'tp-hint' }, '已打开测试模式新会话并发送提示词，AI 正在拆解需求。')
         : null,
       h(QuickStartGrid, {
         subtitle: '可任选入口；测试设计以需求为主，代码分析仅作辅助参考。',

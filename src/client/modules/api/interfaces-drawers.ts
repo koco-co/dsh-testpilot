@@ -297,7 +297,9 @@ export function createInterfacesOverlays(kit: ClientKit) {
               footer: h(
                 'div',
                 { className: 'tp-flex-between tp-w-full' },
-                importTab !== 'url' && uploadPath.trim().length > 0 && /\.(json|ya?ml)$/i.test(uploadPath.trim())
+                importTab !== 'url' &&
+                uploadPath.trim().length > 0 &&
+                /\.(json|ya?ml|md|markdown|txt|docx|pdf)$/i.test(uploadPath.trim())
                   ? h(
                       'div',
                       { className: 'tp-flex-row tp-gap-1' },
@@ -617,7 +619,7 @@ export function createInterfacesOverlays(kit: ClientKit) {
                               uploading
                                 ? '正在保存到本机临时目录…'
                                 : uploadSize !== null
-                                  ? `已就绪（${(uploadSize / 1024).toFixed(1)} KB），仅向对话传递文件路径`
+                                  ? `已就绪（${(uploadSize / 1024).toFixed(1)} KB），可预览差异直接导入，或交给 AI 解析`
                                   : '选择文件后自动落盘并传入路径，或在下方直接填写本机路径',
                             ),
                           ),

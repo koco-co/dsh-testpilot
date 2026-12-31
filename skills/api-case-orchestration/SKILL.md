@@ -67,8 +67,9 @@ entryPoints:
 
 ### 场景 A：导入接口文档（标准格式与非标文档）
 1. **标准文档解析**：执行 `tp api import --file <绝对路径>`（需要预演时加 `--mode preview`）。支持 `application/json`、`application/x-www-form-urlencoded`、`multipart/form-data` 与二进制响应；文件字段按 `formData` 声明，不得伪造成 JSON 字符串。
-2. **非标补全**：仅对标准解析未覆盖或非标文档中的接口，用 `tp draft interfaces --stdin` 或 `tp update interfaces --id <API-###> --stdin` 补齐，务必同时填入 `params`、`body`、`responseFields` 与必要的 `errorCodes`。
-3. **核对汇总**：执行 `tp query interfaces --fields id,name,method,path,module` 复核数量与路径，汇总新增、跳过与文档缺失待确认字段。
+2. **PDF / Word / Markdown / 文本读取**：先用 `tp api extract --file <绝对路径>` 提取纯文本（标准 JSON/YAML/Postman 内嵌于文档时可直接走 `tp api import --file`）；扫描件 PDF 无文本层会明确报错，不得凭空编造接口。
+3. **非标补全**：仅对标准解析未覆盖或非标文档中的接口，用 `tp draft interfaces --stdin` 或 `tp update interfaces --id <API-###> --stdin` 补齐，务必同时填入 `params`、`body`、`responseFields` 与必要的 `errorCodes`；多接口非标文档先逐条核对原文路径、方法与字段，再批量落草稿。
+4. **核对汇总**：执行 `tp query interfaces --fields id,name,method,path,module` 复核数量与路径，汇总新增、跳过与文档缺失待确认字段；重复导入按 method+path 幂等，不重复建接口。
 
 ### 场景 B：设计单接口 / 场景测试用例
 1. **摸底查重**：执行 `tp query interfaces --id <API-###>`、`tp query dependencies`、`tp query environments`、`tp query case-specs --status confirmed` 与 `tp query cases --interface <API-###> --fields id,title,status`。
