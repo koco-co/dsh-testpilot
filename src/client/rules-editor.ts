@@ -18,6 +18,8 @@ export type AssertionType =
   | 'contains'
   | 'max_ms'
   | 'schema'
+  | 'protocol_code'
+  | 'close_code'
 export type ExtractFrom = 'jsonpath' | 'regex' | 'header'
 
 export interface AssertionDraft {
@@ -72,6 +74,8 @@ const ASSERTION_TYPE_OPTIONS: Array<{ value: AssertionType; label: string }> = [
   { value: 'contains', label: '响应文本包含' },
   { value: 'max_ms', label: '最大耗时（ms）' },
   { value: 'schema', label: 'JSON Schema' },
+  { value: 'protocol_code', label: 'MQTT 返回码' },
+  { value: 'close_code', label: 'WebSocket 关闭码' },
 ]
 
 const EXTRACT_FROM_OPTIONS: Array<{ value: ExtractFrom; label: string }> = [
@@ -96,6 +100,8 @@ const ASSERTION_PLACEHOLDERS: Record<AssertionType, { path: string; expected: st
   contains: { path: '', expected: '订单创建成功' },
   max_ms: { path: '', expected: '800' },
   schema: { path: '（可选）$.data', expected: '{"type":"object","required":["id"]}' },
+  protocol_code: { path: '', expected: '0（0 表示 CONNACK 成功）' },
+  close_code: { path: '', expected: '1000（正常关闭）' },
 }
 
 /** 期望值转可编辑文本：字符串原样，其余按 JSON 序列化。 */
@@ -142,6 +148,15 @@ const parseExpected = (
   if (type === 'max_ms') {
     if (!/^\d+$/.test(trimmed)) return { ok: false, error: '最大耗时必须是不小于 0 的整数毫秒。' }
     return { ok: true, value: Number(trimmed) }
+  }
+  if (type === 'protocol_code' || type === 'close_code') {
+    const label = type === 'protocol_code' ? 'MQTT 返回码' : 'WebSocket 关闭码'
+    if (!/^\d+$/.test(trimmed)) return { ok: false, error: `${label}必须是 0–65535 的整数。` }
+    const value = Number(trimmed)
+    if (!Number.isInteger(value) || value < 0 || value > 65535) {
+      return { ok: false, error: `${label}必须是 0–65535 的整数。` }
+    }
+    return { ok: true, value }
   }
   if (type === 'gt' || type === 'lt' || type === 'gte' || type === 'lte') {
     const num = Number(trimmed)

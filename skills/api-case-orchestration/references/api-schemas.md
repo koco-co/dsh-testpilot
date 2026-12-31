@@ -3,7 +3,7 @@
 以下结构严格对齐 `src/shared/entities.ts`，使用 `--stdin` 管道传入 `tp draft` / `tp update`。
 
 ## 1. 接口定义（`tp draft interfaces --stdin`）
-- `method`：`GET` | `POST` | `PUT` | `PATCH` | `DELETE` | `HEAD` | `OPTIONS`
+- `method`：`GET` | `POST` | `PUT` | `PATCH` | `DELETE` | `HEAD` | `OPTIONS`；多协议资产另有 `WS`（`protocol: "websocket"`）与 `PUBLISH` / `SUBSCRIBE`（`protocol: "mqtt"`），可附 `protocolDoc` 协议文档（A5/A6）
 - `params[].in`：`path` | `query` | `header` | `body`
 - `params[].type`：`string` | `number` | `integer` | `boolean` | `object` | `array`
 - `assertions[].type`：`status` | `jsonpath` | `contains` | `max_ms` | `schema` | `header` | `regex` | `exists` | `not_equals` | `gt` | `lt` | `gte` | `lte`
@@ -55,6 +55,7 @@
 
 ## 3. 多接口节点流（`tp draft scenarios --stdin`）
 - `steps[].kind`：`request` | `wait` | `condition` | `loop` | `db_assert`
+- 多协议 `request` 步骤：引用 `protocol: "websocket" | "mqtt"`（`method: WS | PUBLISH | SUBSCRIBE`）的接口时，可设置 `protocolAction`（`connect` | `send` | `receive` | `publish` | `subscribe`）、`protocolWaitMessage`（等待一条消息）、`protocolQos`（`0` | `1`）与 `protocolRetain`；断言与提取沿用步骤级 `assertions`/`extracts`。
 ```json
 {
   "name": "登录并查询订单详情",

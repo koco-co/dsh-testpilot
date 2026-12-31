@@ -112,6 +112,7 @@ export interface RunRecord extends BaseRunRecord {
     durationMs?: number
   }>
   interfaceId?: string | null
+  protocolLogs?: string[]
   response?: { status: number; ms?: number; body?: string; bodyPreview?: string; durationMs?: number } | null
   extracted?: Record<string, string>
   assertions?: Array<{

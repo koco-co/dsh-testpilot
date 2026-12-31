@@ -2,7 +2,7 @@
  * 缺陷、性能测试、APP 设备/脚本与运行记录实体 Schema（由 entities.ts 拆分）。
  */
 import { z } from 'zod'
-import { ASSERTION_TYPE, HTTP_METHOD, meta, RUN_STATUS } from './base.js'
+import { ASSERTION_TYPE, HTTP_METHOD, INTERFACE_METHOD, meta, RUN_STATUS } from './base.js'
 import { runStepSchema, SCRIPT_SYNC_STATUS, TRIAGE_CONCLUSION, WEB_BROWSER } from './api.js'
 
 export const DEFECT_SEVERITY = z.enum(['blocker', 'critical', 'normal', 'minor'])
@@ -525,7 +525,7 @@ export const runSchema = z.object({
     .nullable()
     .optional(),
   request: z.object({
-    method: HTTP_METHOD,
+    method: INTERFACE_METHOD,
     url: z.string().max(2000),
     headers: z.record(z.string(), z.string()).default({}),
     body: z.string().max(200_000).nullable().default(null),
@@ -551,6 +551,8 @@ export const runSchema = z.object({
   extracted: z.record(z.string(), z.string()),
   /** 节点流执行时逐节点结果；接口调试为空数组。 */
   steps: z.array(runStepSchema).max(60).default([]),
+  /** 多协议（WebSocket/MQTT）调试运行的事件日志（A6）。 */
+  protocolLogs: z.array(z.string().max(1000)).max(200).optional(),
   /** Web 执行证据相对路径（截图 / trace.zip），由 /tp/api/artifacts 提供。 */
   artifacts: z.array(z.string().max(500)).max(50).default([]),
   /** Web 沙箱审计（#152）：脚本来源、权限模式与实际网络访问情况。 */

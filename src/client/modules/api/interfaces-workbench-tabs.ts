@@ -117,6 +117,17 @@ export interface DebugTabProps {
   adoptAssertionFromResponse: (path: string, value: unknown) => Promise<void>
   adoptExistsAssertionFromResponse: (path: string) => Promise<void>
   adoptExtractFromResponse: (path: string, varName: string) => Promise<void>
+  /** A6 多协议调试参数 */
+  protocolAction: string
+  setProtocolAction: (next: string) => void
+  protocolWaitMessage: boolean
+  setProtocolWaitMessage: (next: boolean) => void
+  protocolQos: 0 | 1
+  setProtocolQos: (next: 0 | 1) => void
+  protocolRetain: boolean
+  setProtocolRetain: (next: boolean) => void
+  protocolTimeoutMs: string
+  setProtocolTimeoutMs: (next: string) => void
 }
 
 export interface CasesTabProps {
@@ -607,15 +618,306 @@ export function createInterfaceWorkbenchTabs(
     const { item, execResult } = p
     const protocol = item.protocol ?? item.protocolDoc?.protocol ?? 'http'
     if (protocol !== 'http') {
+      const isWs = protocol === 'websocket'
+      const actionOptions = isWs
+        ? [
+            { value: 'connect', label: '连接（connect）' },
+            { value: 'send', label: '发送（send）' },
+            { value: 'receive', label: '接收消息（receive）' },
+          ]
+        : [
+            { value: 'publish', label: '发布消息（publish）' },
+            { value: 'subscribe', label: '订阅主题（subscribe）' },
+            { value: 'receive', label: '订阅并接收（receive）' },
+          ]
+      const status = execResult?.response?.status ?? null
+      const statusLabel = isWs ? `WS ${status ?? '—'}` : `MQTT 返回码 ${status ?? '—'}`
+      const statusOk = isWs ? status === 101 : status === 0
       return h(
         'div',
         { style: { display: p.visible ? undefined : 'none' } },
         h(
           DrawerSection,
           { title: '协议调试' },
-          h(Empty, {
-            text: `${protocol === 'websocket' ? 'WebSocket' : 'MQTT'} 协议调试能力将在后续迭代接入；当前可在「文档」查看协议定义，在「参数依赖」查看与 HTTP 接口的字段流向。`,
-          }),
+          h(
+            'div',
+            { className: 'tp-split-workbench' },
+            h(
+              'div',
+              { className: 'tp-split-pane' },
+              h(
+                'div',
+                { className: 'tp-flex-between tp-flex-wrap tp-gap-2' },
+                h(
+                  'span',
+                  { className: 'tp-hint tp-m-0' },
+                  `运行环境：${p.environmentId ? (p.envs.find((env) => env.id === p.environmentId)?.name ?? p.environmentId) : '未选择'}（${isWs ? 'WebSocket 地址由环境 baseUrl 或接口路径拼接，支持 http/https/ws/wss' : 'MQTT Broker 地址取自环境 baseUrl，支持 mqtt/mqtts/ws/wss/tcp/tls'}）`,
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: item.status === 'draft' ? 'tp-btn' : 'tp-btn tp-btn-primary',
+                    disabled: p.running || Boolean(p.bodyError),
+                    onClick: () => {
+                      void p.execute()
+                    },
+                  },
+                  p.running ? '执行中…' : '执行',
+                ),
+              ),
+              p.execFieldError && p.execFieldError.field !== 'env'
+                ? h('div', { className: 'tp-field-err' }, p.execFieldError.message)
+                : null,
+              p.running
+                ? h('div', { className: 'tp-hint tp-m-0' }, '正在执行协议请求，完成后会自动定位到结果区…')
+                : null,
+              h(
+                Field,
+                { label: '调试动作' },
+                h(
+                  'select',
+                  {
+                    className: 'tp-input',
+                    'aria-label': '协议调试动作',
+                    value: p.protocolAction,
+                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) => p.setProtocolAction(event.target.value),
+                  },
+                  actionOptions.map((opt) => h('option', { key: opt.value, value: opt.value }, opt.label)),
+                ),
+              ),
+              h(
+                Field,
+                { label: '超时（ms）' },
+                h('input', {
+                  className: 'tp-input',
+                  type: 'number',
+                  'aria-label': '协议执行超时',
+                  min: 1000,
+                  max: 60000,
+                  value: p.protocolTimeoutMs,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => p.setProtocolTimeoutMs(event.target.value),
+                }),
+              ),
+              !isWs
+                ? h(
+                    React.Fragment,
+                    null,
+                    h(
+                      Field,
+                      { label: 'QoS' },
+                      h(
+                        'select',
+                        {
+                          className: 'tp-input',
+                          'aria-label': 'MQTT QoS',
+                          value: String(p.protocolQos),
+                          onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                            p.setProtocolQos(event.target.value === '1' ? 1 : 0),
+                        },
+                        h('option', { value: '0' }, 'QoS 0（最多一次）'),
+                        h('option', { value: '1' }, 'QoS 1（至少一次）'),
+                      ),
+                    ),
+                    h(
+                      'label',
+                      { className: 'tp-flex-row tp-gap-2', style: { alignItems: 'center' } },
+                      h('input', {
+                        type: 'checkbox',
+                        checked: p.protocolRetain,
+                        onChange: (event: React.ChangeEvent<HTMLInputElement>) => p.setProtocolRetain(event.target.checked),
+                      }),
+                      h('span', { className: 'tp-hint tp-m-0' }, 'retain（保留消息）'),
+                    ),
+                    h(
+                      'div',
+                      { className: 'tp-hint' },
+                      '发布 / 订阅主题使用本接口的路径字段（如 devices/telemetry）；变量中可用 MQTT_USERNAME、MQTT_PASSWORD 传递 Broker 鉴权，MQTT_REPLY_TOPIC 指定发布后等待回复的主题。',
+                    ),
+                  )
+                : h(
+                    React.Fragment,
+                    null,
+                    h(
+                      'label',
+                      { className: 'tp-flex-row tp-gap-2', style: { alignItems: 'center' } },
+                      h('input', {
+                        type: 'checkbox',
+                        checked: p.protocolWaitMessage,
+                        disabled: p.protocolAction === 'receive',
+                        onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                          p.setProtocolWaitMessage(event.target.checked),
+                      }),
+                      h('span', { className: 'tp-hint tp-m-0' }, '发送 / 连接后等待一条消息（receive 始终等待）'),
+                    ),
+                    h(
+                      'div',
+                      { className: 'tp-hint' },
+                      'WebSocket 地址由环境 baseUrl 与接口路径拼接，支持 http/https/ws/wss；请求头用于握手 Header，请求体作为发送文本；receive 动作不发送消息只等待消息。',
+                    ),
+                  ),
+              isWs
+                ? h(
+                    Field,
+                    { label: '请求头（握手 Headers，覆盖接口定义）' },
+                    h(KvJsonEditor, {
+                      value: p.headersText,
+                      rows: 3,
+                      textareaRef: p.headersAreaRef,
+                      hasError: p.execFieldError?.field === 'headers',
+                      placeholder: '{"Authorization":"Bearer {{token}}"}',
+                      keyPlaceholder: 'Header 名称',
+                      valuePlaceholder: 'Header 值（输入 {{ 补全变量）',
+                      suggestions: p.envVarSuggestions,
+                      onChange: (next: string) => {
+                        p.setHeadersText(next)
+                        if (p.execFieldError?.field === 'headers') p.setExecFieldError(null)
+                      },
+                    }),
+                  )
+                : null,
+              h(
+                Field,
+                { label: isWs ? '发送内容（文本 / JSON，可空）' : '发布消息内容（文本 / JSON，可空）' },
+                h('textarea', {
+                  className: p.bodyError ? 'tp-input tp-input-err' : 'tp-input',
+                  rows: 4,
+                  value: p.bodyText,
+                  'aria-label': '协议请求内容',
+                  placeholder: isWs ? '{"type":"ping"}' : '{"deviceId":"demo","temperature":26}',
+                  onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => {
+                    p.setBodyText(event.target.value)
+                    p.setBodyError(null)
+                  },
+                }),
+              ),
+              h(
+                Field,
+                { label: '变量（可选）' },
+                h(KvJsonEditor, {
+                  value: p.variablesText,
+                  rows: 2,
+                  textareaRef: p.variablesAreaRef,
+                  hasError: p.execFieldError?.field === 'variables',
+                  placeholder: '{"token":"demo"}',
+                  keyPlaceholder: '变量名',
+                  valuePlaceholder: '变量值（输入 {{ 补全变量）',
+                  suggestions: p.envOnlySuggestions,
+                  onChange: (next: string) => {
+                    p.setVariablesText(next)
+                    if (p.execFieldError?.field === 'variables') p.setExecFieldError(null)
+                  },
+                }),
+              ),
+              p.requestError ? h('div', { className: 'tp-error' }, p.requestError) : null,
+            ),
+            h(
+              'div',
+              { className: 'tp-split-pane tp-split-pane-resp' },
+              p.running
+                ? h(
+                    'div',
+                    { className: 'tp-exec-box tp-exec-running', ref: p.resultAnchorRef },
+                    h('span', { className: 'tp-hint tp-m-0' }, '正在执行协议请求…'),
+                  )
+                : null,
+              !p.running && !execResult && !p.requestError
+                ? h(Empty, { text: '点击「执行」开始协议调试；执行结果与交互日志会写入运行记录。' })
+                : null,
+              !p.running && execResult
+                ? (() => {
+                    const logs = execResult.protocolLogs ?? []
+                    return h(
+                      'div',
+                      {
+                        className: `tp-exec-box${execResult.status === 'passed' ? ' tp-exec-passed' : ' tp-exec-failed'}${p.execFlash ? ' tp-exec-flash' : ''}`,
+                        ref: p.resultAnchorRef,
+                      },
+                      h(
+                        'div',
+                        { className: 'tp-flex-between tp-gap-2 tp-flex-wrap' },
+                        h('span', { className: 'tp-mono' }, `${execResult.request.method} ${execResult.request.url}`),
+                        h(
+                          'div',
+                          { className: 'tp-flex-row tp-gap-1 tp-flex-wrap' },
+                          h(
+                            'span',
+                            { className: `tp-pill ${statusOk ? 'tp-pill-green' : 'tp-pill-red'} tp-mono` },
+                            statusLabel,
+                          ),
+                          h('span', { className: 'tp-pill tp-pill-gray tp-mono' }, `${execResult.response?.ms ?? 0}ms`),
+                          h(Badge, { status: execResult.status }),
+                        ),
+                      ),
+                      logs.length > 0
+                        ? h(
+                            'div',
+                            null,
+                            h('div', { className: 'tp-field-label' }, '协议交互日志'),
+                            h(
+                              'pre',
+                              {
+                                className: 'tp-mono',
+                                style: {
+                                  whiteSpace: 'pre-wrap',
+                                  wordBreak: 'break-word',
+                                  margin: '4px 0',
+                                  maxHeight: 260,
+                                  overflowY: 'auto',
+                                  fontSize: 12,
+                                },
+                              },
+                              logs.join('\n'),
+                            ),
+                          )
+                        : null,
+                      execResult.response?.bodyPreview
+                        ? h(
+                            'div',
+                            null,
+                            h(
+                              'div',
+                              { className: 'tp-field-label' },
+                              isWs ? '最近一条消息' : '消息载荷',
+                            ),
+                            h(
+                              'pre',
+                              {
+                                className: 'tp-mono',
+                                style: {
+                                  whiteSpace: 'pre-wrap',
+                                  wordBreak: 'break-word',
+                                  margin: '4px 0',
+                                  maxHeight: 200,
+                                  overflowY: 'auto',
+                                  fontSize: 12,
+                                },
+                              },
+                              execResult.response.bodyPreview,
+                            ),
+                          )
+                        : null,
+                      execResult.error ? h('div', { className: 'tp-error' }, execResult.error) : null,
+                      h(AssertionsTable, { items: execResult.assertions ?? [] }),
+                      Object.keys(execResult.extracted ?? {}).length > 0
+                        ? h(
+                            'div',
+                            null,
+                            h('div', { className: 'tp-field-label' }, '提取变量'),
+                            h(
+                              'div',
+                              { className: 'tp-flex-row tp-gap-2 tp-flex-wrap' },
+                              Object.entries(execResult.extracted ?? {}).map(([key, value]) =>
+                                h('span', { key, className: 'tp-pill tp-pill-gray tp-mono' }, `${key} = ${value}`),
+                              ),
+                            ),
+                          )
+                        : null,
+                    )
+                  })()
+                : null,
+            ),
+          ),
         ),
       )
     }

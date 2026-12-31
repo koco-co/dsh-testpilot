@@ -52,6 +52,12 @@ export interface ExecOutcome {
   errorDetail: string | null
   /** 二进制响应（图片/视频/PDF 等）：字节内容供宿主保存为运行产物，文本断言只见占位说明。 */
   binary: { contentType: string; bytes: number; data: Uint8Array } | null
+  /** 多协议（WebSocket/MQTT）执行事件日志（A6）。 */
+  protocolLogs?: string[]
+  /** MQTT 连接返回码（connack returnCode）。 */
+  protocolCode?: number | null
+  /** WebSocket 关闭码。 */
+  closeCode?: number | null
 }
 
 const TIMEOUT_MS = 15_000
@@ -233,7 +239,15 @@ function getHeaderCaseInsensitive(headers: Record<string, string> | undefined, n
 
 export function evaluateAssertions(
   assertions: Assertion[],
-  input: { status: number; ms: number; bodyText: string; bodyJson: unknown; responseHeaders?: Record<string, string> },
+  input: {
+    status: number
+    ms: number
+    bodyText: string
+    bodyJson: unknown
+    responseHeaders?: Record<string, string>
+    protocolCode?: number | null
+    closeCode?: number | null
+  },
 ): AssertionOutcome[] {
   return assertions.map((assertion) => {
     const base = { type: assertion.type, expected: assertion.expected }
@@ -367,6 +381,28 @@ export function evaluateAssertions(
             ok,
             actual: ok ? needle : preview(input.bodyText),
             message: ok ? `响应包含 ${needle}` : `响应不包含 ${needle}`,
+          }
+        }
+        case 'protocol_code': {
+          const actual = input.protocolCode ?? null
+          const expected = Number(assertion.expected)
+          const ok = actual !== null && actual === expected
+          return {
+            ...base,
+            ok,
+            actual,
+            message: ok ? `协议返回码 ${actual}` : `期望协议返回码 ${assertion.expected}，实际 ${actual ?? '无'}`,
+          }
+        }
+        case 'close_code': {
+          const actual = input.closeCode ?? null
+          const expected = Number(assertion.expected)
+          const ok = actual !== null && actual === expected
+          return {
+            ...base,
+            ok,
+            actual,
+            message: ok ? `关闭码 ${actual}` : `期望关闭码 ${assertion.expected}，实际 ${actual ?? '无'}`,
           }
         }
         case 'max_ms': {

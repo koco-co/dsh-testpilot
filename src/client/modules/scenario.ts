@@ -43,6 +43,11 @@ export interface StepDraft {
   assertions: AssertionDraft[]
   /** 步骤级变量提取；为空时沿用接口定义。 */
   extracts: ExtractDraft[]
+  /** A6 多协议请求步骤：动作、等待消息、QoS 与 retain。 */
+  protocolAction?: string
+  protocolWaitMessage?: boolean
+  protocolQos?: 0 | 1
+  protocolRetain?: boolean
   /** 前置 / 后置 JS 脚本（#163）。 */
   preScript?: string
   postScript?: string
@@ -67,6 +72,10 @@ export const emptyStepDraft = (): StepDraft => ({
   expectedRowCount: '',
   assertions: [],
   extracts: [],
+  protocolAction: '',
+  protocolWaitMessage: false,
+  protocolQos: 0,
+  protocolRetain: false,
   preScript: '',
   postScript: '',
   postScriptAlways: false,
@@ -94,6 +103,10 @@ export const stepDraftOf = (step: {
   expectedRowCount?: number | null
   assertions?: unknown
   extracts?: unknown
+  protocolAction?: string | null
+  protocolWaitMessage?: boolean | null
+  protocolQos?: number | null
+  protocolRetain?: boolean | null
   preScript?: string | null
   postScript?: string | null
   postScriptAlways?: boolean | null
@@ -116,6 +129,10 @@ export const stepDraftOf = (step: {
     step.expectedRowCount !== undefined && step.expectedRowCount !== null ? String(step.expectedRowCount) : '',
   assertions: assertionDraftsOf(step.assertions),
   extracts: extractDraftsOf(step.extracts),
+  protocolAction: step.protocolAction ?? '',
+  protocolWaitMessage: Boolean(step.protocolWaitMessage),
+  protocolQos: step.protocolQos === 1 ? 1 : 0,
+  protocolRetain: Boolean(step.protocolRetain),
   preScript: step.preScript ?? '',
   postScript: step.postScript ?? '',
   postScriptAlways: Boolean(step.postScriptAlways),
@@ -156,6 +173,10 @@ export const stepDraftPayload = (step: StepDraft): Record<string, unknown> => {
     payload.interfaceId = step.interfaceId || null
     payload.waitMs = 0
     payload.body = step.body.trim() ? step.body : null
+    if (step.protocolAction?.trim()) payload.protocolAction = step.protocolAction.trim()
+    if (step.protocolWaitMessage) payload.protocolWaitMessage = true
+    if (step.protocolQos === 1) payload.protocolQos = 1
+    if (step.protocolRetain) payload.protocolRetain = true
     const validated = validateRules({ assertions: step.assertions ?? [], extracts: step.extracts ?? [] })
     payload.assertions = validated.values.assertions
     payload.extracts = validated.values.extracts
@@ -213,6 +234,8 @@ export interface ScenarioRunStep {
     headers?: Record<string, string>
     bodyPreview?: string
   } | null
+  /** A6：WebSocket/MQTT 交互日志。 */
+  protocolLogs?: string[]
   error: string | null
 }
 

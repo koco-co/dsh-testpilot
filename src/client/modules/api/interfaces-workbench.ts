@@ -191,6 +191,12 @@ export function createInterfacesWorkbenchSection(
     const [mockBodyDraft, setMockBodyDraft] = useState('')
     const [mockDelayDraft, setMockDelayDraft] = useState('')
     const [mockPreview, setMockPreview] = useState<MockPreviewData | null>(null)
+    /** A6 多协议调试参数（WebSocket / MQTT）。 */
+    const [protocolAction, setProtocolAction] = useState('connect')
+    const [protocolWaitMessage, setProtocolWaitMessage] = useState(false)
+    const [protocolQos, setProtocolQos] = useState<0 | 1>(0)
+    const [protocolRetain, setProtocolRetain] = useState(false)
+    const [protocolTimeoutMs, setProtocolTimeoutMs] = useState('5000')
     const loadMockPreview = async (interfaceId: string): Promise<void> => {
       setMockBusy(true)
       try {
@@ -311,6 +317,15 @@ export function createInterfacesWorkbenchSection(
       setRulesMessage(null)
       setHeadersError(null)
       setHeadersMessage(null)
+      const currentProtocol =
+        current.protocol ?? (current.method === 'WS' ? 'websocket' : current.method === 'PUBLISH' || current.method === 'SUBSCRIBE' ? 'mqtt' : 'http')
+      setProtocolAction(
+        currentProtocol === 'websocket' ? 'connect' : current.method === 'SUBSCRIBE' ? 'subscribe' : 'publish',
+      )
+      setProtocolWaitMessage(false)
+      setProtocolQos(0)
+      setProtocolRetain(false)
+      setProtocolTimeoutMs('5000')
     }, [detail.data?.item?.id])
 
     /** 仅当文本看起来是 JSON（以 { 或 [ 开头）时才校验，普通文本请求体保持原样发送。 */
@@ -507,7 +522,8 @@ export function createInterfacesWorkbenchSection(
           return { field, message: toErrorMessage(err) }
         }
       }
-      const bodyInvalid = validateBodyText(bodyText)
+      const currentProtocol = item?.protocol ?? 'http'
+      const bodyInvalid = currentProtocol === 'http' ? validateBodyText(bodyText) : null
       if (bodyInvalid) return { field: 'body', message: bodyInvalid }
       return null
     }
@@ -530,6 +546,8 @@ export function createInterfacesWorkbenchSection(
       try {
         const headers = parseOverrideObject(headersText, '请求头')
         const variables = parseOverrideObject(variablesText, '变量')
+        const currentProtocol = item?.protocol ?? 'http'
+        const timeout = Math.min(Math.max(Math.round(Number(protocolTimeoutMs) || 5000), 1000), 60000)
         const data = await call('/tp/api/execute', {
           method: 'POST',
           body: JSON.stringify({
@@ -538,6 +556,15 @@ export function createInterfacesWorkbenchSection(
             headers,
             variables,
             body: bodyText.trim() ? bodyText.trim() : null,
+            ...(currentProtocol !== 'http'
+              ? {
+                  protocolAction,
+                  protocolWaitMessage,
+                  protocolQos,
+                  protocolRetain,
+                  timeoutMs: timeout,
+                }
+              : {}),
           }),
         })
         setExecResult(data.run as RunRecord)
@@ -1228,6 +1255,16 @@ export function createInterfacesWorkbenchSection(
                 adoptAssertionFromResponse,
                 adoptExistsAssertionFromResponse,
                 adoptExtractFromResponse,
+                protocolAction,
+                setProtocolAction,
+                protocolWaitMessage,
+                setProtocolWaitMessage,
+                protocolQos,
+                setProtocolQos,
+                protocolRetain,
+                setProtocolRetain,
+                protocolTimeoutMs,
+                setProtocolTimeoutMs,
               }),
               renderCasesTab({
                 visible: tab === 'cases',

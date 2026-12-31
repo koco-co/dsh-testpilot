@@ -19,7 +19,9 @@ import {
   FUNCTION_MODULE_STATUS,
   functionModuleSchema,
   HTTP_METHOD,
+  INTERFACE_METHOD,
   meta,
+  PROTOCOL_ACTION,
   projectSchema,
   testCaseSchema,
   testPointSchema,
@@ -198,7 +200,7 @@ export const testCaseCreate = z.object({
 
 export const interfaceCreate = z.object({
   name: z.string().trim().min(1).max(200),
-  method: HTTP_METHOD,
+  method: INTERFACE_METHOD,
   path: z.string().trim().min(1).max(500),
   module: z.string().trim().max(80).optional(),
   summary: z.string().max(2000).optional(),
@@ -221,7 +223,7 @@ export const interfaceCreate = z.object({
 
 export const interfacePatch = z.object({
   name: z.string().trim().min(1).max(200).optional(),
-  method: HTTP_METHOD.optional(),
+  method: INTERFACE_METHOD.optional(),
   path: z.string().trim().min(1).max(500).optional(),
   module: z.string().trim().max(80).optional(),
   summary: z.string().max(2000).optional(),
@@ -283,6 +285,11 @@ export const executeRequest = z.object({
   assertions: z.array(assertionSchema).max(20).optional(),
   extracts: z.array(extractRuleSchema).max(20).optional(),
   timeoutMs: z.number().int().min(1000).max(60_000).optional(),
+  /** 多协议调试参数（A6）：WebSocket/MQTT 动作、等待消息、QoS 与 retain。 */
+  protocolAction: PROTOCOL_ACTION.optional(),
+  protocolWaitMessage: z.boolean().optional(),
+  protocolQos: z.union([z.literal(0), z.literal(1)]).optional(),
+  protocolRetain: z.boolean().optional(),
 })
 
 /** 数据驱动执行（v1.3）：同一接口按多组数据逐行执行。 */
@@ -459,6 +466,11 @@ export const scenarioStepInput = z.object({
   headers: z.record(z.string(), z.string()).optional(),
   /** 步骤级请求体覆盖；为空时沿用接口定义。 */
   body: z.string().max(200_000).nullable().optional(),
+  /** A6 多协议步骤：动作、等待消息、QoS 与 retain。 */
+  protocolAction: PROTOCOL_ACTION.optional(),
+  protocolWaitMessage: z.boolean().optional(),
+  protocolQos: z.union([z.literal(0), z.literal(1)]).optional(),
+  protocolRetain: z.boolean().optional(),
   /** 步骤失败后是否继续执行后续步骤。 */
   continueOnError: z.boolean().optional(),
   group: z.string().max(80).optional(),

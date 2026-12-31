@@ -652,6 +652,14 @@ export function createScenarioEditorDrawer(
                             steps.map((step, index) => {
                               const boundApi =
                                 step.kind === 'request' && step.interfaceId ? apiMap.get(step.interfaceId) : null
+                              const boundProtocol = boundApi
+                                ? (boundApi.protocol ??
+                                    (boundApi.method === 'WS'
+                                      ? 'websocket'
+                                      : boundApi.method === 'PUBLISH' || boundApi.method === 'SUBSCRIBE'
+                                        ? 'mqtt'
+                                        : 'http'))
+                                : 'http'
                               const groupKey = (step.group ?? '').trim()
                               if (groupKey && collapsedGroups[groupKey]) {
                                 return h(
@@ -997,10 +1005,84 @@ export function createScenarioEditorDrawer(
                                                 'aria-label': `第 ${index + 1} 步等待毫秒`,
                                               }),
                                             ),
+                                  step.kind === 'request' && boundProtocol !== 'http'
+                                    ? h(
+                                        React.Fragment,
+                                        null,
+                                        h(
+                                          Field,
+                                          { label: '协议动作（留空自动：WebSocket 连接 / MQTT 按方法发布或订阅）' },
+                                          h(
+                                            Select,
+                                            {
+                                              value: step.protocolAction ?? '',
+                                              'aria-label': `第 ${index + 1} 步协议动作`,
+                                              onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                                updateStep(index, { protocolAction: event.target.value }),
+                                            },
+                                            h('option', { value: '' }, '自动（按接口默认）'),
+                                            h('option', { value: boundProtocol === 'websocket' ? 'connect' : 'publish' }, boundProtocol === 'websocket' ? '连接 connect' : '发布 publish'),
+                                            h('option', { value: boundProtocol === 'websocket' ? 'send' : 'subscribe' }, boundProtocol === 'websocket' ? '发送 send' : '订阅 subscribe'),
+                                            h('option', { value: 'receive' }, boundProtocol === 'websocket' ? '接收消息 receive' : '订阅并接收 receive'),
+                                          ),
+                                        ),
+                                        h(
+                                          'label',
+                                          { className: 'tp-flex-row tp-gap-2', style: { alignItems: 'center' } },
+                                          h('input', {
+                                            type: 'checkbox',
+                                            checked: Boolean(step.protocolWaitMessage),
+                                            onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                              updateStep(index, { protocolWaitMessage: event.target.checked }),
+                                          }),
+                                          h(
+                                            'span',
+                                            { className: 'tp-hint tp-m-0' },
+                                            boundProtocol === 'websocket'
+                                              ? '发送 / 连接后等待一条消息'
+                                              : '发布后等待一条消息（MQTT_REPLY_TOPIC 或同主题）',
+                                          ),
+                                        ),
+                                        boundProtocol === 'mqtt'
+                                          ? h(
+                                              React.Fragment,
+                                              null,
+                                              h(
+                                                Field,
+                                                { label: 'QoS' },
+                                                h(
+                                                  Select,
+                                                  {
+                                                    value: String(step.protocolQos ?? 0),
+                                                    'aria-label': `第 ${index + 1} 步 MQTT QoS`,
+                                                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                                      updateStep(index, {
+                                                        protocolQos: event.target.value === '1' ? 1 : 0,
+                                                      }),
+                                                  },
+                                                  h('option', { value: '0' }, 'QoS 0'),
+                                                  h('option', { value: '1' }, 'QoS 1'),
+                                                ),
+                                              ),
+                                              h(
+                                                'label',
+                                                { className: 'tp-flex-row tp-gap-2', style: { alignItems: 'center' } },
+                                                h('input', {
+                                                  type: 'checkbox',
+                                                  checked: Boolean(step.protocolRetain),
+                                                  onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                                    updateStep(index, { protocolRetain: event.target.checked }),
+                                                }),
+                                                h('span', { className: 'tp-hint tp-m-0' }, 'retain（保留消息）'),
+                                              ),
+                                            )
+                                          : null,
+                                      )
+                                    : null,
                                   step.kind === 'request'
                                     ? h(
                                         Field,
-                                        { label: '请求体覆盖（可选，留空沿用接口定义）' },
+                                        { label: boundProtocol === 'http' ? '请求体覆盖（可选，留空沿用接口定义）' : '消息内容覆盖（可选，留空沿用协议接口定义）' },
                                         h(VarAutocompleteField, {
                                           as: 'textarea',
                                           value: step.body,

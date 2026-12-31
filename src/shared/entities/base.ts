@@ -37,6 +37,8 @@ export function isHttpMethod(method: string): method is z.infer<typeof HTTP_METH
 }
 /** 接口协议类型：HTTP 为默认，协议文档导入后为 websocket / mqtt。 */
 export const PROTOCOL_KIND = z.enum(['http', 'websocket', 'mqtt'])
+/** 多协议调试动作：WebSocket 连接/发送/等待/接收，MQTT 发布/订阅/等待/接收。 */
+export const PROTOCOL_ACTION = z.enum(['connect', 'send', 'receive', 'publish', 'subscribe'])
 export const INTERFACE_SOURCE = z.enum(['openapi', 'manual'])
 export const RUN_STATUS = z.enum(['queued', 'running', 'passed', 'failed', 'error', 'canceled', 'interrupted'])
 export const ASSERTION_TYPE = z.enum([
@@ -53,6 +55,8 @@ export const ASSERTION_TYPE = z.enum([
   'lt',
   'gte',
   'lte',
+  'protocol_code',
+  'close_code',
 ])
 export const EXTRACT_FROM = z.enum(['jsonpath', 'regex', 'header'])
 export const RUN_STEP_KIND = z.enum(['request', 'wait', 'web', 'app', 'condition', 'loop', 'db_assert'])

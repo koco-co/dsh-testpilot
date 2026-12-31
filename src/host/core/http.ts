@@ -16,6 +16,7 @@ import {
   type WorkspaceSecurityConfig,
 } from '../../shared/entities.js'
 import {
+  checkNetworkTargetUrl,
   checkTargetUrl,
   isLoopbackIp,
   isResolvedIpAllowed,
@@ -211,18 +212,18 @@ export async function saveWorkspaceSecurityConfig(
   return valid
 }
 
-/** 严格目标地址校验：在同步规则校验基础上，补充 DNS 解析实际 IP 校验防重绑定绕过（解析失败默认 fail-closed 阻断）。 */
-export async function checkTargetUrlStrict(
+/** 严格目标地址校验：先执行同步规则校验，再补充 DNS 解析实际 IP 校验防重绑定绕过（解析失败默认 fail-closed 阻断）。 */
+async function verifyStrictTargetUrl(
   rawUrl: string,
-  allowlist: AllowlistRuleInput[] = [],
+  allowlist: AllowlistRuleInput[],
+  basic: TargetUrlCheck,
 ): Promise<TargetUrlCheck> {
-  const basic = checkTargetUrl(rawUrl, allowlist)
   if (!basic.ok) return basic
   let host: string
   try {
     host = new URL(rawUrl.trim()).hostname.replace(/^\[|\]$/g, '')
   } catch {
-    // checkTargetUrl 已完成基础 URL 校验，此处仅作防御性回退
+    // 基础 URL 校验已完成，此处仅作防御性回退
     return basic
   }
   if (isLoopbackIp(host) || isIP(host) !== 0) return basic
@@ -253,6 +254,22 @@ export async function checkTargetUrlStrict(
     }
   }
   return basic
+}
+
+/** 严格 HTTP 目标地址校验（保持既有 http/https 语义）。 */
+export async function checkTargetUrlStrict(
+  rawUrl: string,
+  allowlist: AllowlistRuleInput[] = [],
+): Promise<TargetUrlCheck> {
+  return verifyStrictTargetUrl(rawUrl, allowlist, checkTargetUrl(rawUrl, allowlist))
+}
+
+/** 严格多协议目标地址校验：支持 http/https/ws/wss/mqtt/mqtts/tcp/tls，并应用同一白名单与 DNS 防绕过检查。 */
+export async function checkNetworkTargetUrlStrict(
+  rawUrl: string,
+  allowlist: AllowlistRuleInput[] = [],
+): Promise<TargetUrlCheck> {
+  return verifyStrictTargetUrl(rawUrl, allowlist, checkNetworkTargetUrl(rawUrl, allowlist))
 }
 
 export const errorText = toErrorMessage

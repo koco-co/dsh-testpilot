@@ -13,7 +13,7 @@ import {
   DEFAULT_PROJECT_ID,
   HttpError,
   assertVersionMatch,
-  checkTargetUrlStrict,
+  checkNetworkTargetUrlStrict,
   createdByOf,
   formatZodIssue,
   getWorkspaceSecurityConfig,
@@ -158,7 +158,7 @@ const apiEnvironmentRouter = createRouter([
     schema: environmentCreate,
     handler: async ({ rc, body }) => {
       const wsSec = await getWorkspaceSecurityConfig(rc.domain, rc.activeProjectId)
-      const baseUrlCheck = await checkTargetUrlStrict(body.baseUrl, wsSec.allowlist)
+      const baseUrlCheck = await checkNetworkTargetUrlStrict(body.baseUrl, wsSec.allowlist)
       if (!baseUrlCheck.ok) {
         throw new HttpError(422, baseUrlCheck.message, baseUrlCheck.allowlistBlocked ? 'ALLOWLIST_BLOCKED' : undefined)
       }
@@ -214,7 +214,7 @@ const apiEnvironmentRouter = createRouter([
       if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
       if (input.data.baseUrl !== undefined) {
         const wsSec = await getWorkspaceSecurityConfig(rc.domain, rc.activeProjectId)
-        const baseUrlCheck = await checkTargetUrlStrict(input.data.baseUrl, wsSec.allowlist)
+        const baseUrlCheck = await checkNetworkTargetUrlStrict(input.data.baseUrl, wsSec.allowlist)
         if (!baseUrlCheck.ok) {
           throw new HttpError(
             422,

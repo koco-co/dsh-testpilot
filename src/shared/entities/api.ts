@@ -6,6 +6,7 @@ import {
   ASSERTION_TYPE,
   EXTRACT_FROM,
   INTERFACE_METHOD,
+  PROTOCOL_ACTION,
   INTERFACE_SOURCE,
   PROTOCOL_KIND,
   meta,
@@ -256,6 +257,11 @@ export const scenarioStepSchema = z.object({
   assertions: z.array(assertionSchema).max(20).default([]),
   extracts: z.array(extractRuleSchema).max(20).default([]),
   retry: retryPolicySchema.optional(),
+  /** 多协议（WebSocket/MQTT）请求步骤的执行动作与参数（A6）。 */
+  protocolAction: PROTOCOL_ACTION.optional(),
+  protocolWaitMessage: z.boolean().optional(),
+  protocolQos: z.union([z.literal(0), z.literal(1)]).optional(),
+  protocolRetain: z.boolean().optional(),
   /** 步骤级前后置 JS 脚本（#163）。 */
   preScript: z.string().max(20_000).optional(),
   postScript: z.string().max(20_000).optional(),
@@ -327,6 +333,8 @@ export const runStepSchema = z.object({
     .optional(),
   attempts: z.array(runStepAttemptSchema).max(10).optional(),
   scriptLogs: z.array(z.string().max(500)).max(200).optional(),
+  /** 多协议步骤的事件日志（连接、收发消息、断开等，A6）。 */
+  protocolLogs: z.array(z.string().max(1000)).max(200).optional(),
   error: z.string().nullable().default(null),
   /** 中文主文案对应的原始底层错误，供运行详情折叠查看（#133；旧记录可缺省）。 */
   errorDetail: z.string().max(4000).nullable().optional(),

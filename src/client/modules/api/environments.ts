@@ -4,7 +4,7 @@
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import { copyText } from '../../ui/clipboard.js'
-import { checkTargetUrl } from '../../../shared/target-url.js'
+import { checkNetworkTargetUrl } from '../../../shared/target-url.js'
 import type { EnvItem } from './types.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 
@@ -186,7 +186,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
       if (!newName.trim()) errs.name = '请填写环境名称（例如：线上测试环境）'
       else if (items.some((item) => item.name.trim() === newName.trim()))
         errs.name = '已存在同名测试环境，请使用其他名称'
-      const baseUrlCheck = checkTargetUrl(newBaseUrl)
+      const baseUrlCheck = checkNetworkTargetUrl(newBaseUrl)
       if (!baseUrlCheck.ok) errs.baseUrl = baseUrlCheck.message
       setCreateErrors(errs)
       if (Object.keys(errs).length > 0) return
@@ -217,7 +217,7 @@ export function createEnvironmentsSection(kit: ClientKit) {
       if (!draftName.trim()) errs.name = '环境名称不能为空'
       else if (items.some((item) => item.id !== activeEnv.id && item.name.trim() === draftName.trim()))
         errs.name = '已存在同名测试环境，请使用其他名称'
-      const baseUrlCheck = checkTargetUrl(draftBaseUrl)
+      const baseUrlCheck = checkNetworkTargetUrl(draftBaseUrl)
       if (!baseUrlCheck.ok) errs.baseUrl = baseUrlCheck.message
       for (let i = 0; i < draftVars.length; i += 1) {
         const v = draftVars[i]

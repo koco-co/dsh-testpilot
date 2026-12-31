@@ -78,7 +78,7 @@ entryPoints:
 
 ### 场景 C：多接口节点流与夹具编排
 1. 执行 `tp query interfaces`、`tp query dependencies` 与 `tp query fixtures --fields id,name` 明确上下游传递关系（如登录提取 `token`、创建资源提取 `orderId`）。
-2. 需要复用前置造数与 `finally` 清理时，先用 `tp draft fixtures --stdin` 建立夹具，再通过 `tp draft scenarios --skill api-case-orchestration --stdin` 绑定 `fixtureId` 并编排 `steps`（支持 `request`、`wait`、`condition`、`loop`、`db_assert` 五种步骤类型，详见 [references/api-schemas.md](references/api-schemas.md)）。
+2. 需要复用前置造数与 `finally` 清理时，先用 `tp draft fixtures --stdin` 建立夹具，再通过 `tp draft scenarios --skill api-case-orchestration --stdin` 绑定 `fixtureId` 并编排 `steps`（支持 `request`、`wait`、`condition`、`loop`、`db_assert` 五种步骤类型；`request` 步骤可引用 WebSocket/MQTT 接口并设置 `protocolAction`、`protocolWaitMessage`、`protocolQos`、`protocolRetain`，详见 [references/api-schemas.md](references/api-schemas.md)）。
 3. **上游用例变更同步**：当节点流处于「待同步 / 上游变更预警」时，对比上游功能用例的 `lastApprovedSnapshot` 与最新版本，仅修订变更的入参、步骤与断言后用 `tp update scenarios --id <SCN-###> --stdin` 写回。
 
 ### 场景 D：按需试跑调试

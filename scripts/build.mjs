@@ -42,7 +42,7 @@ for (const entry of ['index', 'preset-agent']) {
     platform: 'node',
     format: 'esm',
     target: 'node22',
-    external: ['node:*', 'yaml', 'ajv', 'playwright-core', 'mysql2', 'mysql2/promise', 'pg'],
+    external: ['node:*', 'yaml', 'ajv', 'playwright-core', 'mysql2', 'mysql2/promise', 'pg', 'ws', 'mqtt'],
     legalComments: 'none',
     logLevel: 'warning',
   })

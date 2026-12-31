@@ -14,7 +14,10 @@ import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 import type { Environment, ExtractRule, Interface, RunStep, Scenario, ScenarioStep } from '../shared/entities.js'
 import type { AllowlistRuleInput } from '../shared/target-url.js'
-import { executeWithRetry } from './executor.js'
+import { executeWithRetry, type ExecOutcome } from './executor.js'
+import type { RunStepAttempt } from '../shared/entities.js'
+import { buildProtocolTargetUrl, executeProtocol, type ProtocolAction, type ProtocolKind } from './protocol-executor.js'
+import { isHttpMethod } from '../shared/entities.js'
 import { joinUrl, substitutePathParams, substituteVars } from './http-util.js'
 import { redactText } from '../shared/redact.js'
 import { toErrorMessage } from '../shared/utils.js'
@@ -477,12 +480,30 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
       return { ok: false, stepStatus: 'error', errMsg, aborted: false }
     }
 
+    const ifaceProtocol: ProtocolKind | 'http' =
+      iface.protocol === 'websocket' || iface.protocol === 'mqtt'
+        ? iface.protocol
+        : !isHttpMethod(iface.method)
+          ? iface.method === 'WS'
+            ? 'websocket'
+            : 'mqtt'
+          : 'http'
+    const isProtocolStep = ifaceProtocol !== 'http'
+    let protocolTopic = ''
     let urlText: string
     let headers: Record<string, string>
     let body: string | null
     try {
-      urlText = substitutePathParams(substituteVars(joinUrl(environment.baseUrl, iface.path), variables), variables)
-      if (Array.isArray(iface.params) && iface.params.length > 0) {
+      if (isProtocolStep) {
+        protocolTopic = substitutePathParams(substituteVars(iface.path ?? '', variables), variables)
+        urlText =
+          ifaceProtocol === 'websocket'
+            ? buildProtocolTargetUrl(environment.baseUrl, protocolTopic, 'websocket')
+            : environment.baseUrl
+      } else {
+        urlText = substitutePathParams(substituteVars(joinUrl(environment.baseUrl, iface.path), variables), variables)
+      }
+      if (!isProtocolStep && Array.isArray(iface.params) && iface.params.length > 0) {
         try {
           const parsedUrl = new URL(urlText)
           let changed = false
@@ -568,22 +589,58 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
     }
 
     const retryPolicy = step.retry ?? iface.retry
-    const { outcome, attempts } = await executeWithRetry(
-      {
-        method: stepRequest.method,
-        url: stepRequest.url,
+    let outcome: ExecOutcome
+    let attempts: RunStepAttempt[] = []
+    if (isProtocolStep) {
+      const defaultAction: ProtocolAction =
+        ifaceProtocol === 'websocket'
+          ? 'connect'
+          : iface.method === 'SUBSCRIBE'
+            ? 'subscribe'
+            : 'publish'
+      const rawAction = step.protocolAction ?? defaultAction
+      const allowedActions: ProtocolAction[] =
+        ifaceProtocol === 'websocket' ? ['connect', 'send', 'receive'] : ['publish', 'subscribe', 'receive']
+      const action: ProtocolAction = allowedActions.includes(rawAction)
+        ? rawAction
+        : defaultAction
+      outcome = await executeProtocol({
+        protocol: ifaceProtocol,
+        action,
+        url: ifaceProtocol === 'mqtt' ? environment.baseUrl : stepRequest.url,
+        topic: protocolTopic,
         headers: stepRequest.headers,
         body: stepRequest.body,
-        contentType: iface.contentType,
-        formData: iface.formData,
+        timeoutMs: spec.timeoutMs ?? 5000,
+        waitMessage: step.protocolWaitMessage,
+        qos: step.protocolQos,
+        retain: step.protocolRetain,
+        variables,
         assertions: step.assertions.length > 0 ? step.assertions : iface.assertions,
         extracts: mergeExtracts(iface.extracts, step.extracts),
-        timeoutMs: spec.timeoutMs,
         allowlist: spec.allowlist,
-      },
-      retryPolicy,
-      isTeardown ? undefined : effectiveSignal,
-    )
+      })
+      attempts = []
+    } else {
+      const executed = await executeWithRetry(
+        {
+          method: stepRequest.method,
+          url: stepRequest.url,
+          headers: stepRequest.headers,
+          body: stepRequest.body,
+          contentType: iface.contentType,
+          formData: iface.formData,
+          assertions: step.assertions.length > 0 ? step.assertions : iface.assertions,
+          extracts: mergeExtracts(iface.extracts, step.extracts),
+          timeoutMs: spec.timeoutMs,
+          allowlist: spec.allowlist,
+        },
+        retryPolicy,
+        isTeardown ? undefined : effectiveSignal,
+      )
+      outcome = executed.outcome
+      attempts = executed.attempts
+    }
     const stepResponse = {
       status: outcome.status,
       headers: outcome.responseHeaders,
@@ -604,6 +661,7 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
         request: stepRequest,
         response: stepResponse,
         attempts: attempts.length > 1 ? attempts : undefined,
+        ...(outcome.protocolLogs ? { protocolLogs: outcome.protocolLogs } : {}),
         error: msg,
       })
       return { ok: false, stepStatus: 'error', errMsg: msg, aborted: true }
@@ -650,6 +708,7 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
       attempts: attempts.length > 1 ? attempts : undefined,
       scriptLogs: scriptLogs.length > 0 ? scriptLogs : undefined,
       error: stepErr,
+      ...(outcome.protocolLogs ? { protocolLogs: outcome.protocolLogs } : {}),
       ...(outcome.errorDetail ? { errorDetail: outcome.errorDetail } : {}),
     }
     steps.push(recordedStep)

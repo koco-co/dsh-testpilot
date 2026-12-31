@@ -291,3 +291,33 @@ export function checkTargetUrl(rawUrl: string, allowlist: AllowlistRuleInput[] =
   }
   return { ok: true, message: '' }
 }
+
+/** 网络协议接入（A6）允许的地址协议：HTTP 与 WebSocket/MQTT 及原始 TCP/TLS。 */
+export const NETWORK_URL_PROTOCOLS = ['http:', 'https:', 'ws:', 'wss:', 'mqtt:', 'mqtts:', 'tcp:', 'tls:'] as const
+
+/** 校验多协议目标地址（供测试环境 baseUrl 与 WebSocket/MQTT 调试使用），同样遵循回环/白名单规则。 */
+export function checkNetworkTargetUrl(
+  rawUrl: string,
+  allowlist: AllowlistRuleInput[] = [],
+  protocols: readonly string[] = NETWORK_URL_PROTOCOLS,
+): TargetUrlCheck {
+  const value = (rawUrl ?? '').trim()
+  if (!value) return { ok: false, message: '请填写服务地址 base_url' }
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    return { ok: false, message: `服务地址格式不正确，请填写完整的 ${protocols.map((p) => p.replace(':', '')).join('/')} 地址` }
+  }
+  if (!protocols.includes(url.protocol)) {
+    return { ok: false, message: `服务地址仅支持 ${protocols.map((p) => p.replace(':', '')).join('/')} 协议` }
+  }
+  if (!isHostInAllowlist(url.hostname, allowlist)) {
+    return {
+      ok: false,
+      allowlistBlocked: true,
+      message: `目标地址（${url.hostname}）未在当前工作区安全白名单中，请前往「系统设置 → 安全白名单」登记后再试`,
+    }
+  }
+  return { ok: true, message: '' }
+}

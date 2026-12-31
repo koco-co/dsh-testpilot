@@ -15,8 +15,10 @@ import type {
   WebBrowser,
   WebTraceMode,
 } from '../../shared/entities.js'
+import { isHttpMethod } from '../../shared/entities.js'
 import { toErrorMessage } from '../../shared/utils.js'
-import { executeApi, executeWithRetry } from '../executor.js'
+import { executeWithRetry, type ExecOutcome } from '../executor.js'
+import { buildProtocolTargetUrl, executeProtocol, type ProtocolAction, type ProtocolKind } from '../protocol-executor.js'
 import { joinUrl, substitutePathParams } from '../http-util.js'
 import { redactAssertions, redactExtracted, redactHeaders, redactRunSteps, redactText } from '../redact.js'
 import { applyEnvironmentAuth, executeScenario, type DbAssertOutcome, type DbAssertRequest } from '../scenario.js'
@@ -65,9 +67,13 @@ export interface ScenarioRunnerService {
       assertions?: Assertion[]
       extracts?: ExtractRule[]
       timeoutMs?: number
+      protocolAction?: ProtocolAction
+      protocolWaitMessage?: boolean
+      protocolQos?: 0 | 1
+      protocolRetain?: boolean
       dataRow?: { name: string; index: number } | null
     },
-  ) => Promise<{ run: Run; outcome: Awaited<ReturnType<typeof executeApi>> }>
+  ) => Promise<{ run: Run; outcome: ExecOutcome }>
   runSuiteScenariosShared: (
     scenarioIds: string[],
     environmentId: string,
@@ -237,8 +243,16 @@ export function createScenarioRunnerService(deps: {
     const data = options
     const iface = data.iface
     const env = data.env
+    const protocol: ProtocolKind | 'http' =
+      iface?.protocol === 'websocket' || iface?.protocol === 'mqtt'
+        ? iface.protocol
+        : iface && !isHttpMethod(iface.method)
+          ? iface.method === 'WS'
+            ? 'websocket'
+            : 'mqtt'
+          : 'http'
     let urlText = data.url
-    if (!urlText) {
+    if (protocol === 'http' && !urlText) {
       if (!iface) throw new HttpError(422, '缺少 url：未选择接口时必须给完整 URL')
       if (!env) throw new HttpError(422, '缺少 url：未选择环境时无法拼接接口路径，请直接给完整 URL')
       urlText = joinUrl(env.baseUrl, iface.path)
@@ -246,7 +260,7 @@ export function createScenarioRunnerService(deps: {
     const variables: Record<string, string> = {}
     for (const item of env?.variables ?? []) variables[item.key] = item.value
     Object.assign(variables, data.variables ?? {})
-    urlText = substitutePathParams(substituteOrHttpError(urlText, variables), variables)
+    if (urlText) urlText = substitutePathParams(substituteOrHttpError(urlText, variables), variables)
     const headers: Record<string, string> = data.replaceHeaders
       ? { ...(data.headers ?? {}) }
       : { ...(iface?.headers ?? {}), ...(data.headers ?? {}) }
@@ -259,6 +273,7 @@ export function createScenarioRunnerService(deps: {
     const extracts = data.extracts ?? iface?.extracts ?? []
     const contentType = data.contentType ?? iface?.contentType ?? 'application/json'
     const formData = data.formData ?? iface?.formData ?? []
+    const ifacePath = iface ? substitutePathParams(substituteOrHttpError(iface.path ?? '', variables), variables) : ''
     const artifactRoot = await deps
       .resolveArtifactPaths(activeProjectId)
       .then((paths) => paths.root)
@@ -271,21 +286,62 @@ export function createScenarioRunnerService(deps: {
     const startedAt = nowIso()
     if (!domain) throw new HttpError(503, '测试资产存储尚未就绪，请稍后重试')
     const wsSec = await getWorkspaceSecurityConfig(domain, activeProjectId)
-    const { outcome } = await executeWithRetry(
-      {
-        method,
-        url: urlText,
+    let outcome: ExecOutcome
+    if (protocol === 'http') {
+      const executed = await executeWithRetry(
+        {
+          method,
+          url: urlText ?? '',
+          headers,
+          body,
+          contentType,
+          formData,
+          assertions,
+          extracts,
+          timeoutMs: data.timeoutMs,
+          allowlist: wsSec.allowlist,
+        },
+        iface?.retry,
+      )
+      outcome = executed.outcome
+    } else {
+      if (!env && !data.url) throw new HttpError(422, '缺少服务地址：协议调试需要选择环境（base_url）或提供完整 URL')
+      const baseUrl = data.url ?? env?.baseUrl ?? ''
+      const action: ProtocolAction = data.protocolAction
+        ? data.protocolAction
+        : protocol === 'websocket'
+          ? 'connect'
+          : iface?.method === 'SUBSCRIBE'
+            ? 'subscribe'
+            : 'publish'
+      const allowed: ProtocolAction[] =
+        protocol === 'websocket' ? ['connect', 'send', 'receive'] : ['publish', 'subscribe', 'receive']
+      if (!allowed.includes(action)) {
+        throw new HttpError(422, `${protocol === 'websocket' ? 'WebSocket' : 'MQTT'} 不支持动作 ${action}，可选：${allowed.join(' / ')}`)
+      }
+      const targetUrl =
+        protocol === 'websocket'
+          ? buildProtocolTargetUrl(baseUrl, ifacePath, 'websocket')
+          : baseUrl
+      if (!targetUrl) throw new HttpError(422, '缺少协议目标地址，请检查环境 base_url 与接口路径')
+      urlText = protocol === 'mqtt' ? `${targetUrl} · 主题 ${ifacePath}` : targetUrl
+      outcome = await executeProtocol({
+        protocol,
+        action,
+        url: targetUrl,
+        topic: ifacePath,
         headers,
         body,
-        contentType,
-        formData,
+        timeoutMs: data.timeoutMs ?? 5000,
+        waitMessage: data.protocolWaitMessage,
+        qos: data.protocolQos,
+        retain: data.protocolRetain,
+        variables,
         assertions,
         extracts,
-        timeoutMs: data.timeoutMs,
         allowlist: wsSec.allowlist,
-      },
-      iface?.retry,
-    )
+      })
+    }
     const finishedAt = nowIso()
     const runId = await nextEntityId(store, DEFAULT_PROJECT_ID, 'run')
     const runStatus: Run['status'] = outcome.ok
@@ -314,7 +370,7 @@ export function createScenarioRunnerService(deps: {
       dataRow: data.dataRow ?? null,
       request: {
         method: method as Run['request']['method'],
-        url: redactText(urlText, secrets) ?? urlText,
+        url: redactText(urlText ?? '', secrets) ?? '',
         headers: redactHeaders(headers, secrets),
         body: redactText(body, secrets),
       },
@@ -331,6 +387,9 @@ export function createScenarioRunnerService(deps: {
       status: runStatus,
       error: redactText(outcome.error, secrets),
       errorDetail: redactText(outcome.errorDetail, secrets),
+      ...(outcome.protocolLogs
+        ? { protocolLogs: outcome.protocolLogs.map((line) => redactText(line, secrets) ?? '') }
+        : {}),
       startedAt,
       finishedAt,
       createdAt: startedAt,
@@ -351,6 +410,7 @@ export function createScenarioRunnerService(deps: {
       extracted: run.extracted,
       error: run.error,
       errorDetail: run.errorDetail ?? null,
+      ...(outcome.protocolLogs ? { protocolLogs: run.protocolLogs } : {}),
     }
     return { run, outcome: safeOutcome }
   }

@@ -259,6 +259,18 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                                     ),
                                   )
                                 : null,
+                              step.protocolLogs && step.protocolLogs.length > 0
+                                ? h(
+                                    React.Fragment,
+                                    null,
+                                    h('div', { className: 'tp-step-subhead' }, '协议交互日志'),
+                                    h(
+                                      'pre',
+                                      { className: 'tp-code tp-step-pre' },
+                                      step.protocolLogs.join('\n'),
+                                    ),
+                                  )
+                                : null,
                             )
                           : activeTab === 'request'
                             ? !hasHttpDetail || !step.request
@@ -323,6 +335,18 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                                     h('span', { className: 'tp-hint' }, '耗时'),
                                     h('span', { className: 'tp-mono' }, `${Math.round(step.ms)}ms`),
                                   ),
+                                  step.protocolLogs && step.protocolLogs.length > 0
+                                    ? h(
+                                        React.Fragment,
+                                        null,
+                                        h('div', { className: 'tp-step-subhead' }, '协议交互日志'),
+                                        h(
+                                          'pre',
+                                          { className: 'tp-code tp-step-pre' },
+                                          step.protocolLogs.join('\n'),
+                                        ),
+                                      )
+                                    : null,
                                   h('div', { className: 'tp-step-subhead' }, '响应头（Headers）'),
                                   renderHeadersTable(step.response.headers, '无响应头记录。'),
                                   h(

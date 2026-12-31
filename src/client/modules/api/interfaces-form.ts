@@ -8,8 +8,8 @@ import type { DbConnectionItem } from '../db.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 import { groupDbConnectionOptions } from './database-options.js'
 
-/** 手工登记与编辑接口时可选用的 HTTP 方法（与 shared/entities.ts 的 HTTP_METHOD 对齐）。 */
-const HTTP_METHOD_OPTIONS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const
+/** 手工登记与编辑接口时可选用的方法（HTTP 方法 + 多协议资产方法，与 INTERFACE_METHOD 对齐）。 */
+const HTTP_METHOD_OPTIONS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'WS', 'PUBLISH', 'SUBSCRIBE'] as const
 
 type BodyFieldParam = { name: string; in: string; type?: string; required?: boolean }
 

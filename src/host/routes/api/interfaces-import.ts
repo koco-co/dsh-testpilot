@@ -712,7 +712,7 @@ const dispatchApiInterfaceRoutes = createRouter([
         projectId: activeProjectId,
         name: body.name,
         method: body.method,
-        protocol: 'http',
+        protocol: protocolOfMethod(body.method),
         protocolDoc: null,
         path: body.path,
         module: body.module ?? '默认',
@@ -767,7 +767,16 @@ const dispatchApiInterfaceRoutes = createRouter([
       assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
       const input = interfacePatch.safeParse(rawBody)
       if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
-      const item: Interface = { ...existing, ...input.data, updatedAt: nowIso(), version: nextVersion(existing) }
+      const nextMethod = input.data.method ?? existing.method
+      const nextProtocol = protocolOfMethod(nextMethod)
+      const item: Interface = {
+        ...existing,
+        ...input.data,
+        protocol: nextProtocol,
+        protocolDoc: nextProtocol === 'http' ? null : existing.protocolDoc,
+        updatedAt: nowIso(),
+        version: nextVersion(existing),
+      }
       await interfaces.put(id, item)
       send(res, 200, { ok: true, item })
     },
@@ -1045,6 +1054,9 @@ const dispatchApiInterfaceRoutes = createRouter([
     },
   }),
 ])
+
+const protocolOfMethod = (method: string): 'http' | 'websocket' | 'mqtt' =>
+  method === 'WS' ? 'websocket' : method === 'PUBLISH' || method === 'SUBSCRIBE' ? 'mqtt' : 'http'
 
 export async function handleApiInterfaceRoutes(rc: RouteContext): Promise<boolean> {
   return dispatchApiInterfaceRoutes(rc)

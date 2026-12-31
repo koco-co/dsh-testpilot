@@ -42,7 +42,8 @@ import type { AndroidRemoteService } from '../android/remote.js'
 import type { AndroidSessionsService } from '../android/sessions.js'
 import type { AndroidStreamService } from '../android/stream.js'
 import type { AndroidToolchainService, AndroidToolchainState } from '../android/toolchain.js'
-import type { executeApi } from '../executor.js'
+import type { ExecOutcome } from '../executor.js'
+import type { ProtocolAction } from '../protocol-executor.js'
 import type { DbAssertOutcome, DbAssertRequest, executeScenario } from '../scenario.js'
 import type { WebSpawnFn } from '../web.js'
 import type { CredentialFacility, Domain, KvTable, SourceConfig } from './storage.js'
@@ -145,8 +146,12 @@ export interface ExecutionServices {
     assertions?: Assertion[]
     extracts?: ExtractRule[]
     timeoutMs?: number
+    protocolAction?: ProtocolAction
+    protocolWaitMessage?: boolean
+    protocolQos?: 0 | 1
+    protocolRetain?: boolean
     dataRow?: { name: string; index: number } | null
-  }) => Promise<{ run: Run; outcome: Awaited<ReturnType<typeof executeApi>> }>
+  }) => Promise<{ run: Run; outcome: ExecOutcome }>
   runSuiteScenariosShared: (
     scenarioIds: string[],
     environmentId: string,

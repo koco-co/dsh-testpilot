@@ -52,6 +52,10 @@ const apiExecutionRouter = createRouter([
         assertions: data.assertions,
         extracts: data.extracts,
         timeoutMs: data.timeoutMs,
+        protocolAction: data.protocolAction,
+        protocolWaitMessage: data.protocolWaitMessage,
+        protocolQos: data.protocolQos,
+        protocolRetain: data.protocolRetain,
       })
       send(rc.res, 200, { ok: true, run, result: outcome })
     },
