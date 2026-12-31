@@ -52,6 +52,14 @@ export function isSuiteBatchActive(batchId: string): boolean {
   return activeSuiteBatches.has(batchId)
 }
 
+/** 业务流程「运行全部」等宿主后台批次也登记在此，避免被 stale 校正误判为进程退出遗留。 */
+export function trackActiveSuiteBatch(batchId: string): () => void {
+  activeSuiteBatches.add(batchId)
+  return () => {
+    activeSuiteBatches.delete(batchId)
+  }
+}
+
 async function assertNonProdAppSchedule(
   rc: RouteContext,
   suiteId: string | null,

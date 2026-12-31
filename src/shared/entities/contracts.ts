@@ -484,6 +484,8 @@ export const scenarioStepInput = z.object({
   parallel_with_next: z.boolean().optional(),
   group: z.string().max(80).optional(),
   disabled: z.boolean().optional(),
+  /** A14：步骤锁定标记；保存后编辑界面只读，解锁前不可修改。 */
+  locked: z.boolean().optional(),
   assertions: z.array(assertionSchema).max(20).optional(),
   extracts: z.array(extractRuleSchema).max(20).optional(),
   retry: retryPolicySchema.optional(),
@@ -496,6 +498,7 @@ export const scenarioStepInput = z.object({
 export const scenarioCreate = z.object({
   name: z.string().trim().min(1).max(120),
   description: z.string().max(2000).optional(),
+  module: z.string().trim().max(80).optional(),
   fixtureId: z
     .string()
     .regex(/^FIX-\d{3,}$/)
@@ -508,6 +511,7 @@ export const scenarioCreate = z.object({
 export const scenarioPatch = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   description: z.string().max(2000).optional(),
+  module: z.string().trim().max(80).optional(),
   fixtureId: z
     .string()
     .regex(/^FIX-\d{3,}$/)

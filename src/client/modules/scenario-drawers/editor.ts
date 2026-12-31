@@ -75,6 +75,7 @@ export function createScenarioEditorDrawer(
     scenarioId: string | null
     onClose: () => void
     onChanged: () => void
+    onGenerateCases?: (scenarioId: string, scenarioName: string) => void
   }): JSX.Element {
     const detail = useLoad<{ item: ScenarioRecord } | null>(
       () => (props.scenarioId ? call(`/tp/api/scenarios/${props.scenarioId}`) : Promise.resolve(null)),
@@ -88,6 +89,7 @@ export function createScenarioEditorDrawer(
     const [initialized, setInitialized] = useState<string | null>(null)
     const [name, setName] = useState('')
     const [description, setDescription] = useState('')
+    const [moduleName, setModuleName] = useState('')
     const [steps, setSteps] = useState<StepDraft[]>([])
     const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
     const dbConnsLoad = useLoad<{ items: Array<{ id: string; name: string; kind: string }> }>(
@@ -217,6 +219,7 @@ export function createScenarioEditorDrawer(
       setCurrent(item)
       setName(item.name)
       setDescription(item.description ?? '')
+      setModuleName(item.module ?? '')
       setFixtureId(item.fixtureId ?? '')
       setSteps(sanitizeParallelSteps(item.steps.map(stepDraftOf)))
     }, [detail.data, initialized])
@@ -256,6 +259,7 @@ export function createScenarioEditorDrawer(
     const draftPayload = {
       name: name.trim(),
       description: description.trim(),
+      module: moduleName.trim(),
       fixtureId: fixtureId || null,
       steps: steps.map(stepDraftPayload),
     }
@@ -263,6 +267,7 @@ export function createScenarioEditorDrawer(
       ? {
           name: current.name,
           description: current.description ?? '',
+          module: current.module ?? '',
           fixtureId: current.fixtureId ?? null,
           steps: savedSteps.map(stepDraftOf).map(stepDraftPayload),
         }
@@ -272,6 +277,7 @@ export function createScenarioEditorDrawer(
       {
         name,
         description,
+        module: moduleName.trim(),
         fixtureId: fixtureId || null,
         steps: steps.map(stepDraftPayload),
       },
@@ -300,7 +306,7 @@ export function createScenarioEditorDrawer(
         return sanitizeParallelSteps(next)
       })
     }
-    const save = async (): Promise<void> => {
+    const save = async (andGenerate = false): Promise<void> => {
       setError(null)
       setMessage(null)
       setNameError('')
@@ -343,6 +349,7 @@ export function createScenarioEditorDrawer(
         const payload = JSON.stringify({
           name: trimmedName,
           description: description.trim(),
+          module: moduleName.trim(),
           fixtureId: fixtureId || null,
           steps: steps.map(stepDraftPayload),
         })
@@ -355,6 +362,7 @@ export function createScenarioEditorDrawer(
         setMessage('已保存')
         props.onChanged()
         runs.reload()
+        if (andGenerate && props.onGenerateCases) props.onGenerateCases(item.id, item.name)
       } catch (err) {
         setError(toErrorMessage(err))
       } finally {
@@ -443,6 +451,9 @@ export function createScenarioEditorDrawer(
         if (record.description !== undefined && typeof record.description !== 'string') {
           throw new Error('description 必须是字符串')
         }
+        if (record.module !== undefined && (typeof record.module !== 'string' || record.module.length > 80)) {
+          throw new Error('module 必须是不超过 80 字的字符串')
+        }
         if (record.fixtureId !== undefined && record.fixtureId !== null && typeof record.fixtureId !== 'string') {
           throw new Error('fixtureId 必须是字符串或 null')
         }
@@ -466,6 +477,7 @@ export function createScenarioEditorDrawer(
         })
         setName(record.name)
         setDescription(typeof record.description === 'string' ? record.description : '')
+        setModuleName(typeof record.module === 'string' ? record.module : '')
         setFixtureId(typeof record.fixtureId === 'string' ? record.fixtureId : '')
         setSteps(sanitizeParallelSteps(nextSteps))
         setNameError('')
@@ -489,8 +501,8 @@ export function createScenarioEditorDrawer(
         instruction: [
           '请依据 `api-case-orchestration` 技能检查并完善当前节点流编排，输出可直接粘贴到节点流编辑器 JSON 页的完整 JSON 草稿。',
           '',
-          '1. **只输出一个 JSON 代码块**，顶层字段为 name/description/fixtureId/steps；不要修改或删除已有节点流资产，也不要直接写入正式配置。',
-          '2. **保持编辑器字段契约**：步骤支持 kind(request|wait|condition|loop|db_assert)、interfaceId、name、waitMs、body、assertions、extracts、preScript、postScript、group、disabled、parallel_with_next 等；request 步骤必须关联上下文中已存在的接口 ID。',
+          '1. **只输出一个 JSON 代码块**，顶层字段为 name/description/module/fixtureId/steps；不要修改或删除已有节点流资产，也不要直接写入正式配置。',
+          '2. **保持编辑器字段契约**：步骤支持 kind(request|wait|condition|loop|db_assert)、interfaceId、name、waitMs、body、assertions、extracts、preScript、postScript、group、disabled、locked、parallel_with_next 等；request 步骤必须关联上下文中已存在的接口 ID；已有 locked=true 的步骤保持锁定和内容不变。',
           '3. **检查编排质量**：核对步骤顺序、变量引用、断言与提取；仅在确实需要并发时对相邻非控制流步骤设置 parallel_with_next=true，并说明原因。',
           '4. **输出由人工确认**：回复中简要说明调整点，并给出完整 JSON；由我在编辑器内应用并保存。',
         ].join('\n'),
@@ -565,6 +577,25 @@ export function createScenarioEditorDrawer(
                 },
               },
               busy ? '保存中…' : '保存',
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tp-btn',
+                disabled: busy || !current,
+                title: !current ? '先保存节点流后再生成用例' : undefined,
+                onClick: () => {
+                  if (current) {
+                    if (dirty) void save(true)
+                    else {
+                      props.onChanged()
+                      props.onGenerateCases?.(current.id, current.name)
+                    }
+                  }
+                },
+              },
+              '保存并生成用例',
             ),
           ),
         ),
@@ -655,6 +686,17 @@ export function createScenarioEditorDrawer(
                       maxLength: 2000,
                       onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setDescription(event.target.value),
                       placeholder: '节点流用途 / 前置条件…',
+                    }),
+                  ),
+                  h(
+                    Field,
+                    { label: '所属模块（可选，用于业务流程筛选）' },
+                    h('input', {
+                      value: moduleName,
+                      maxLength: 80,
+                      onChange: (event: React.ChangeEvent<HTMLInputElement>) => setModuleName(event.target.value),
+                      placeholder: '例如：订单 / 营销 / 支付',
+                      'aria-label': '所属模块',
                     }),
                   ),
                   h(
@@ -829,6 +871,7 @@ export function createScenarioEditorDrawer(
                                 : 'http'
                               const groupKey = (step.group ?? '').trim()
                               const nextStep = steps[index + 1]
+                              const locked = Boolean(step.locked)
                               const parallelDisabled =
                                 !nextStep ||
                                 step.kind === 'condition' ||
@@ -852,6 +895,7 @@ export function createScenarioEditorDrawer(
                                   h('span', { className: 'tp-pill tp-pill-gray' }, groupKey),
                                   h('span', null, step.name || boundApi?.path || step.kind),
                                   step.disabled ? h('span', { className: 'tp-pill tp-pill-amber' }, '已禁用') : null,
+                                  locked ? h('span', { className: 'tp-pill tp-pill-gray' }, '已锁定') : null,
                                 )
                               }
                               return h(
@@ -859,12 +903,16 @@ export function createScenarioEditorDrawer(
                                 { key: index },
                                 h(
                                   'div',
-                                  { className: 'tp-step-editor', style: step.disabled ? { opacity: 0.6 } : undefined },
+                                  {
+                                    className: `tp-step-editor${locked ? ' tp-step-locked' : ''}`,
+                                    style: step.disabled ? { opacity: 0.6 } : undefined,
+                                  },
                                   h(
                                     'div',
                                     { className: 'tp-step-editor-head' },
                                     h('span', { className: 'tp-flow-node' }, `N${index + 1}`),
                                     step.disabled ? h('span', { className: 'tp-pill tp-pill-amber' }, '已禁用') : null,
+                                    locked ? h('span', { className: 'tp-pill tp-pill-gray' }, '已锁定') : null,
                                     h(MethodPill, {
                                       method:
                                         step.kind === 'wait'
@@ -892,6 +940,7 @@ export function createScenarioEditorDrawer(
                                       Select,
                                       {
                                         value: step.kind,
+                                        disabled: locked,
                                         onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
                                           updateStep(index, { kind: event.target.value as StepDraft['kind'] }),
                                         'aria-label': `第 ${index + 1} 步类型`,
@@ -909,6 +958,7 @@ export function createScenarioEditorDrawer(
                                       maxLength: 80,
                                       placeholder: '分组（可选）',
                                       'aria-label': `第 ${index + 1} 步分组`,
+                                      disabled: locked,
                                       onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
                                         updateStep(index, { group: event.target.value }),
                                     }),
@@ -916,15 +966,32 @@ export function createScenarioEditorDrawer(
                                       'label',
                                       {
                                         className: 'tp-flex-row tp-gap-1 tp-text-sm',
-                                        title: parallelDisabled
-                                          ? '仅相邻的非控制流步骤支持并行'
-                                          : '开启后与相邻下一步同时发送',
+                                        title: '锁定后该步骤只读，解锁后才能修改、移动或删除',
+                                      },
+                                      h('input', {
+                                        type: 'checkbox',
+                                        checked: locked,
+                                        'aria-label': `第 ${index + 1} 步锁定`,
+                                        onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                          updateStep(index, { locked: event.target.checked }),
+                                      }),
+                                      locked ? '已锁定' : '锁定',
+                                    ),
+                                    h(
+                                      'label',
+                                      {
+                                        className: 'tp-flex-row tp-gap-1 tp-text-sm',
+                                        title: locked
+                                          ? '先解锁后再调整并行设置'
+                                          : parallelDisabled
+                                            ? '仅相邻的非控制流步骤支持并行'
+                                            : '开启后与相邻下一步同时发送',
                                         style: parallelDisabled ? { opacity: 0.5 } : undefined,
                                       },
                                       h('input', {
                                         type: 'checkbox',
                                         checked: Boolean(step.parallelWithNext),
-                                        disabled: parallelDisabled,
+                                        disabled: parallelDisabled || locked,
                                         'aria-label': `第 ${index + 1} 步与下一步并行`,
                                         onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
                                           updateStep(index, { parallelWithNext: event.target.checked }),
@@ -939,6 +1006,7 @@ export function createScenarioEditorDrawer(
                                         {
                                           type: 'button',
                                           className: 'tp-btn',
+                                          disabled: locked,
                                           onClick: () => updateStep(index, { disabled: !step.disabled }),
                                         },
                                         step.disabled ? '启用' : '禁用',
@@ -948,7 +1016,7 @@ export function createScenarioEditorDrawer(
                                         {
                                           type: 'button',
                                           className: 'tp-btn',
-                                          disabled: steps.length >= MAX_SCENARIO_STEPS,
+                                          disabled: locked || steps.length >= MAX_SCENARIO_STEPS,
                                           onClick: () => duplicateStep(index),
                                         },
                                         '复制',
@@ -958,7 +1026,7 @@ export function createScenarioEditorDrawer(
                                         {
                                           type: 'button',
                                           className: 'tp-btn',
-                                          disabled: index === 0,
+                                          disabled: locked || index === 0,
                                           onClick: () => moveStep(index, -1),
                                         },
                                         '上移',
@@ -968,558 +1036,578 @@ export function createScenarioEditorDrawer(
                                         {
                                           type: 'button',
                                           className: 'tp-btn',
-                                          disabled: index === steps.length - 1,
+                                          disabled: locked || index === steps.length - 1,
                                           onClick: () => moveStep(index, 1),
                                         },
                                         '下移',
                                       ),
                                       h(
                                         'button',
-                                        { type: 'button', className: 'tp-btn', onClick: () => removeStep(index) },
+                                        {
+                                          type: 'button',
+                                          className: 'tp-btn',
+                                          disabled: locked,
+                                          onClick: () => removeStep(index),
+                                        },
                                         '删除',
                                       ),
                                     ),
                                   ),
-                                  step.kind === 'request'
-                                    ? h(
-                                        'div',
-                                        { className: 'tp-step-grid' },
-                                        h(
-                                          Field,
-                                          { label: '接口' },
-                                          h(
-                                            Select,
-                                            {
-                                              value: step.interfaceId,
-                                              onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
-                                                updateStep(index, { interfaceId: event.target.value }),
-                                              'aria-label': `第 ${index + 1} 步接口`,
-                                              searchable: true,
-                                            },
-                                            h(
-                                              'option',
-                                              { value: '' },
-                                              apiItems.length > 0 ? '选择接口…' : '还没有接口',
-                                            ),
-                                            apiItems.map((api) =>
-                                              h(
-                                                'option',
-                                                { key: api.id, value: api.id },
-                                                `${api.id} · ${api.method} ${api.path}`,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        h(
-                                          Field,
-                                          { label: '步骤名（可空，留空自动）' },
-                                          h('input', {
-                                            value: step.name,
-                                            maxLength: 120,
-                                            onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-                                              updateStep(index, { name: event.target.value }),
-                                            placeholder: '例如：前置 用户登录',
-                                          }),
-                                        ),
-                                      )
-                                    : step.kind === 'condition'
+                                  h(
+                                    'fieldset',
+                                    { disabled: locked, className: 'tp-step-lock-body' },
+                                    step.kind === 'request'
                                       ? h(
                                           'div',
-                                          { className: 'tp-stack tp-gap-2' },
+                                          { className: 'tp-step-grid' },
                                           h(
-                                            'div',
-                                            { className: 'tp-step-grid' },
+                                            Field,
+                                            { label: '接口' },
                                             h(
-                                              Field,
-                                              { label: '条件表达式（不命中时自动跳过下一步）' },
-                                              h(VarAutocompleteField, {
-                                                as: 'input',
-                                                value: step.conditionExpr ?? '',
-                                                placeholder: '例如 {{status}} == "ok" 或 {{count}} >= 1',
-                                                suggestions: getStepVarSuggestions(index),
-                                                onChange: (nextVal: string) =>
-                                                  updateStep(index, { conditionExpr: nextVal }),
-                                                ariaLabel: `第 ${index + 1} 步条件表达式`,
-                                              }),
-                                              h(VarPreviewStrip, {
-                                                text: step.conditionExpr ?? '',
-                                                suggestions: getStepVarSuggestions(index),
-                                                onQuickAddMissing: jumpToEnvForMissingVar,
-                                                quickAddLabel: '去环境配置 →',
-                                                quickAddTitle: (k) => `点击前往测试环境配置，补充变量 {{${k}}}`,
-                                              }),
-                                            ),
-                                            h(
-                                              Field,
-                                              { label: '步骤名（可选）' },
-                                              h('input', {
-                                                value: step.name,
-                                                maxLength: 120,
-                                                onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-                                                  updateStep(index, { name: event.target.value }),
-                                                placeholder: '例如：判断订单是否已支付',
-                                              }),
+                                              Select,
+                                              {
+                                                value: step.interfaceId,
+                                                onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                                  updateStep(index, { interfaceId: event.target.value }),
+                                                'aria-label': `第 ${index + 1} 步接口`,
+                                                searchable: true,
+                                              },
+                                              h(
+                                                'option',
+                                                { value: '' },
+                                                apiItems.length > 0 ? '选择接口…' : '还没有接口',
+                                              ),
+                                              apiItems.map((api) =>
+                                                h(
+                                                  'option',
+                                                  { key: api.id, value: api.id },
+                                                  `${api.id} · ${api.method} ${api.path}`,
+                                                ),
+                                              ),
                                             ),
                                           ),
+                                          h(
+                                            Field,
+                                            { label: '步骤名（可空，留空自动）' },
+                                            h('input', {
+                                              value: step.name,
+                                              maxLength: 120,
+                                              onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                                updateStep(index, { name: event.target.value }),
+                                              placeholder: '例如：前置 用户登录',
+                                            }),
+                                          ),
                                         )
-                                      : step.kind === 'loop'
+                                      : step.kind === 'condition'
                                         ? h(
                                             'div',
-                                            { className: 'tp-step-grid' },
+                                            { className: 'tp-stack tp-gap-2' },
                                             h(
-                                              Field,
-                                              { label: '循环次数（1–100，对下一步循环执行并注入 {{__loopIndex}}）' },
-                                              h('input', {
-                                                type: 'number',
-                                                min: 1,
-                                                max: 100,
-                                                value: step.loopCount ?? '2',
-                                                onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-                                                  updateStep(index, { loopCount: event.target.value }),
-                                                'aria-label': `第 ${index + 1} 步循环次数`,
-                                              }),
-                                            ),
-                                            h(
-                                              Field,
-                                              { label: '步骤名（可选）' },
-                                              h('input', {
-                                                value: step.name,
-                                                maxLength: 120,
-                                                onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-                                                  updateStep(index, { name: event.target.value }),
-                                                placeholder: '例如：轮询查询结果',
-                                              }),
-                                            ),
-                                          )
-                                        : step.kind === 'db_assert'
-                                          ? h(
                                               'div',
-                                              { className: 'tp-stack tp-gap-2' },
-                                              h(
-                                                'div',
-                                                { className: 'tp-step-grid' },
-                                                h(
-                                                  Field,
-                                                  { label: '只读数据库连接（留空复用环境默认连接）' },
-                                                  h(
-                                                    Select,
-                                                    {
-                                                      value: step.dbConnectionId ?? '',
-                                                      onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
-                                                        updateStep(index, { dbConnectionId: event.target.value }),
-                                                      'aria-label': `第 ${index + 1} 步数据库连接`,
-                                                    },
-                                                    h('option', { value: '' }, '复用环境默认只读连接'),
-                                                    dbConnItems.map((c) =>
-                                                      h(
-                                                        'option',
-                                                        { key: c.id, value: c.id },
-                                                        `${c.id} · ${c.name}（${c.kind}）`,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                                h(
-                                                  Field,
-                                                  { label: '公共 SQL 模板（可选）' },
-                                                  h(
-                                                    Select,
-                                                    {
-                                                      value: step.sqlSnippetId ?? '',
-                                                      onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
-                                                        updateStep(index, { sqlSnippetId: event.target.value }),
-                                                      'aria-label': `第 ${index + 1} 步SQL模板`,
-                                                    },
-                                                    h('option', { value: '' }, '不使用模板（填写下方内联 SQL）'),
-                                                    sqlSnippetItems.map((s) =>
-                                                      h('option', { key: s.id, value: s.id }, `${s.id} · ${s.name}`),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                              h(
-                                                'div',
-                                                { className: 'tp-step-grid' },
-                                                h(
-                                                  Field,
-                                                  { label: '预期返回行数（留空默认校验 > 0 行）' },
-                                                  h('input', {
-                                                    type: 'number',
-                                                    min: 0,
-                                                    value: step.expectedRowCount ?? '',
-                                                    placeholder: '例如 1',
-                                                    onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-                                                      updateStep(index, { expectedRowCount: event.target.value }),
-                                                  }),
-                                                ),
-                                                h(
-                                                  Field,
-                                                  { label: '步骤名（可选）' },
-                                                  h('input', {
-                                                    value: step.name,
-                                                    maxLength: 120,
-                                                    onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-                                                      updateStep(index, { name: event.target.value }),
-                                                    placeholder: '例如：核对订单落库记录',
-                                                  }),
-                                                ),
-                                              ),
+                                              { className: 'tp-step-grid' },
                                               h(
                                                 Field,
-                                                { label: '内联只读 SQL（未选模板时必填，仅允许 SELECT / WITH）' },
+                                                { label: '条件表达式（不命中时自动跳过下一步）' },
                                                 h(VarAutocompleteField, {
-                                                  as: 'textarea',
-                                                  value: step.body,
-                                                  rows: 2,
-                                                  placeholder: 'SELECT id FROM orders WHERE id = {{orderId}}',
+                                                  as: 'input',
+                                                  value: step.conditionExpr ?? '',
+                                                  placeholder: '例如 {{status}} == "ok" 或 {{count}} >= 1',
                                                   suggestions: getStepVarSuggestions(index),
-                                                  onChange: (nextVal: string) => updateStep(index, { body: nextVal }),
+                                                  onChange: (nextVal: string) =>
+                                                    updateStep(index, { conditionExpr: nextVal }),
+                                                  ariaLabel: `第 ${index + 1} 步条件表达式`,
                                                 }),
                                                 h(VarPreviewStrip, {
-                                                  text: step.body,
+                                                  text: step.conditionExpr ?? '',
                                                   suggestions: getStepVarSuggestions(index),
                                                   onQuickAddMissing: jumpToEnvForMissingVar,
                                                   quickAddLabel: '去环境配置 →',
                                                   quickAddTitle: (k) => `点击前往测试环境配置，补充变量 {{${k}}}`,
                                                 }),
                                               ),
-                                            )
-                                          : h(
-                                              Field,
-                                              { label: '等待毫秒（0–10000）' },
-                                              h('input', {
-                                                type: 'number',
-                                                min: 0,
-                                                max: WAIT_MAX_MS,
-                                                step: 100,
-                                                value: step.waitMs,
-                                                onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-                                                  updateStep(index, { waitMs: event.target.value }),
-                                                'aria-label': `第 ${index + 1} 步等待毫秒`,
-                                              }),
-                                            ),
-                                  step.kind === 'request' && boundProtocol !== 'http'
-                                    ? h(
-                                        React.Fragment,
-                                        null,
-                                        h(
-                                          Field,
-                                          { label: '协议动作（留空自动：WebSocket 连接 / MQTT 按方法发布或订阅）' },
-                                          h(
-                                            Select,
-                                            {
-                                              value: step.protocolAction ?? '',
-                                              'aria-label': `第 ${index + 1} 步协议动作`,
-                                              onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
-                                                updateStep(index, { protocolAction: event.target.value }),
-                                            },
-                                            h('option', { value: '' }, '自动（按接口默认）'),
-                                            h(
-                                              'option',
-                                              { value: boundProtocol === 'websocket' ? 'connect' : 'publish' },
-                                              boundProtocol === 'websocket' ? '连接 connect' : '发布 publish',
-                                            ),
-                                            h(
-                                              'option',
-                                              { value: boundProtocol === 'websocket' ? 'send' : 'subscribe' },
-                                              boundProtocol === 'websocket' ? '发送 send' : '订阅 subscribe',
-                                            ),
-                                            h(
-                                              'option',
-                                              { value: 'receive' },
-                                              boundProtocol === 'websocket' ? '接收消息 receive' : '订阅并接收 receive',
-                                            ),
-                                          ),
-                                        ),
-                                        h(
-                                          'label',
-                                          { className: 'tp-flex-row tp-gap-2', style: { alignItems: 'center' } },
-                                          h('input', {
-                                            type: 'checkbox',
-                                            checked: Boolean(step.protocolWaitMessage),
-                                            onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-                                              updateStep(index, { protocolWaitMessage: event.target.checked }),
-                                          }),
-                                          h(
-                                            'span',
-                                            { className: 'tp-hint tp-m-0' },
-                                            boundProtocol === 'websocket'
-                                              ? '发送 / 连接后等待一条消息'
-                                              : '发布后等待一条消息（MQTT_REPLY_TOPIC 或同主题）',
-                                          ),
-                                        ),
-                                        boundProtocol === 'mqtt'
-                                          ? h(
-                                              React.Fragment,
-                                              null,
                                               h(
                                                 Field,
-                                                { label: 'QoS' },
+                                                { label: '步骤名（可选）' },
+                                                h('input', {
+                                                  value: step.name,
+                                                  maxLength: 120,
+                                                  onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                                    updateStep(index, { name: event.target.value }),
+                                                  placeholder: '例如：判断订单是否已支付',
+                                                }),
+                                              ),
+                                            ),
+                                          )
+                                        : step.kind === 'loop'
+                                          ? h(
+                                              'div',
+                                              { className: 'tp-step-grid' },
+                                              h(
+                                                Field,
+                                                { label: '循环次数（1–100，对下一步循环执行并注入 {{__loopIndex}}）' },
+                                                h('input', {
+                                                  type: 'number',
+                                                  min: 1,
+                                                  max: 100,
+                                                  value: step.loopCount ?? '2',
+                                                  onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                                    updateStep(index, { loopCount: event.target.value }),
+                                                  'aria-label': `第 ${index + 1} 步循环次数`,
+                                                }),
+                                              ),
+                                              h(
+                                                Field,
+                                                { label: '步骤名（可选）' },
+                                                h('input', {
+                                                  value: step.name,
+                                                  maxLength: 120,
+                                                  onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                                    updateStep(index, { name: event.target.value }),
+                                                  placeholder: '例如：轮询查询结果',
+                                                }),
+                                              ),
+                                            )
+                                          : step.kind === 'db_assert'
+                                            ? h(
+                                                'div',
+                                                { className: 'tp-stack tp-gap-2' },
                                                 h(
-                                                  Select,
+                                                  'div',
+                                                  { className: 'tp-step-grid' },
+                                                  h(
+                                                    Field,
+                                                    { label: '只读数据库连接（留空复用环境默认连接）' },
+                                                    h(
+                                                      Select,
+                                                      {
+                                                        value: step.dbConnectionId ?? '',
+                                                        onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                                          updateStep(index, { dbConnectionId: event.target.value }),
+                                                        'aria-label': `第 ${index + 1} 步数据库连接`,
+                                                      },
+                                                      h('option', { value: '' }, '复用环境默认只读连接'),
+                                                      dbConnItems.map((c) =>
+                                                        h(
+                                                          'option',
+                                                          { key: c.id, value: c.id },
+                                                          `${c.id} · ${c.name}（${c.kind}）`,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  h(
+                                                    Field,
+                                                    { label: '公共 SQL 模板（可选）' },
+                                                    h(
+                                                      Select,
+                                                      {
+                                                        value: step.sqlSnippetId ?? '',
+                                                        onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                                          updateStep(index, { sqlSnippetId: event.target.value }),
+                                                        'aria-label': `第 ${index + 1} 步SQL模板`,
+                                                      },
+                                                      h('option', { value: '' }, '不使用模板（填写下方内联 SQL）'),
+                                                      sqlSnippetItems.map((s) =>
+                                                        h('option', { key: s.id, value: s.id }, `${s.id} · ${s.name}`),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                                h(
+                                                  'div',
+                                                  { className: 'tp-step-grid' },
+                                                  h(
+                                                    Field,
+                                                    { label: '预期返回行数（留空默认校验 > 0 行）' },
+                                                    h('input', {
+                                                      type: 'number',
+                                                      min: 0,
+                                                      value: step.expectedRowCount ?? '',
+                                                      placeholder: '例如 1',
+                                                      onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                                        updateStep(index, { expectedRowCount: event.target.value }),
+                                                    }),
+                                                  ),
+                                                  h(
+                                                    Field,
+                                                    { label: '步骤名（可选）' },
+                                                    h('input', {
+                                                      value: step.name,
+                                                      maxLength: 120,
+                                                      onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                                        updateStep(index, { name: event.target.value }),
+                                                      placeholder: '例如：核对订单落库记录',
+                                                    }),
+                                                  ),
+                                                ),
+                                                h(
+                                                  Field,
+                                                  { label: '内联只读 SQL（未选模板时必填，仅允许 SELECT / WITH）' },
+                                                  h(VarAutocompleteField, {
+                                                    as: 'textarea',
+                                                    value: step.body,
+                                                    rows: 2,
+                                                    placeholder: 'SELECT id FROM orders WHERE id = {{orderId}}',
+                                                    suggestions: getStepVarSuggestions(index),
+                                                    onChange: (nextVal: string) => updateStep(index, { body: nextVal }),
+                                                  }),
+                                                  h(VarPreviewStrip, {
+                                                    text: step.body,
+                                                    suggestions: getStepVarSuggestions(index),
+                                                    onQuickAddMissing: jumpToEnvForMissingVar,
+                                                    quickAddLabel: '去环境配置 →',
+                                                    quickAddTitle: (k) => `点击前往测试环境配置，补充变量 {{${k}}}`,
+                                                  }),
+                                                ),
+                                              )
+                                            : h(
+                                                Field,
+                                                { label: '等待毫秒（0–10000）' },
+                                                h('input', {
+                                                  type: 'number',
+                                                  min: 0,
+                                                  max: WAIT_MAX_MS,
+                                                  step: 100,
+                                                  value: step.waitMs,
+                                                  onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                                    updateStep(index, { waitMs: event.target.value }),
+                                                  'aria-label': `第 ${index + 1} 步等待毫秒`,
+                                                }),
+                                              ),
+                                    step.kind === 'request' && boundProtocol !== 'http'
+                                      ? h(
+                                          React.Fragment,
+                                          null,
+                                          h(
+                                            Field,
+                                            { label: '协议动作（留空自动：WebSocket 连接 / MQTT 按方法发布或订阅）' },
+                                            h(
+                                              Select,
+                                              {
+                                                value: step.protocolAction ?? '',
+                                                'aria-label': `第 ${index + 1} 步协议动作`,
+                                                onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                                  updateStep(index, { protocolAction: event.target.value }),
+                                              },
+                                              h('option', { value: '' }, '自动（按接口默认）'),
+                                              h(
+                                                'option',
+                                                { value: boundProtocol === 'websocket' ? 'connect' : 'publish' },
+                                                boundProtocol === 'websocket' ? '连接 connect' : '发布 publish',
+                                              ),
+                                              h(
+                                                'option',
+                                                { value: boundProtocol === 'websocket' ? 'send' : 'subscribe' },
+                                                boundProtocol === 'websocket' ? '发送 send' : '订阅 subscribe',
+                                              ),
+                                              h(
+                                                'option',
+                                                { value: 'receive' },
+                                                boundProtocol === 'websocket'
+                                                  ? '接收消息 receive'
+                                                  : '订阅并接收 receive',
+                                              ),
+                                            ),
+                                          ),
+                                          h(
+                                            'label',
+                                            { className: 'tp-flex-row tp-gap-2', style: { alignItems: 'center' } },
+                                            h('input', {
+                                              type: 'checkbox',
+                                              checked: Boolean(step.protocolWaitMessage),
+                                              onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                                updateStep(index, { protocolWaitMessage: event.target.checked }),
+                                            }),
+                                            h(
+                                              'span',
+                                              { className: 'tp-hint tp-m-0' },
+                                              boundProtocol === 'websocket'
+                                                ? '发送 / 连接后等待一条消息'
+                                                : '发布后等待一条消息（MQTT_REPLY_TOPIC 或同主题）',
+                                            ),
+                                          ),
+                                          boundProtocol === 'mqtt'
+                                            ? h(
+                                                React.Fragment,
+                                                null,
+                                                h(
+                                                  Field,
+                                                  { label: 'QoS' },
+                                                  h(
+                                                    Select,
+                                                    {
+                                                      value: String(step.protocolQos ?? 0),
+                                                      'aria-label': `第 ${index + 1} 步 MQTT QoS`,
+                                                      onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                                        updateStep(index, {
+                                                          protocolQos: event.target.value === '1' ? 1 : 0,
+                                                        }),
+                                                    },
+                                                    h('option', { value: '0' }, 'QoS 0'),
+                                                    h('option', { value: '1' }, 'QoS 1'),
+                                                  ),
+                                                ),
+                                                h(
+                                                  'label',
                                                   {
-                                                    value: String(step.protocolQos ?? 0),
-                                                    'aria-label': `第 ${index + 1} 步 MQTT QoS`,
-                                                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                                    className: 'tp-flex-row tp-gap-2',
+                                                    style: { alignItems: 'center' },
+                                                  },
+                                                  h('input', {
+                                                    type: 'checkbox',
+                                                    checked: Boolean(step.protocolRetain),
+                                                    onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                                      updateStep(index, { protocolRetain: event.target.checked }),
+                                                  }),
+                                                  h('span', { className: 'tp-hint tp-m-0' }, 'retain（保留消息）'),
+                                                ),
+                                              )
+                                            : null,
+                                        )
+                                      : null,
+                                    step.kind === 'request'
+                                      ? h(
+                                          Field,
+                                          {
+                                            label:
+                                              boundProtocol === 'http'
+                                                ? '请求体覆盖（可选，留空沿用接口定义）'
+                                                : '消息内容覆盖（可选，留空沿用协议接口定义）',
+                                          },
+                                          h(VarAutocompleteField, {
+                                            as: 'textarea',
+                                            value: step.body,
+                                            rows: 3,
+                                            placeholder: '{"username":"demo"}；支持 {{变量}} 替换',
+                                            suggestions: getStepVarSuggestions(index),
+                                            onChange: (nextVal: string) => updateStep(index, { body: nextVal }),
+                                            ariaLabel: `第 ${index + 1} 步请求体`,
+                                          }),
+                                          h(VarPreviewStrip, {
+                                            text: step.body,
+                                            suggestions: getStepVarSuggestions(index),
+                                            onQuickAddMissing: jumpToEnvForMissingVar,
+                                            quickAddLabel: '去环境配置 →',
+                                            quickAddTitle: (k) => `点击前往测试环境配置，补充变量 {{${k}}}`,
+                                          }),
+                                          h(
+                                            'div',
+                                            { className: 'tp-flex-row tp-gap-2 tp-mt-2' },
+                                            h(
+                                              'button',
+                                              {
+                                                type: 'button',
+                                                className: 'tp-btn tp-btn-sm',
+                                                disabled: !boundApi?.body?.trim(),
+                                                onClick: () => updateStep(index, { body: boundApi?.body ?? '' }),
+                                              },
+                                              '载入接口请求体',
+                                            ),
+                                            h(
+                                              'button',
+                                              {
+                                                type: 'button',
+                                                className: 'tp-btn tp-btn-sm',
+                                                disabled: !step.body,
+                                                onClick: () => updateStep(index, { body: '' }),
+                                              },
+                                              '清空覆盖',
+                                            ),
+                                            h(
+                                              'span',
+                                              { className: 'tp-hint' },
+                                              boundApi?.body?.trim()
+                                                ? '载入后可在本步骤单独修改，不影响接口定义。'
+                                                : '接口定义暂无请求体，可直接填写本步骤覆盖。',
+                                            ),
+                                          ),
+                                        )
+                                      : null,
+                                    step.kind === 'request'
+                                      ? h(
+                                          'div',
+                                          { className: 'tp-mt-3' },
+                                          rulesEditor.renderRules({
+                                            drafts: {
+                                              assertions: step.assertions ?? [],
+                                              extracts: step.extracts ?? [],
+                                            },
+                                            errors: stepErrors[index] ?? null,
+                                            title: '本步骤断言与变量提取',
+                                            hint: boundApi
+                                              ? '留空时沿用接口定义中的断言与变量提取；配置后仅对本步骤生效。'
+                                              : '选择接口后，可用「同步接口断言」把接口定义复制到本步骤。',
+                                            onChange: (next) =>
+                                              updateStep(index, {
+                                                assertions: next.assertions,
+                                                extracts: next.extracts,
+                                              }),
+                                          }),
+                                          h(
+                                            'div',
+                                            { className: 'tp-flex-row tp-gap-2 tp-mt-2' },
+                                            h(
+                                              'button',
+                                              {
+                                                type: 'button',
+                                                className: 'tp-btn tp-btn-sm',
+                                                disabled: !boundApi,
+                                                onClick: () =>
+                                                  updateStep(index, {
+                                                    assertions: assertionDraftsOf(boundApi?.assertions),
+                                                    extracts: extractDraftsOf(boundApi?.extracts),
+                                                  }),
+                                              },
+                                              '同步接口断言',
+                                            ),
+                                            h(
+                                              'span',
+                                              { className: 'tp-hint' },
+                                              '覆盖本步骤当前配置，保存后对本步骤生效。',
+                                            ),
+                                          ),
+                                          h(
+                                            'details',
+                                            { className: 'tp-mt-3' },
+                                            h(
+                                              'summary',
+                                              { className: 'tp-hint tp-cursor-pointer tp-fw-500' },
+                                              '前置 / 后置 JS 脚本（签名、令牌注入、清理）',
+                                            ),
+                                            h(
+                                              'div',
+                                              { className: 'tp-stack tp-mt-2' },
+                                              h(
+                                                'div',
+                                                { className: 'tp-flex-row tp-gap-1 tp-flex-wrap' },
+                                                h(
+                                                  'button',
+                                                  {
+                                                    type: 'button',
+                                                    className: 'tp-btn tp-btn-sm',
+                                                    onClick: () =>
+                                                      updateStep(index, { preScript: SCRIPT_TEMPLATES.hmac.code }),
+                                                  },
+                                                  '插入 HMAC 签名模板',
+                                                ),
+                                                h(
+                                                  'button',
+                                                  {
+                                                    type: 'button',
+                                                    className: 'tp-btn tp-btn-sm',
+                                                    onClick: () =>
+                                                      updateStep(index, { preScript: SCRIPT_TEMPLATES.bearer.code }),
+                                                  },
+                                                  '插入 Bearer 注入模板',
+                                                ),
+                                                h(
+                                                  'button',
+                                                  {
+                                                    type: 'button',
+                                                    className: 'tp-btn tp-btn-sm',
+                                                    onClick: () =>
                                                       updateStep(index, {
-                                                        protocolQos: event.target.value === '1' ? 1 : 0,
+                                                        postScript: SCRIPT_TEMPLATES.cleanup.code,
+                                                        postScriptAlways: true,
                                                       }),
                                                   },
-                                                  h('option', { value: '0' }, 'QoS 0'),
-                                                  h('option', { value: '1' }, 'QoS 1'),
+                                                  '插入数据清理模板',
                                                 ),
                                               ),
                                               h(
-                                                'label',
-                                                { className: 'tp-flex-row tp-gap-2', style: { alignItems: 'center' } },
-                                                h('input', {
-                                                  type: 'checkbox',
-                                                  checked: Boolean(step.protocolRetain),
-                                                  onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-                                                    updateStep(index, { protocolRetain: event.target.checked }),
-                                                }),
-                                                h('span', { className: 'tp-hint tp-m-0' }, 'retain（保留消息）'),
-                                              ),
-                                            )
-                                          : null,
-                                      )
-                                    : null,
-                                  step.kind === 'request'
-                                    ? h(
-                                        Field,
-                                        {
-                                          label:
-                                            boundProtocol === 'http'
-                                              ? '请求体覆盖（可选，留空沿用接口定义）'
-                                              : '消息内容覆盖（可选，留空沿用协议接口定义）',
-                                        },
-                                        h(VarAutocompleteField, {
-                                          as: 'textarea',
-                                          value: step.body,
-                                          rows: 3,
-                                          placeholder: '{"username":"demo"}；支持 {{变量}} 替换',
-                                          suggestions: getStepVarSuggestions(index),
-                                          onChange: (nextVal: string) => updateStep(index, { body: nextVal }),
-                                          ariaLabel: `第 ${index + 1} 步请求体`,
-                                        }),
-                                        h(VarPreviewStrip, {
-                                          text: step.body,
-                                          suggestions: getStepVarSuggestions(index),
-                                          onQuickAddMissing: jumpToEnvForMissingVar,
-                                          quickAddLabel: '去环境配置 →',
-                                          quickAddTitle: (k) => `点击前往测试环境配置，补充变量 {{${k}}}`,
-                                        }),
-                                        h(
-                                          'div',
-                                          { className: 'tp-flex-row tp-gap-2 tp-mt-2' },
-                                          h(
-                                            'button',
-                                            {
-                                              type: 'button',
-                                              className: 'tp-btn tp-btn-sm',
-                                              disabled: !boundApi?.body?.trim(),
-                                              onClick: () => updateStep(index, { body: boundApi?.body ?? '' }),
-                                            },
-                                            '载入接口请求体',
-                                          ),
-                                          h(
-                                            'button',
-                                            {
-                                              type: 'button',
-                                              className: 'tp-btn tp-btn-sm',
-                                              disabled: !step.body,
-                                              onClick: () => updateStep(index, { body: '' }),
-                                            },
-                                            '清空覆盖',
-                                          ),
-                                          h(
-                                            'span',
-                                            { className: 'tp-hint' },
-                                            boundApi?.body?.trim()
-                                              ? '载入后可在本步骤单独修改，不影响接口定义。'
-                                              : '接口定义暂无请求体，可直接填写本步骤覆盖。',
-                                          ),
-                                        ),
-                                      )
-                                    : null,
-                                  step.kind === 'request'
-                                    ? h(
-                                        'div',
-                                        { className: 'tp-mt-3' },
-                                        rulesEditor.renderRules({
-                                          drafts: { assertions: step.assertions ?? [], extracts: step.extracts ?? [] },
-                                          errors: stepErrors[index] ?? null,
-                                          title: '本步骤断言与变量提取',
-                                          hint: boundApi
-                                            ? '留空时沿用接口定义中的断言与变量提取；配置后仅对本步骤生效。'
-                                            : '选择接口后，可用「同步接口断言」把接口定义复制到本步骤。',
-                                          onChange: (next) =>
-                                            updateStep(index, { assertions: next.assertions, extracts: next.extracts }),
-                                        }),
-                                        h(
-                                          'div',
-                                          { className: 'tp-flex-row tp-gap-2 tp-mt-2' },
-                                          h(
-                                            'button',
-                                            {
-                                              type: 'button',
-                                              className: 'tp-btn tp-btn-sm',
-                                              disabled: !boundApi,
-                                              onClick: () =>
-                                                updateStep(index, {
-                                                  assertions: assertionDraftsOf(boundApi?.assertions),
-                                                  extracts: extractDraftsOf(boundApi?.extracts),
-                                                }),
-                                            },
-                                            '同步接口断言',
-                                          ),
-                                          h(
-                                            'span',
-                                            { className: 'tp-hint' },
-                                            '覆盖本步骤当前配置，保存后对本步骤生效。',
-                                          ),
-                                        ),
-                                        h(
-                                          'details',
-                                          { className: 'tp-mt-3' },
-                                          h(
-                                            'summary',
-                                            { className: 'tp-hint tp-cursor-pointer tp-fw-500' },
-                                            '前置 / 后置 JS 脚本（签名、令牌注入、清理）',
-                                          ),
-                                          h(
-                                            'div',
-                                            { className: 'tp-stack tp-mt-2' },
-                                            h(
-                                              'div',
-                                              { className: 'tp-flex-row tp-gap-1 tp-flex-wrap' },
-                                              h(
-                                                'button',
+                                                Field,
                                                 {
-                                                  type: 'button',
-                                                  className: 'tp-btn tp-btn-sm',
-                                                  onClick: () =>
-                                                    updateStep(index, { preScript: SCRIPT_TEMPLATES.hmac.code }),
+                                                  label:
+                                                    '前置脚本（preScript，可改写 request.headers/body 与 variables）',
                                                 },
-                                                '插入 HMAC 签名模板',
-                                              ),
-                                              h(
-                                                'button',
-                                                {
-                                                  type: 'button',
-                                                  className: 'tp-btn tp-btn-sm',
-                                                  onClick: () =>
-                                                    updateStep(index, { preScript: SCRIPT_TEMPLATES.bearer.code }),
-                                                },
-                                                '插入 Bearer 注入模板',
-                                              ),
-                                              h(
-                                                'button',
-                                                {
-                                                  type: 'button',
-                                                  className: 'tp-btn tp-btn-sm',
-                                                  onClick: () =>
-                                                    updateStep(index, {
-                                                      postScript: SCRIPT_TEMPLATES.cleanup.code,
-                                                      postScriptAlways: true,
-                                                    }),
-                                                },
-                                                '插入数据清理模板',
-                                              ),
-                                            ),
-                                            h(
-                                              Field,
-                                              {
-                                                label:
-                                                  '前置脚本（preScript，可改写 request.headers/body 与 variables）',
-                                              },
-                                              h('textarea', {
-                                                className: 'tp-mono',
-                                                rows: 3,
-                                                value: step.preScript ?? '',
-                                                placeholder: "例如：request.headers['X-Trace'] = String(Date.now());",
-                                                onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) =>
-                                                  updateStep(index, { preScript: e.target.value }),
-                                              }),
-                                            ),
-                                            h(
-                                              Field,
-                                              {
-                                                label:
-                                                  '后置脚本（postScript，可读取 response.status/body 与写 variables）',
-                                              },
-                                              h('textarea', {
-                                                className: 'tp-mono',
-                                                rows: 3,
-                                                value: step.postScript ?? '',
-                                                placeholder: "例如：console.log('status=', response.status);",
-                                                onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) =>
-                                                  updateStep(index, { postScript: e.target.value }),
-                                              }),
-                                            ),
-                                            h(
-                                              'div',
-                                              { className: 'tp-flex-between' },
-                                              h(
-                                                'label',
-                                                { className: 'tp-flex-row tp-gap-1 tp-cursor-pointer' },
-                                                h('input', {
-                                                  type: 'checkbox',
-                                                  checked: Boolean(step.postScriptAlways),
-                                                  onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                                                    updateStep(index, { postScriptAlways: e.target.checked }),
+                                                h('textarea', {
+                                                  className: 'tp-mono',
+                                                  rows: 3,
+                                                  value: step.preScript ?? '',
+                                                  placeholder: "例如：request.headers['X-Trace'] = String(Date.now());",
+                                                  onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) =>
+                                                    updateStep(index, { preScript: e.target.value }),
                                                 }),
-                                                h('span', { className: 'tp-hint' }, '请求失败也执行后置脚本'),
+                                              ),
+                                              h(
+                                                Field,
+                                                {
+                                                  label:
+                                                    '后置脚本（postScript，可读取 response.status/body 与写 variables）',
+                                                },
+                                                h('textarea', {
+                                                  className: 'tp-mono',
+                                                  rows: 3,
+                                                  value: step.postScript ?? '',
+                                                  placeholder: "例如：console.log('status=', response.status);",
+                                                  onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) =>
+                                                    updateStep(index, { postScript: e.target.value }),
+                                                }),
                                               ),
                                               h(
                                                 'div',
-                                                { className: 'tp-flex-row tp-gap-1' },
+                                                { className: 'tp-flex-between' },
                                                 h(
-                                                  'button',
-                                                  {
-                                                    type: 'button',
-                                                    className: 'tp-btn tp-btn-sm',
-                                                    disabled: !(step.preScript ?? '').trim(),
-                                                    onClick: () => {
-                                                      void testStepScript(index, 'pre', step.preScript ?? '')
-                                                    },
-                                                  },
-                                                  '试跑前置',
+                                                  'label',
+                                                  { className: 'tp-flex-row tp-gap-1 tp-cursor-pointer' },
+                                                  h('input', {
+                                                    type: 'checkbox',
+                                                    checked: Boolean(step.postScriptAlways),
+                                                    onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                                                      updateStep(index, { postScriptAlways: e.target.checked }),
+                                                  }),
+                                                  h('span', { className: 'tp-hint' }, '请求失败也执行后置脚本'),
                                                 ),
                                                 h(
-                                                  'button',
-                                                  {
-                                                    type: 'button',
-                                                    className: 'tp-btn tp-btn-sm',
-                                                    disabled: !(step.postScript ?? '').trim(),
-                                                    onClick: () => {
-                                                      void testStepScript(index, 'post', step.postScript ?? '')
+                                                  'div',
+                                                  { className: 'tp-flex-row tp-gap-1' },
+                                                  h(
+                                                    'button',
+                                                    {
+                                                      type: 'button',
+                                                      className: 'tp-btn tp-btn-sm',
+                                                      disabled: !(step.preScript ?? '').trim(),
+                                                      onClick: () => {
+                                                        void testStepScript(index, 'pre', step.preScript ?? '')
+                                                      },
                                                     },
-                                                  },
-                                                  '试跑后置',
+                                                    '试跑前置',
+                                                  ),
+                                                  h(
+                                                    'button',
+                                                    {
+                                                      type: 'button',
+                                                      className: 'tp-btn tp-btn-sm',
+                                                      disabled: !(step.postScript ?? '').trim(),
+                                                      onClick: () => {
+                                                        void testStepScript(index, 'post', step.postScript ?? '')
+                                                      },
+                                                    },
+                                                    '试跑后置',
+                                                  ),
                                                 ),
                                               ),
+                                              scriptTestOut[index]
+                                                ? h(
+                                                    'div',
+                                                    { className: scriptTestOut[index].ok ? 'tp-hint' : 'tp-field-err' },
+                                                    scriptTestOut[index].ok
+                                                      ? `试跑通过；日志：${scriptTestOut[index].logs.join(' | ') || '（无输出）'}`
+                                                      : `试跑失败：${scriptTestOut[index].error ?? '未知错误'}`,
+                                                  )
+                                                : null,
                                             ),
-                                            scriptTestOut[index]
-                                              ? h(
-                                                  'div',
-                                                  { className: scriptTestOut[index].ok ? 'tp-hint' : 'tp-field-err' },
-                                                  scriptTestOut[index].ok
-                                                    ? `试跑通过；日志：${scriptTestOut[index].logs.join(' | ') || '（无输出）'}`
-                                                    : `试跑失败：${scriptTestOut[index].error ?? '未知错误'}`,
-                                                )
-                                              : null,
                                           ),
-                                        ),
-                                      )
-                                    : null,
-                                  step.kind === 'request' && apiItems.length === 0
-                                    ? h(
-                                        'div',
-                                        { className: 'tp-hint' },
-                                        '还没有接口，先去「接口资产 → 接口管理」导入或登记接口。',
-                                      )
-                                    : null,
+                                        )
+                                      : null,
+                                    step.kind === 'request' && apiItems.length === 0
+                                      ? h(
+                                          'div',
+                                          { className: 'tp-hint' },
+                                          '还没有接口，先去「接口资产 → 接口管理」导入或登记接口。',
+                                        )
+                                      : null,
+                                  ),
                                 ),
                                 index < steps.length - 1 ? h('div', { className: 'tp-flow-connector' }, '↓') : null,
                               )

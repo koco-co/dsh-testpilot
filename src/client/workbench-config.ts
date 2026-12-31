@@ -241,6 +241,7 @@ export const MODULES: WorkbenchModuleDef[] = [
         titleKey: 'groupApiCompose',
         items: [
           { id: 'cases', labelKey: 'pageApiCases', subtitleKey: 'pageApiCasesSub' },
+          { id: 'flows', labelKey: 'pageApiFlows', subtitleKey: 'pageApiFlowsSub' },
           { id: 'fixtures', labelKey: 'pageApiFixtures', subtitleKey: 'pageApiFixturesSub' },
         ],
       },

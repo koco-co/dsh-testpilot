@@ -164,6 +164,9 @@ const created = {
   a13ParentId: '',
   a13DraftId: '',
   a13ScenarioId: '',
+  a14InterfaceId: '',
+  a14ScenarioIds: [],
+  a14BatchId: '',
 }
 const consoleErrors = []
 const expectedOfflineConsoleErrors = []
@@ -3497,12 +3500,172 @@ try {
   await a13AiModal.waitFor({ state: 'hidden', timeout: 5000 })
   console.log('✓ E2E 44: 公共测试夹具目录/引用关系/复制/AI草稿与人工确认通过')
 
+  // E2E 45: 业务流程独立页面、筛选、后台批量执行进度、结果刷新与复制流程（A14）
+  const a14Stamp = Date.now()
+  const a14Module = `E2E_A14_模块-${a14Stamp}`
+  const a14Iface = (
+    await api('/tp/api/interfaces', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: `E2E_A14_接口-${a14Stamp}`,
+        method: 'GET',
+        path: `/e2e/step?delay=900&stamp=${a14Stamp}`,
+        module: a14Module,
+        summary: 'A14 UI validation',
+        status: 'confirmed',
+      }),
+    })
+  ).item
+  created.a14InterfaceId = a14Iface.id
+  const a14MainName = `E2E_A14_流程-${a14Stamp}-一`
+  const a14SecondName = `E2E_A14_流程-${a14Stamp}-二`
+  const a14DraftName = `E2E_A14_流程-${a14Stamp}-草稿`
+  for (const [name, confirmed] of [
+    [a14MainName, true],
+    [a14SecondName, true],
+    [a14DraftName, false],
+  ]) {
+    const flow = (
+      await api('/tp/api/scenarios', {
+        method: 'POST',
+        body: JSON.stringify({
+          name,
+          description: 'A14 业务流程 E2E',
+          module: a14Module,
+          steps: [{ kind: 'request', interfaceId: a14Iface.id, name: `${name}步骤` }],
+        }),
+      })
+    ).item
+    created.a14ScenarioIds.push(flow.id)
+    if (confirmed) {
+      const patched = await api(`/tp/api/scenarios/${flow.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: 'confirmed' }),
+      })
+      assert(patched.item?.status === 'confirmed', 'A14 flow should be confirmed via API')
+    }
+  }
+
+  await clickTopModule('接口自动化')
+  await clickSubmenu('业务流程')
+  await page
+    .getByRole('heading', { name: '业务流程', exact: true })
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
+  for (const buttonName of ['AI 盘点业务流程', 'AI 生成测试场景', '新建流程']) {
+    assert(
+      (await page.getByRole('button', { name: buttonName, exact: true }).count()) >= 1,
+      `A14 flow page should expose ${buttonName}`,
+    )
+  }
+  await page.getByLabel('筛选业务流程模块', { exact: true }).click()
+  const a14ModuleMenu = page.locator('.tp-select-menu').last()
+  await a14ModuleMenu.waitFor({ state: 'visible', timeout: 5000 })
+  await a14ModuleMenu.getByRole('option', { name: a14Module, exact: true }).click()
+  const a14Search = page.getByLabel('搜索业务流程', { exact: true })
+  await a14Search.fill(`E2E_A14_流程-${a14Stamp}`)
+  const a14MainRow = page.locator('.tp-content tbody tr').filter({ hasText: a14MainName }).first()
+  await a14MainRow.waitFor({ state: 'visible', timeout: 10000 })
+  assert(
+    (await page.locator('.tp-content tbody tr').filter({ hasText: a14DraftName }).count()) === 1,
+    'A14 draft flow should render in list',
+  )
+  assert(
+    (await page.getByRole('button', { name: '批量运行（2）', exact: true }).count()) === 1,
+    'A14 bulk run should include only confirmed flows',
+  )
+  assert(
+    (await page.getByRole('button', { name: '批量运行（2）', exact: true }).isDisabled()) === false,
+    'A14 bulk run should be enabled with default environment',
+  )
+  await page.getByRole('button', { name: '批量运行（2）', exact: true }).click()
+  await page
+    .getByRole('button', { name: /查看批量进度/ })
+    .first()
+    .click()
+  const a14Progress = page
+    .locator('.tp-modal[role="dialog"]:visible')
+    .filter({ hasText: '业务流程批量执行进度' })
+    .first()
+  await a14Progress.waitFor({ state: 'visible', timeout: 5000 })
+  const a14ProgressText = await a14Progress.innerText()
+  assert(a14ProgressText.includes('共 2'), 'A14 progress modal should show total count')
+  assert(a14ProgressText.includes('每 1.5 秒刷新'), 'A14 progress modal should describe polling')
+  await a14Progress
+    .locator('button.tp-btn')
+    .filter({ hasText: /^关闭$/ })
+    .last()
+    .click()
+  await a14Progress.waitFor({ state: 'hidden', timeout: 5000 })
+  await page
+    .getByText('批量执行已结束：通过 2 条，失败 0 条。', { exact: true })
+    .waitFor({ state: 'visible', timeout: 15000 })
+  const a14Batches = (await api('/tp/api/batch-runs')).items
+  const a14Batch = a14Batches.find(
+    (item) =>
+      item.scope === 'scenario' &&
+      item.background === true &&
+      item.counts?.total === 2 &&
+      item.childRunIds?.length === 2,
+  )
+  assert(a14Batch, 'A14 background flow batch should persist two child runs')
+  created.a14BatchId = a14Batch.id
+  assert(a14Batch.status === 'passed' && a14Batch.counts.passed === 2, 'A14 flow batch should finish passed')
+  const a14BatchChildren = (await api(`/tp/api/batch-runs/${a14Batch.id}`)).childRuns ?? []
+  assert(
+    a14BatchChildren.some((child) => child.target === `scenario://${created.a14ScenarioIds[0]}`) &&
+      a14BatchChildren.some((child) => child.target === `scenario://${created.a14ScenarioIds[1]}`),
+    'A14 flow batch should create scenario runs for both confirmed flows',
+  )
+
+  await a14MainRow.getByRole('button', { name: /更多/ }).click()
+  const a14ActionMenu = page.locator('.tp-row-actions-menu').last()
+  await a14ActionMenu.waitFor({ state: 'visible', timeout: 5000 })
+  await a14ActionMenu.getByRole('menuitem', { name: '复制流程', exact: true }).click()
+  await page
+    .getByText(/已复制为流程 SCN-/)
+    .first()
+    .waitFor({ state: 'visible', timeout: 5000 })
+  const a14Copy = (await api('/tp/api/scenarios')).items.find((item) => item.name === `${a14MainName}（副本）`)
+  assert(
+    a14Copy && a14Copy.status === 'draft' && a14Copy.module === a14Module,
+    'A14 copy should create draft flow with same module',
+  )
+  created.a14ScenarioIds.push(a14Copy.id)
+  await a14MainRow.getByRole('button', { name: /更多/ }).click()
+  const a14ActionMenu2 = page.locator('.tp-row-actions-menu').last()
+  await a14ActionMenu2.waitFor({ state: 'visible', timeout: 5000 })
+  await a14ActionMenu2.getByRole('menuitem', { name: '打开编排', exact: true }).click()
+  const a14Editor = page.locator('.tp-drawer[role="dialog"]:visible').filter({ hasText: a14MainName }).first()
+  await a14Editor.waitFor({ state: 'visible', timeout: 10000 })
+  await a14Editor.getByRole('button', { name: '保存并生成用例', exact: true }).click()
+  await a14Editor.waitFor({ state: 'hidden', timeout: 5000 })
+  const a14GenerateModal = page.locator('.tp-modal[role="dialog"]:visible').filter({ hasText: '生成用例' }).first()
+  await a14GenerateModal.waitFor({ state: 'visible', timeout: 5000 })
+  assert(
+    (await a14GenerateModal.innerText()).includes(a14MainName),
+    'A14 save-and-generate should prefill the target flow in generate cases modal',
+  )
+  await a14GenerateModal.getByRole('button', { name: '暂不生成', exact: true }).click()
+  await a14GenerateModal.waitFor({ state: 'hidden', timeout: 5000 })
+  await page.getByRole('button', { name: 'AI 盘点业务流程', exact: true }).click()
+  const a14AiModal = page.locator('.tp-modal[role="dialog"]:visible').filter({ hasText: 'AI 盘点业务流程' }).first()
+  await a14AiModal.waitFor({ state: 'visible', timeout: 5000 })
+  const a14Prompt = await a14AiModal.getByLabel('业务流程 AI 提示词', { exact: true }).inputValue()
+  assert(
+    a14Prompt.includes('api-case-orchestration') && a14Prompt.includes('tp query interfaces'),
+    'A14 AI modal should prefill skill prompt',
+  )
+  await a14AiModal.getByRole('button', { name: '取消', exact: true }).click()
+  await a14AiModal.waitFor({ state: 'hidden', timeout: 5000 })
+  console.log('✓ E2E 45: 业务流程独立页面/模块筛选/批量进度/复制与AI提示词预填通过')
+
   const unexpectedConsoleErrors = filterExternalHostConsoleErrors(consoleErrors)
   assert(
     unexpectedConsoleErrors.length === 0,
     `unexpected browser console errors:\n${unexpectedConsoleErrors.join('\n')}`,
   )
-  console.log('ALL E2E PASSED (44/44, 0 console errors)')
+  console.log('ALL E2E PASSED (45/45, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', {
@@ -3549,6 +3712,16 @@ try {
   if (created.a13ParentId) await api(`/tp/api/fixtures/${created.a13ParentId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a13DraftId) await api(`/tp/api/fixtures/${created.a13DraftId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a13BaseId) await api(`/tp/api/fixtures/${created.a13BaseId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a14BatchId) {
+    const detail = await api(`/tp/api/batch-runs/${created.a14BatchId}`).catch(() => null)
+    for (const child of detail?.childRuns ?? [])
+      await api(`/tp/api/runs/${child.id}?deleteArtifacts=1`, { method: 'DELETE' }).catch(() => {})
+    await api(`/tp/api/batch-runs/${created.a14BatchId}`, { method: 'DELETE' }).catch(() => {})
+  }
+  for (const scenarioId of created.a14ScenarioIds)
+    await api(`/tp/api/scenarios/${scenarioId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a14InterfaceId)
+    await api(`/tp/api/interfaces/${created.a14InterfaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a11ScenarioId)
     await api(`/tp/api/scenarios/${created.a11ScenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a11FixtureId) await api(`/tp/api/fixtures/${created.a11FixtureId}`, { method: 'DELETE' }).catch(() => {})

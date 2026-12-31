@@ -438,6 +438,8 @@ window.__ModuleLoader__.load({
       buildDependencyToScenarioAiTask,
       buildDependencyAnalysisAiTask,
       buildDefectTriageAiTask,
+      buildFlowInventoryAiTask,
+      buildFlowScenarioAiTask,
     } = createPromptBuilders(call)
 
     const { StatCard, RunTrendPanel, ResultDonutPanel } = createChartComponents({ h, Skeleton, Empty })
@@ -548,6 +550,8 @@ window.__ModuleLoader__.load({
       buildDependencyToScenarioAiTask,
       buildDependencyAnalysisAiTask,
       buildDefectTriageAiTask,
+      buildFlowInventoryAiTask,
+      buildFlowScenarioAiTask,
       getCachedToken,
       activeWorkspaceId: () => workspaceState.getSnapshot().activeId,
       useActiveWorkspaceId: () => useHostWorkspaces().activeId,

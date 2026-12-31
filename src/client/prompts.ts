@@ -710,6 +710,52 @@ export function createPromptBuilders(call: ApiCallFn) {
     }
   }
 
+  /** 构造「AI 盘点业务流程」任务（A14）：基于接口资产产出业务流程草稿。 */
+  function buildFlowInventoryAiTask(input: {
+    modules: string[]
+    interfaceCount: number
+    scenarioCount: number
+  }): AiSessionTask {
+    return {
+      title: '请依据当前接口资产盘点业务流程，并通过 CLI 创建业务流程草稿：',
+      skill: 'api-case-orchestration',
+      instruction: [
+        '请依据 `api-case-orchestration` 技能扫描当前工作区接口资产并盘点可编排的业务流程：',
+        '',
+        '1. **核对资产**：先执行 `tp query interfaces --limit 200` 与 `tp query scenarios --limit 200`，读取接口的 method、path、params、body、responseFields、authType 与已有流程，避免重复。',
+        '2. **识别业务流程**：按登录鉴权、查询、创建、状态流转、清理等用户旅程归并接口；优先补齐当前尚无覆盖的关键业务链路。',
+        '3. **创建草稿**：每条流程单独执行 `tp draft scenarios --stdin`，传入 JSON 对象 { name, description, module, steps }；steps 仅使用已存在的接口 ID，按顺序包含 request 步骤、必要的变量提取和关键断言。module 使用已有模块名称，或从接口名称/路径归纳一个简短模块名。',
+        '4. **边界与汇总**：全部保持草稿，禁止确认、删除或修改已有流程与接口；不得写入真实凭据。完成后列出每条新增流程的 SCN 编号、名称、模块、接口节点数及依赖的接口编号。',
+      ].join('\n'),
+      context: [
+        `- 当前接口总数：${input.interfaceCount}`,
+        `- 当前流程总数：${input.scenarioCount}`,
+        `- 已登记模块：${input.modules.length > 0 ? input.modules.join('、') : '尚无模块字段，请按业务语义归纳'}`,
+      ].join('\n'),
+    }
+  }
+
+  /** 构造「AI 生成测试场景」任务（A14）：生成业务流程及配套用例草稿。 */
+  function buildFlowScenarioAiTask(input: { modules: string[]; scenarioNames: string[] }): AiSessionTask {
+    return {
+      title: '请针对当前接口资产生成新的业务流程测试场景，并写入流程与用例草稿：',
+      skill: 'api-case-orchestration',
+      instruction: [
+        '请依据 `api-case-orchestration` 技能生成端到端业务流程测试场景：',
+        '',
+        '1. **盘点现状**：执行 `tp query interfaces --limit 200`、`tp query scenarios --limit 200` 与 `tp query cases --limit 200`，避免与已有流程和用例重复。',
+        '2. **设计场景**：覆盖主流程、关键数据校验与失败类场景；流程要具备明确的前置变量、接口顺序、断言或提取、必要的公共夹具引用。',
+        '3. **写入流程草稿**：每条流程单独执行 `tp draft scenarios --stdin`，提供 name、description、module、steps；steps 中的 request 步骤必须关联现有 interfaceId，module 请使用已登记模块或按业务归纳。',
+        '4. **生成配套用例草稿**：流程创建成功后执行 `tp cases generate --scenario <SCN-ID>` 为每条新流程生成用例草稿，仅保留草稿，不要确认或删除任何资产。',
+        '5. **汇总**：列出新增流程编号、模块、接口节点数，以及每个流程生成的用例数量与编号。',
+      ].join('\n'),
+      context: [
+        `- 已登记模块：${input.modules.length > 0 ? input.modules.join('、') : '尚无，请按业务语义归纳'}`,
+        `- 现有流程名称：${input.scenarioNames.length > 0 ? input.scenarioNames.slice(0, 30).join('、') : '暂无'}`,
+      ].join('\n'),
+    }
+  }
+
   return {
     buildFailureTriageAiTask,
     buildDbSqlAiTask,
@@ -729,6 +775,8 @@ export function createPromptBuilders(call: ApiCallFn) {
     buildDependencyToScenarioAiTask,
     buildDependencyAnalysisAiTask,
     buildDefectTriageAiTask,
+    buildFlowInventoryAiTask,
+    buildFlowScenarioAiTask,
   }
 }
 

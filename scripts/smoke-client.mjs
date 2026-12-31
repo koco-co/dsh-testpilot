@@ -79,6 +79,7 @@ const EXPECTED_ZH = {
   pageApiInterfaces: '接口管理',
   pageApiDependencyGraph: '依赖图谱',
   pageApiCases: '测试用例',
+  pageApiFlows: '业务流程',
   pageApiFixtures: '测试夹具',
   pageApiEnvironments: '测试环境',
   pageApiSuites: '测试套件',

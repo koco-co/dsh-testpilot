@@ -262,6 +262,8 @@ export const scenarioStepSchema = z.object({
   group: z.string().max(80).optional(),
   /** 是否禁用该步骤（执行时跳过不中断流程）。 */
   disabled: z.boolean().optional(),
+  /** 业务流程编排锁定（A14）：锁定后编辑界面只读，解锁前不可修改步骤。 */
+  locked: z.boolean().optional(),
   assertions: z.array(assertionSchema).max(20).default([]),
   extracts: z.array(extractRuleSchema).max(20).default([]),
   retry: retryPolicySchema.optional(),
@@ -292,6 +294,8 @@ export const scenarioSchema = z.object({
     .default(null),
   /** 场景级整体超时（ms，#156）。 */
   timeoutMs: z.number().int().min(1000).max(600_000).nullable().optional(),
+  /** 所属业务模块（A14）：用于业务流程列表的模块筛选。 */
+  module: z.string().max(80).optional(),
   steps: z.array(scenarioStepSchema).max(30).default([]),
   status: z.enum(['draft', 'confirmed', 'deprecated']).default('draft'),
   syncStatus: SCRIPT_SYNC_STATUS.optional(),

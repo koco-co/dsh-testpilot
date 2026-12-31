@@ -745,6 +745,7 @@ export async function normalizeScenarioSteps(
       ...(input.expectedRowCount !== undefined ? { expectedRowCount: input.expectedRowCount } : {}),
       ...(input.group?.trim() ? { group: input.group.trim() } : {}),
       ...(input.disabled ? { disabled: true } : {}),
+      ...(input.locked ? { locked: true } : {}),
       ...(input.kind === 'request' && input.headers ? { headers: input.headers } : {}),
       ...(input.kind === 'request' && input.protocolAction ? { protocolAction: input.protocolAction } : {}),
       ...(input.kind === 'request' && input.protocolWaitMessage ? { protocolWaitMessage: true } : {}),

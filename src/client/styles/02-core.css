@@ -194,6 +194,10 @@ pre.tp-mono.tp-doc-editor { font-family: var(--tp-font-mono); font-size: var(--t
 .tp-flow-actions .tp-btn { padding: 2px 8px; }
 .tp-step-editor { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--tp-border-1); border-radius: var(--tp-radius-md); background: var(--tp-bg-layer-1); }
 .tp-step-editor-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.tp-step-locked { border-color: var(--tp-warning-border, var(--tp-border-2)); }
+.tp-step-lock-body { border: 0; margin: 0; padding: 0; min-width: 0; }
+.tp-step-lock-body:disabled { opacity: 0.78; }
 .tp-step-grid { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); gap: 8px; }
 .tp-run-summary { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .tp-run-total { font-size: var(--tp-fs-lg); font-weight: 600; }

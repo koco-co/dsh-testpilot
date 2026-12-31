@@ -86,7 +86,7 @@ export function createWorkbenchPageRegistry(
   deps.onGenerateCasesDrawer(GenerateCasesDrawer)
   const fullKit = { ...kit, GenerateCasesDrawer }
 
-  const { ScenarioPage } = createScenarioModule(fullKit)
+  const { ScenarioPage, ScenarioFlowsPage } = createScenarioModule(fullKit)
   const { DbQuickstartPage, DefectQuickstartPage } = createGuidesSection(fullKit)
   const { DbConnectionsPage, DbSchemaPage, DbQueryPage } = createDbModule(fullKit)
   const { PerfScenariosPage, PerfDatasetsPage, PerfPlansPage, PerfRecordsPage, PerfOverviewPage, PerfCollectorsPage } =
@@ -138,6 +138,7 @@ export function createWorkbenchPageRegistry(
     'api:interfaces': InterfacesTab,
     'api:dependency-graph': DependencyGraphPage,
     'api:cases': ScenarioPage,
+    'api:flows': ScenarioFlowsPage,
     'api:fixtures': FixturesPage,
     'api:suites': SuitesPage,
     'api:plans': () => h(PlansPage, { moduleKind: 'scenario' }),

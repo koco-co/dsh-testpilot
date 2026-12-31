@@ -36,6 +36,7 @@ import { emitRunEvent } from '../../core/run-events.js'
 import { consumeOneTimeCredential } from '../../core/credentials.js'
 import { recomputeCasesForRun } from '../../core/traceability.js'
 import { RUN_WORKER_ID, putRunIfNotTerminal, startRunHeartbeat } from '../../core/run-lifecycle.js'
+import { trackActiveSuiteBatch } from '../runs/suites-plans.js'
 
 function assertScenarioStepKinds(steps: readonly ScenarioStep[]): void {
   if (steps.some((step) => step.kind === 'fixture_ref')) {
@@ -87,8 +88,203 @@ const dispatchApiScenarioRoutes = createRouter([
         name: body.name,
         description: body.description ?? '',
         fixtureId,
+        ...(body.module ? { module: body.module } : {}),
         ...(typeof body.timeoutMs === 'number' ? { timeoutMs: body.timeoutMs } : {}),
         steps,
+        status: 'draft',
+        createdAt: at,
+        updatedAt: at,
+        createdBy: createdByOf(req),
+      }
+      await scenarios.put(id, item)
+      await recordGenerated('scenario', [id])
+      send(res, 200, { ok: true, item })
+    },
+  }),
+
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/scenarios/run-all',
+    guard: 'write',
+    handler: async ({ rc }) => {
+      const { req, res, activeProjectId, domain, tableOf } = rc
+      const { environments, scenarios, runs } = rc.tables
+      const { resolveEnvironment, executeScenarioAndRecord } = rc.services
+      const rawBody = (await readJson(req)) as {
+        environmentId?: unknown
+        scenarioIds?: unknown
+        module?: unknown
+        timeoutMs?: unknown
+      }
+      const environmentId = typeof rawBody.environmentId === 'string' ? rawBody.environmentId.trim() : ''
+      if (!environmentId) throw new HttpError(422, '请选择批量执行环境')
+      const rawEnv = await environments.get(environmentId)
+      if (!rawEnv) throw new HttpError(404, `环境不存在：${environmentId}`)
+      const env = await resolveEnvironment(rawEnv)
+      const all = await collect(scenarios)
+      const byId = new Map(all.map((item) => [item.id, item]))
+      let candidates: Scenario[]
+      if (Array.isArray(rawBody.scenarioIds)) {
+        candidates = rawBody.scenarioIds
+          .filter((id): id is string => typeof id === 'string')
+          .map((id) => byId.get(id))
+          .filter((item): item is Scenario => Boolean(item && item.status === 'confirmed'))
+      } else {
+        const moduleFilter = typeof rawBody.module === 'string' ? rawBody.module.trim() : ''
+        candidates = all
+          .filter(
+            (item) => item.status === 'confirmed' && (!moduleFilter || (item.module ?? '').trim() === moduleFilter),
+          )
+          .sort((a, b) => a.id.localeCompare(b.id))
+      }
+      if (candidates.length === 0) {
+        throw new HttpError(422, '没有可运行的已确认业务流程；请先完成编排并在列表确认流程。')
+      }
+
+      const batchId = `BRUN-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      const createdAt = nowIso()
+      const batchTbl = tableOf<BatchRun>('batchruns')
+      const batch: BatchRun = {
+        id: batchId,
+        projectId: activeProjectId,
+        kind: 'suite',
+        scope: 'scenario',
+        status: 'queued',
+        childRunIds: [],
+        counts: { total: candidates.length, passed: 0, failed: 0, canceled: 0, interrupted: 0 },
+        currentTitle: (candidates[0]?.name ?? candidates[0]?.id ?? '').slice(0, 200) || null,
+        background: true,
+        createdAt,
+        updatedAt: createdAt,
+        finishedAt: null,
+      }
+      await batchTbl.put(batchId, batch)
+      send(res, 202, { ok: true, async: true, batchRun: batch })
+
+      const releaseBatch = trackActiveSuiteBatch(batchId)
+      const envSecrets = env.variables.filter((item) => item.secret).map((item) => item.value)
+      const childRunIds: string[] = []
+      let passed = 0
+      let failed = 0
+      let canceled = 0
+      let interrupted = 0
+      const snapshot = async (
+        status: BatchRun['status'],
+        currentTitle: string | null,
+        finishedAt: string | null = null,
+        error?: string,
+      ): Promise<void> => {
+        const updatedAt = nowIso()
+        await batchTbl.put(batchId, {
+          ...batch,
+          status,
+          currentTitle,
+          childRunIds: [...childRunIds],
+          counts: { total: candidates.length, passed, failed, canceled, interrupted },
+          updatedAt,
+          finishedAt,
+          ...(error ? { error } : {}),
+        })
+      }
+      void (async () => {
+        try {
+          for (let index = 0; index < candidates.length; index += 1) {
+            const scenario = candidates[index]!
+            await snapshot('running', (scenario.name || scenario.id).slice(0, 200))
+            try {
+              const executed = await executeScenarioAndRecord(
+                scenario,
+                env,
+                { timeoutMs: typeof rawBody.timeoutMs === 'number' ? rawBody.timeoutMs : undefined },
+                activeProjectId,
+              )
+              const patchedRun: Run = { ...executed.run, parentBatchId: batchId }
+              await runs.put(patchedRun.id, patchedRun)
+              childRunIds.push(patchedRun.id)
+              if (patchedRun.status === 'passed') passed += 1
+              else if (patchedRun.status === 'canceled') canceled += 1
+              else if (patchedRun.status === 'interrupted') interrupted += 1
+              else failed += 1
+              await recomputeCasesForRun(rc.tableOf, patchedRun).catch((err) => {
+                console.warn('[dsh-testpilot] 业务流程批量重算用例覆盖失败：', toErrorMessage(err))
+              })
+            } catch (err) {
+              failed += 1
+              const errAt = nowIso()
+              const errRunId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run').catch(
+                () => `RUN-ERR-${Date.now()}-${index}`,
+              )
+              const described = describeHostError(err, { fallback: '业务流程批量执行异常' })
+              const errRun: Run = {
+                id: errRunId,
+                projectId: activeProjectId,
+                kind: 'scenario',
+                artifactsDir: artifactsRoot(),
+                interfaceId: null,
+                environmentId: env.id,
+                parentBatchId: batchId,
+                request: { method: 'GET', url: `scenario://${scenario.id}`, headers: {}, body: null },
+                response: null,
+                assertions: [],
+                extracted: {},
+                steps: [],
+                artifacts: [],
+                defectId: null,
+                analysis: null,
+                status: 'error',
+                error: redactText(described.message, envSecrets),
+                errorDetail: redactText(described.detail, envSecrets),
+                startedAt: errAt,
+                finishedAt: errAt,
+                createdAt: errAt,
+                updatedAt: errAt,
+                createdBy: 'human',
+              }
+              await runs.put(errRunId, errRun).catch(() => undefined)
+              childRunIds.push(errRunId)
+              await recomputeCasesForRun(rc.tableOf, errRun).catch(() => undefined)
+            }
+          }
+          const status: BatchRun['status'] =
+            failed > 0
+              ? 'failed'
+              : candidates.length > 0 && canceled === candidates.length
+                ? 'canceled'
+                : canceled > 0 || interrupted > 0
+                  ? 'partial'
+                  : 'passed'
+          await snapshot(status, null, nowIso())
+        } catch (err) {
+          await snapshot('failed', null, nowIso(), toErrorMessage(err).slice(0, 4000)).catch(() => undefined)
+        } finally {
+          releaseBatch()
+        }
+      })()
+    },
+  }),
+
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/scenarios/:id/copy',
+    guard: 'write',
+    handler: async ({ rc, params }) => {
+      const { req, res, activeProjectId, domain } = rc
+      const { scenarios } = rc.tables
+      const { recordGenerated } = rc.services
+      const existing = await scenarios.get(params.id)
+      if (!existing) throw new HttpError(404, `节点流不存在：${params.id}`)
+      const at = nowIso()
+      const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'scenario')
+      const name = `${existing.name.slice(0, 116)}（副本）`
+      const item: Scenario = {
+        id,
+        projectId: activeProjectId,
+        name,
+        description: existing.description ?? '',
+        fixtureId: existing.fixtureId ?? null,
+        ...(existing.module ? { module: existing.module } : {}),
+        ...(typeof existing.timeoutMs === 'number' ? { timeoutMs: existing.timeoutMs } : {}),
+        steps: existing.steps.map((step) => ({ ...step })),
         status: 'draft',
         createdAt: at,
         updatedAt: at,
