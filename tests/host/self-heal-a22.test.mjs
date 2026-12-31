@@ -3,7 +3,8 @@
  */
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { ensureDemoTarget, startFakeHost } from '../helpers/fake-host.mjs'
+import { createServer } from 'node:http'
+import { startFakeHost } from '../helpers/fake-host.mjs'
 
 const now = new Date().toISOString()
 const meta = { createdAt: now, updatedAt: now, createdBy: 'human', version: 1 }
@@ -304,7 +305,13 @@ test('A22 路由：自愈结果/问题清单聚合、L3 生效与一键回退、
 })
 
 test('A22 路由：接口缺陷复测走 /tp/api/execute 并真实产生运行', async () => {
-  const target = await ensureDemoTarget()
+  // 使用独立临时端口，避免与 smoke-host 共享 4173 演示靶场时互相启停。
+  const target = createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end('{"ok":true}')
+  })
+  await new Promise((resolve) => target.listen(0, '127.0.0.1', resolve))
+  const targetUrl = `http://127.0.0.1:${target.address().port}`
   const host = await startFakeHost()
   try {
     const iface = makeInterface({ id: 'API-902', name: 'A22 回环健康接口', path: '/health' })
@@ -314,7 +321,7 @@ test('A22 路由：接口缺陷复测走 /tp/api/execute 并真实产生运行',
       projectId: 'PROJ-001',
       scope: 'api',
       name: 'A22 回环环境',
-      baseUrl: 'http://127.0.0.1:4173',
+      baseUrl: targetUrl,
       variables: [],
       ...meta,
     })
@@ -328,7 +335,7 @@ test('A22 路由：接口缺陷复测走 /tp/api/execute 并真实产生运行',
         interfaceId: 'API-902',
         defectId: 'BUG-902',
         environmentId: 'ENV-001',
-        request: { method: 'GET', url: 'http://127.0.0.1:4173/health', headers: {}, query: {}, body: '' },
+        request: { method: 'GET', url: `${targetUrl}/health`, headers: {}, query: {}, body: '' },
       }),
     )
     putRow(host, 'defects', 'BUG-902', {
@@ -353,7 +360,7 @@ test('A22 路由：接口缺陷复测走 /tp/api/execute 并真实产生运行',
     assert.deepEqual(defect.retestRunIds, [retest.body.retestRunId])
   } finally {
     await host.close()
-    if (target.owned) await target.stop()
+    await new Promise((resolve) => target.close(resolve))
   }
 })
 
