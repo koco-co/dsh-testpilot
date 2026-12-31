@@ -654,11 +654,11 @@ export function createScenarioEditorDrawer(
                                 step.kind === 'request' && step.interfaceId ? apiMap.get(step.interfaceId) : null
                               const boundProtocol = boundApi
                                 ? (boundApi.protocol ??
-                                    (boundApi.method === 'WS'
-                                      ? 'websocket'
-                                      : boundApi.method === 'PUBLISH' || boundApi.method === 'SUBSCRIBE'
-                                        ? 'mqtt'
-                                        : 'http'))
+                                  (boundApi.method === 'WS'
+                                    ? 'websocket'
+                                    : boundApi.method === 'PUBLISH' || boundApi.method === 'SUBSCRIBE'
+                                      ? 'mqtt'
+                                      : 'http'))
                                 : 'http'
                               const groupKey = (step.group ?? '').trim()
                               if (groupKey && collapsedGroups[groupKey]) {
@@ -1021,9 +1021,21 @@ export function createScenarioEditorDrawer(
                                                 updateStep(index, { protocolAction: event.target.value }),
                                             },
                                             h('option', { value: '' }, '自动（按接口默认）'),
-                                            h('option', { value: boundProtocol === 'websocket' ? 'connect' : 'publish' }, boundProtocol === 'websocket' ? '连接 connect' : '发布 publish'),
-                                            h('option', { value: boundProtocol === 'websocket' ? 'send' : 'subscribe' }, boundProtocol === 'websocket' ? '发送 send' : '订阅 subscribe'),
-                                            h('option', { value: 'receive' }, boundProtocol === 'websocket' ? '接收消息 receive' : '订阅并接收 receive'),
+                                            h(
+                                              'option',
+                                              { value: boundProtocol === 'websocket' ? 'connect' : 'publish' },
+                                              boundProtocol === 'websocket' ? '连接 connect' : '发布 publish',
+                                            ),
+                                            h(
+                                              'option',
+                                              { value: boundProtocol === 'websocket' ? 'send' : 'subscribe' },
+                                              boundProtocol === 'websocket' ? '发送 send' : '订阅 subscribe',
+                                            ),
+                                            h(
+                                              'option',
+                                              { value: 'receive' },
+                                              boundProtocol === 'websocket' ? '接收消息 receive' : '订阅并接收 receive',
+                                            ),
                                           ),
                                         ),
                                         h(
@@ -1082,7 +1094,12 @@ export function createScenarioEditorDrawer(
                                   step.kind === 'request'
                                     ? h(
                                         Field,
-                                        { label: boundProtocol === 'http' ? '请求体覆盖（可选，留空沿用接口定义）' : '消息内容覆盖（可选，留空沿用协议接口定义）' },
+                                        {
+                                          label:
+                                            boundProtocol === 'http'
+                                              ? '请求体覆盖（可选，留空沿用接口定义）'
+                                              : '消息内容覆盖（可选，留空沿用协议接口定义）',
+                                        },
                                         h(VarAutocompleteField, {
                                           as: 'textarea',
                                           value: step.body,

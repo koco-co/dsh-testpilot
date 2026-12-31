@@ -56,7 +56,10 @@ function flatten(nodes: HeadingNode[]): HeadingNode[] {
 function detectProtocol(text: string, title: string): 'websocket' | 'mqtt' | null {
   const lines = text.split('\n').slice(0, 300)
   for (const raw of lines) {
-    const line = raw.trim().replace(/^>\s*/, '').replace(/^[-*+]\s+/, '')
+    const line = raw
+      .trim()
+      .replace(/^>\s*/, '')
+      .replace(/^[-*+]\s+/, '')
     const match = /^(协议|protocol)\s*[:：]\s*(.+)$/i.exec(line)
     if (!match) continue
     const value = match[2].trim().toLowerCase()
@@ -70,7 +73,10 @@ function detectProtocol(text: string, title: string): 'websocket' | 'mqtt' | nul
 
 function detectVersion(text: string): string {
   for (const raw of text.split('\n').slice(0, 300)) {
-    const line = raw.trim().replace(/^>\s*/, '').replace(/^[-*+]\s+/, '')
+    const line = raw
+      .trim()
+      .replace(/^>\s*/, '')
+      .replace(/^[-*+]\s+/, '')
     const match = /^(版本|version)\s*[:：]\s*(.+)$/i.exec(line)
     if (match) return match[2].trim().slice(0, 80)
   }
@@ -82,7 +88,10 @@ function kvFromLines(lines: string[]): Array<{ label: string; value: string }> {
   for (const raw of lines) {
     let line = raw.trim()
     if (!line || line.startsWith('|')) continue
-    line = line.replace(/^>\s*/, '').replace(/^[-*+•]\s+/, '').replace(/^\d+[.)、]\s+/, '')
+    line = line
+      .replace(/^>\s*/, '')
+      .replace(/^[-*+•]\s+/, '')
+      .replace(/^\d+[.)、]\s+/, '')
     if (!line || line.startsWith('|')) continue
     const match = /^([^:：|]{1,40})\s*[:：]\s*(.*)$/.exec(line)
     if (!match) continue
@@ -153,27 +162,33 @@ function parseTable(lines: string[]): Array<Record<string, string>> {
 }
 
 function parseMessages(lines: string[]): ProtocolDoc['clientMessages'] {
-  return parseTable(lines).map((row) => ({
-    name: pickCell(row, ['类型', '消息类型', '名称', '消息', '事件', 'type'], 0).slice(0, 200),
-    description: pickCell(row, ['说明', '描述', '用途', '含义'], 1).slice(0, 1000),
-    fields: splitFields(pickCell(row, ['字段', '参数', '数据字段', '内容'], 2)),
-  })).filter((item) => item.name)
+  return parseTable(lines)
+    .map((row) => ({
+      name: pickCell(row, ['类型', '消息类型', '名称', '消息', '事件', 'type'], 0).slice(0, 200),
+      description: pickCell(row, ['说明', '描述', '用途', '含义'], 1).slice(0, 1000),
+      fields: splitFields(pickCell(row, ['字段', '参数', '数据字段', '内容'], 2)),
+    }))
+    .filter((item) => item.name)
 }
 
 function parseTopics(lines: string[]): ProtocolDoc['subscribeTopics'] {
-  return parseTable(lines).map((row) => ({
-    name: pickCell(row, ['主题', 'Topic', 'topic', '频道', '名称'], 0).slice(0, 200),
-    description: pickCell(row, ['说明', '描述', '用途', '含义'], 1).slice(0, 1000),
-    fields: splitFields(pickCell(row, ['字段', '参数', '数据字段', '内容'], 2)),
-  })).filter((item) => item.name)
+  return parseTable(lines)
+    .map((row) => ({
+      name: pickCell(row, ['主题', 'Topic', 'topic', '频道', '名称'], 0).slice(0, 200),
+      description: pickCell(row, ['说明', '描述', '用途', '含义'], 1).slice(0, 1000),
+      fields: splitFields(pickCell(row, ['字段', '参数', '数据字段', '内容'], 2)),
+    }))
+    .filter((item) => item.name)
 }
 
 function parseCloseCodes(lines: string[]): ProtocolDoc['closeCodes'] {
-  return parseTable(lines).map((row) => ({
-    code: pickCell(row, ['关闭码', '码', 'Code', 'code'], 0).slice(0, 40),
-    meaning: pickCell(row, ['含义', '说明', '描述'], 1).slice(0, 500),
-    action: pickCell(row, ['处理建议', '处理', '建议', '解决方案'], 2).slice(0, 500),
-  })).filter((item) => item.code)
+  return parseTable(lines)
+    .map((row) => ({
+      code: pickCell(row, ['关闭码', '码', 'Code', 'code'], 0).slice(0, 40),
+      meaning: pickCell(row, ['含义', '说明', '描述'], 1).slice(0, 500),
+      action: pickCell(row, ['处理建议', '处理', '建议', '解决方案'], 2).slice(0, 500),
+    }))
+    .filter((item) => item.code)
 }
 
 function normalizeParamType(raw: string): ImportedParam['type'] {

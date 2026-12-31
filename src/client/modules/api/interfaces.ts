@@ -149,10 +149,7 @@ export function createInterfacesSection(kit: ClientKit) {
     }
     // 业务流用例（interfaceId=null）没有直接挂在接口上；通过节点流步骤反查所属接口，
     // 让“运行全部用例”只执行真正会覆盖当前接口的业务流用例，不伪造单接口用例执行。
-    const runnableCasesByInterface = new Map<
-      string,
-      Array<{ id: string; title: string; scenarioId?: string | null }>
-    >()
+    const runnableCasesByInterface = new Map<string, Array<{ id: string; title: string; scenarioId?: string | null }>>()
     for (const scenario of scenarios.data?.items ?? []) {
       const covered = new Set<string>()
       for (const step of scenario.steps ?? []) {

@@ -38,9 +38,7 @@ function makeDocx(paragraphs) {
 }
 
 function makePdf(lines) {
-  const stream = lines
-    .map((line, index) => `BT /F1 12 Tf 72 ${760 - index * 16} Td (${line}) Tj ET`)
-    .join('\n')
+  const stream = lines.map((line, index) => `BT /F1 12 Tf 72 ${760 - index * 16} Td (${line}) Tj ET`).join('\n')
   return Buffer.from(
     `%PDF-1.4
 1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
@@ -66,7 +64,7 @@ const openApi = (path, title = 'Sample') =>
       [path]: {
         get: {
           summary: '示例接口',
-          responses: { '200': { description: 'ok' } },
+          responses: { 200: { description: 'ok' } },
         },
       },
     },

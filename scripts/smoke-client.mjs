@@ -968,10 +968,7 @@ for (const expected of [
 ]) {
   assert(apiCoverageHtml.includes(expected), `api:coverage render is missing ${JSON.stringify(expected)}`)
 }
-assert(
-  apiCoverageHtml.includes('实验性'),
-  'api:coverage must keep the experimental badge until user acceptance',
-)
+assert(apiCoverageHtml.includes('实验性'), 'api:coverage must keep the experimental badge until user acceptance')
 assert(
   clientBundleText.includes('pagedEnvStats.items.map'),
   '#231 API overview should render the paged environment slice',
@@ -1012,7 +1009,10 @@ assert(
   '#46 run-all must stay a direct row action instead of moving into the more menu',
 )
 // A3：接口行内提供真实单接口运行，详情与用例 tab 提供刷新/可执行反馈。
-assert(clientBundleText.includes('key: "runSingle"'), 'A3 interface rows should expose a direct single-interface run action')
+assert(
+  clientBundleText.includes('key: "runSingle"'),
+  'A3 interface rows should expose a direct single-interface run action',
+)
 assert(clientBundleText.includes('刷新接口'), 'A3 interface detail should expose a refresh action')
 assert(clientBundleText.includes('刷新用例'), 'A3 interface cases tab should expose a refresh action')
 assert(

@@ -91,7 +91,9 @@ export function createOverviewSection(kit: ClientKit) {
       flowCases.filter((item) => item.scenarioId && !scenarioItems.some((scn) => scn.id === item.scenarioId)).length
     const scenariosWithCases = new Set(flowCases.map((item) => String(item.scenarioId)))
     const flowCoverage =
-      scenarioItems.length > 0 ? scenarioItems.filter((scn) => scenariosWithCases.has(String(scn.id))).length / scenarioItems.length : null
+      scenarioItems.length > 0
+        ? scenarioItems.filter((scn) => scenariosWithCases.has(String(scn.id))).length / scenarioItems.length
+        : null
     const moduleCoverage = new Map<string, { total: number; covered: number }>()
     for (const api of apiItems) {
       const key = api.module || '未分组'
@@ -103,14 +105,10 @@ export function createOverviewSection(kit: ClientKit) {
     const moduleCoverageRows = [...moduleCoverage.entries()]
       .map(([name, bucket]) => ({ name, ...bucket, rate: bucket.total > 0 ? bucket.covered / bucket.total : 0 }))
       .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))
-    const settledMs = settled.reduce(
-      (sum, run) => sum + Number(run.response?.ms ?? run.response?.durationMs ?? 0),
-      0,
-    )
+    const settledMs = settled.reduce((sum, run) => sum + Number(run.response?.ms ?? run.response?.durationMs ?? 0), 0)
     const avgMs = settled.length > 0 ? Math.round(settledMs / settled.length) : null
     const flakyCount = settled.filter((run) => (run as RunRecord & { flaky?: boolean }).flaky === true).length
-    const stableRate =
-      settled.length > 0 ? Math.max(0, settled.length - failed - flakyCount) / settled.length : null
+    const stableRate = settled.length > 0 ? Math.max(0, settled.length - failed - flakyCount) / settled.length : null
     const moduleQuality = new Map<string, { total: number; passed: number; ms: number }>()
     for (const run of settled) {
       if (!run.interfaceId) continue
@@ -581,23 +579,29 @@ export function createOverviewSection(kit: ClientKit) {
             ? h(
                 'div',
                 { className: 'tp-progress-body' },
-                moduleCoverageRows.slice(0, 8).map((row) =>
-                  h(
-                    'div',
-                    { key: row.name, className: 'tp-progress-row' },
+                moduleCoverageRows
+                  .slice(0, 8)
+                  .map((row) =>
                     h(
                       'div',
-                      { className: 'tp-progress-label' },
-                      h('span', null, row.name),
-                      h('span', { className: 'tp-mono' }, Math.round(row.rate * 100) + '% · ' + row.covered + '/' + row.total),
-                    ),
-                    h(
-                      'div',
-                      { className: 'tp-progress' },
-                      h('div', { className: 'tp-progress-fill', style: { width: Math.round(row.rate * 100) + '%' } }),
+                      { key: row.name, className: 'tp-progress-row' },
+                      h(
+                        'div',
+                        { className: 'tp-progress-label' },
+                        h('span', null, row.name),
+                        h(
+                          'span',
+                          { className: 'tp-mono' },
+                          Math.round(row.rate * 100) + '% · ' + row.covered + '/' + row.total,
+                        ),
+                      ),
+                      h(
+                        'div',
+                        { className: 'tp-progress' },
+                        h('div', { className: 'tp-progress-fill', style: { width: Math.round(row.rate * 100) + '%' } }),
+                      ),
                     ),
                   ),
-                ),
               )
             : h(Empty, { text: '登记接口后展示模块覆盖率。' }),
         ),
@@ -772,7 +776,12 @@ export function createOverviewSection(kit: ClientKit) {
             h(
               'div',
               { className: 'tp-hint' },
-              '业务流 ' + scenarioItems.length + ' 条 · 业务流用例 ' + flowCases.length + ' 条 · 已生成用例的业务流 ' + scenariosWithCases.size,
+              '业务流 ' +
+                scenarioItems.length +
+                ' 条 · 业务流用例 ' +
+                flowCases.length +
+                ' 条 · 已生成用例的业务流 ' +
+                scenariosWithCases.size,
             ),
           ),
         ),

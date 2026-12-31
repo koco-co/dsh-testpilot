@@ -227,7 +227,8 @@ export const dictionaries = {
       'Tabbed view of module coverage audits, requirement coverage, and end-to-end traceability matrices.',
     pageTestsuiteSettingsDataSub: 'Project table stats, backup & restore, and global AI write batches and audit logs.',
     pageApiOverviewSub: 'View API case execution trends, interface coverage, and recent batch shortcuts.',
-    pageApiCoverageSub: 'View business-flow and single-interface coverage, module coverage progress, and execution verification.',
+    pageApiCoverageSub:
+      'View business-flow and single-interface coverage, module coverage progress, and execution verification.',
     pageApiInterfacesSub:
       'Maintain multi-format API definitions, import logs, and split-pane single-endpoint debugging.',
     pageApiDependencyGraphSub: 'Trace data flow from response fields to downstream request parameters.',

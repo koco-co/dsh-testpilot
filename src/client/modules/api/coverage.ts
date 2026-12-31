@@ -91,28 +91,14 @@ function percentWidth(rate: number | null | undefined): string {
 }
 
 export function createCoverageSection(kit: ClientKit) {
-  const {
-    h,
-    useState,
-    call,
-    useLoad,
-    requestPageAction,
-    Button,
-    Select,
-    PageHead,
-    ErrorBanner,
-    Empty,
-    TableFrame,
-  } = kit
+  const { h, useState, call, useLoad, requestPageAction, Button, Select, PageHead, ErrorBanner, Empty, TableFrame } =
+    kit
 
   function ApiCoveragePage(): JSX.Element {
     const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments?scope=api'), [])
     const [envId, setEnvId] = useState('')
     const coverage = useLoad<CoverageData>(
-      () =>
-        call(
-          '/tp/api/interfaces/coverage' + (envId ? '?environmentId=' + encodeURIComponent(envId) : ''),
-        ),
+      () => call('/tp/api/interfaces/coverage' + (envId ? '?environmentId=' + encodeURIComponent(envId) : '')),
       [envId],
     )
 
@@ -159,7 +145,13 @@ export function createCoverageSection(kit: ClientKit) {
     })
 
     const hasFilters = Boolean(
-      search.trim() || moduleFilter || methodFilter || generationFilter || statusFilter || validationFilter || pendingOnly,
+      search.trim() ||
+      moduleFilter ||
+      methodFilter ||
+      generationFilter ||
+      statusFilter ||
+      validationFilter ||
+      pendingOnly,
     )
     const resetFilters = (): void => {
       setSearch('')
@@ -194,7 +186,11 @@ export function createCoverageSection(kit: ClientKit) {
       requestPageAction('api', 'cases', API_ACTIONS.filterCases, { openId: caseId })
     }
 
-    const activeLegend = pendingOnly ? 'pending' : generationFilter === 'generated' || generationFilter === 'missing' ? generationFilter : ''
+    const activeLegend = pendingOnly
+      ? 'pending'
+      : generationFilter === 'generated' || generationFilter === 'missing'
+        ? generationFilter
+        : ''
     const selectLegend = (which: 'generated' | 'missing' | 'pending'): void => {
       if (which === 'pending') {
         setPendingOnly(true)
@@ -401,7 +397,13 @@ export function createCoverageSection(kit: ClientKit) {
                     height: 132,
                     viewBox: '0 0 132 132',
                     role: 'img',
-                    'aria-label': '单接口用例生成情况：已生成 ' + singleCovered + '，未生成 ' + missing + '，关联待核对 ' + pendingCount,
+                    'aria-label':
+                      '单接口用例生成情况：已生成 ' +
+                      singleCovered +
+                      '，未生成 ' +
+                      missing +
+                      '，关联待核对 ' +
+                      pendingCount,
                   },
                   h('circle', {
                     cx: 66,
@@ -474,7 +476,11 @@ export function createCoverageSection(kit: ClientKit) {
                     h('span', { className: 'tp-legend-dot tp-legend-dot-pass' }),
                     h('span', { className: 'tp-cov-legend-label' }, '已生成'),
                     h('span', { className: 'tp-cov-legend-count' }, String(singleCovered)),
-                    h('span', { className: 'tp-cov-legend-pct' }, formatPercent(total > 0 ? singleCovered / total : null)),
+                    h(
+                      'span',
+                      { className: 'tp-cov-legend-pct' },
+                      formatPercent(total > 0 ? singleCovered / total : null),
+                    ),
                   ),
                   h(
                     'button',
@@ -503,7 +509,11 @@ export function createCoverageSection(kit: ClientKit) {
                     h('span', { className: 'tp-legend-dot tp-cov-dot-warn' }),
                     h('span', { className: 'tp-cov-legend-label' }, '关联待核对'),
                     h('span', { className: 'tp-cov-legend-count' }, String(pendingCount)),
-                    h('span', { className: 'tp-cov-legend-pct' }, formatPercent(total > 0 ? pendingCount / total : null)),
+                    h(
+                      'span',
+                      { className: 'tp-cov-legend-pct' },
+                      formatPercent(total > 0 ? pendingCount / total : null),
+                    ),
                   ),
                   h(
                     'div',
@@ -612,12 +622,7 @@ export function createCoverageSection(kit: ClientKit) {
                         h(
                           'tr',
                           { key: item.kind + ':' + item.caseId },
-                          h(
-                            'td',
-                            null,
-                            h('div', null, item.title),
-                            h('span', { className: 'tp-mono' }, item.caseId),
-                          ),
+                          h('td', null, h('div', null, item.title), h('span', { className: 'tp-mono' }, item.caseId)),
                           h('td', null, item.kind === 'single' ? '单接口用例' : '业务流用例'),
                           h('td', { className: 'tp-mono' }, item.interfaceId ?? item.scenarioId ?? '—'),
                           h('td', null, item.reason),
@@ -639,11 +644,7 @@ export function createCoverageSection(kit: ClientKit) {
               'div',
               { className: 'tp-panel-head' },
               h('h3', null, '单接口用例覆盖明细'),
-              h(
-                'span',
-                { className: 'tp-hint' },
-                filteredRows.length + ' / ' + total + ' 个接口',
-              ),
+              h('span', { className: 'tp-hint' }, filteredRows.length + ' / ' + total + ' 个接口'),
             ),
             h(
               'div',
@@ -733,11 +734,7 @@ export function createCoverageSection(kit: ClientKit) {
                   h('option', { value: 'failed' }, '失败'),
                   h('option', { value: 'unverified' }, '未验证'),
                 ),
-                h(
-                  Button,
-                  { size: 'sm', disabled: !hasFilters, onClick: resetFilters },
-                  '重置',
-                ),
+                h(Button, { size: 'sm', disabled: !hasFilters, onClick: resetFilters }, '重置'),
               ),
               coverage.loading && !data
                 ? h(Empty, { text: '加载中…' })
@@ -777,7 +774,9 @@ export function createCoverageSection(kit: ClientKit) {
                               (row.validation.lastRunId
                                 ? '；最近 ' +
                                   row.validation.lastRunId +
-                                  (row.validation.lastAt ? '（' + formatDate(row.validation.lastAt, { withTime: true }) + '）' : '')
+                                  (row.validation.lastAt
+                                    ? '（' + formatDate(row.validation.lastAt, { withTime: true }) + '）'
+                                    : '')
                                 : '')
                             return h(
                               'tr',
@@ -805,26 +804,26 @@ export function createCoverageSection(kit: ClientKit) {
                                 h('div', { className: 'tp-mono tp-cov-path' }, row.method + ' ' + row.path),
                               ),
                               h('td', null, row.module),
-                              h('td', { className: 'tp-cov-count' }, row.singleCaseCount > 0 ? row.singleCaseCount + ' 条' : '—'),
+                              h(
+                                'td',
+                                { className: 'tp-cov-count' },
+                                row.singleCaseCount > 0 ? row.singleCaseCount + ' 条' : '—',
+                              ),
                               h('td', null, h('span', { className: generationMeta.className }, generationMeta.label)),
                               h(
                                 'td',
                                 null,
-                                h('span', { className: validationMeta.className, title: validationTitle }, validationMeta.label),
+                                h(
+                                  'span',
+                                  { className: validationMeta.className, title: validationTitle },
+                                  validationMeta.label,
+                                ),
                               ),
                               h(
                                 'td',
                                 { className: 'tp-cell-actions' },
-                                h(
-                                  Button,
-                                  { size: 'sm', onClick: () => openInterface(row.id) },
-                                  '查看接口',
-                                ),
-                                h(
-                                  Button,
-                                  { size: 'sm', onClick: () => openInterfaceCases(row) },
-                                  '查看用例',
-                                ),
+                                h(Button, { size: 'sm', onClick: () => openInterface(row.id) }, '查看接口'),
+                                h(Button, { size: 'sm', onClick: () => openInterfaceCases(row) }, '查看用例'),
                               ),
                             )
                           }),

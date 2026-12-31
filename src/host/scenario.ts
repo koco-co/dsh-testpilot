@@ -593,17 +593,11 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
     let attempts: RunStepAttempt[]
     if (isProtocolStep) {
       const defaultAction: ProtocolAction =
-        ifaceProtocol === 'websocket'
-          ? 'connect'
-          : iface.method === 'SUBSCRIBE'
-            ? 'subscribe'
-            : 'publish'
+        ifaceProtocol === 'websocket' ? 'connect' : iface.method === 'SUBSCRIBE' ? 'subscribe' : 'publish'
       const rawAction = step.protocolAction ?? defaultAction
       const allowedActions: ProtocolAction[] =
         ifaceProtocol === 'websocket' ? ['connect', 'send', 'receive'] : ['publish', 'subscribe', 'receive']
-      const action: ProtocolAction = allowedActions.includes(rawAction)
-        ? rawAction
-        : defaultAction
+      const action: ProtocolAction = allowedActions.includes(rawAction) ? rawAction : defaultAction
       outcome = await executeProtocol({
         protocol: ifaceProtocol,
         action,

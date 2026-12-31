@@ -954,7 +954,11 @@ async function main(): Promise<void> {
         body.fileName = basename(absPath)
       } else {
         const raw = readRawInput(flags, 'data')
-        if (!raw) failJson({ code: 'MISSING_INPUT', error: '用法：tp api extract --file <path> | (--data <text> | --stdin) [--name <fileName>]' })
+        if (!raw)
+          failJson({
+            code: 'MISSING_INPUT',
+            error: '用法：tp api extract --file <path> | (--data <text> | --stdin) [--name <fileName>]',
+          })
         body.content = raw
         body.fileName = typeof flags.name === 'string' && flags.name.trim() ? flags.name.trim() : 'pasted.txt'
       }

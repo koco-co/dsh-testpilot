@@ -298,8 +298,8 @@ export function createInterfacesOverlays(kit: ClientKit) {
                 'div',
                 { className: 'tp-flex-between tp-w-full' },
                 importTab !== 'url' &&
-                uploadPath.trim().length > 0 &&
-                /\.(json|ya?ml|md|markdown|txt|docx|pdf)$/i.test(uploadPath.trim())
+                  uploadPath.trim().length > 0 &&
+                  /\.(json|ya?ml|md|markdown|txt|docx|pdf)$/i.test(uploadPath.trim())
                   ? h(
                       'div',
                       { className: 'tp-flex-row tp-gap-1' },

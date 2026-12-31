@@ -381,9 +381,7 @@ export function createOverviewSection(kit: ClientKit) {
           h(NavButton, { key: 'testpoints', moduleId: 'testsuite', pageId: 'testpoints', size: 'sm' }, '查看测试点'),
         ],
       }),
-      aiSessionId
-        ? h('div', { className: 'tp-hint' }, '已打开测试模式新会话并发送提示词，AI 正在拆解需求。')
-        : null,
+      aiSessionId ? h('div', { className: 'tp-hint' }, '已打开测试模式新会话并发送提示词，AI 正在拆解需求。') : null,
       h(QuickStartGrid, {
         subtitle: '可任选入口；测试设计以需求为主，代码分析仅作辅助参考。',
         cards: [

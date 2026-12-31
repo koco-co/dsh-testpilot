@@ -18,7 +18,12 @@ import type {
 import { isHttpMethod } from '../../shared/entities.js'
 import { toErrorMessage } from '../../shared/utils.js'
 import { executeWithRetry, type ExecOutcome } from '../executor.js'
-import { buildProtocolTargetUrl, executeProtocol, type ProtocolAction, type ProtocolKind } from '../protocol-executor.js'
+import {
+  buildProtocolTargetUrl,
+  executeProtocol,
+  type ProtocolAction,
+  type ProtocolKind,
+} from '../protocol-executor.js'
 import { joinUrl, substitutePathParams } from '../http-util.js'
 import { redactAssertions, redactExtracted, redactHeaders, redactRunSteps, redactText } from '../redact.js'
 import { applyEnvironmentAuth, executeScenario, type DbAssertOutcome, type DbAssertRequest } from '../scenario.js'
@@ -317,12 +322,12 @@ export function createScenarioRunnerService(deps: {
       const allowed: ProtocolAction[] =
         protocol === 'websocket' ? ['connect', 'send', 'receive'] : ['publish', 'subscribe', 'receive']
       if (!allowed.includes(action)) {
-        throw new HttpError(422, `${protocol === 'websocket' ? 'WebSocket' : 'MQTT'} 不支持动作 ${action}，可选：${allowed.join(' / ')}`)
+        throw new HttpError(
+          422,
+          `${protocol === 'websocket' ? 'WebSocket' : 'MQTT'} 不支持动作 ${action}，可选：${allowed.join(' / ')}`,
+        )
       }
-      const targetUrl =
-        protocol === 'websocket'
-          ? buildProtocolTargetUrl(baseUrl, ifacePath, 'websocket')
-          : baseUrl
+      const targetUrl = protocol === 'websocket' ? buildProtocolTargetUrl(baseUrl, ifacePath, 'websocket') : baseUrl
       if (!targetUrl) throw new HttpError(422, '缺少协议目标地址，请检查环境 base_url 与接口路径')
       urlText = protocol === 'mqtt' ? `${targetUrl} · 主题 ${ifacePath}` : targetUrl
       outcome = await executeProtocol({

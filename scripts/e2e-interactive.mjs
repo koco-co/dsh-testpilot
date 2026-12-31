@@ -2630,10 +2630,7 @@ try {
   const a3Row = page.locator('tr', { hasText: a3IfaceName }).first()
   await a3Row.waitFor({ state: 'visible', timeout: 10000 })
   for (const name of ['详情', '生成用例', '运行', '运行全部用例']) {
-    assert(
-      (await a3Row.getByRole('button', { name, exact: true }).count()) === 1,
-      `A3 row should expose ${name}`,
-    )
+    assert((await a3Row.getByRole('button', { name, exact: true }).count()) === 1, `A3 row should expose ${name}`)
   }
   const a3ListRunIds = async () =>
     new Set((await api('/tp/api/runs?limit=200&excludeKind=web,app,perf')).items.map((r) => r.id))
@@ -2656,7 +2653,10 @@ try {
   await a3Row.getByRole('button', { name: '运行', exact: true }).click()
   const a3SingleModal = page.getByRole('dialog', { name: `运行结果 · ${a3IfaceName}` })
   await a3SingleModal.waitFor({ state: 'visible', timeout: 20000 })
-  assert((await a3SingleModal.innerText()).includes('已返回 1 条用例结果'), 'A3 single run modal should show one result')
+  assert(
+    (await a3SingleModal.innerText()).includes('已返回 1 条用例结果'),
+    'A3 single run modal should show one result',
+  )
   await a3ModalClose(a3SingleModal)
   const a3SingleRun = await a3WaitNewRun(a3BeforeIds, (r) => r.kind === 'debug' && r.interfaceId === a3Iface.id)
   assert(a3SingleRun.status === 'passed', 'A3 single run should pass')
@@ -2683,14 +2683,10 @@ try {
   const a3Drawer = page.locator('.tp-drawer').last()
   await a3Drawer.waitFor({ state: 'visible', timeout: 5000 })
   await a3Drawer.getByRole('button', { name: '刷新接口', exact: true }).click()
-  await a3Drawer
-    .getByText('已刷新接口详情与关联用例', { exact: true })
-    .waitFor({ state: 'visible', timeout: 5000 })
+  await a3Drawer.getByText('已刷新接口详情与关联用例', { exact: true }).waitFor({ state: 'visible', timeout: 5000 })
   await a3Drawer.getByRole('tab', { name: '用例（0）', exact: true }).click()
   await a3Drawer.getByRole('button', { name: '刷新用例', exact: true }).click()
-  await a3Drawer
-    .getByText('已刷新接口的关联用例', { exact: true })
-    .waitFor({ state: 'visible', timeout: 5000 })
+  await a3Drawer.getByText('已刷新接口的关联用例', { exact: true }).waitFor({ state: 'visible', timeout: 5000 })
   assert(
     (await a3Drawer.innerText()).includes('当前接口被 1 条可执行业务流用例覆盖'),
     'A3 cases tab should explain runnable flow coverage',
@@ -2749,8 +2745,7 @@ try {
   if (created.failScenarioId)
     await api(`/tp/api/scenarios/${created.failScenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.scenarioId) await api(`/tp/api/scenarios/${created.scenarioId}`, { method: 'DELETE' }).catch(() => {})
-  if (created.a3ScenarioId)
-    await api(`/tp/api/scenarios/${created.a3ScenarioId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a3ScenarioId) await api(`/tp/api/scenarios/${created.a3ScenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.failIfaceId) await api(`/tp/api/interfaces/${created.failIfaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.ifaceId) await api(`/tp/api/interfaces/${created.ifaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a3InterfaceId)

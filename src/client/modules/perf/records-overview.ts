@@ -1251,9 +1251,7 @@ export function createPerfRecordsOverviewSection(
           ),
         ],
       }),
-      aiSessionId
-        ? h('p', { className: 'tp-hint' }, '已打开测试模式新会话并发送压测上下文，AI 正在分析。')
-        : null,
+      aiSessionId ? h('p', { className: 'tp-hint' }, '已打开测试模式新会话并发送压测上下文，AI 正在分析。') : null,
       h(QuickStartGrid, {
         cards: [
           {

@@ -264,11 +264,7 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                                     React.Fragment,
                                     null,
                                     h('div', { className: 'tp-step-subhead' }, '协议交互日志'),
-                                    h(
-                                      'pre',
-                                      { className: 'tp-code tp-step-pre' },
-                                      step.protocolLogs.join('\n'),
-                                    ),
+                                    h('pre', { className: 'tp-code tp-step-pre' }, step.protocolLogs.join('\n')),
                                   )
                                 : null,
                             )
@@ -340,11 +336,7 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
                                         React.Fragment,
                                         null,
                                         h('div', { className: 'tp-step-subhead' }, '协议交互日志'),
-                                        h(
-                                          'pre',
-                                          { className: 'tp-code tp-step-pre' },
-                                          step.protocolLogs.join('\n'),
-                                        ),
+                                        h('pre', { className: 'tp-code tp-step-pre' }, step.protocolLogs.join('\n')),
                                       )
                                     : null,
                                   h('div', { className: 'tp-step-subhead' }, '响应头（Headers）'),

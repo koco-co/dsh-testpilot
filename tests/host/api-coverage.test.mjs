@@ -129,13 +129,10 @@ test('接口覆盖率聚合：有效引用、悬空引用、禁用步骤、最�
     assert.equal(rowById[i2.id].validation.status, 'unverified')
     assert.equal(rowById[i3.id].validation.status, 'failed')
     assert.equal(rowById[i3.id].validation.lastRunId, 'RUN-T4')
-    assert.deepEqual(
-      all.body.dangling.map((d) => [d.kind, d.interfaceId, d.scenarioId]).sort(),
-      [
-        ['flow', null, 'SCN-999'],
-        ['single', 'API-999', null],
-      ],
-    )
+    assert.deepEqual(all.body.dangling.map((d) => [d.kind, d.interfaceId, d.scenarioId]).sort(), [
+      ['flow', null, 'SCN-999'],
+      ['single', 'API-999', null],
+    ])
 
     const env1 = await host.api('/tp/api/interfaces/coverage?environmentId=ENV-001')
     assert.equal(env1.status, 200)
@@ -158,7 +155,10 @@ test('接口覆盖率聚合：有效引用、悬空引用、禁用步骤、最�
     const envNone = await host.api('/tp/api/interfaces/coverage?environmentId=ENV-999')
     assert.equal(envNone.body.summary.verifiedCount, 0)
     assert.equal(envNone.body.summary.failedCount, 0)
-    assert.equal(envNone.body.interfaces.every((row) => row.validation.status === 'unverified'), true)
+    assert.equal(
+      envNone.body.interfaces.every((row) => row.validation.status === 'unverified'),
+      true,
+    )
   } finally {
     await host.close()
   }

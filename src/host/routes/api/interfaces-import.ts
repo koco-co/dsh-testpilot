@@ -45,11 +45,7 @@ import { parseOpenApi } from '../../openapi.js'
 import { parseProtocolDocument } from '../../protocol-doc.js'
 import { isPostmanCollection, parsePostmanCollection } from '../../postman.js'
 import { parseCurlImport } from '../../curl.js'
-import {
-  extractInterfaceDocument,
-  findEmbeddedContract,
-  type InterfaceDocFormat,
-} from '../../interface-doc.js'
+import { extractInterfaceDocument, findEmbeddedContract, type InterfaceDocFormat } from '../../interface-doc.js'
 import { isCurlCommand } from '../../../shared/curl.js'
 import { artifactsRoot, prepareArtifactDir } from '../../web.js'
 import { toErrorMessage } from '../../../shared/utils.js'
@@ -96,10 +92,7 @@ function parseInterfaceDocumentText(
     if (protocol) return { parsed: protocol, content: text }
     const lowerName = fileName.toLowerCase()
     const looksMarkdown =
-      format === 'markdown' ||
-      lowerName.endsWith('.md') ||
-      lowerName.endsWith('.markdown') ||
-      /^#{1,6}\s/m.test(text)
+      format === 'markdown' || lowerName.endsWith('.md') || lowerName.endsWith('.markdown') || /^#{1,6}\s/m.test(text)
     const looksText = format === 'text' && (lowerName.endsWith('.txt') || !/\.(json|ya?ml)$/i.test(lowerName))
     if (looksMarkdown || looksText) {
       throw new HttpError(

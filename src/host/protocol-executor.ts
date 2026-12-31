@@ -114,11 +114,7 @@ function finalize(spec: ProtocolExecRequest, input: FinalizeInput): ExecOutcome 
 }
 
 /** 生成协议目标地址：WebSocket 追加接口路径到环境地址，MQTT 返回 broker 地址。 */
-export function buildProtocolTargetUrl(
-  baseUrl: string,
-  ifacePath: string,
-  protocol: ProtocolKind,
-): string {
+export function buildProtocolTargetUrl(baseUrl: string, ifacePath: string, protocol: ProtocolKind): string {
   const path = (ifacePath ?? '').trim()
   if (protocol === 'mqtt') return baseUrl.trim()
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(path)) return path
@@ -265,22 +261,25 @@ async function runWebSocket(spec: ProtocolExecRequest, started: number): Promise
       flushWaiters(null)
       if (!settled) finish(false)
     })
-    ws.on('unexpected-response', (req: { destroy?: () => void }, res: { statusCode?: number; destroy?: () => void }) => {
-      status = res.statusCode ?? null
-      error = `WebSocket 握手失败：HTTP ${res.statusCode ?? '未知'}`
-      addLog(logs, `[连接失败] ${error}`)
-      try {
-        res.destroy?.()
-      } catch {
-        // ignore
-      }
-      try {
-        req.destroy?.()
-      } catch {
-        // ignore
-      }
-      finish(false)
-    })
+    ws.on(
+      'unexpected-response',
+      (req: { destroy?: () => void }, res: { statusCode?: number; destroy?: () => void }) => {
+        status = res.statusCode ?? null
+        error = `WebSocket 握手失败：HTTP ${res.statusCode ?? '未知'}`
+        addLog(logs, `[连接失败] ${error}`)
+        try {
+          res.destroy?.()
+        } catch {
+          // ignore
+        }
+        try {
+          req.destroy?.()
+        } catch {
+          // ignore
+        }
+        finish(false)
+      },
+    )
   })
 
   if (handshake) {

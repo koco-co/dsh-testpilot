@@ -307,7 +307,10 @@ export function checkNetworkTargetUrl(
   try {
     url = new URL(value)
   } catch {
-    return { ok: false, message: `服务地址格式不正确，请填写完整的 ${protocols.map((p) => p.replace(':', '')).join('/')} 地址` }
+    return {
+      ok: false,
+      message: `服务地址格式不正确，请填写完整的 ${protocols.map((p) => p.replace(':', '')).join('/')} 地址`,
+    }
   }
   if (!protocols.includes(url.protocol)) {
     return { ok: false, message: `服务地址仅支持 ${protocols.map((p) => p.replace(':', '')).join('/')} 协议` }

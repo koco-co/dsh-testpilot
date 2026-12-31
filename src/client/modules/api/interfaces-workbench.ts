@@ -318,7 +318,12 @@ export function createInterfacesWorkbenchSection(
       setHeadersError(null)
       setHeadersMessage(null)
       const currentProtocol =
-        current.protocol ?? (current.method === 'WS' ? 'websocket' : current.method === 'PUBLISH' || current.method === 'SUBSCRIBE' ? 'mqtt' : 'http')
+        current.protocol ??
+        (current.method === 'WS'
+          ? 'websocket'
+          : current.method === 'PUBLISH' || current.method === 'SUBSCRIBE'
+            ? 'mqtt'
+            : 'http')
       setProtocolAction(
         currentProtocol === 'websocket' ? 'connect' : current.method === 'SUBSCRIBE' ? 'subscribe' : 'publish',
       )

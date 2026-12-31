@@ -132,15 +132,12 @@ test('MQTT 文档导入：发布/订阅主题落库、协议文档结构与重�
     })
     assert.equal(preview.status, 200, JSON.stringify(preview.body))
     assert.equal(preview.body.added.length, 4)
-    assert.deepEqual(
-      preview.body.added.map((item) => `${item.method} ${item.path}`).sort(),
-      [
-        'PUBLISH shop/order/shipped',
-        'PUBLISH shop/stock/changed',
-        'SUBSCRIBE shop/pay/result',
-        'SUBSCRIBE shop/refund/result',
-      ],
-    )
+    assert.deepEqual(preview.body.added.map((item) => `${item.method} ${item.path}`).sort(), [
+      'PUBLISH shop/order/shipped',
+      'PUBLISH shop/stock/changed',
+      'SUBSCRIBE shop/pay/result',
+      'SUBSCRIBE shop/refund/result',
+    ])
 
     const first = await host.api('/tp/api/interfaces/import', {
       method: 'POST',
@@ -222,13 +219,19 @@ test('WebSocket 文档导入：多通道、消息/订阅/关闭码文档与幂�
     assert.equal(main.module, '消息中心')
     assert.equal(main.protocolDoc.protocol, 'websocket')
     assert.ok(main.protocolDoc.connection.some((entry) => entry.label === '心跳'))
-    assert.deepEqual(main.protocolDoc.clientMessages.map((entry) => entry.name), ['subscribe', 'ping', 'unsubscribe'])
+    assert.deepEqual(
+      main.protocolDoc.clientMessages.map((entry) => entry.name),
+      ['subscribe', 'ping', 'unsubscribe'],
+    )
     assert.equal(main.protocolDoc.clientMessages[0].fields.length, 2)
-    assert.deepEqual(main.protocolDoc.serverMessages.map((entry) => entry.name), ['message', 'pong'])
-    assert.deepEqual(main.protocolDoc.subscribeTopics.map((entry) => entry.name), [
-      'order.status.changed',
-      'pay.result',
-    ])
+    assert.deepEqual(
+      main.protocolDoc.serverMessages.map((entry) => entry.name),
+      ['message', 'pong'],
+    )
+    assert.deepEqual(
+      main.protocolDoc.subscribeTopics.map((entry) => entry.name),
+      ['order.status.changed', 'pay.result'],
+    )
     assert.equal(main.protocolDoc.closeCodes.find((entry) => entry.code === '4003')?.action, '刷新 token 后重连')
     assert.ok(main.docSource?.sourceId, '应记录契约来源 CSRC')
     assert.equal(main.docSource.fileName, '木森商城 V2.7-WebSocket接口文档.md')

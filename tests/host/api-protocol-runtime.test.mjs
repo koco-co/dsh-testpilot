@@ -87,7 +87,14 @@ async function startMiniMqttBroker(options = {}) {
             topics.push(topic)
             subscriptions.add(topic)
           }
-          send(Buffer.concat([Buffer.from([0x90]), encodeRemaining(2 + granted.length), Buffer.from([packetId >> 8, packetId & 255]), Buffer.from(granted)]))
+          send(
+            Buffer.concat([
+              Buffer.from([0x90]),
+              encodeRemaining(2 + granted.length),
+              Buffer.from([packetId >> 8, packetId & 255]),
+              Buffer.from(granted),
+            ]),
+          )
           for (const topic of topics) {
             const auto = options.autoMessage?.[topic]
             if (auto !== undefined) {
@@ -197,11 +204,23 @@ test('WebSocket 调试：发送等待消息、状态码/关闭码断言与变量
     assert.equal(result.ok, true, JSON.stringify(result))
     assert.equal(result.status, 101)
     assert.equal(result.closeCode, 1000)
-    assert.equal(result.protocolLogs.some((line) => line.includes('[连接]')), true)
-    assert.equal(result.protocolLogs.some((line) => line.includes('[发送]')), true)
-    assert.equal(result.protocolLogs.some((line) => line.includes('[接收]')), true)
+    assert.equal(
+      result.protocolLogs.some((line) => line.includes('[连接]')),
+      true,
+    )
+    assert.equal(
+      result.protocolLogs.some((line) => line.includes('[发送]')),
+      true,
+    )
+    assert.equal(
+      result.protocolLogs.some((line) => line.includes('[接收]')),
+      true,
+    )
     assert.equal(result.extracted.demoHeader, 'demo-token')
-    assert.ok(result.assertions.every((entry) => entry.ok), JSON.stringify(result.assertions))
+    assert.ok(
+      result.assertions.every((entry) => entry.ok),
+      JSON.stringify(result.assertions),
+    )
     assert.equal(executed.run.status, 'passed')
   } finally {
     await ws.close()
@@ -273,9 +292,18 @@ test('MQTT 调试：订阅接收消息、协议返回码断言与提取', async 
     assert.equal(result.protocolCode, 0)
     assert.equal(result.bodyPreview, '{"orderId":"O-1","payStatus":"PAID"}')
     assert.equal(result.extracted.orderId, 'O-1')
-    assert.equal(result.protocolLogs.some((line) => line.includes('[订阅]')), true)
-    assert.equal(result.protocolLogs.some((line) => line.startsWith('[接收]')), true)
-    assert.equal(executed.run.protocolLogs.some((line) => line.includes('[连接]')), true)
+    assert.equal(
+      result.protocolLogs.some((line) => line.includes('[订阅]')),
+      true,
+    )
+    assert.equal(
+      result.protocolLogs.some((line) => line.startsWith('[接收]')),
+      true,
+    )
+    assert.equal(
+      executed.run.protocolLogs.some((line) => line.includes('[连接]')),
+      true,
+    )
   } finally {
     await broker.close()
     await host.close()
@@ -315,11 +343,16 @@ test('MQTT 发布：QoS1 / retain 发送并等待回复主题', async () => {
     assert.equal(result.ok, true, JSON.stringify(result))
     assert.equal(result.bodyPreview, '{"accepted":true,"messageId":"M-9"}')
     assert.equal(broker.received.length, 1)
-    assert.deepEqual(
-      broker.received[0],
-      { topic: 'shop/order/shipped', payload: '{"orderId":"O-2"}', qos: 1, retain: true },
+    assert.deepEqual(broker.received[0], {
+      topic: 'shop/order/shipped',
+      payload: '{"orderId":"O-2"}',
+      qos: 1,
+      retain: true,
+    })
+    assert.equal(
+      result.protocolLogs.some((line) => line.includes('[发布]')),
+      true,
     )
-    assert.equal(result.protocolLogs.some((line) => line.includes('[发布]')), true)
   } finally {
     await broker.close()
     await host.close()

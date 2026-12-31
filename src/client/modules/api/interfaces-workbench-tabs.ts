@@ -208,11 +208,7 @@ export function createInterfaceWorkbenchTabs(
   } = kit
   const { rulesEditor, VarAutocompleteField, VarPreviewStrip, KvJsonEditor } = helpers
 
-  function protocolTable(
-    columns: string[],
-    rows: Array<Array<React.ReactNode>>,
-    emptyText: string,
-  ): JSX.Element {
+  function protocolTable(columns: string[], rows: Array<Array<React.ReactNode>>, emptyText: string): JSX.Element {
     if (rows.length === 0) return h(Empty, { text: emptyText })
     return h(
       'div',
@@ -272,7 +268,11 @@ export function createInterfaceWorkbenchTabs(
             'dl',
             { className: 'tp-kv' },
             entries.map((entry, index) =>
-              h(Kv, { key: `${entry.label}-${index}`, label: entry.label }, h('span', { className: 'tp-mono' }, entry.value || '—')),
+              h(
+                Kv,
+                { key: `${entry.label}-${index}`, label: entry.label },
+                h('span', { className: 'tp-mono' }, entry.value || '—'),
+              ),
             ),
           )
     let body: JSX.Element
@@ -725,7 +725,8 @@ export function createInterfaceWorkbenchTabs(
                       h('input', {
                         type: 'checkbox',
                         checked: p.protocolRetain,
-                        onChange: (event: React.ChangeEvent<HTMLInputElement>) => p.setProtocolRetain(event.target.checked),
+                        onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                          p.setProtocolRetain(event.target.checked),
                       }),
                       h('span', { className: 'tp-hint tp-m-0' }, 'retain（保留消息）'),
                     ),
@@ -875,11 +876,7 @@ export function createInterfaceWorkbenchTabs(
                         ? h(
                             'div',
                             null,
-                            h(
-                              'div',
-                              { className: 'tp-field-label' },
-                              isWs ? '最近一条消息' : '消息载荷',
-                            ),
+                            h('div', { className: 'tp-field-label' }, isWs ? '最近一条消息' : '消息载荷'),
                             h(
                               'pre',
                               {
@@ -1560,9 +1557,7 @@ export function createInterfaceWorkbenchTabs(
           h(
             'div',
             { className: 'tp-flex-row tp-gap-2' },
-            p.onRefresh
-              ? h(Button, { size: 'sm', onClick: p.onRefresh }, '刷新用例')
-              : null,
+            p.onRefresh ? h(Button, { size: 'sm', onClick: p.onRefresh }, '刷新用例') : null,
             h(
               Button,
               { size: 'sm', variant: item.status === 'draft' ? 'default' : 'primary', onClick: p.onOpenGenerate },
@@ -1694,17 +1689,23 @@ export function createInterfaceWorkbenchTabs(
           h(
             'span',
             { className: 'tp-hint tp-m-0' },
-            p.loading
-              ? '正在加载依赖图谱…'
-              : `共 ${mappings.length} 条与当前接口相关的参数映射（响应字段 → 请求参数）`,
+            p.loading ? '正在加载依赖图谱…' : `共 ${mappings.length} 条与当前接口相关的参数映射（响应字段 → 请求参数）`,
           ),
           h(Button, { size: 'sm', onClick: p.onRefresh }, '刷新依赖'),
         ),
         protocolTable(
           ['来源字段', '目标参数', '位置', '依据'],
           mappings.map((mapping) => [
-            h('span', { key: 'source' }, h('span', { className: 'tp-mono' }, `${nodeText(mapping.sourceInterfaceId)} · ${mapping.sourceField}`)),
-            h('span', { key: 'target' }, h('span', { className: 'tp-mono' }, `${nodeText(mapping.targetInterfaceId)} · ${mapping.targetParam}`)),
+            h(
+              'span',
+              { key: 'source' },
+              h('span', { className: 'tp-mono' }, `${nodeText(mapping.sourceInterfaceId)} · ${mapping.sourceField}`),
+            ),
+            h(
+              'span',
+              { key: 'target' },
+              h('span', { className: 'tp-mono' }, `${nodeText(mapping.targetInterfaceId)} · ${mapping.targetParam}`),
+            ),
             mapping.targetIn,
             mapping.basis,
           ]),
