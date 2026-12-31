@@ -3,10 +3,12 @@
  */
 import type React from 'react'
 import type { ClientKit } from '../../kit.js'
+import type { AiSessionTask } from '../../prompts.js'
 import type { ApiItem, EnvItem, RunRecord } from './types.js'
 import type { DbConnectionItem } from '../db.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 import { groupDbConnectionOptions } from './database-options.js'
+import { splitGenerationShards } from './generation-batch.js'
 
 /** 手工登记与编辑接口时可选用的方法（HTTP 方法 + 多协议资产方法，与 INTERFACE_METHOD 对齐）。 */
 const HTTP_METHOD_OPTIONS = [
@@ -81,6 +83,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
     showToast,
     AssertionsTable,
     buildInterfaceAiTask,
+    buildInterfaceBatchAiTask,
     buildScenarioAiTask,
   } = kit
 
@@ -444,36 +447,78 @@ export function createInterfacesFormSection(kit: ClientKit) {
   }): JSX.Element {
     const [envId, setEnvId] = useState('')
     const [dbId, setDbId] = useState('')
+    /** A9：生成对象范围（当前接口 / 勾选接口 / 全部接口）。 */
+    const [scope, setScope] = useState<'current' | 'selected' | 'all'>('current')
+    const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>(() => ({ [props.targetId]: true }))
+    const [interfaceSearch, setInterfaceSearch] = useState('')
+    /** A9：并行子代理会话数量（超出目标数时按目标数收敛）。 */
+    const [shards, setShards] = useState('2')
+    /** A9：预执行范围（仅生成草稿 / 仅只读接口 / 全部接口）。 */
+    const [preExec, setPreExec] = useState<'draft' | 'readonly' | 'all'>('readonly')
     /** 「AI 自动分析测试范围」开关：默认开启，关闭后跳过范围分析与覆盖核对。 */
     const [analyzeScope, setAnalyzeScope] = useState(true)
     const [aiBusy, setAiBusy] = useState(false)
     const [aiError, setAiError] = useState<string | null>(null)
     const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments?scope=api'), [])
     const dbs = useLoad<{ items: DbConnectionItem[] }>(() => call('/tp/api/db/connections'), [])
+    const interfaces = useLoad<{ items: ApiItem[] }>(
+      () => (props.target === 'interface' ? call('/tp/api/interfaces?limit=1000') : Promise.resolve({ items: [] })),
+      [],
+    )
     /** #102：生成用例自动应用当前工作区已确认的最新团队规范。 */
     const specs = useLoad<{ items: Array<Record<string, any>> }>(() => call('/tp/api/case-specs?status=confirmed'), [])
     const envItems = envs.data?.items ?? []
     const dbItems = dbs.data?.items ?? []
+    const interfaceItems = interfaces.data?.items ?? []
     const dbOptionGroups = groupDbConnectionOptions(dbItems)
     const teamSpec = (specs.data?.items ?? [])[0] ?? null
+    const normalizedSearch = interfaceSearch.trim().toLowerCase()
+    const visibleInterfaces = interfaceItems.filter((item) => {
+      if (!normalizedSearch) return true
+      return [item.id, item.name, item.method, item.path, item.module]
+        .join(' ')
+        .toLowerCase()
+        .includes(normalizedSearch)
+    })
+    const selectedInterfaceItems = interfaceItems.filter((item) => selectedIds[item.id])
+    const multiScope = props.target === 'interface' && scope !== 'current'
+    const targetCount =
+      props.target !== 'interface' || scope === 'current'
+        ? 1
+        : scope === 'all'
+          ? interfaceItems.length
+          : selectedInterfaceItems.length
+    const shardOptions = Array.from({ length: Math.max(1, Math.min(4, targetCount || 1)) }, (_, index) =>
+      String(index + 1),
+    )
+    const shardCount = multiScope ? Math.max(1, Math.min(Number(shards) || 1, targetCount || 1)) : 1
+    const preExecHint =
+      preExec === 'draft'
+        ? '只生成/复用草稿，不执行任何接口请求；全部预执行项单列未执行。'
+        : preExec === 'readonly'
+          ? '仅对 HTTP GET/HEAD 只读接口执行预执行；写请求、其他协议、缺少变量/凭据或不可达时单列未执行。'
+          : '全部接口可按所选环境预执行；写请求/删除/重置等高风险动作需在会话内由你明确确认范围，未确认或被拒绝时单列未执行。'
 
     const launchAiSession = async (): Promise<void> => {
       setAiBusy(true)
       setAiError(null)
       try {
-        const baseTask =
-          props.target === 'interface'
-            ? await buildInterfaceAiTask(props.targetId, props.targetName)
-            : await buildScenarioAiTask(props.targetId, props.targetName)
         const selectedEnv = envItems.find((e) => e.id === envId) ?? null
         const selectedDb = dbItems.find((d) => d.id === dbId) ?? null
         const extraCtx = [
           selectedEnv
             ? `- 预执行环境：${selectedEnv.id} ${selectedEnv.name}（${selectedEnv.baseUrl}）`
-            : '- 预执行环境：未指定（仅生成用例草稿，不发起接口请求）',
+            : '- 预执行环境：未选择（未选择时所有预执行项列为未执行，不发起请求）',
           selectedDb
-            ? `- 项目数据库：${selectedDb.id} ${selectedDb.name}（可结合表结构补充数据库断言）`
+            ? `- 项目数据库（可选，只读）：${selectedDb.id} ${selectedDb.name}（${selectedDb.kind ?? '数据库'}${selectedDb.database ? ` / ${selectedDb.database}` : ''}）；仅可使用只读查询核对表结构与数据（如 tp db schema / tp db sql），禁止写库；连接失败或缺少只读权限时列入缺依据/未执行，不得写入凭据。可结合表结构补充数据库断言。`
             : '- 项目数据库：仅接口测试',
+          `- 预执行范围：${
+            preExec === 'draft'
+              ? '仅生成草稿（不执行接口请求）'
+              : preExec === 'readonly'
+                ? '仅只读接口预执行（HTTP GET/HEAD）'
+                : '全部接口预执行（写操作/高风险动作必须在会话内明确确认）'
+          }`,
           analyzeScope
             ? '- 测试范围分析：开启（先核对文档与已有覆盖，整理范围后再生成）'
             : '- 测试范围分析：跳过（不执行范围分析与覆盖率核对，直接生成）',
@@ -487,11 +532,81 @@ export function createInterfacesFormSection(kit: ClientKit) {
               '',
               '5. **测试范围分析**（已跳过）：不要执行接口分析、范围整理与覆盖率核对，直接依据当前接口 / 节点流定义生成用例草稿；结果汇总需注明本次未执行测试范围分析。',
             ].join('\n')
-        await startTestModeAiTask({
-          ...baseTask,
-          instruction: `${baseTask.instruction}${scopeInstruction}`,
-          context: `${baseTask.context}\n${extraCtx}`,
-        })
+        const summaryInstruction = [
+          '',
+          '6. **结果汇总分类**：完成后必须严格按「已生成/复用」「预执行结果」「缺依据项」「未执行项」四节汇总；每个接口/节点流都列出新增用例编号、复用用例编号、覆盖点与缺依据点。缺少接口文档、字段示例或预期依据的用例列入「缺依据项」并说明缺什么；预执行失败的真实运行编号与断言明细列入「预执行结果」，未执行或受阻的项列入「未执行项」并写明原因。缺依据或未执行的用例一律不得标为通过，预执行结论必须来自平台真实运行结果，不得伪造编号、请求或结果。草稿由人在界面确认后才能正式保存，AI 不得自动确认。',
+        ].join('\n')
+        const preExecInstruction = [
+          '',
+          preExec === 'draft'
+            ? '7. **预执行**：本次预执行范围为「仅生成草稿」，不调用 `tp api run` / `tp run scenario`，也不发起任何接口请求；全部预执行项列入「未执行项（仅生成草稿）」，不得标为通过。'
+            : !selectedEnv
+              ? '7. **预执行**：本次未选择预执行环境，全部预执行项列入「未执行项（未选择预执行环境）」，不得发起任何接口请求或标为通过；仅完成草稿生成/复用。'
+              : preExec === 'readonly'
+                ? `7. **预执行验证（仅只读）**：${
+                    props.target === 'interface'
+                      ? `仅对 HTTP GET/HEAD 接口，在说明目标后使用 \`tp api run <API-###> --env ${selectedEnv.id}\` 真实预执行，并以返回的 runId 与断言明细回报`
+                      : `仅当节点流全部步骤为只读 HTTP GET/HEAD 时，在说明目标后使用 \`tp run scenario <SCN-###> --env ${selectedEnv.id}\` 真实预执行，并按返回结果汇总`
+                  }；写接口/写步骤、WS/MQTT 或其他非只读项、缺少变量/凭据或环境不可达时列入「未执行项」并说明原因。严禁调用任何写接口或破坏性接口，严禁伪造请求头/凭据或修改环境白名单。`
+                : `7. **预执行验证（全部接口）**：只读接口可直接按技能使用 \`${props.target === 'interface' ? 'tp api run <API-###> --env ' + selectedEnv.id : 'tp run scenario <SCN-###> --env ' + selectedEnv.id}\` 真实预执行；写请求、删除、重置等高风险动作必须先在会话内明确列出接口/节点流、环境与影响范围并向我确认（使用带选项的确认卡），未经确认或被拒绝的项列入「未执行项」并写明原因；严禁自行执行或绕过限制、伪造请求头/凭据或修改环境白名单。`,
+        ].join('\n')
+        let tasks: AiSessionTask[] = []
+        if (props.target === 'scenario') {
+          const baseTask = await buildScenarioAiTask(props.targetId, props.targetName)
+          tasks = [
+            {
+              ...baseTask,
+              instruction: `${baseTask.instruction}${scopeInstruction}${summaryInstruction}${preExecInstruction}`,
+              context: `${baseTask.context}\n${extraCtx}`,
+            },
+          ]
+        } else if (scope === 'current') {
+          const baseTask = await buildInterfaceAiTask(props.targetId, props.targetName)
+          tasks = [
+            {
+              ...baseTask,
+              instruction: `${baseTask.instruction}${scopeInstruction}${summaryInstruction}${preExecInstruction}`,
+              context: `${baseTask.context}\n${extraCtx}`,
+            },
+          ]
+        } else {
+          const targets = scope === 'all' ? interfaceItems : selectedInterfaceItems
+          if (targets.length === 0) throw new Error('请至少选择一个接口后再开始生成')
+          const groups = splitGenerationShards(targets, shardCount)
+          for (const [groupIndex, slice] of groups.entries()) {
+            const baseTask = await buildInterfaceBatchAiTask(
+              slice.map((item) => ({
+                id: item.id,
+                name: item.name,
+                method: item.method,
+                path: item.path,
+                module: item.module,
+                protocol: item.protocol,
+              })),
+            )
+            tasks.push({
+              ...baseTask,
+              title: `${baseTask.title.slice(0, -1)}（第 ${groupIndex + 1}/${groups.length} 组，共 ${slice.length} 个）：`,
+              instruction: `${baseTask.instruction}${scopeInstruction}${summaryInstruction}${preExecInstruction}`,
+              context: `${baseTask.context}\n${extraCtx}`,
+            })
+          }
+        }
+        let sent = 0
+        try {
+          for (const task of tasks) {
+            await startTestModeAiTask(task)
+            sent += 1
+          }
+        } catch (error) {
+          if (sent > 0) {
+            throw new Error(
+              `已发送 ${sent} 个会话，后续会话启动失败：${toErrorMessage(error)}。请先查看已启动会话，避免重复发送已覆盖的目标。`,
+              { cause: error },
+            )
+          }
+          throw error
+        }
         props.onClose()
       } catch (err) {
         setAiError(toErrorMessage(err))
@@ -515,7 +630,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
             Button,
             {
               variant: 'primary',
-              disabled: aiBusy,
+              disabled: aiBusy || (multiScope && targetCount === 0),
               onClick: () => {
                 void launchAiSession()
               },
@@ -535,8 +650,8 @@ export function createInterfacesFormSection(kit: ClientKit) {
             style: { borderBottom: '.5px solid var(--tp-border-1)' },
           },
           analyzeScope
-            ? '接口分析 → 自动整理测试范围 → 用例生成 → 预执行验证'
-            : '用例生成 → 预执行验证（已跳过接口分析与范围整理）',
+            ? `接口分析 → 自动整理测试范围 → 用例生成 → ${preExec === 'draft' || !envId ? '结果汇总（不预执行）' : '预执行验证'}`
+            : `用例生成 → ${preExec === 'draft' || !envId ? '结果汇总（不预执行）' : '预执行验证'}（已跳过接口分析与范围整理）`,
         ),
         h(
           'div',
@@ -545,6 +660,115 @@ export function createInterfacesFormSection(kit: ClientKit) {
             ? `团队用例规范：${String(teamSpec.id)}（v${String(teamSpec.version)}）${teamSpec.title ? ` · ${String(teamSpec.title)}` : ''}；本次生成按「团队规范优先、内置兜底」的字段级规则执行，结果将记录规范编号与版本。`
             : '团队用例规范：当前工作区未配置已确认的规范，本次生成按内置规范执行（结果规范来源记为内置规范）。',
         ),
+        props.target === 'interface'
+          ? h(
+              'div',
+              { className: 'tp-field' },
+              h('label', null, '生成对象'),
+              h(
+                Select,
+                {
+                  value: scope,
+                  'aria-label': '生成对象',
+                  onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                    setScope(event.target.value as 'current' | 'selected' | 'all'),
+                },
+                h('option', { value: 'current' }, `当前接口（${props.targetId}）`),
+                h('option', { value: 'selected' }, `选定接口（已选 ${selectedInterfaceItems.length} 个）`),
+                h('option', { value: 'all' }, `全部接口（${interfaceItems.length} 个）`),
+              ),
+              scope === 'selected'
+                ? h(
+                    'div',
+                    { className: 'tp-stack tp-gap-2' },
+                    h('input', {
+                      type: 'search',
+                      className: 'tp-input',
+                      'aria-label': '搜索接口',
+                      placeholder: '搜索接口编号 / 名称 / 方法 / 路径',
+                      value: interfaceSearch,
+                      onChange: (event: React.ChangeEvent<HTMLInputElement>) => setInterfaceSearch(event.target.value),
+                    }),
+                    h(
+                      'div',
+                      { className: 'tp-row tp-gap-2 tp-flex-wrap' },
+                      h(
+                        Button,
+                        {
+                          size: 'sm',
+                          onClick: () => {
+                            setSelectedIds((previous) => {
+                              const next = { ...previous }
+                              for (const item of visibleInterfaces) next[item.id] = true
+                              return next
+                            })
+                          },
+                        },
+                        '全选当前结果',
+                      ),
+                      h(Button, { size: 'sm', onClick: () => setSelectedIds({}) }, '清空选择'),
+                    ),
+                    interfaces.loading
+                      ? h('div', { className: 'tp-hint' }, '正在加载接口列表…')
+                      : interfaces.error
+                        ? h(ErrorBanner, { error: interfaces.error })
+                        : visibleInterfaces.length === 0
+                          ? h('div', { className: 'tp-hint' }, '没有匹配的接口')
+                          : h(
+                              'div',
+                              { className: 'tp-check-list', 'aria-label': '接口选择列表' },
+                              visibleInterfaces.map((item) =>
+                                h(
+                                  'label',
+                                  { key: item.id, className: 'tp-check-item' },
+                                  h('input', {
+                                    type: 'checkbox',
+                                    checked: Boolean(selectedIds[item.id]),
+                                    'aria-label': `${item.id} ${item.name}`,
+                                    onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                      setSelectedIds((previous) => ({
+                                        ...previous,
+                                        [item.id]: event.target.checked,
+                                      })),
+                                  }),
+                                  `${item.id} · ${item.method} ${item.path} · ${item.name} · ${item.module}`,
+                                ),
+                              ),
+                            ),
+                  )
+                : null,
+              scope === 'all'
+                ? h(
+                    'div',
+                    { className: 'tp-hint tp-m-0' },
+                    `全部 ${interfaceItems.length} 个接口会平均分配给并行子代理会话，每个会话按顺序逐个处理。${
+                      interfaceItems.length > 20 ? '目标较多，建议提高并行会话数并预留足够时长。' : ''
+                    }`,
+                  )
+                : null,
+            )
+          : null,
+        multiScope
+          ? h(
+              'div',
+              { className: 'tp-field' },
+              h('label', null, '并行子代理会话'),
+              h(
+                Select,
+                {
+                  value: String(Math.min(Number(shards) || 1, shardOptions.length)),
+                  'aria-label': '并行子代理会话',
+                  onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setShards(event.target.value),
+                },
+                shardOptions.map((count) => h('option', { key: count, value: count }, `${count} 个会话`)),
+              ),
+              h(
+                'div',
+                { className: 'tp-hint tp-m-0' },
+                `本次将启动 ${shardCount} 个并行子代理会话，处理 ${targetCount} 个接口；每个会话独立运行、按顺序处理分配到的接口。`,
+              ),
+            )
+          : null,
         h(
           'div',
           { className: 'tp-flex-col tp-gap-1' },
@@ -588,10 +812,35 @@ export function createInterfacesFormSection(kit: ClientKit) {
               onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvId(event.target.value),
               'aria-label': '预执行环境',
             },
-            h('option', { value: '' }, envItems.length > 0 ? '未选择环境（仅生成草稿）' : '未配置环境'),
+            h('option', { value: '' }, envItems.length > 0 ? '未选择环境（不执行预执行）' : '未配置环境'),
             envItems.map((item) =>
               h('option', { key: item.id, value: item.id }, `${item.id} · ${item.name} · ${item.baseUrl}`),
             ),
+          ),
+        ),
+        h(
+          'div',
+          { className: 'tp-field' },
+          h('label', null, '预执行范围'),
+          h(
+            Select,
+            {
+              value: preExec,
+              'aria-label': '预执行范围',
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                setPreExec(event.target.value as 'draft' | 'readonly' | 'all'),
+            },
+            h('option', { value: 'draft' }, '仅生成草稿（不执行）'),
+            h('option', { value: 'readonly' }, '仅只读接口（GET/HEAD，推荐）'),
+            h('option', { value: 'all' }, '全部接口（写操作需会话内确认）'),
+          ),
+          h(
+            'div',
+            { className: 'tp-hint tp-m-0' },
+            preExecHint,
+            preExec !== 'draft' && !envId
+              ? ' 未选择预执行环境：预执行项将列入「未执行项」，不发起请求、不标为通过。'
+              : '',
           ),
         ),
         h(
@@ -628,7 +877,7 @@ export function createInterfacesFormSection(kit: ClientKit) {
           h(
             'span',
             { className: 'tp-hint tp-field-flex-lg' },
-            '可先完成分析和用例生成；未配置或无法读取环境时，不执行接口请求，也不切换到其他环境。',
+            '可先完成分析和用例生成；AI 只写入草稿，由人在界面确认后才正式保存。结果汇总须分列「已生成/复用」「预执行结果」「缺依据项」「未执行项」，缺依据或未执行不得标为通过；未配置或无法读取环境时，不执行接口请求，也不切换到其他环境。',
           ),
           h(
             Button,

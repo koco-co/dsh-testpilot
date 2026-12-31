@@ -402,6 +402,52 @@ export function createPromptBuilders(call: ApiCallFn) {
     }
   }
 
+  /** A9：批量生成/复用用例提示词。环境、数据库与预执行范围由弹窗追加，便于多个并行会话复用同一构造器。 */
+  async function buildInterfaceBatchAiTask(
+    targets: Array<{
+      id: string
+      name?: string
+      method?: string
+      path?: string
+      module?: string
+      protocol?: string
+    }>,
+  ): Promise<AiSessionTask> {
+    const spec = await loadTeamCaseSpec()
+    const cases = await call('/tp/api/cases')
+    const allCases = asItems(cases)
+    const validTargets = targets.filter((target) => target && target.id)
+    const targetLines = validTargets.map((target) => {
+      const idText = String(target.id)
+      const nameText = String(target.name ?? '').trim()
+      const methodPath = `${String(target.method ?? '?')} ${String(target.path ?? '')}`.trim()
+      const linked = allCases.filter((entry) => entry.interfaceId === idText)
+      const linkedTitles = linked
+        .slice(0, 4)
+        .map((entry) => `${String(entry.id)} ${String(entry.title)}`)
+        .join('；')
+      return `- ${idText}${nameText ? `（${nameText}）` : ''}｜${methodPath}｜模块 ${String(target.module ?? '未归属')}｜协议 ${String(target.protocol ?? 'http')}｜已有关联用例 ${linked.length} 条${linkedTitles ? `（${linkedTitles}${linked.length > 4 ? '…' : ''}）` : ''}`
+    })
+    return {
+      title: `请为以下 ${validTargets.length} 个接口批量生成或复用测试用例草稿：`,
+      skill: 'api-case-orchestration',
+      instruction: [
+        '请依据 `api-case-orchestration` 技能的用例设计流程逐个接口处理，具体要求如下：',
+        '',
+        '1. **复用与覆盖**：先按 `tp query cases --interface <API-###>` 核对已有关联用例；已有覆盖的场景优先复用并列出复用用例编号，只新增缺失场景，不重复创建。逐接口系统覆盖正常、边界、异常及安全场景。',
+        '2. **草稿写入**：以草稿状态写入用例并关联至对应接口，不修改既有接口定义，也不直接确认草稿；每个接口的用例都必须带有对应 interfaceId。',
+        '3. **结果汇总**：完成后严格按「已生成/复用」「预执行结果」「缺依据项」「未执行项」四节汇总；每个接口都列出新增用例编号、复用用例编号、覆盖点与缺依据点。',
+        spec
+          ? `4. **团队用例规范**：本次生成应用已确认规范 ${spec.id}（v${spec.version}${spec.title ? `，${spec.title}` : ''}）。字段级优先级：团队规范已覆盖的字段必须按团队要求书写，未覆盖字段回退内置规范，不做整体替换；通过 \`tp draft cases --stdin\` 写入时传入 caseSpecId: "${spec.id}"。`
+          : '4. **团队用例规范**：当前工作区未配置已确认的团队规范，按内置规范生成。',
+      ].join('\n'),
+      context: [
+        `- 目标接口（共 ${validTargets.length} 个，按顺序逐个处理）：\n${targetLines.join('\n')}`,
+        spec ? `- 团队用例规范摘要（字段级）：${spec.lines.join('；')}` : '- 团队用例规范：未配置（使用内置规范）',
+      ].join('\n'),
+    }
+  }
+
   /** 构造节点流生成用例的上下文：只保留步骤摘要。 */
   async function buildScenarioAiTask(scenarioId: string, name?: string): Promise<AiSessionTask> {
     const spec = await loadTeamCaseSpec()
@@ -631,6 +677,7 @@ export function createPromptBuilders(call: ApiCallFn) {
     buildAppScriptFromCaseAiTask,
     buildBatchWebScriptsAiTask,
     buildInterfaceAiTask,
+    buildInterfaceBatchAiTask,
     buildScenarioAiTask,
     buildRequirementOrganizeTask,
     buildPerfAiTask,

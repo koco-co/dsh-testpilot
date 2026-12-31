@@ -1,6 +1,6 @@
 /**
  * 交互级浏览器端到端回归测试（Playwright 真实宿主）：
- * 覆盖 40 组跨模块真实交互闭环（接口分栏调试、三栏 SQL 工作台、SSE 实时进度、APK 拖拽与模拟安装、
+ * 覆盖 41 组跨模块真实交互闭环（接口分栏调试、三栏 SQL 工作台、SSE 实时进度、APK 拖拽与模拟安装、
  * 用例评审与追溯矩阵、缺陷看板与 GitHub 同步、Web 多浏览器矩阵等）。
  *
  * 前置：真实宿主已启动（`./scripts/audit-host.command` 或 `dsh qa-audit --port 7801 --no-open`），且本机可用 Chrome。
@@ -2999,12 +2999,54 @@ try {
   assert(!a8ListAfterDelete.some((item) => item.id === a8Temp.id), 'A8 deleted interface should be removed')
   console.log('✓ E2E 40: 接口详情四 tabs、参数依赖维护与编辑/删除/生成操作通过')
 
+  // E2E 41: 生成用例弹窗多接口选择、并行子代理会话与预执行范围（A9）
+  await a8SourceRow.getByRole('button', { name: '生成用例', exact: true }).click()
+  const a9Modal = page.getByRole('dialog', { name: '生成用例' }).last()
+  await a9Modal.waitFor({ state: 'visible', timeout: 5000 })
+  const a9Text = await a9Modal.innerText()
+  for (const label of ['生成对象', '预执行范围', '缺依据项', '未执行项', '开始 AI 生成']) {
+    assert(a9Text.includes(label), `A9 generate modal should expose ${label}`)
+  }
+  const a9Pick = async (label, optionText) => {
+    await a9Modal.getByLabel(label, { exact: true }).first().click()
+    const menu = page.locator('.tp-select-menu').last()
+    await menu.waitFor({ state: 'visible', timeout: 5000 })
+    const input = menu.locator('input[aria-label="搜索选项"]')
+    if (await input.count()) await input.fill(optionText)
+    const option = menu.locator('[role="option"]').filter({ hasText: optionText }).first()
+    await option.waitFor({ state: 'visible', timeout: 5000 })
+    await option.click()
+    await page.waitForTimeout(250)
+  }
+  await a9Pick('生成对象', '选定接口')
+  await a9Modal.getByText('并行子代理会话', { exact: false }).first().waitFor({ state: 'visible', timeout: 5000 })
+  const a9Search = a9Modal.getByRole('searchbox', { name: '搜索接口', exact: true })
+  await a9Search.waitFor({ state: 'visible', timeout: 5000 })
+  await a9Search.fill('E2E_A8_')
+  const a9Check = a9Modal.getByRole('checkbox', { name: new RegExp(a8SourceName) }).first()
+  await a9Check.waitFor({ state: 'visible', timeout: 5000 })
+  assert(await a9Check.isChecked(), 'A9 selected scope should keep current interface checked')
+  assert(
+    (await a9Modal.locator('.tp-check-list').innerText()).includes(a8SourceName),
+    'A9 checkbox list should filter interfaces',
+  )
+  await a9Search.fill('')
+  await page.waitForTimeout(300)
+  await a9Modal.getByRole('button', { name: '全选当前结果', exact: true }).click()
+  await page.waitForTimeout(300)
+  await a9Pick('并行子代理会话', '3 个会话')
+  await a9Pick('预执行范围', '仅生成草稿（不执行）')
+  assert((await a9Modal.innerText()).includes('仅生成草稿'), 'A9 pre-execution draft hint should render')
+  await a9Modal.getByRole('button', { name: '暂不生成', exact: true }).click()
+  await a9Modal.waitFor({ state: 'hidden', timeout: 5000 })
+  console.log('✓ E2E 41: 生成用例弹窗多接口选择、并行子代理会话与预执行范围通过')
+
   const unexpectedConsoleErrors = filterExternalHostConsoleErrors(consoleErrors)
   assert(
     unexpectedConsoleErrors.length === 0,
     `unexpected browser console errors:\n${unexpectedConsoleErrors.join('\n')}`,
   )
-  console.log('ALL E2E PASSED (40/40, 0 console errors)')
+  console.log('ALL E2E PASSED (41/41, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', {
