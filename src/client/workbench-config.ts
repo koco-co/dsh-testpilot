@@ -221,6 +221,12 @@ export const MODULES: WorkbenchModuleDef[] = [
         titleKey: 'groupApiWorkspace',
         items: [
           { id: 'overview', labelKey: 'pageApiOverview', subtitleKey: 'pageApiOverviewSub', ownHead: true },
+          {
+            id: 'coverage',
+            labelKey: 'pageApiCoverage',
+            subtitleKey: 'pageApiCoverageSub',
+            ownHead: true,
+          },
           { id: 'interfaces', labelKey: 'pageApiInterfaces', subtitleKey: 'pageApiInterfacesSub' },
           {
             id: 'dependency-graph',

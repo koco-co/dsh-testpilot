@@ -75,6 +75,7 @@ const EXPECTED_ZH = {
   pageTestsuiteClarifications: '待澄清事项',
   pageTestsuiteSettingsData: '项目设置与数据',
   pageApiOverview: '快速开始',
+  pageApiCoverage: '接口覆盖率',
   pageApiInterfaces: '接口管理',
   pageApiDependencyGraph: '依赖图谱',
   pageApiCases: '测试用例',
@@ -941,6 +942,36 @@ assert(
   !apiOverviewHtml.includes('查看全部'),
   '#231 API overview should not use the old show-all control for environment rows',
 )
+// 接口覆盖率（api:coverage）：覆盖口径卡片、图例、模块进度与筛选明细在加载态下保持完整结构。
+const apiCoverageHtml = renderInitialView({ moduleId: 'api', pageId: 'coverage' })
+for (const expected of [
+  '接口覆盖率',
+  '验证环境',
+  '全部测试环境',
+  '刷新',
+  '业务流用例覆盖率',
+  '单接口用例覆盖率',
+  '单接口用例生成情况',
+  '未覆盖接口',
+  '各模块接口覆盖',
+  '已生成接口 / 全部接口',
+  '单接口用例覆盖明细',
+  '按请求方法统计',
+  '搜索接口名称或路径',
+  '全部模块',
+  '全部方法',
+  '全部生成状态',
+  '全部接口状态',
+  '全部验证状态',
+  '重置',
+  '加载中…',
+]) {
+  assert(apiCoverageHtml.includes(expected), `api:coverage render is missing ${JSON.stringify(expected)}`)
+}
+assert(
+  apiCoverageHtml.includes('实验性'),
+  'api:coverage must keep the experimental badge until user acceptance',
+)
 assert(
   clientBundleText.includes('pagedEnvStats.items.map'),
   '#231 API overview should render the paged environment slice',
@@ -995,6 +1026,10 @@ for (const selector of [
 ]) {
   assert(clientBundleText.includes(selector), `#185 narrow card layout support is missing ${JSON.stringify(selector)}`)
 }
+assert(
+  clientBundleText.includes('.tp-content[data-tp-w="xs"] .tp-cov-path { display: none; }'),
+  '接口覆盖率窄屏卡片应隐藏路径副行，避免行高超过 120px',
+)
 assert(clientBundleText.includes('接口列表加载失败'), '#185 interface page should expose a dedicated error state')
 assert(clientBundleText.includes('请检查网络或宿主状态后重试。'), '#185 interface load error should give a retry hint')
 // #133：原始错误与中文主文案分层，批量结果和抽屉/页面错误均可展开详情。

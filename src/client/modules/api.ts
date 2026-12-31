@@ -7,6 +7,7 @@ import type { ClientKit } from '../kit.js'
 import { createInterfacesSection } from './api/interfaces.js'
 import { createEnvironmentsSection } from './api/environments.js'
 import { createOverviewSection } from './api/overview.js'
+import { createCoverageSection } from './api/coverage.js'
 import { createDependencySection } from './api/dependency.js'
 import { createAutomationSection } from './api/automation.js'
 
@@ -15,6 +16,7 @@ export function createApiModule(kit: ClientKit) {
     ...createInterfacesSection(kit),
     ...createEnvironmentsSection(kit),
     ...createOverviewSection(kit),
+    ...createCoverageSection(kit),
     ...createDependencySection(kit),
     ...createAutomationSection(kit),
   }
