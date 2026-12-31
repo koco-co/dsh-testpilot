@@ -10,6 +10,8 @@ cli:
   - api import
   - api run
   - query dependencies
+  - api deps-draft
+  - api deps-parse
   - query environments
   - query fixtures
   - draft fixtures
@@ -83,6 +85,12 @@ entryPoints:
 
 ### 场景 D：按需试跑调试
 - 若用户明确要求立即试跑，先向用户说明目标接口/节点流与选用的测试环境；确认后执行 `tp api run <API-###> --env <ENV-###>` 或 `tp run scenario <SCN-###> --env <ENV-###>`，基于真实响应与断言明细反馈结果。
+
+### 场景 E：依赖分析草稿（AI 深度分析 / 独立解析）
+1. 先执行 `tp query interfaces` 与 `tp query dependencies`，核对已有参数映射、接口 params/headers、responseFields 与鉴权方式，避免重复提交目标参数已覆盖的映射。
+2. **独立解析**可执行 `tp api deps-parse` 复用规则引擎（鉴权 token → 目标鉴权头、`goods/commodity → product` 等同义字段），结果写入待确认草稿。
+3. **AI 深度分析**通过 `tp api deps-draft --stdin` 提交 JSON 数组（或 `{ "items": [...] }`），每项填齐 `sourceInterfaceId`、`sourceField`、`targetInterfaceId`、`targetParam`、`targetIn`、`basis`、`confidence(low|medium|high)`、`note`；响应返回 `created` 与 `skipped` 原因，逐条修正后重试。
+4. 草稿保持 `draft` 状态，**确认或丢弃映射必须在界面的依赖图谱中由人完成**；AI 与 CLI 不得调用确认/删除接口，也不得覆盖已确认映射或改写接口定义。
 
 ## 失败处理
 

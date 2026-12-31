@@ -99,3 +99,23 @@
   ]
 }
 ```
+
+## 5. 依赖映射草稿（`tp api deps-draft --stdin`）
+- 可传 JSON 数组，或 `{ "items": [ ... ] }`；提交后返回 `created` 与 `skipped`（含 `index`、`reason`）。
+- `sourceField` 必须是源接口 `responseFields` 中存在的字段（按叶字段名匹配并规范化为真实字段名）；`targetParam` 必须在目标接口对应 `targetIn` 的 `params`/`headers` 中存在。
+- 若目标参数已有待验证/已确认映射或草稿，会跳过并返回 `目标参数已存在推断、手工或草稿映射`。
+- 草稿由人工在界面确认或丢弃；CLI 无确认/删除命令。规则解析可执行 `tp api deps-parse`。
+```json
+[
+  {
+    "sourceInterfaceId": "API-001",
+    "sourceField": "data.token",
+    "targetInterfaceId": "API-002",
+    "targetParam": "Authorization",
+    "targetIn": "header",
+    "basis": "登录响应 token 用于下游 Bearer 鉴权头",
+    "confidence": "high",
+    "note": "目标接口请求头鉴权"
+  }
+]
+```

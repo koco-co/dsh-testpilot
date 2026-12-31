@@ -15,6 +15,7 @@ export function createDependencySection(kit: ClientKit) {
     useLoad,
     startTestModeAiTask,
     buildDependencyToScenarioAiTask,
+    buildDependencyAnalysisAiTask,
     methodClass,
     Select,
     InfoTip,
@@ -35,6 +36,12 @@ export function createDependencySection(kit: ClientKit) {
     mappingCount: number
     pendingCount: number
     verifiedCount: number
+    draftCount?: number
+  }
+
+  interface DependencyAuth {
+    kind: string
+    label: string
   }
 
   interface DependencyNode {
@@ -44,6 +51,10 @@ export function createDependencySection(kit: ClientKit) {
     path: string
     module: string
     status: 'draft' | 'confirmed'
+    protocol?: 'http' | 'websocket' | 'mqtt'
+    source?: 'openapi' | 'manual'
+    createdBy?: 'human' | 'ai'
+    auth?: DependencyAuth
     inCount: number
     outCount: number
     linked: boolean
@@ -57,7 +68,9 @@ export function createDependencySection(kit: ClientKit) {
     targetParam: string
     targetIn: string
     basis: string
-    status: 'inferred' | 'manual'
+    status: 'inferred' | 'manual' | 'draft'
+    origin?: 'inferred' | 'manual' | 'ai' | 'parse'
+    confidence?: 'low' | 'medium' | 'high'
     note?: string
   }
 
@@ -106,7 +119,7 @@ export function createDependencySection(kit: ClientKit) {
   }
 
   const DEP_NODE_W = 220
-  const DEP_NODE_H = 64
+  const DEP_NODE_H = 78
   const DEP_COL_GAP = 64
   const DEP_ROW_GAP = 24
   const DEP_GRAPH_PAD = 28
@@ -195,7 +208,7 @@ export function createDependencySection(kit: ClientKit) {
         ),
       ),
       props.visibleNodes.length === 0
-        ? h(Empty, { text: '暂无匹配的接口', hint: '请调整模块筛选或搜索词。' })
+        ? h(Empty, { text: '暂无匹配的接口', hint: '请调整类型、来源、状态或搜索条件。' })
         : h(
             'div',
             { className: 'tp-deps-catalog-list' },
@@ -224,6 +237,7 @@ export function createDependencySection(kit: ClientKit) {
                       { className: 'tp-deps-catalog-meta' },
                       `${node.inCount} 个输入 · ${node.outCount} 个输出`,
                     ),
+                h('span', { className: 'tp-deps-catalog-muted', title: '鉴权方式' }, node.auth?.label ?? '未登记鉴权'),
               )
             }),
           ),
@@ -414,6 +428,7 @@ export function createDependencySection(kit: ClientKit) {
                     ? 'var(--tp-border-1)'
                     : 'var(--tp-border-3)',
                 strokeWidth: related ? 2.2 : 1.3,
+                strokeDasharray: mapping.status === 'draft' ? '6 4' : undefined,
                 markerEnd: related ? 'url(#tp-deps-arrow-active)' : 'url(#tp-deps-arrow)',
               })
             }),
@@ -487,6 +502,11 @@ export function createDependencySection(kit: ClientKit) {
                 { x: 10, y: 57, fontSize: 'var(--tp-fs-sm)', fill: 'var(--tp-text-tertiary)' },
                 `${node.inCount} 个输入 · ${node.outCount} 个输出`,
               ),
+              h(
+                'text',
+                { x: 10, y: 73, fontSize: 'var(--tp-fs-xs, 11px)', fill: 'var(--tp-text-tertiary)' },
+                clipText(node.auth?.label ?? '未登记鉴权', 24),
+              ),
             )
           }),
         ),
@@ -537,6 +557,7 @@ export function createDependencySection(kit: ClientKit) {
                 : null,
               h('span', { className: 'tp-deps-flow-name' }, source ? source.path : sourceId),
               source ? h('span', { className: 'tp-hint' }, source.name) : null,
+              source ? h('span', { className: 'tp-hint' }, `鉴权：${source.auth?.label ?? '未登记鉴权'}`) : null,
               h('span', { className: 'tp-deps-flow-count' }, `${rows.length} 条映射`),
             ),
             h(
@@ -563,6 +584,13 @@ export function createDependencySection(kit: ClientKit) {
                   ),
                   h(DependencyParamIn, { value: mapping.targetIn }),
                   h('span', { className: 'tp-mono', title: mapping.targetParam }, mapping.targetParam),
+                  mapping.status === 'draft'
+                    ? h(
+                        'span',
+                        { className: 'tp-badge tp-badge-draft' },
+                        `草稿${mapping.origin === 'ai' ? '·AI' : mapping.origin === 'parse' ? '·解析' : ''}`,
+                      )
+                    : null,
                 )
               }),
             ),
@@ -575,6 +603,7 @@ export function createDependencySection(kit: ClientKit) {
     mappings: DependencyMapping[]
     nodeById: Map<string, DependencyNode>
     onDelete?: (id: string) => void
+    onConfirm?: (id: string) => void
   }): JSX.Element {
     const paged = usePaged(props.mappings)
     if (props.mappings.length === 0)
@@ -601,13 +630,13 @@ export function createDependencySection(kit: ClientKit) {
             className: 'tp-table',
             tableId: 'api-dependency-mappings',
             columns: [
-              { label: '源接口', width: '16%', align: 'left', narrow: 'secondary' },
-              { label: '源字段', width: '13%', align: 'left', narrow: 'hidden' },
-              { label: '目标接口', width: '16%', align: 'left', narrow: 'primary' },
-              { label: '目标参数', width: '13%', align: 'left', narrow: 'secondary' },
-              { label: '参数位置', width: '9%', align: 'center', compact: true, narrow: 'hidden' },
-              { label: '状态', width: '9%', align: 'center', compact: true, narrow: 'badge' },
-              { label: '依据', width: '12%', align: 'left', optional: true, narrow: 'hidden' },
+              { label: '源接口', width: '15%', align: 'left', narrow: 'secondary' },
+              { label: '源字段', width: '12%', align: 'left', narrow: 'hidden' },
+              { label: '目标接口', width: '15%', align: 'left', narrow: 'primary' },
+              { label: '目标参数', width: '12%', align: 'left', narrow: 'secondary' },
+              { label: '参数位置', width: '8%', align: 'center', compact: true, narrow: 'hidden' },
+              { label: '状态', width: '8%', align: 'center', compact: true, narrow: 'badge' },
+              { label: '依据', width: '18%', align: 'left', optional: true, narrow: 'hidden' },
               { label: '操作', width: '12%', align: 'center' },
             ],
           },
@@ -628,20 +657,52 @@ export function createDependencySection(kit: ClientKit) {
                   null,
                   mapping.status === 'manual'
                     ? h('span', { className: 'tp-badge tp-badge-confirmed' }, '已确认')
-                    : h('span', { className: 'tp-badge tp-badge-draft' }, '待验证'),
+                    : mapping.status === 'draft'
+                      ? h('span', { className: 'tp-badge tp-badge-draft' }, '草稿')
+                      : h('span', { className: 'tp-badge tp-badge-draft' }, '待验证'),
                 ),
                 h(
                   'td',
                   { className: 'tp-deps-basis' },
                   mapping.basis,
+                  mapping.confidence ? h('span', { className: 'tp-hint' }, ` · 置信度 ${mapping.confidence}`) : null,
                   mapping.note ? h('div', { className: 'tp-hint' }, mapping.note) : null,
                 ),
                 h(
                   'td',
                   null,
-                  mapping.status === 'manual' && props.onDelete
-                    ? h('button', { className: 'tp-btn', onClick: () => props.onDelete?.(mapping.id) }, '删除')
-                    : h('span', { className: 'tp-hint' }, '—'),
+                  mapping.status === 'draft' && props.onConfirm
+                    ? h(
+                        'span',
+                        { className: 'tp-row' },
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tp-btn tp-btn-sm',
+                            onClick: () => props.onConfirm?.(mapping.id),
+                          },
+                          '确认',
+                        ),
+                        props.onDelete
+                          ? h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tp-btn tp-btn-sm',
+                                onClick: () => props.onDelete?.(mapping.id),
+                              },
+                              '丢弃',
+                            )
+                          : null,
+                      )
+                    : mapping.status === 'manual' && props.onDelete
+                      ? h(
+                          'button',
+                          { type: 'button', className: 'tp-btn', onClick: () => props.onDelete?.(mapping.id) },
+                          '删除',
+                        )
+                      : h('span', { className: 'tp-hint' }, '—'),
                 ),
               ),
             ),
@@ -657,6 +718,8 @@ export function createDependencySection(kit: ClientKit) {
     const [query, setQuery] = useState('')
     const [statusFilter, setStatusFilter] = useState('')
     const [inFilter, setInFilter] = useState('')
+    const [typeFilter, setTypeFilter] = useState('')
+    const [sourceFilter, setSourceFilter] = useState('')
     const [selectedId, setSelectedId] = useState<string | null>(null)
     const [tab, setTab] = useState<DependencyTab>('flow')
     const [mapSource, setMapSource] = useState('')
@@ -668,6 +731,7 @@ export function createDependencySection(kit: ClientKit) {
     const [mapOpen, setMapOpen] = useState(false)
     const [mapMessage, setMapMessage] = useState<string | null>(null)
     const [mapError, setMapError] = useState<string | null>(null)
+    const [actionBusy, setActionBusy] = useState<string | null>(null)
     /** 手工映射的轻提示自动消失，避免切换筛选或 tab 后残留过期反馈。 */
     React.useEffect(() => {
       if (!mapMessage) return undefined
@@ -705,16 +769,52 @@ export function createDependencySection(kit: ClientKit) {
         setMapBusy(false)
       }
     }
-    const deleteMapping = async (id: string): Promise<void> => {
-      const confirmed = await confirmDialog('确认删除该条手工映射吗？删除后需重新登记源字段与目标参数。', {
-        title: '删除手工映射',
-      })
+    const deleteMapping = async (id: string, status: string): Promise<void> => {
+      const isDraft = status === 'draft'
+      const confirmed = await confirmDialog(
+        isDraft
+          ? '确认丢弃该条依赖映射草稿吗？丢弃后不会计入依赖关系。'
+          : '确认删除该条手工映射吗？删除后需重新登记源字段与目标参数。',
+        { title: isDraft ? '丢弃草稿映射' : '删除手工映射', confirmLabel: isDraft ? '丢弃草稿' : '确认删除' },
+      )
       if (!confirmed) return
       try {
-        await call(`/tp/api/dependencies/${'mappings'}/${id}`, { method: 'DELETE' })
+        await call(`/tp/api/dependencies/mappings/${id}`, { method: 'DELETE' })
+        setMapMessage(isDraft ? '草稿映射已丢弃。' : '手工映射已删除。')
         graph.reload()
       } catch (err) {
-        setMapMessage(toErrorMessage(err))
+        setMapError(toErrorMessage(err))
+      }
+    }
+    const confirmMapping = async (id: string): Promise<void> => {
+      setActionBusy(id)
+      setMapError(null)
+      try {
+        await call(`/tp/api/dependencies/drafts/${id}/confirm`, { method: 'POST' })
+        setMapMessage('依赖映射已确认，现已计入已确认映射。')
+        graph.reload()
+      } catch (err) {
+        setMapError(toErrorMessage(err))
+      } finally {
+        setActionBusy(null)
+      }
+    }
+    const runIndependentParse = async (): Promise<void> => {
+      setActionBusy('parse')
+      setMapError(null)
+      try {
+        const result = (await call('/tp/api/dependencies/parse', { method: 'POST' })) as { created?: number }
+        const created = Number(result?.created ?? 0)
+        setMapMessage(
+          created > 0
+            ? `独立解析已生成 ${created} 条草稿，请在映射清单中逐条确认或丢弃。`
+            : '独立解析完成：当前没有可补充的映射草稿。',
+        )
+        graph.reload()
+      } catch (err) {
+        setMapError(toErrorMessage(err))
+      } finally {
+        setActionBusy(null)
       }
     }
 
@@ -731,31 +831,58 @@ export function createDependencySection(kit: ClientKit) {
       setQuery('')
       setStatusFilter('')
       setInFilter('')
+      setTypeFilter('')
+      setSourceFilter('')
       setSelectedId(null)
     }
-    const activeSelectedId = selectedId && nodeById.has(selectedId) ? selectedId : null
     const keyword = query.trim().toLowerCase()
-    const hasFilter = Boolean(keyword || statusFilter || inFilter || activeSelectedId)
-
+    const nodeType = (node: DependencyNode): 'http' | 'websocket' | 'mqtt' =>
+      node.protocol ?? (node.method === 'WS' ? 'websocket' : node.method === 'MQTT' ? 'mqtt' : 'http')
+    const matchesSource = (node: DependencyNode): boolean => {
+      if (!sourceFilter) return true
+      if (sourceFilter === 'ai') return node.createdBy === 'ai'
+      if (sourceFilter === 'openapi') return node.source === 'openapi' && node.createdBy !== 'ai'
+      return node.source === 'manual' && node.createdBy !== 'ai'
+    }
+    const baseNodes = nodes.filter((node) => (!typeFilter || nodeType(node) === typeFilter) && matchesSource(node))
+    const baseNodeIds = new Set(baseNodes.map((node) => node.id))
+    const baseMappings = mappings.filter(
+      (mapping) =>
+        baseNodeIds.has(mapping.sourceInterfaceId) &&
+        baseNodeIds.has(mapping.targetInterfaceId) &&
+        (!statusFilter || mapping.status === statusFilter) &&
+        (!inFilter || mapping.targetIn === inFilter),
+    )
     const nodeText = (id: string): string => {
       const node = nodeById.get(id)
       return node ? `${node.id} ${node.name} ${node.method} ${node.path}` : id
     }
-    const visibleNodes = keyword
-      ? nodes.filter((node) =>
-          `${node.id} ${node.name} ${node.method} ${node.path} ${node.module}`.toLowerCase().includes(keyword),
+    const matchesKeyword = (node: DependencyNode): boolean =>
+      `${nodeText(node.id)} ${node.name} ${node.module} ${node.auth?.label ?? ''} ${node.createdBy ?? ''}`
+        .toLowerCase()
+        .includes(keyword)
+    const keywordNodes = keyword ? baseNodes.filter(matchesKeyword) : baseNodes
+    const keywordMappings = keyword
+      ? baseMappings.filter((mapping) =>
+          `${nodeText(mapping.sourceInterfaceId)} ${nodeText(mapping.targetInterfaceId)} ${mapping.sourceField} ${mapping.targetParam} ${mapping.basis} ${mapping.note ?? ''} ${mapping.origin ?? ''}`
+            .toLowerCase()
+            .includes(keyword),
         )
-      : nodes
-    const filteredMappings = mappings.filter((mapping) => {
-      if (statusFilter && mapping.status !== statusFilter) return false
-      if (inFilter && mapping.targetIn !== inFilter) return false
-      if (keyword) {
-        const haystack =
-          `${nodeText(mapping.sourceInterfaceId)} ${nodeText(mapping.targetInterfaceId)} ${mapping.sourceField} ${mapping.targetParam} ${mapping.basis}`.toLowerCase()
-        if (!haystack.includes(keyword)) return false
-      }
-      return true
-    })
+      : baseMappings
+    const endpointIds = new Set<string>()
+    for (const mapping of keywordMappings) {
+      endpointIds.add(mapping.sourceInterfaceId)
+      endpointIds.add(mapping.targetInterfaceId)
+    }
+    const visibleNodes = keyword
+      ? baseNodes.filter((node) => keywordNodes.includes(node) || endpointIds.has(node.id))
+      : baseNodes
+    const visibleIds = new Set(visibleNodes.map((node) => node.id))
+    const filteredMappings = keywordMappings.filter(
+      (mapping) => visibleIds.has(mapping.sourceInterfaceId) && visibleIds.has(mapping.targetInterfaceId),
+    )
+    const activeSelectedId = selectedId && visibleIds.has(selectedId) ? selectedId : null
+    const hasFilter = Boolean(keyword || statusFilter || inFilter || typeFilter || sourceFilter || selectedId)
     const relatedMappings = activeSelectedId
       ? filteredMappings.filter(
           (mapping) => mapping.sourceInterfaceId === activeSelectedId || mapping.targetInterfaceId === activeSelectedId,
@@ -811,6 +938,58 @@ export function createDependencySection(kit: ClientKit) {
           },
           'AI 生成节点流',
         ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tp-btn',
+            disabled: graph.loading || nodes.length === 0,
+            onClick: () => {
+              const statsNow = data?.stats
+              const authLines = visibleNodes
+                .filter((node) => node.auth && node.auth.kind !== 'none')
+                .slice(0, 25)
+                .map((node) => `  - ${node.id} ${node.method} ${node.path}：${node.auth?.label}`)
+              const mappingLines = filteredMappings.slice(0, 20).map((mapping) => {
+                const state =
+                  mapping.status === 'manual'
+                    ? '已确认'
+                    : mapping.status === 'draft'
+                      ? `草稿·${mapping.origin ?? 'ai'}`
+                      : '待验证'
+                return `  - ${nodeText(mapping.sourceInterfaceId)}.${mapping.sourceField} → ${nodeText(mapping.targetInterfaceId)}.${mapping.targetParam}（${mapping.targetIn}，${state}）`
+              })
+              const analysisSummary = [
+                activeSelectedId
+                  ? `- 聚焦接口：${nodeText(activeSelectedId)}`
+                  : `- 范围：全量依赖图谱（${nodes.length} 个接口，${mappings.length} 条映射）`,
+                `- 当前筛选：可见 ${visibleNodes.length} 个接口，${filteredMappings.length} 条映射；待验证 ${statsNow?.pendingCount ?? 0}，已确认 ${statsNow?.verifiedCount ?? 0}，草稿 ${statsNow?.draftCount ?? 0}`,
+                `- 鉴权方式登记：${authLines.length > 0 ? `\n${authLines.join('\n')}` : '暂未登记鉴权信息'}`,
+                `- 参数映射样本（最多 20 条）：\n${mappingLines.length > 0 ? mappingLines.join('\n') : '暂无匹配映射'}`,
+              ].join('\n')
+              void startTestModeAiTask(
+                buildDependencyAnalysisAiTask(analysisSummary, {
+                  title: activeSelectedId
+                    ? `请分析接口 ${activeSelectedId} 的鉴权与参数依赖，并生成待确认映射草稿：`
+                    : '请分析当前接口依赖图谱的鉴权方式与参数依赖，并生成待确认映射草稿：',
+                }),
+              )
+            },
+          },
+          'AI 深度分析',
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tp-btn',
+            disabled: graph.loading || actionBusy === 'parse',
+            onClick: () => {
+              void runIndependentParse()
+            },
+          },
+          actionBusy === 'parse' ? '解析中…' : '独立解析',
+        ),
         h('button', { type: 'button', className: 'tp-btn', onClick: retry, disabled: graph.loading }, '刷新关系'),
       ),
     )
@@ -844,6 +1023,8 @@ export function createDependencySection(kit: ClientKit) {
       h(DependencyKpi, { label: '已关联接口', value: stats?.linkedInterfaces ?? 0 }),
       h(DependencyKpi, { label: '参数映射', value: stats?.mappingCount ?? mappings.length }),
       h(DependencyKpi, { label: '待验证映射', value: stats?.pendingCount ?? 0, warn: true }),
+      h(DependencyKpi, { label: '已确认映射', value: stats?.verifiedCount ?? 0 }),
+      h(DependencyKpi, { label: '草稿映射', value: stats?.draftCount ?? 0, warn: (stats?.draftCount ?? 0) > 0 }),
     )
 
     if (nodes.length === 0) {
@@ -882,6 +1063,32 @@ export function createDependencySection(kit: ClientKit) {
           Select,
           {
             className: 'tp-select',
+            value: typeFilter,
+            'aria-label': '按接口类型筛选',
+            onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setTypeFilter(event.target.value),
+          },
+          h('option', { value: '' }, '全部接口类型'),
+          h('option', { value: 'http' }, 'HTTP'),
+          h('option', { value: 'websocket' }, 'WebSocket'),
+          h('option', { value: 'mqtt' }, 'MQTT'),
+        ),
+        h(
+          Select,
+          {
+            className: 'tp-select',
+            value: sourceFilter,
+            'aria-label': '按接口来源筛选',
+            onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setSourceFilter(event.target.value),
+          },
+          h('option', { value: '' }, '全部来源'),
+          h('option', { value: 'openapi' }, 'OpenAPI 导入'),
+          h('option', { value: 'manual' }, '手工创建'),
+          h('option', { value: 'ai' }, 'AI 生成'),
+        ),
+        h(
+          Select,
+          {
+            className: 'tp-select',
             value: statusFilter,
             'aria-label': '按映射状态筛选',
             onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(event.target.value),
@@ -889,6 +1096,7 @@ export function createDependencySection(kit: ClientKit) {
           h('option', { value: '' }, '全部状态'),
           h('option', { value: 'inferred' }, '待验证'),
           h('option', { value: 'manual' }, '已确认'),
+          h('option', { value: 'draft' }, '草稿'),
         ),
         h(
           Select,
@@ -912,7 +1120,14 @@ export function createDependencySection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-panel-head' },
-          h('h3', null, '手工映射', h(InfoTip, { text: '自动推断不准时可手工补充，视为已确认并支持随时删除。' })),
+          h(
+            'h3',
+            null,
+            '手工映射',
+            h(InfoTip, {
+              text: '自动推断不准时可手工补充，视为已确认并支持随时删除；AI 与独立解析生成的草稿需在此清单逐条确认或丢弃。',
+            }),
+          ),
           h(
             'button',
             {
@@ -927,6 +1142,9 @@ export function createDependencySection(kit: ClientKit) {
           ),
         ),
         mapMessage ? h('div', { className: 'tp-hint', style: { padding: '0 18px 14px' } }, mapMessage) : null,
+        mapError
+          ? h('div', { className: 'tp-field-err', role: 'alert', style: { padding: '0 18px 14px' } }, mapError)
+          : null,
       ),
       mapOpen
         ? h(
@@ -1076,7 +1294,13 @@ export function createDependencySection(kit: ClientKit) {
                   mappings: relatedMappings,
                   nodeById,
                   onDelete: (id) => {
-                    void deleteMapping(id)
+                    const mapping = mappings.find((item) => item.id === id)
+                    if (actionBusy) return
+                    void deleteMapping(id, mapping?.status ?? 'manual')
+                  },
+                  onConfirm: (id) => {
+                    if (actionBusy) return
+                    void confirmMapping(id)
                   },
                 }),
         ),

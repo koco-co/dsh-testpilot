@@ -566,6 +566,23 @@ export function createPromptBuilders(call: ApiCallFn) {
     }
   }
 
+  /** 构造「接口依赖深度分析并提交待确认草稿」任务。 */
+  function buildDependencyAnalysisAiTask(graphSummary: string, options?: { title?: string }): AiSessionTask {
+    return {
+      title: options?.title ?? '请根据当前接口依赖图谱深度分析上下游字段关系，并通过 CLI 提交待人工确认的映射草稿：',
+      skill: 'api-case-orchestration',
+      instruction: [
+        '请依据 `api-case-orchestration` 技能完成依赖分析，具体要求如下：',
+        '',
+        '1. **核对资产**：执行 `tp query interfaces` 与 `tp query dependencies`，核对接口 params、headers、responseFields 与已有映射。',
+        '2. **语义分析**：重点识别未被现有推断覆盖的鉴权依赖（响应 token / accessToken 等 → 目标 Authorization / X-API-Key 头）与同义业务字段（goods/product、member/customer/user、trade/order、class/category），并给出依据与置信度。',
+        '3. **提交草稿**：通过 `tp api deps-draft --stdin` 提交 JSON 数组草稿，每项包含 sourceInterfaceId、sourceField、targetInterfaceId、targetParam、targetIn、basis、confidence、note；只能生成待确认草稿，不要执行确认/删除，不要修改接口定义，不得写入任何真实凭据。',
+        '4. **汇总说明**：汇报提交条数、被跳过项原因与需要人工重点确认的映射。',
+      ].join('\n'),
+      context: graphSummary,
+    }
+  }
+
   /** 构造「缺陷智能分析与回归建议」任务。 */
   function buildDefectTriageAiTask(
     defect: {
@@ -619,6 +636,7 @@ export function createPromptBuilders(call: ApiCallFn) {
     buildPerfAiTask,
     buildCoverageGapAiTask,
     buildDependencyToScenarioAiTask,
+    buildDependencyAnalysisAiTask,
     buildDefectTriageAiTask,
   }
 }

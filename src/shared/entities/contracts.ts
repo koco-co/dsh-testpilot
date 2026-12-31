@@ -533,6 +533,12 @@ export const dependencyMappingSchema = z.object({
   targetInterfaceId: z.string().regex(/^API-\d{3,}$/),
   targetParam: z.string().min(1).max(160),
   targetIn: PARAM_IN,
+  /** confirmed（历史 manual 映射等价于 human 确认）；draft 为 AI / 独立解析输出的待确认草稿。 */
+  status: z.enum(['confirmed', 'draft']).default('confirmed'),
+  /** 映射来源：人工手工登记、AI 分析草稿或独立解析草稿。 */
+  origin: z.enum(['manual', 'ai', 'parse']).default('manual'),
+  basis: z.string().max(300).optional(),
+  confidence: z.enum(['low', 'medium', 'high']).optional(),
   note: z.string().max(300).default(''),
   meta: z.object({ createdAt: z.string(), updatedAt: z.string(), createdBy: z.enum(['human', 'ai']).default('human') }),
 })
@@ -543,6 +549,21 @@ export const dependencyMappingCreate = z.object({
   targetParam: z.string().trim().min(1).max(160),
   targetIn: PARAM_IN.optional(),
   note: z.string().max(300).optional(),
+})
+
+/** 依赖映射草稿（A7）：AI 深度分析或独立解析提交的待人工确认建议。 */
+export const dependencyDraftItemSchema = z.object({
+  sourceInterfaceId: z.string().regex(/^API-\d{3,}$/),
+  sourceField: z.string().trim().min(1).max(160),
+  targetInterfaceId: z.string().regex(/^API-\d{3,}$/),
+  targetParam: z.string().trim().min(1).max(160),
+  targetIn: PARAM_IN,
+  basis: z.string().trim().min(1).max(300),
+  confidence: z.enum(['low', 'medium', 'high']).optional(),
+  note: z.string().max(300).optional(),
+})
+export const dependencyDraftRequest = z.object({
+  items: z.array(dependencyDraftItemSchema).min(1).max(100),
 })
 
 /** 批量状态流转（测试点/用例）。 */

@@ -434,6 +434,7 @@ window.__ModuleLoader__.load({
       buildPerfAiTask,
       buildCoverageGapAiTask,
       buildDependencyToScenarioAiTask,
+      buildDependencyAnalysisAiTask,
       buildDefectTriageAiTask,
     } = createPromptBuilders(call)
 
@@ -541,6 +542,7 @@ window.__ModuleLoader__.load({
       buildPerfAiTask,
       buildCoverageGapAiTask,
       buildDependencyToScenarioAiTask,
+      buildDependencyAnalysisAiTask,
       buildDefectTriageAiTask,
       getCachedToken,
       activeWorkspaceId: () => workspaceState.getSnapshot().activeId,

@@ -2,6 +2,7 @@
 import {
   newmanImportRequest,
   dependencyMappingCreate,
+  dependencyDraftRequest,
   generateCasesRequest,
   generateAndRunRequest,
   interfaceCreate,
@@ -39,7 +40,8 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { buildDependencyGraph } from '../../dependency.js'
+import { buildDependencyGraph, leafName } from '../../dependency.js'
+import { dependencyTargetParamsOf, proposeDependencyDrafts } from '../../dependency-analysis.js'
 import { parseNewmanReport } from '../../newman.js'
 import { parseOpenApi } from '../../openapi.js'
 import { parseProtocolDocument } from '../../protocol-doc.js'
@@ -931,6 +933,151 @@ const dispatchApiInterfaceRoutes = createRouter([
 
   defineRoute({
     method: 'POST',
+    pattern: '/tp/api/dependencies/drafts',
+    guard: 'write',
+    schema: dependencyDraftRequest,
+    handler: async ({ rc, body }) => {
+      const { req, res, tableOf } = rc
+      const table = tableOf<DependencyMappingRecord>('dependencymaps')
+      const all = await collect(rc.tables.interfaces)
+      const stored = await collect(table)
+      const graph = buildDependencyGraph(all, nowIso(), stored)
+      const byId = new Map(all.map((api) => [api.id, api]))
+      const existingTargets = new Set(
+        graph.mappings.map(
+          (item) => `${item.targetInterfaceId}|${item.targetIn}|${item.targetParam.trim().toLowerCase()}`,
+        ),
+      )
+      const created: DependencyMappingRecord[] = []
+      const skipped: Array<{ index: number; reason: string; sourceInterfaceId: string; targetInterfaceId: string }> = []
+      const operator = createdByOf(req)
+      for (let index = 0; index < body.items.length; index += 1) {
+        const item = body.items[index]
+        const source = byId.get(item.sourceInterfaceId)
+        const target = byId.get(item.targetInterfaceId)
+        if (!source || !target) {
+          skipped.push({
+            index,
+            reason: source ? `目标接口不存在：${item.targetInterfaceId}` : `源接口不存在：${item.sourceInterfaceId}`,
+            sourceInterfaceId: item.sourceInterfaceId,
+            targetInterfaceId: item.targetInterfaceId,
+          })
+          continue
+        }
+        const wantedSourceLeaf = leafName(item.sourceField)
+        const sourceField = source.responseFields.find((field) => leafName(field) === wantedSourceLeaf)
+        if (!sourceField) {
+          skipped.push({
+            index,
+            reason: `源响应字段不存在：${item.sourceField}`,
+            sourceInterfaceId: item.sourceInterfaceId,
+            targetInterfaceId: item.targetInterfaceId,
+          })
+          continue
+        }
+        const targetParam = dependencyTargetParamsOf(target).find(
+          (param) =>
+            param.in === item.targetIn && param.name.trim().toLowerCase() === item.targetParam.trim().toLowerCase(),
+        )
+        if (!targetParam) {
+          skipped.push({
+            index,
+            reason: `目标请求参数不存在：${item.targetIn} ${item.targetParam}`,
+            sourceInterfaceId: item.sourceInterfaceId,
+            targetInterfaceId: item.targetInterfaceId,
+          })
+          continue
+        }
+        const targetKey = `${target.id}|${targetParam.in}|${targetParam.name.trim().toLowerCase()}`
+        if (existingTargets.has(targetKey)) {
+          skipped.push({
+            index,
+            reason: '目标参数已存在推断、手工或草稿映射',
+            sourceInterfaceId: item.sourceInterfaceId,
+            targetInterfaceId: item.targetInterfaceId,
+          })
+          continue
+        }
+        const at = nowIso()
+        const record: DependencyMappingRecord = {
+          id: `MAP-${randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`,
+          sourceInterfaceId: source.id,
+          sourceField,
+          targetInterfaceId: target.id,
+          targetParam: targetParam.name,
+          targetIn: targetParam.in,
+          status: 'draft',
+          origin: operator === 'ai' ? 'ai' : 'manual',
+          basis: item.basis,
+          confidence: item.confidence,
+          note: item.note ?? '',
+          meta: { createdAt: at, updatedAt: at, createdBy: operator },
+        }
+        await table.put(record.id, record)
+        existingTargets.add(targetKey)
+        created.push(record)
+      }
+      send(res, 201, { ok: true, created: created.length, items: created, skipped })
+    },
+  }),
+
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/dependencies/parse',
+    guard: 'write',
+    handler: async ({ rc }) => {
+      const { req, res, tableOf } = rc
+      const table = tableOf<DependencyMappingRecord>('dependencymaps')
+      const all = await collect(rc.tables.interfaces)
+      const stored = await collect(table)
+      const graph = buildDependencyGraph(all, nowIso(), stored)
+      const proposals = proposeDependencyDrafts(all, graph.mappings)
+      const created: DependencyMappingRecord[] = []
+      const operator = createdByOf(req)
+      for (const proposal of proposals) {
+        const at = nowIso()
+        const record: DependencyMappingRecord = {
+          id: `MAP-${randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`,
+          ...proposal,
+          status: 'draft',
+          origin: 'parse',
+          note: proposal.note ?? '',
+          meta: { createdAt: at, updatedAt: at, createdBy: operator },
+        }
+        await table.put(record.id, record)
+        created.push(record)
+      }
+      send(res, 201, { ok: true, proposals: proposals.length, created: created.length, items: created })
+    },
+  }),
+
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/dependencies/drafts/:id/confirm',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '确认依赖映射草稿',
+    handler: async ({ rc, params }) => {
+      const { res, tableOf } = rc
+      const id = params.id
+      if (!/^MAP-[A-Z0-9]{4,16}$/.test(id)) throw new HttpError(404, `映射不存在：${id}`)
+      const table = tableOf<DependencyMappingRecord>('dependencymaps')
+      const existing = await table.get(id)
+      if (!existing) throw new HttpError(404, `映射不存在：${id}`)
+      if (existing.status !== 'draft') throw new HttpError(409, '仅草稿状态的映射可以确认')
+      const at = nowIso()
+      const updated: DependencyMappingRecord = {
+        ...existing,
+        status: 'confirmed',
+        meta: { ...existing.meta, updatedAt: at },
+      }
+      await table.put(id, updated)
+      send(res, 200, { ok: true, item: updated })
+    },
+  }),
+
+  defineRoute({
+    method: 'POST',
     pattern: '/tp/api/dependencies/mappings',
     guard: 'write',
     schema: dependencyMappingCreate,
@@ -957,6 +1104,8 @@ const dispatchApiInterfaceRoutes = createRouter([
         targetInterfaceId: body.targetInterfaceId,
         targetParam: body.targetParam,
         targetIn: body.targetIn ?? 'body',
+        status: 'confirmed',
+        origin: 'manual',
         note: body.note ?? '',
         meta: { createdAt: at, updatedAt: at, createdBy: createdByOf(req) },
       }
@@ -968,7 +1117,9 @@ const dispatchApiInterfaceRoutes = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/dependencies/mappings/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '丢弃或删除依赖映射',
     handler: async ({ rc, params }) => {
       const { res, tableOf } = rc
       const id = params.id

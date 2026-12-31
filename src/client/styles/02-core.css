@@ -279,7 +279,7 @@ pre.tp-mono.tp-doc-editor { font-family: var(--tp-font-mono); font-size: var(--t
 .tp-deps-node-ref .tp-mono { white-space: nowrap; }
 .tp-deps-basis { max-width: 280px; color: var(--tp-text-secondary); overflow-wrap: anywhere; }
 .tp-deps-table-wrap { overflow-x: auto; }
-.tp-deps-table-wrap .tp-table { min-width: 860px; font-size: var(--tp-fs-sm); }
+.tp-deps-table-wrap .tp-table-scroll > .tp-table { min-width: 1180px; font-size: var(--tp-fs-sm); }
 .tp-deps-table-wrap .tp-table th, .tp-deps-table-wrap .tp-table td { padding: 7px 8px; white-space: nowrap; }
 .tp-deps-table-wrap .tp-badge { white-space: nowrap; }
 .tp-deps-table-wrap .tp-table td.tp-deps-basis { min-width: 170px; white-space: normal; overflow-wrap: anywhere; }
