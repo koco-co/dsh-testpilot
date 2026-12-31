@@ -6,5 +6,6 @@
 export * from './entities/base.js'
 export * from './entities/api.js'
 export * from './entities/domains.js'
+export * from './entities/self-heal.js'
 export * from './entities/contracts.js'
 export * from './entities/platform.js'

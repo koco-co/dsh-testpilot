@@ -121,6 +121,37 @@ export interface RunRecord {
   selfHealVerified?: boolean
   selfHealRolledBack?: boolean
   selfHealRolledBackAt?: string | null
+  selfHealAttempts?: number
+  selfHealCopyOf?: string | null
+  selfHealAttempt?: number
+  selfHealStatus?: 'passed' | 'failed' | 'blocked'
+  selfHealClassification?: 'script_or_contract' | 'env_or_flaky' | 'real_defect' | 'blocked'
+  selfHealModel?: string
+  selfHealSummary?: string
+  selfHealReason?: string
+  selfHealPatchDescription?: string
+  selfHealStepPatches?: Array<{
+    nodeId: string
+    assertions?: RunAssertion[]
+    headers?: Record<string, string>
+    body?: string | null
+    extracts?: unknown[]
+  }>
+  selfHealInterfacePatch?: {
+    assertions?: RunAssertion[]
+    headers?: Record<string, string>
+    body?: string | null
+    extracts?: unknown[]
+  }
+  selfHealLastVerifyRunId?: string | null
+  selfHealAppliedAt?: string
+  selfHealVerifiedAt?: string
+  selfHealPatchedSource?: string
+  isTrialRun?: boolean
+  triageConclusion?: 'unassigned' | 'env_or_flaky' | 'script_or_contract' | 'real_defect'
+  triageOverriddenBy?: 'human' | 'ai'
+  triageOverriddenAt?: string
+  triageNote?: string
   startedAt: string
   updatedAt?: string
   finishedAt?: string | null

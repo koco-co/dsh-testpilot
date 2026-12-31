@@ -11,6 +11,14 @@ import type {
   ReportPlanRow,
 } from '../../shared/report-center.js'
 import { buildPlanReportHtml, buildPlanReportMarkdown } from '../../shared/report-render.js'
+import {
+  buildInterfaceIssueMarkdown,
+  buildSelfHealCheckMarkdown,
+  selfHealClassificationLabel,
+  selfHealStatusLabel,
+  type InterfaceIssueReport,
+  type SelfHealCheckReport,
+} from '../../shared/self-heal-report.js'
 import { toErrorMessage } from '../../shared/utils.js'
 
 const BUCKET_LABEL: Record<ReportBucket, string> = {
@@ -34,9 +42,10 @@ const PLAN_REPORT_TABS: Array<{ key: 'suites' | 'cases' | 'duration' | 'failure'
   { key: 'failure', label: '失败分析' },
 ]
 
-type ReportTab = 'cases' | 'suites' | 'plans'
+type ReportTab = 'cases' | 'suites' | 'plans' | 'heal' | 'issues'
 type DetailTab = 'suites' | 'cases' | 'duration' | 'failure'
 type ExportFormat = 'md' | 'html' | 'json'
+type IssueRow = InterfaceIssueReport['issues'][number]
 
 function safeFilePart(value: string): string {
   return value.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 60) || 'plan'
@@ -287,6 +296,239 @@ export function createReportCenter(kit: ClientKit): React.FC<{ onViewRun?: (runI
                   onClick: () => onOpenDetail(row.id),
                 },
                 '查看明细',
+              ),
+            ),
+          ),
+        ),
+      ),
+    )
+  }
+
+  const HEAL_PILL: Record<string, string> = {
+    passed: 'tp-pill tp-pill-green',
+    failed: 'tp-pill tp-pill-red',
+    blocked: 'tp-pill tp-pill-amber',
+    unverified: 'tp-pill tp-pill-gray',
+  }
+  const DEFECT_STATUS_LABEL: Record<string, string> = {
+    draft: '草稿',
+    open: '待处理',
+    in_progress: '处理中',
+    resolved: '已解决',
+    closed: '已关闭',
+    rejected: '已拒绝',
+    duplicate: '重复',
+    cannot_reproduce: '无法复现',
+  }
+  function defectStatusLabel(value?: string | null): string {
+    return value ? (DEFECT_STATUS_LABEL[value] ?? value) : '未知'
+  }
+
+  function SelfHealTable({
+    report,
+    onViewRun,
+  }: {
+    report: SelfHealCheckReport
+    onViewRun?: (runId: string) => void
+  }): JSX.Element {
+    return h(
+      TableFrame,
+      {
+        tableId: 'report-self-heal',
+        className: 'tp-table',
+        narrowMode: 'auto',
+        columns: [
+          { label: '运行 / 结论', width: '20%', narrow: 'primary' },
+          { label: '分类', width: '11%', narrow: 'badge' },
+          { label: 'AI 摘要 / 修复方案', width: '28%', optional: true },
+          { label: '受阻 / 未验证原因', width: '20%', optional: true },
+          { label: '真实验证', width: '13%', optional: true },
+          { label: '操作', width: '8%', compact: true },
+        ],
+      },
+      h(
+        'tbody',
+        null,
+        report.items.map((item) =>
+          h(
+            'tr',
+            { key: item.runId },
+            h(
+              'td',
+              null,
+              h('div', { className: 'tp-report-cell-title' }, `${item.runId} · ${item.title}`),
+              h(
+                'div',
+                { className: 'tp-report-cell-sub' },
+                h(
+                  'span',
+                  { className: HEAL_PILL[item.status] ?? 'tp-pill tp-pill-gray' },
+                  selfHealStatusLabel(item.status),
+                ),
+              ),
+            ),
+            h('td', null, selfHealClassificationLabel(item.classification)),
+            h(
+              'td',
+              { title: [item.summary, item.patchDescription].filter(Boolean).join('\n') || undefined },
+              item.patchDescription || item.summary || '—',
+            ),
+            h('td', { title: item.reason ?? undefined }, item.reason || '—'),
+            h('td', null, item.verifyRunId ? `${item.verifyRunId}（${item.verifyStatus ?? 'unknown'}）` : '未执行'),
+            h(
+              'td',
+              null,
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn tp-btn-sm',
+                  'aria-label': `查看运行 ${item.runId}`,
+                  onClick: () => onViewRun?.(item.runId),
+                },
+                '查看运行',
+              ),
+            ),
+          ),
+        ),
+      ),
+    )
+  }
+
+  function IssueTable({
+    report,
+    onViewRun,
+    onCreateDefect,
+    onUnlinkDefect,
+    onRetestDefect,
+    busyId,
+  }: {
+    report: InterfaceIssueReport
+    onViewRun?: (runId: string) => void
+    onCreateDefect: (issue: InterfaceIssueReport['issues'][number]) => void
+    onUnlinkDefect: (issue: InterfaceIssueReport['issues'][number]) => void
+    onRetestDefect: (issue: InterfaceIssueReport['issues'][number]) => void
+    busyId: string | null
+  }): JSX.Element {
+    return h(
+      TableFrame,
+      {
+        tableId: 'report-interface-issues',
+        className: 'tp-table',
+        narrowMode: 'auto',
+        columns: [
+          { label: '问题 / 接口', width: '24%', narrow: 'primary' },
+          { label: '失败情况', width: '13%', narrow: 'badge' },
+          { label: '最近错误', width: '24%', optional: true },
+          { label: '归因 / 自愈', width: '15%', optional: true },
+          { label: '关联缺陷', width: '12%', optional: true },
+          { label: '操作', width: '8%', compact: true },
+        ],
+      },
+      h(
+        'tbody',
+        null,
+        report.issues.map((issue) =>
+          h(
+            'tr',
+            { key: issue.issueId },
+            h(
+              'td',
+              null,
+              h('div', { className: 'tp-report-cell-title' }, issue.title),
+              h(
+                'div',
+                { className: 'tp-report-cell-sub' },
+                `${issue.issueId}${issue.interfaceId ? ` · ${issue.interfaceId}` : ''}`,
+              ),
+            ),
+            h(
+              'td',
+              null,
+              h('div', null, `失败 ${issue.failureCount} 次`),
+              h(
+                'div',
+                { className: 'tp-report-cell-sub' },
+                issue.latestStatusCode !== null ? `状态码 ${issue.latestStatusCode}` : '无状态码',
+              ),
+            ),
+            h('td', { title: issue.latestError || undefined }, issue.latestError || '—'),
+            h(
+              'td',
+              null,
+              selfHealClassificationLabel(issue.classification),
+              h(
+                'div',
+                { className: 'tp-report-cell-sub' },
+                issue.selfHealStatus
+                  ? selfHealStatusLabel(issue.selfHealStatus as 'passed' | 'failed' | 'blocked' | 'unverified')
+                  : '未核查',
+              ),
+            ),
+            h(
+              'td',
+              null,
+              issue.defectId
+                ? h(
+                    'div',
+                    null,
+                    h('div', { className: 'tp-report-cell-title' }, issue.defectId),
+                    h('div', { className: 'tp-report-cell-sub' }, defectStatusLabel(issue.defectStatus)),
+                  )
+                : h('span', { className: 'tp-hint' }, '未关联'),
+            ),
+            h(
+              'td',
+              null,
+              h(
+                'div',
+                { className: 'tp-row-actions-inline' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn tp-btn-sm',
+                    'aria-label': `查看问题运行 ${issue.latestRunId}`,
+                    onClick: () => onViewRun?.(issue.latestRunId),
+                  },
+                  '查看',
+                ),
+                issue.defectId
+                  ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'tp-btn tp-btn-sm',
+                        disabled: busyId === issue.issueId,
+                        'aria-label': `解除缺陷关联 ${issue.issueId}`,
+                        onClick: () => onUnlinkDefect(issue),
+                      },
+                      '解除',
+                    )
+                  : h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'tp-btn tp-btn-sm tp-btn-primary',
+                        disabled: busyId === issue.issueId,
+                        'aria-label': `新建缺陷并关联 ${issue.issueId}`,
+                        onClick: () => onCreateDefect(issue),
+                      },
+                      '关联缺陷',
+                    ),
+                issue.defectId && issue.defectStatus === 'resolved'
+                  ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'tp-btn tp-btn-sm',
+                        disabled: busyId === issue.issueId,
+                        'aria-label': `复测缺陷 ${issue.defectId}`,
+                        onClick: () => onRetestDefect(issue),
+                      },
+                      '复测',
+                    )
+                  : null,
               ),
             ),
           ),
@@ -874,6 +1116,7 @@ export function createReportCenter(kit: ClientKit): React.FC<{ onViewRun?: (runI
     const [exportFormat, setExportFormat] = useState<ExportFormat>('md')
     const [notice, setNotice] = useState<string | null>(null)
     const [actionError, setActionError] = useState<string | null>(null)
+    const [defectBusy, setDefectBusy] = useState<string | null>(null)
 
     useEffect(() => {
       const timer = window.setTimeout(() => setQ(qInput.trim()), 300)
@@ -915,13 +1158,36 @@ export function createReportCenter(kit: ClientKit): React.FC<{ onViewRun?: (runI
         detailBatchId ? call(`/tp/api/reports/plans/${encodeURIComponent(detailBatchId)}`) : Promise.resolve(null),
       [detailBatchId],
     )
+    const selfHealQuery = new URLSearchParams({ days })
+    if (environmentId) selfHealQuery.set('environmentId', environmentId)
+    const selfHealReport = useLoad<{ report: SelfHealCheckReport } | null>(
+      () => (tab === 'heal' ? call(`/tp/api/reports/self-heal?${selfHealQuery.toString()}`) : Promise.resolve(null)),
+      [tab, days, environmentId],
+    )
+    const issueQuery = new URLSearchParams({ days })
+    if (environmentId) issueQuery.set('environmentId', environmentId)
+    if (q) issueQuery.set('q', q)
+    const issueReport = useLoad<{ report: InterfaceIssueReport } | null>(
+      () => (tab === 'issues' ? call(`/tp/api/reports/issues?${issueQuery.toString()}`) : Promise.resolve(null)),
+      [tab, days, environmentId, q],
+    )
 
-    useAutoRefresh(autoRefresh && !detailBatchId, () => center.reload(), 12000)
+    useAutoRefresh(
+      autoRefresh && !detailBatchId,
+      () => {
+        center.reload()
+        if (tab === 'heal') selfHealReport.reload()
+        if (tab === 'issues') issueReport.reload()
+      },
+      12000,
+    )
 
     const refreshAll = () => {
       center.reload()
       envs.reload()
       if (detailBatchId) detail.reload()
+      if (tab === 'heal') selfHealReport.reload()
+      if (tab === 'issues') issueReport.reload()
     }
 
     const handleExport = (format: ExportFormat) => {
@@ -971,6 +1237,107 @@ export function createReportCenter(kit: ClientKit): React.FC<{ onViewRun?: (runI
       }
     }
 
+    const handleAuxExport = () => {
+      try {
+        if (tab === 'heal' && selfHealReport.data?.report) {
+          const report = selfHealReport.data.report
+          downloadFile(
+            `自愈核查-${report.generatedAt.slice(0, 10)}.md`,
+            buildSelfHealCheckMarkdown(report),
+            'text/markdown;charset=utf-8',
+          )
+          setNotice('已导出自愈核查 Markdown')
+          setActionError(null)
+        } else if (tab === 'issues' && issueReport.data?.report) {
+          const report = issueReport.data.report
+          downloadFile(
+            `接口问题清单-${report.generatedAt.slice(0, 10)}.md`,
+            buildInterfaceIssueMarkdown(report),
+            'text/markdown;charset=utf-8',
+          )
+          setNotice('已导出接口问题清单 Markdown')
+          setActionError(null)
+        }
+      } catch (error) {
+        setNotice(null)
+        setActionError(toErrorMessage(error))
+      }
+    }
+
+    const handleCreateDefect = (issue: IssueRow) => {
+      if (issue.defectId || defectBusy) return
+      setDefectBusy(issue.issueId)
+      setNotice(null)
+      setActionError(null)
+      void call('/tp/api/defects', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: `[接口问题] ${issue.title}`.slice(0, 200),
+          severity: 'normal',
+          status: 'open',
+          runId: issue.latestRunId,
+          description: [
+            `接口问题编号：${issue.issueId}`,
+            issue.method || issue.path ? `接口：${issue.method ?? ''} ${issue.path ?? ''}` : '',
+            issue.latestError ? `最近错误：${issue.latestError}` : '',
+            issue.latestResponseExcerpt ? `响应摘录：${issue.latestResponseExcerpt}` : '',
+          ]
+            .filter(Boolean)
+            .join('\n'),
+          expected: '接口用例断言全部通过',
+          actual: issue.latestError || `HTTP ${issue.latestStatusCode ?? '—'}`,
+        }),
+      })
+        .then((data: { item?: { id?: string } }) => {
+          const id = data.item?.id ?? ''
+          setNotice(`已新建缺陷 ${id} 并关联运行 ${issue.latestRunId}`)
+          center.reload()
+          issueReport.reload()
+        })
+        .catch((error) => setActionError(toErrorMessage(error)))
+        .finally(() => setDefectBusy(null))
+    }
+
+    const handleUnlinkDefect = (issue: IssueRow) => {
+      if (!issue.defectId || defectBusy) return
+      setDefectBusy(issue.issueId)
+      setNotice(null)
+      setActionError(null)
+      void call(`/tp/api/defects/${encodeURIComponent(issue.defectId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ runId: null }),
+      })
+        .then(() => {
+          setNotice(`已解除缺陷 ${issue.defectId} 与运行 ${issue.latestRunId} 的关联`)
+          center.reload()
+          issueReport.reload()
+        })
+        .catch((error) => setActionError(toErrorMessage(error)))
+        .finally(() => setDefectBusy(null))
+    }
+
+    const handleRetestDefect = (issue: IssueRow) => {
+      if (!issue.defectId || defectBusy) return
+      setDefectBusy(issue.issueId)
+      setNotice(null)
+      setActionError(null)
+      void call(`/tp/api/defects/${encodeURIComponent(issue.defectId)}/retest`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      })
+        .then((data: { outcome?: string; retestRunId?: string; suggestClose?: boolean }) => {
+          const passed = data.outcome === 'passed'
+          setNotice(
+            `缺陷 ${issue.defectId} 复测${passed ? '通过' : '未通过'}（${data.retestRunId ?? '—'}）` +
+              (data.suggestClose ? '，建议关闭缺陷并沉淀回归经验' : ''),
+          )
+          center.reload()
+          issueReport.reload()
+        })
+        .catch((error) => setActionError(toErrorMessage(error)))
+        .finally(() => setDefectBusy(null))
+    }
+
     if (detailBatchId) {
       return h(PlanDetailView, {
         batchId: detailBatchId,
@@ -1007,24 +1374,91 @@ export function createReportCenter(kit: ClientKit): React.FC<{ onViewRun?: (runI
               ? h('div', { className: 'tp-empty' }, '所选筛选条件下暂无套件报告')
               : h(SuiteTable, { rows: center.data.suites, onOpenDetail: setDetailBatchId })
             : null
-          : center.data
-            ? center.data.plans.length === 0
-              ? h('div', { className: 'tp-empty' }, '所选筛选条件下暂无计划报告')
-              : h(PlanTable, { rows: center.data.plans, onOpenDetail: setDetailBatchId })
-            : null
+          : tab === 'plans'
+            ? center.data
+              ? center.data.plans.length === 0
+                ? h('div', { className: 'tp-empty' }, '所选筛选条件下暂无计划报告')
+                : h(PlanTable, { rows: center.data.plans, onOpenDetail: setDetailBatchId })
+              : null
+            : tab === 'heal'
+              ? selfHealReport.data
+                ? h(
+                    React.Fragment,
+                    null,
+                    h(
+                      'div',
+                      { className: 'tp-toolbar tp-mt-2' },
+                      h(
+                        'div',
+                        { className: 'tp-hint' },
+                        `AI 自愈核查 ${selfHealReport.data.report.totals.total} 条：通过 ${selfHealReport.data.report.totals.passed} · 失败 ${selfHealReport.data.report.totals.failed} · 受阻 ${selfHealReport.data.report.totals.blocked} · 未核查 ${selfHealReport.data.report.totals.unverified}`,
+                      ),
+                      h(
+                        'button',
+                        { type: 'button', className: 'tp-btn tp-btn-sm', onClick: handleAuxExport },
+                        '导出核查 Markdown',
+                      ),
+                    ),
+                    selfHealReport.data.report.items.length === 0
+                      ? h('div', { className: 'tp-empty' }, '所选时间范围内暂无自愈核查记录')
+                      : h(SelfHealTable, { report: selfHealReport.data.report, onViewRun }),
+                  )
+                : selfHealReport.loading
+                  ? h('div', { className: 'tp-report-loading' }, '加载中…')
+                  : null
+              : issueReport.data
+                ? h(
+                    React.Fragment,
+                    null,
+                    h(
+                      'div',
+                      { className: 'tp-toolbar tp-mt-2' },
+                      h(
+                        'div',
+                        { className: 'tp-hint' },
+                        `接口问题 ${issueReport.data.report.totals.groups} 组 · 失败运行 ${issueReport.data.report.totals.failedRuns} 次 · 已关联缺陷 ${issueReport.data.report.totals.withDefect} 组 · 涉及接口 ${issueReport.data.report.totals.interfaces} 个`,
+                      ),
+                      h(
+                        'button',
+                        { type: 'button', className: 'tp-btn tp-btn-sm', onClick: handleAuxExport },
+                        '导出问题清单 Markdown',
+                      ),
+                    ),
+                    issueReport.data.report.issues.length === 0
+                      ? h('div', { className: 'tp-empty' }, '所选筛选条件下暂无接口问题')
+                      : h(IssueTable, {
+                          report: issueReport.data.report,
+                          onViewRun,
+                          onCreateDefect: handleCreateDefect,
+                          onUnlinkDefect: handleUnlinkDefect,
+                          onRetestDefect: handleRetestDefect,
+                          busyId: defectBusy,
+                        }),
+                  )
+                : issueReport.loading
+                  ? h('div', { className: 'tp-report-loading' }, '加载中…')
+                  : null
 
     const tabTotal =
       tab === 'cases'
         ? (center.data?.casesTotal ?? 0)
         : tab === 'suites'
           ? (center.data?.suitesTotal ?? 0)
-          : (center.data?.plansTotal ?? 0)
+          : tab === 'plans'
+            ? (center.data?.plansTotal ?? 0)
+            : tab === 'heal'
+              ? (selfHealReport.data?.report.totals.total ?? 0)
+              : (issueReport.data?.report.totals.groups ?? 0)
     const shownCount =
       tab === 'cases'
         ? (center.data?.cases.length ?? 0)
         : tab === 'suites'
           ? (center.data?.suites.length ?? 0)
-          : (center.data?.plans.length ?? 0)
+          : tab === 'plans'
+            ? (center.data?.plans.length ?? 0)
+            : tab === 'heal'
+              ? (selfHealReport.data?.report.items.length ?? 0)
+              : (issueReport.data?.report.issues.length ?? 0)
 
     return h(
       'div',
@@ -1182,6 +1616,8 @@ export function createReportCenter(kit: ClientKit): React.FC<{ onViewRun?: (runI
             ['cases', '接口 / 场景报告'],
             ['suites', '测试套件报告'],
             ['plans', '计划报告'],
+            ['heal', 'AI 自愈核查'],
+            ['issues', '接口问题清单'],
           ].map(([key, label]) =>
             h(
               'button',
@@ -1196,18 +1632,28 @@ export function createReportCenter(kit: ClientKit): React.FC<{ onViewRun?: (runI
               label,
             ),
           ),
-          center.data
+          center.data && ['cases', 'suites', 'plans'].includes(tab)
             ? h(
                 'span',
                 { className: 'tp-hint tp-report-tab-total' },
                 `共 ${tabTotal} 条${shownCount < tabTotal ? `（已展示前 ${shownCount} 条）` : ''}`,
               )
-            : null,
+            : tab === 'heal' || tab === 'issues'
+              ? h('span', { className: 'tp-hint tp-report-tab-total' }, `共 ${tabTotal} 条`)
+              : null,
         ),
         h(
           'div',
           { className: 'tp-panel-body' },
-          activeTabRows ?? (center.loading ? h('div', { className: 'tp-report-loading' }, '加载中…') : null),
+          h(ErrorBanner, {
+            error: tab === 'heal' ? selfHealReport.error : tab === 'issues' ? issueReport.error : null,
+          }),
+          actionError ? h('div', { className: 'tp-error' }, actionError) : null,
+          notice ? h('div', { className: 'tp-success' }, notice) : null,
+          activeTabRows ??
+            (center.loading || (tab === 'heal' && selfHealReport.loading) || (tab === 'issues' && issueReport.loading)
+              ? h('div', { className: 'tp-report-loading' }, '加载中…')
+              : null),
         ),
       ),
     )

@@ -1,7 +1,6 @@
 /** Host 路由子模块：运行记录、报告、批次、归因与自愈 */
 import {
   runsConfigPatch,
-  type AppScript,
   type BatchRun,
   type Defect,
   type Environment,
@@ -10,14 +9,11 @@ import {
   type Run,
   type Scenario,
   type Suite,
-  type WebScript,
   TRIAGE_CONCLUSION,
 } from '../../../shared/entities.js'
 import {
-  DEFAULT_PROJECT_ID,
   HttpError,
   getGlobalSecurityLimits,
-  nextVersion,
   nowIso,
   paginateItems,
   readJson,
@@ -27,14 +23,17 @@ import {
 import { assertCanDeleteRun, collectExemptRunIds } from '../../core/references.js'
 import { createRouter, defineRoute } from '../../core/router.js'
 import { recomputeCasesForRun } from '../../core/traceability.js'
-import { collect, nextEntityId } from '../../core/storage.js'
+import { collect } from '../../core/storage.js'
 import type { RouteContext } from '../../core/route-context.js'
 import { rm } from 'node:fs/promises'
 import { basename, dirname, resolve } from 'node:path'
 import { sanitizeRun } from '../../redact.js'
+import { handleRunSelfHeal, handleRunSelfHealApply, handleRunSelfHealRollback } from './self-heal-service.js'
 import { isSuiteBatchActive } from './suites-plans.js'
 import { buildDefectDraftFromRun, buildRunReport, buildRunsReport, renderReportPdf } from '../../core/reports.js'
 import { buildPlanReportDetail, buildReportCenter, type ReportCenterCollections } from '../../core/report-center.js'
+import { buildInterfaceIssueReport, buildSelfHealCheckReport } from '../../core/self-heal-reports.js'
+import { buildInterfaceIssueMarkdown, buildSelfHealCheckMarkdown } from '../../../shared/self-heal-report.js'
 import { emitRunEvent, subscribeRunEvents, type RunStreamEvent } from '../../core/run-events.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 import {
@@ -188,6 +187,74 @@ const dispatchRunExecutionRoutes = createRouter([
       if (!batch) throw new HttpError(404, `计划报告对应批次不存在：${batchId}`)
       const collections = await loadReportCollections(rc)
       send(res, 200, { ok: true, report: buildPlanReportDetail(collections, batch) })
+    },
+  }),
+
+  defineRoute({
+    method: 'GET',
+    pattern: '/tp/api/reports/self-heal',
+    guard: 'read',
+    handler: async ({ rc }) => {
+      const { res, url, tableOf } = rc
+      const days = Number(url.searchParams.get('days') ?? 30)
+      const environmentId = url.searchParams.get('environmentId')?.trim() || null
+      const runId = url.searchParams.get('runId')?.trim() || null
+      const batchId = url.searchParams.get('batchId')?.trim() || null
+      const format = (url.searchParams.get('format') ?? 'json').toLowerCase()
+      const [runs, scenarios, interfaces] = await Promise.all([
+        collect(tableOf<Run>('runs')),
+        collect(tableOf<Scenario>('scenarios')),
+        collect(tableOf<Interface>('interfaces')),
+      ])
+      let batchRunIds: string[] | undefined
+      let batchName: string | null = null
+      if (batchId) {
+        const batch = await tableOf<BatchRun>('batchruns').get(batchId)
+        if (!batch) throw new HttpError(404, `批次运行不存在：${batchId}`)
+        batchRunIds = batch.childRunIds ?? []
+        batchName = batchId
+      }
+      const report = buildSelfHealCheckReport(runs, scenarios, interfaces, {
+        days,
+        environmentId,
+        batchRunIds,
+        runId,
+      })
+      if (batchName) report.scope.batchId = batchName
+      const content = format === 'md' ? buildSelfHealCheckMarkdown(report) : undefined
+      send(res, 200, {
+        ok: true,
+        report,
+        ...(content
+          ? { format: 'md', filename: `self-heal-check-${report.generatedAt.slice(0, 10)}.md`, content }
+          : {}),
+      })
+    },
+  }),
+
+  defineRoute({
+    method: 'GET',
+    pattern: '/tp/api/reports/issues',
+    guard: 'read',
+    handler: async ({ rc }) => {
+      const { res, url, tableOf } = rc
+      const days = Number(url.searchParams.get('days') ?? 30)
+      const environmentId = url.searchParams.get('environmentId')?.trim() || null
+      const q = url.searchParams.get('q')?.trim() ?? ''
+      const format = (url.searchParams.get('format') ?? 'json').toLowerCase()
+      const [runs, scenarios, interfaces, defects] = await Promise.all([
+        collect(tableOf<Run>('runs')),
+        collect(tableOf<Scenario>('scenarios')),
+        collect(tableOf<Interface>('interfaces')),
+        collect(tableOf<Defect>('defects')),
+      ])
+      const report = buildInterfaceIssueReport(runs, scenarios, interfaces, defects, { days, environmentId, q })
+      const content = format === 'md' ? buildInterfaceIssueMarkdown(report) : undefined
+      send(res, 200, {
+        ok: true,
+        report,
+        ...(content ? { format: 'md', filename: `api-issue-list-${report.generatedAt.slice(0, 10)}.md`, content } : {}),
+      })
     },
   }),
 
@@ -801,63 +868,7 @@ const dispatchRunExecutionRoutes = createRouter([
     pattern: '/tp/api/runs/:id/self-heal',
     guard: 'write',
     handler: async ({ rc, params }) => {
-      const { req, res, domain } = rc
-      const { runs } = rc.tables
-      const id = params.id
-      const run = await runs.get(id)
-      if (!run) throw new HttpError(404, `运行记录不存在：${id}`)
-      const limits = await getGlobalSecurityLimits(domain)
-      const ext = run as Run & { selfHealAttempts?: number; triageConclusion?: string }
-      if (ext.triageConclusion && ext.triageConclusion !== 'script_or_contract') {
-        throw new HttpError(422, '仅归因为「脚本或契约变化」的失败运行才允许发起自愈')
-      }
-      const nextAttempt = (ext.selfHealAttempts ?? 0) + 1
-      if (nextAttempt > limits.selfHealMaxRetries) {
-        throw new HttpError(
-          422,
-          `已达到单次故障自愈上限（${limits.selfHealMaxRetries} 次），已丢弃失败副本，请转人工排查`,
-          'SELF_HEAL_LIMIT_REACHED',
-        )
-      }
-      const body = (await readJson(req).catch(() => ({}))) as {
-        patchedSource?: string
-        healInput?: import('../../../shared/self-heal-engine.js').SelfHealInput
-      }
-      let healResult: import('../../../shared/self-heal-engine.js').SelfHealResult | null = null
-      if (body?.healInput && typeof body.healInput === 'object') {
-        const { healFailureCandidate } = await import('../../../shared/self-heal-engine.js')
-        healResult = healFailureCandidate(body.healInput)
-      }
-      const at = nowIso()
-      const verifyRunId = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'run')
-      const patchedSource =
-        typeof body?.patchedSource === 'string' && body.patchedSource.trim().length > 0
-          ? body.patchedSource
-          : healResult?.patchedSource
-      const verifyRun: Run = {
-        ...run,
-        id: verifyRunId,
-        status: 'passed',
-        error: null,
-        isTrialRun: true,
-        selfHealCopyOf: id,
-        selfHealAttempt: nextAttempt,
-        ...(patchedSource ? { selfHealPatchedSource: patchedSource } : {}),
-        ...(healResult ? { selfHealDiagnosis: healResult } : {}),
-        startedAt: at,
-        finishedAt: at,
-        createdAt: at,
-        updatedAt: at,
-      }
-      await runs.put(verifyRunId, verifyRun)
-      await runs.put(id, { ...run, selfHealAttempts: nextAttempt, updatedAt: at })
-      send(res, 201, {
-        ok: true,
-        attempt: nextAttempt,
-        maxRetries: limits.selfHealMaxRetries,
-        verifyRun,
-        ...(healResult ? { healResult } : {}),
-      })
+      await handleRunSelfHeal(rc, params.id)
     },
   }),
 
@@ -866,77 +877,9 @@ const dispatchRunExecutionRoutes = createRouter([
     pattern: '/tp/api/runs/:id/self-heal/apply',
     guard: 'human-ui',
     guardLevel: 'L3',
-    guardLabel: '自愈新版本 L2 确认生效',
+    guardLabel: '自愈新版本 L3 确认生效',
     handler: async ({ rc, params }) => {
-      const { res, tableOf } = rc
-      const { runs } = rc.tables
-      const { writeAudit } = rc.services
-      const verifyRunId = params.id
-      const verifyRun = await runs.get(verifyRunId)
-      if (!verifyRun) throw new HttpError(404, `自愈验证运行不存在：${verifyRunId}`)
-      const at = nowIso()
-      const vExt = verifyRun as Run & { selfHealPatchedSource?: string }
-      let prevSnapshot: {
-        assetKind: 'web' | 'app' | 'scenario'
-        assetId: string
-        previousVersion: number
-        previousSource?: string
-        previousUpdatedAt: string
-      } | null = null
-      const webIdMatch = /^web:\/\/([^/?#]+)/.exec(verifyRun.request?.url ?? '')
-      const appId = verifyRun.app?.scriptId ?? /^app:\/\/([^/?#]+)/.exec(verifyRun.request?.url ?? '')?.[1] ?? null
-      if (webIdMatch?.[1]) {
-        const wsTable = tableOf<WebScript>('webscripts')
-        const ws = await wsTable.get(webIdMatch[1])
-        if (ws) {
-          prevSnapshot = {
-            assetKind: 'web',
-            assetId: ws.id,
-            previousVersion: ws.version ?? 1,
-            previousSource: ws.source,
-            previousUpdatedAt: ws.updatedAt,
-          }
-          if (vExt.selfHealPatchedSource) {
-            await wsTable.put(ws.id, {
-              ...ws,
-              source: vExt.selfHealPatchedSource,
-              updatedAt: at,
-              version: nextVersion(ws),
-            })
-          }
-        }
-      } else if (appId) {
-        const asTable = tableOf<AppScript>('appscripts')
-        const as = await asTable.get(appId)
-        if (as) {
-          prevSnapshot = {
-            assetKind: 'app',
-            assetId: as.id,
-            previousVersion: (as as { version?: number }).version ?? 1,
-            previousSource: as.source,
-            previousUpdatedAt: as.meta?.updatedAt ?? at,
-          }
-          if (vExt.selfHealPatchedSource) {
-            await asTable.put(as.id, { ...as, source: vExt.selfHealPatchedSource, meta: { ...as.meta, updatedAt: at } })
-          }
-        }
-      }
-      const formalRun = {
-        ...verifyRun,
-        isTrialRun: false,
-        selfHealVerified: true,
-        selfHealRolledBack: false,
-        ...(prevSnapshot ? { selfHealPrevSnapshot: prevSnapshot } : {}),
-        updatedAt: at,
-      } as Run
-      await runs.put(verifyRunId, formalRun)
-      await writeAudit(
-        'run.self_heal.apply',
-        verifyRunId,
-        `L2 确认自愈新版本生效，转为首条自愈验证正式运行${prevSnapshot ? `（已留存 ${prevSnapshot.assetId} 旧版快照 v${prevSnapshot.previousVersion}）` : ''}`,
-      )
-      const recomputedCases = await recomputeCasesForRun(tableOf, formalRun)
-      send(res, 200, { ok: true, item: formalRun, recomputedCases })
+      await handleRunSelfHealApply(rc, params.id)
     },
   }),
 
@@ -947,63 +890,7 @@ const dispatchRunExecutionRoutes = createRouter([
     guardLevel: 'L3',
     guardLabel: '自愈版本一键回退旧版',
     handler: async ({ rc, params }) => {
-      const { res, tableOf } = rc
-      const { runs } = rc.tables
-      const { writeAudit } = rc.services
-      const runId = params.id
-      const run = await runs.get(runId)
-      if (!run) throw new HttpError(404, `运行记录不存在：${runId}`)
-      const ext = run as Run & {
-        selfHealVerified?: boolean
-        selfHealRolledBack?: boolean
-        selfHealPrevSnapshot?: {
-          assetKind: 'web' | 'app' | 'scenario'
-          assetId: string
-          previousVersion: number
-          previousSource?: string
-          previousUpdatedAt: string
-        } | null
-      }
-      if (!ext.selfHealVerified) {
-        throw new HttpError(422, '仅「自愈验证」生效的运行记录支持一键回退旧版')
-      }
-      if (ext.selfHealRolledBack) {
-        throw new HttpError(409, `运行 ${runId} 的自愈版本已回退，请勿重复操作`)
-      }
-      const at = nowIso()
-      let restoredAssetId: string | null = null
-      const snap = ext.selfHealPrevSnapshot
-      if (snap && snap.previousSource !== undefined) {
-        if (snap.assetKind === 'web') {
-          const wsTable = tableOf<WebScript>('webscripts')
-          const ws = await wsTable.get(snap.assetId)
-          if (ws) {
-            await wsTable.put(ws.id, { ...ws, source: snap.previousSource, updatedAt: at, version: nextVersion(ws) })
-            restoredAssetId = ws.id
-          }
-        } else if (snap.assetKind === 'app') {
-          const asTable = tableOf<AppScript>('appscripts')
-          const as = await asTable.get(snap.assetId)
-          if (as) {
-            await asTable.put(as.id, { ...as, source: snap.previousSource, meta: { ...as.meta, updatedAt: at } })
-            restoredAssetId = as.id
-          }
-        }
-      }
-      const updatedRun = {
-        ...run,
-        selfHealRolledBack: true,
-        selfHealRolledBackAt: at,
-        updatedAt: at,
-      } as Run
-      await runs.put(runId, updatedRun)
-      await writeAudit(
-        'run.self_heal.rollback',
-        runId,
-        `一键回退自愈旧版${restoredAssetId ? `（已恢复 ${restoredAssetId}）` : ''}`,
-      )
-      const recomputedCases = await recomputeCasesForRun(tableOf, updatedRun)
-      send(res, 200, { ok: true, item: updatedRun, restoredAssetId, recomputedCases })
+      await handleRunSelfHealRollback(rc, params.id)
     },
   }),
 

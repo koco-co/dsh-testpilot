@@ -411,14 +411,14 @@ const dispatchDefectsRoutes = createRouter([
         const envId = await resolveEnvId()
         const baseOrigin = req.headers.host ? `http://${req.headers.host}` : ''
         if (!baseOrigin) throw new HttpError(503, '宿主服务地址尚未就绪，稍后重试')
-        const response = await fetch(`${baseOrigin}/tp/api/interfaces/${encodeURIComponent(interfaceId)}/run`, {
+        const response = await fetch(`${baseOrigin}/tp/api/execute`, {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
             'x-tp-token': token,
             ...(d.projectId ? { 'x-tp-workspace': d.projectId } : {}),
           },
-          body: JSON.stringify({ environmentId: envId }),
+          body: JSON.stringify({ interfaceId, environmentId: envId }),
           signal: AbortSignal.timeout(120_000),
         })
         const data = (await response.json().catch(() => ({}))) as { error?: string; run?: Run }
@@ -538,7 +538,7 @@ const dispatchDefectsRoutes = createRouter([
     guard: 'write',
     handler: async ({ rc, params }) => {
       const { req, res } = rc
-      const { defects } = rc.tables
+      const { defects, runs } = rc.tables
       const id = params.id
       const rawBody = (await readJson(req)) as Record<string, unknown>
       const input = defectPatch.safeParse(rawBody)
@@ -546,6 +546,20 @@ const dispatchDefectsRoutes = createRouter([
       const existing = await defects.get(id)
       if (!existing) throw new HttpError(404, `缺陷不存在：${id}`)
       assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
+      let previousLinkedRun: Run | null = null
+      let nextLinkedRun: Run | null = null
+      if (input.data.runId !== undefined) {
+        if (input.data.runId) {
+          nextLinkedRun = (await runs.get(input.data.runId)) ?? null
+          if (!nextLinkedRun) throw new HttpError(404, `运行记录不存在：${input.data.runId}`)
+          if (nextLinkedRun.defectId && nextLinkedRun.defectId !== id) {
+            throw new HttpError(409, `该运行已关联缺陷：${nextLinkedRun.defectId}`)
+          }
+        }
+        if (existing.runId && existing.runId !== input.data.runId) {
+          previousLinkedRun = (await runs.get(existing.runId)) ?? null
+        }
+      }
       const next = input.data.status
       let nextReopenCount = existing.reopenCount
       if (next && next !== existing.status) {
@@ -569,6 +583,12 @@ const dispatchDefectsRoutes = createRouter([
         version: nextVersion(existing),
       }
       await defects.put(id, updated)
+      if (previousLinkedRun && previousLinkedRun.defectId === id) {
+        await runs.put(previousLinkedRun.id, { ...previousLinkedRun, defectId: null, updatedAt: nowIso() })
+      }
+      if (nextLinkedRun && nextLinkedRun.defectId !== id) {
+        await runs.put(nextLinkedRun.id, { ...nextLinkedRun, defectId: id, updatedAt: nowIso() })
+      }
       send(res, 200, { ok: true, item: updated })
     },
   }),

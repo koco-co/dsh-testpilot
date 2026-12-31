@@ -685,6 +685,12 @@ export const defectPatch = z.object({
   assignee: z.string().max(40).optional(),
   milestone: z.string().max(80).optional(),
   externalRepo: z.string().max(120).optional(),
+  /** 关联或解除关联运行（传 null 解除关联）。 */
+  runId: z
+    .string()
+    .regex(/^RUN-\d{3,}$/)
+    .nullable()
+    .optional(),
 })
 
 export const testCasePatch = z.object({

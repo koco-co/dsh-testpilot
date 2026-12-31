@@ -26,6 +26,7 @@ import type {
   RunAnalysis,
   Scenario,
   ScenarioStep,
+  SelfHealProposal,
   Suite,
   TestCase,
   TestPoint,
@@ -99,6 +100,13 @@ export interface AiServices {
     label: string
   }) => Promise<T>
   analyzeRun: (run: Run) => Promise<RunAnalysis>
+  proposeSelfHeal: (input: {
+    target: 'scenario' | 'interface'
+    run: Run
+    scenario?: Scenario
+    iface?: Interface
+    interfaces?: Interface[]
+  }) => Promise<{ proposal: SelfHealProposal; model: string }>
   resolveTeamCaseSpec: (
     workspaceId: string,
     requestedId?: string,

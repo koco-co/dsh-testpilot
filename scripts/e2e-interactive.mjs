@@ -178,6 +178,8 @@ const created = {
   a20SuiteId: '',
   a20PlanId: '',
   a20BatchId: '',
+  a22InterfaceId: '',
+  a22RunId: '',
 }
 const consoleErrors = []
 const expectedOfflineConsoleErrors = []
@@ -4362,7 +4364,7 @@ try {
     'A21 report center should render KPI, trend and report tabs',
   )
   const reportTabs = reportCenter.getByRole('tablist', { name: '报告类型' })
-  assert((await reportTabs.getByRole('tab').count()) === 3, 'A21 report center should have 3 report tabs')
+  assert((await reportTabs.getByRole('tab').count()) === 5, 'A21/A22 report center should have 5 report tabs')
 
   await reportTabs.getByRole('tab', { name: '测试套件报告', exact: true }).click()
   await reportCenter
@@ -4420,12 +4422,88 @@ try {
     .waitFor({ state: 'visible', timeout: 10000 })
   console.log('✓ E2E 51: 测试报告中心统计/趋势图、三类报告页签、计划报告四页签、筛选与 Markdown 导出通过')
 
+  // E2E 52: A22 AI 自愈核查页签、接口问题清单、缺陷关联/解除与报告联动
+  const a22Stamp = Date.now()
+  const a22Interface = (
+    await api('/tp/api/interfaces', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: `E2E_A22_接口-${a22Stamp}`,
+        method: 'GET',
+        path: `/e2e/a22-missing-${a22Stamp}`,
+        module: 'E2E_A22',
+        summary: 'A22 接口问题清单验证接口',
+        headers: {},
+        body: '',
+      }),
+    })
+  ).item
+  created.a22InterfaceId = a22Interface.id
+  const a22Executed = await api('/tp/api/execute', {
+    method: 'POST',
+    body: JSON.stringify({
+      interfaceId: a22Interface.id,
+      environmentId: created.a20EnvId,
+      assertions: [{ type: 'status', expected: 200, message: 'A22 期望 200' }],
+    }),
+  })
+  created.a22RunId = a22Executed.run.id
+  assert(a22Executed.run.status === 'failed', 'A22 E2E 需构造真实失败接口运行')
+
+  await clickTopModule('接口自动化')
+  await clickSubmenu('测试报告')
+  await reportCenter.getByRole('tab', { name: 'AI 自愈核查', exact: true }).click()
+  await reportCenter
+    .getByText(/AI 自愈核查 \d+ 条：通过 \d+ · 失败 \d+ · 受阻 \d+ · 未核查 \d+/)
+    .waitFor({ state: 'visible', timeout: 10000 })
+  await reportCenter.getByRole('tab', { name: '接口问题清单', exact: true }).click()
+  await reportCenter.getByText(/接口问题 \d+ 组 · 失败运行 \d+ 次/).waitFor({ state: 'visible', timeout: 10000 })
+  const a22Search = reportCenter.getByLabel('搜索报告', { exact: true })
+  await a22Search.fill(a22Interface.id)
+  const a22IssueRow = reportCenter.locator('tbody tr').filter({ hasText: a22Interface.id }).first()
+  await a22IssueRow.waitFor({ state: 'visible', timeout: 10000 })
+  await a22IssueRow.getByRole('button', { name: /新建缺陷并关联/ }).click()
+  await page
+    .locator('.tp-success')
+    .filter({ hasText: '已新建缺陷' })
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
+  const a22IssueAfterLink = (
+    await api(`/tp/api/reports/issues?days=7&q=${encodeURIComponent(a22Interface.id)}`)
+  ).report.issues.find((entry) => entry.interfaceId === a22Interface.id)
+  assert(a22IssueAfterLink?.defectId, 'A22 UI associating a defect should persist defectId')
+  created.defectIds.push(a22IssueAfterLink.defectId)
+  assert(
+    (await api(`/tp/api/runs/${created.a22RunId}`)).item.defectId === a22IssueAfterLink.defectId,
+    'A22 defect association should sync run.defectId',
+  )
+  const a22Unlink = reportCenter.getByRole('button', {
+    name: `解除缺陷关联 ${a22IssueAfterLink.issueId}`,
+    exact: true,
+  })
+  await a22Unlink.waitFor({ state: 'visible', timeout: 10000 })
+  await a22Unlink.first().click()
+  await page
+    .locator('.tp-success')
+    .filter({ hasText: '已解除缺陷' })
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
+  const a22IssueAfterUnlink = (
+    await api(`/tp/api/reports/issues?days=7&q=${encodeURIComponent(a22Interface.id)}`)
+  ).report.issues.find((entry) => entry.interfaceId === a22Interface.id)
+  assert(!a22IssueAfterUnlink?.defectId, 'A22 UI unlinking a defect should clear defectId')
+  assert(
+    (await api(`/tp/api/runs/${created.a22RunId}`)).item.defectId === null,
+    'A22 defect unlink should clear run.defectId',
+  )
+  console.log('✓ E2E 52: AI 自愈核查/接口问题清单页签、缺陷关联与解除双向同步通过')
+
   const unexpectedConsoleErrors = filterExternalHostConsoleErrors(consoleErrors)
   assert(
     unexpectedConsoleErrors.length === 0,
     `unexpected browser console errors:\n${unexpectedConsoleErrors.join('\n')}`,
   )
-  console.log('ALL E2E PASSED (51/51, 0 console errors)')
+  console.log('ALL E2E PASSED (52/52, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', {
@@ -4520,6 +4598,10 @@ try {
   }
   if (created.a20SuiteId) await api(`/tp/api/suites/${created.a20SuiteId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a20EnvId) await api(`/tp/api/environments/${created.a20EnvId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a22RunId)
+    await api(`/tp/api/runs/${created.a22RunId}?deleteArtifacts=1`, { method: 'DELETE' }).catch(() => {})
+  if (created.a22InterfaceId)
+    await api(`/tp/api/interfaces/${created.a22InterfaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a19CopySuiteId)
     await api(`/tp/api/suites/${created.a19CopySuiteId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a19SuiteId) await api(`/tp/api/suites/${created.a19SuiteId}`, { method: 'DELETE' }).catch(() => {})

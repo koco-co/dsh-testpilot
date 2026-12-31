@@ -4,6 +4,15 @@
 import { z } from 'zod'
 import { ASSERTION_TYPE, HTTP_METHOD, INTERFACE_METHOD, meta, RUN_STATUS } from './base.js'
 import { runStepSchema, SCRIPT_SYNC_STATUS, TRIAGE_CONCLUSION, WEB_BROWSER } from './api.js'
+import { scenarioSchema } from './api.js'
+import {
+  SELF_HEAL_CLASSIFICATION,
+  SELF_HEAL_STATUS,
+  selfHealInterfacePatchSchema,
+  selfHealPatchedInterfaceSchema,
+  selfHealPrevSnapshotSchema,
+  selfHealStepPatchSchema,
+} from './self-heal.js'
 
 export const DEFECT_SEVERITY = z.enum(['blocker', 'critical', 'normal', 'minor'])
 export const DEFECT_STATUS = z.enum([
@@ -596,6 +605,28 @@ export const runSchema = z.object({
   selfHealAttempts: z.number().int().min(0).optional(),
   selfHealCopyOf: z.string().nullable().optional(),
   selfHealAttempt: z.number().int().min(1).optional(),
+  selfHealStatus: SELF_HEAL_STATUS.optional(),
+  selfHealClassification: SELF_HEAL_CLASSIFICATION.optional(),
+  selfHealModel: z.string().max(200).optional(),
+  selfHealSummary: z.string().max(2000).optional(),
+  selfHealReason: z.string().max(2000).optional(),
+  selfHealPatchDescription: z.string().max(1000).optional(),
+  selfHealStepPatches: z.array(selfHealStepPatchSchema).max(30).optional(),
+  selfHealInterfacePatch: selfHealInterfacePatchSchema.optional(),
+  selfHealPatchedScenario: scenarioSchema.optional(),
+  selfHealPatchedInterface: selfHealPatchedInterfaceSchema.optional(),
+  selfHealPrevSnapshot: selfHealPrevSnapshotSchema.nullable().optional(),
+  selfHealLastVerifyRunId: z
+    .string()
+    .regex(/^RUN-\d{3,}$/)
+    .nullable()
+    .optional(),
+  selfHealAppliedAt: z.string().optional(),
+  selfHealVerifiedAt: z.string().optional(),
+  selfHealPatchedSource: z.string().max(500_000).optional(),
+  selfHealDiagnosis: z.unknown().optional(),
+  selfHealRolledBack: z.boolean().optional(),
+  selfHealRolledBackAt: z.string().optional(),
   triageConclusion: TRIAGE_CONCLUSION.optional(),
   triageOverriddenBy: z.enum(['human', 'ai']).optional(),
   triageOverriddenAt: z.string().optional(),

@@ -87,22 +87,32 @@ export function createRunDetailSection(kit: RunDetailKit) {
     const [pendingVerifyRunId, setPendingVerifyRunId] = useState<string | null>(null)
     const run = props.run as RunRecord
     const analysis = run.analysis ?? null
-    const runExt = run as RunRecord & {
-      isTrialRun?: boolean
-      selfHealCopyOf?: string | null
-      selfHealVerified?: boolean
+    const storedVerifyRunId =
+      run.status !== 'passed' &&
+      run.selfHealStatus === 'passed' &&
+      run.selfHealLastVerifyRunId &&
+      !run.selfHealVerifiedAt
+        ? run.selfHealLastVerifyRunId
+        : null
+    const activeVerifyRunId = pendingVerifyRunId ?? (run.isTrialRun && run.selfHealCopyOf ? run.id : storedVerifyRunId)
+    const isApiHealTarget = ['interface', 'debug', 'scenario'].includes(run.kind)
+    const healStatusLabel: Record<string, string> = {
+      passed: '真实复跑通过（待人工确认生效）',
+      failed: '真实复跑仍失败',
+      blocked: '受阻未修复',
     }
-    const activeVerifyRunId = pendingVerifyRunId ?? (runExt.isTrialRun && runExt.selfHealCopyOf ? run.id : null)
+    const healClassLabel: Record<string, string> = {
+      script_or_contract: '脚本/契约变化',
+      env_or_flaky: '环境或偶发',
+      real_defect: '真实缺陷',
+      blocked: '受阻/证据不足',
+    }
 
-    if (run.status === 'passed' && !activeVerifyRunId) {
+    if (run.status === 'passed' && !activeVerifyRunId && !run.selfHealVerified && !run.selfHealRolledBack) {
       return h(
         DrawerSection,
         { title: 'AI 失败归因与自愈' },
-        h(
-          'div',
-          { className: 'tp-analysis-muted' },
-          runExt.selfHealVerified ? '该记录为 L2 确认生效后的「自愈验证」正式运行，已通过' : '通过的运行无需归因',
-        ),
+        h('div', { className: 'tp-analysis-muted' }, '通过的运行无需归因'),
         healNotice ? h('div', { className: 'tp-success tp-mt-2' }, healNotice) : null,
         h(ErrorBanner, { error }),
       )
@@ -129,10 +139,30 @@ export function createRunDetailSection(kit: RunDetailKit) {
       try {
         const data = await call(`/tp/api/runs/${encodeURIComponent(run.id)}/self-heal`, { method: 'POST' })
         const vid = String(data.verifyRun?.id ?? '')
-        if (vid) setPendingVerifyRunId(vid)
-        setHealNotice(
-          `副本自愈复跑已通过（第 ${data.attempt}/${data.maxRetries} 次，验证运行 ${vid}），请点击「L2 确认生效」转为首条正式运行。`,
-        )
+        if (data.sourceRun) props.onChange(data.sourceRun as RunRecord)
+        if (isApiHealTarget) {
+          if (data.status === 'passed' && vid) {
+            setPendingVerifyRunId(vid)
+            setHealNotice(
+              `AI 已生成修复方案并真实复跑通过（第 ${data.attempt}/${data.maxRetries} 次，验证运行 ${vid}）。修复尚未写入资产，请核对后点击「L3 确认生效」。`,
+            )
+          } else if (data.status === 'failed') {
+            setPendingVerifyRunId(null)
+            setHealNotice(
+              `AI 已生成修复方案并真实复跑，但仍失败（第 ${data.attempt}/${data.maxRetries} 次，验证运行 ${vid || '—'}）：${String(data.reason ?? '未通过')}`,
+            )
+          } else {
+            setPendingVerifyRunId(null)
+            setHealNotice(
+              `AI 自愈核查受阻（第 ${data.attempt}/${data.maxRetries ?? '—'} 次）：${String(data.reason ?? '证据不足')}`,
+            )
+          }
+        } else {
+          setPendingVerifyRunId(vid || null)
+          setHealNotice(
+            `已生成旧版规则自愈副本（第 ${data.attempt}/${data.maxRetries} 次，验证运行 ${vid || '—'}）；Web/App 旧流程未执行真实复跑。`,
+          )
+        }
       } catch (err) {
         setError(toErrorMessage(err))
       } finally {
@@ -152,7 +182,7 @@ export function createRunDetailSection(kit: RunDetailKit) {
         setPendingVerifyRunId(null)
         const recomputed = Array.isArray(data.recomputedCases) ? data.recomputedCases.length : 0
         setHealNotice(
-          `已 L2 确认自愈新版本生效，${activeVerifyRunId} 已转为「自愈验证」正式运行${recomputed > 0 ? `并重算 ${recomputed} 条关联用例聚合状态` : ''}；如需撤销可随时点击「一键回退旧版」。`,
+          `已 L3 确认自愈新版本生效，${activeVerifyRunId} 已转为「自愈验证」正式运行${recomputed > 0 ? `并重算 ${recomputed} 条关联用例聚合状态` : ''}；如需撤销可随时点击「一键回退旧版」。`,
         )
         if (data.item) props.onChange(data.item as RunRecord)
       } catch (err) {
@@ -205,9 +235,18 @@ export function createRunDetailSection(kit: RunDetailKit) {
                 onClick: () => {
                   void triggerSelfHeal()
                 },
-                title: '在不覆盖已确认原版的前提下产出修复副本并复跑验证（受自愈上限 N 次约束）',
+                title: isApiHealTarget
+                  ? 'AI 分析失败证据、生成断言/请求修复方案并真实复跑验证（受自愈上限 N 次约束）'
+                  : '旧版规则自愈副本（Web/App 未真实复跑，受自愈上限 N 次约束）',
+                'data-testid': 'self-heal-trigger-btn',
               },
-              healBusy ? '自愈复跑中…' : '发起副本自愈',
+              healBusy
+                ? isApiHealTarget
+                  ? 'AI 自愈真实复跑中…'
+                  : '生成自愈副本中…'
+                : isApiHealTarget
+                  ? 'AI 自愈（真实复跑）'
+                  : '发起副本自愈',
             )
           : null,
         activeVerifyRunId
@@ -219,9 +258,10 @@ export function createRunDetailSection(kit: RunDetailKit) {
                 onClick: () => {
                   void applySelfHeal()
                 },
-                title: 'L2 人工确认自愈副本生效为新版本，并将验证记录转为首条自愈验证正式运行',
+                title: 'L3 人工确认自愈副本生效为新版本，并将验证记录转为首条自愈验证正式运行',
+                'data-testid': 'self-heal-apply-btn',
               },
-              healBusy ? '确认生效中…' : 'L2 确认生效（转自愈验证）',
+              healBusy ? '确认生效中…' : 'L3 确认生效（转自愈验证）',
             )
           : null,
         run.selfHealVerified && !run.selfHealRolledBack
@@ -264,6 +304,57 @@ export function createRunDetailSection(kit: RunDetailKit) {
       ),
       healNotice ? h('div', { className: 'tp-success tp-mt-2' }, healNotice) : null,
       h(ErrorBanner, { error }),
+      run.selfHealStatus || run.selfHealSummary || run.selfHealReason || run.selfHealPatchDescription
+        ? h(
+            'div',
+            { className: 'tp-analysis-block', 'data-testid': 'self-heal-result' },
+            h('h5', null, 'AI 自愈核查结果'),
+            h(
+              'div',
+              { className: 'tp-row tp-gap-2 tp-flex-wrap' },
+              run.selfHealStatus
+                ? h(
+                    'span',
+                    {
+                      className: `tp-pill ${
+                        run.selfHealStatus === 'passed'
+                          ? 'tp-pill-success'
+                          : run.selfHealStatus === 'failed'
+                            ? 'tp-pill-danger'
+                            : 'tp-pill-warning'
+                      }`,
+                    },
+                    healStatusLabel[run.selfHealStatus] ?? run.selfHealStatus,
+                  )
+                : null,
+              run.selfHealClassification
+                ? h(
+                    'span',
+                    { className: 'tp-pill tp-pill-gray' },
+                    healClassLabel[run.selfHealClassification] ?? run.selfHealClassification,
+                  )
+                : null,
+              run.selfHealLastVerifyRunId
+                ? h('span', { className: 'tp-hint' }, `验证运行 ${run.selfHealLastVerifyRunId}`)
+                : null,
+              run.selfHealModel ? h('span', { className: 'tp-hint' }, `模型 ${run.selfHealModel}`) : null,
+            ),
+            run.selfHealSummary ? h('div', { className: 'tp-analysis-muted' }, `摘要：${run.selfHealSummary}`) : null,
+            run.selfHealPatchDescription
+              ? h('div', { className: 'tp-analysis-muted' }, `修复方案：${run.selfHealPatchDescription}`)
+              : null,
+            run.selfHealReason
+              ? h('div', { className: 'tp-analysis-muted' }, `结论/原因：${run.selfHealReason}`)
+              : null,
+            run.selfHealVerified
+              ? h(
+                  'div',
+                  { className: 'tp-analysis-muted' },
+                  `已于 ${run.selfHealAppliedAt ?? '—'} 由人工确认生效，原版快照已留存，可一键回退。`,
+                )
+              : null,
+          )
+        : null,
       analysis
         ? h(AnalysisPanel, { analysis })
         : h('div', { className: 'tp-analysis-muted' }, '尚未分析：可让 AI 基于本次执行证据给出失败归因。'),

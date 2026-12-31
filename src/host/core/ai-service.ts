@@ -4,12 +4,14 @@ import { randomUUID } from 'node:crypto'
 import {
   generatedCasesSchema,
   runAnalysisSchema,
+  selfHealProposalSchema,
   type CaseSpec,
   type Environment,
   type Interface,
   type Run,
   type RunAnalysis,
   type Scenario,
+  type SelfHealProposal,
   type TestCase,
 } from '../../shared/entities.js'
 import { toErrorMessage } from '../../shared/utils.js'
@@ -420,10 +422,133 @@ export function createAiService(deps: AiServiceDeps) {
     return { created, model: `${selection.provider}/${selection.model}`, notes: data.notes ?? null }
   }
 
+  /** A22：基于真实执行证据提出自愈修复方案；只返回结构化补丁，不在这里改资产或伪造复跑结果。 */
+  const proposeSelfHeal = async (input: {
+    target: 'scenario' | 'interface'
+    run: Run
+    scenario?: Scenario
+    iface?: Interface
+    interfaces?: Interface[]
+  }): Promise<{ proposal: SelfHealProposal; model: string }> => {
+    if (!ctx.llm || !ctx.agentDefaultModel) {
+      throw new HttpError(503, '当前宿主未提供 llm/agentDefaultModel 服务，无法执行 AI 自愈')
+    }
+    const selection = ctx.agentDefaultModel.currentSelection()
+    if (!selection?.provider || !selection?.model) {
+      throw new HttpError(503, '未配置默认模型，请先在 DSH 设置中选择模型后再试')
+    }
+    const clip = (value: unknown, max = 4000): string => {
+      const text = typeof value === 'string' ? value : JSON.stringify(value ?? null)
+      const redacted = redactText(text) ?? text
+      return redacted.length > max ? `${redacted.slice(0, max)}…` : redacted
+    }
+    const safeIface = (iface: Interface): Record<string, unknown> => ({
+      id: iface.id,
+      name: iface.name,
+      method: iface.method,
+      path: iface.path,
+      headers: Object.keys(iface.headers ?? {}),
+      body: clip(iface.body, 3000),
+      assertions: iface.assertions,
+      extracts: iface.extracts,
+      responseFields: iface.responseFields,
+    })
+    const safeScenario = input.scenario
+      ? {
+          id: input.scenario.id,
+          name: input.scenario.name,
+          description: input.scenario.description,
+          timeoutMs: input.scenario.timeoutMs ?? null,
+          steps: input.scenario.steps.map((step) => ({
+            nodeId: step.nodeId,
+            name: step.name,
+            kind: step.kind,
+            interfaceId: step.interfaceId,
+            disabled: step.disabled ?? false,
+            locked: step.locked ?? false,
+            headers: Object.keys(step.headers ?? {}),
+            body: clip(step.body, 3000),
+            assertions: step.assertions,
+            extracts: step.extracts,
+          })),
+        }
+      : null
+    const evidence = {
+      runId: input.run.id,
+      kind: input.run.kind,
+      status: input.run.status,
+      error: clip(input.run.error, 1500),
+      errorDetail: clip(input.run.errorDetail, 2000),
+      request: {
+        method: input.run.request.method,
+        url: input.run.request.url,
+        body: clip(input.run.request.body, 3000),
+      },
+      response: input.run.response
+        ? {
+            status: input.run.response.status,
+            ms: input.run.response.ms,
+            bodyPreview: clip(input.run.response.bodyPreview, 4000),
+          }
+        : null,
+      failedAssertions: failingAssertionEvidence(input.run),
+      steps: input.run.steps.map((step) => ({
+        nodeId: step.nodeId,
+        name: step.name,
+        status: step.status,
+        statusCode: step.statusCode,
+        error: clip(step.error, 1000),
+        errorDetail: clip(step.errorDetail, 1500),
+        request: step.request
+          ? { method: step.request.method, url: step.request.url, body: clip(step.request.body, 2000) }
+          : null,
+        response: step.response
+          ? { status: step.response.status, bodyPreview: clip(step.response.bodyPreview, 3000) }
+          : null,
+        assertions: step.assertions,
+      })),
+    }
+    const system =
+      '你是一名资深接口自动化测试工程师，负责基于真实执行证据提出自愈修复方案。只输出一个 JSON 对象，不要 Markdown 代码围栏、不要额外解释；不编造证据里不存在的接口、字段、响应或业务规则；不得降低或删除断言。'
+    const targetRule =
+      input.target === 'scenario'
+        ? `本次目标是节点流场景 ${input.scenario?.id ?? ''}。只能通过 stepPatches 按已有 nodeId 修改该步骤的 assertions / headers / body / extracts；不得增删步骤、改写步骤类型/接口绑定/禁用状态；每个被修改步骤的 assertions 必须返回完整新数组（数量不得少于原断言数，前 N 条类型必须与原断言一致，可调整 expected/message 或追加断言）；extracts 不得删减；需至少返回一条实际变化的 stepPatches。`
+        : `本次目标是接口 ${input.iface?.id ?? ''}。只能通过 interfacePatch 修改 assertions / headers / body / extracts；assertions 必须返回完整新数组（不得少于原断言数，前 N 条类型一致），extracts 不得删减。`
+    const prompt = [
+      '请分析下面失败运行的真实执行证据，决定是否可通过修复用例脚本/断言/请求定义来修复；并输出严格 JSON。',
+      '字段要求：',
+      '- fixable: boolean，仅当失败明确由用例脚本、断言过期或请求定义与真实契约不一致导致时为 true；',
+      '- classification: 只能是 "script_or_contract"（脚本/契约漂移可修复）、"env_or_flaky"（环境/数据/网络/鉴权问题，不应改断言）、"real_defect"（被测接口真实缺陷或与业务规则不符）、"blocked"（证据不足/无法确定）；只有 script_or_contract 才允许 fixable=true；',
+      '- summary：一句话失败现象；rootCause：根因，必须引用真实响应/断言证据；evidence：证据条目数组；suggestions：下一步建议数组；',
+      '- patchDescription：修复说明（修改了哪个步骤/断言/请求定义）；blockedReason：不可修复或未执行的原因（必须具体，例如"接口实际返回 404 且业务定义为缺失资源，属于真实缺陷"）；',
+      '- stepPatches：节点流补丁数组（仅场景目标使用，每项含 nodeId 及要修改的字段）；interfacePatch：接口补丁对象（仅接口目标使用，含要修改字段）；',
+      '- 禁止删除/禁用步骤或断言，禁止把真实缺陷、5xx、业务数值错误伪装成通过；对 404/5xx/业务缺陷优先 fixable=false, classification="real_defect"；环境不可达/缺少密钥优先 env_or_flaky；',
+      '- 断言必须保持合法结构：每条含 type、expected、message；jsonpath/not_equals/exists/gt/lt/gte/lte/header 断言必须带非空 path 字段（例如 {"type":"jsonpath","path":"$.code","expected":0,"message":"..."}）。',
+      '- 修复应最小化：优先只调整导致失败的原断言 expected/message 或明确错误的请求字段；原有断言已足够时不要额外追加新断言，追加断言必须由证据直接支持且不得改变原断言语义。',
+      targetRule,
+      '',
+      `AI 已读取的目标信息：${clip({ target: input.target, scenario: safeScenario, iface: input.iface ? safeIface(input.iface) : null, interfaces: (input.interfaces ?? []).map(safeIface) }, 20000)}`,
+      '',
+      `真实执行证据：${clip(evidence, 20000)}`,
+      '',
+      '严格只输出 JSON：{"fixable":true,"classification":"script_or_contract","summary":"...","rootCause":"...","evidence":["..."],"suggestions":["..."],"patchDescription":"...","blockedReason":"","stepPatches":[],"interfacePatch":{}}',
+    ].join('\n')
+    const proposal = await callModelForJson({
+      selection: { provider: selection.provider, model: selection.model },
+      system,
+      prompt,
+      temperature: 0,
+      schema: selfHealProposalSchema,
+      label: '自愈修复',
+    })
+    return { proposal, model: `${selection.provider}/${selection.model}` }
+  }
+
   return {
     formatLlmFailure,
     callModelForJson,
     analyzeRun,
+    proposeSelfHeal,
     resolveTeamCaseSpec,
     generateCasesForInterface,
     generateCasesForScenario,
