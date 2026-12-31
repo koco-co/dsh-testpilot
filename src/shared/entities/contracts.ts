@@ -7,6 +7,7 @@ import {
   businessRuleSchema,
   CASE_KIND,
   CASE_PRIORITY,
+  CASE_PROTOCOL,
   CASE_REVIEW,
   CASE_STATUS,
   DOC_DESIGN_PLATFORM,
@@ -159,6 +160,7 @@ export const generateAndRunRequest = generateCasesRequest.extend({
 export const testCaseCreate = z.object({
   title: z.string().trim().min(1).max(200),
   kind: CASE_KIND.optional(),
+  protocol: CASE_PROTOCOL.nullable().optional(),
   priority: CASE_PRIORITY.optional(),
   preconditions: z.string().max(2000).optional(),
   testData: z.string().max(4000).optional(),
@@ -678,6 +680,7 @@ export const testCasePatch = z.object({
     .nullable()
     .optional(),
   kind: CASE_KIND.optional(),
+  protocol: CASE_PROTOCOL.nullable().optional(),
   priority: CASE_PRIORITY.optional(),
   preconditions: z.string().max(2000).optional(),
   testData: z.string().max(4000).optional(),
@@ -710,6 +713,13 @@ export const testCasePatch = z.object({
   review: CASE_REVIEW.optional(),
   reviewStage: z.enum(['draft', 'pending_review', 'approved', 'rejected', 'deprecated']).optional(),
   rejectReason: z.string().max(1000).optional(),
+})
+
+/** A10：从用例库按关联接口/节点流真实运行一条用例。 */
+export const runCaseRequest = z.object({
+  environmentId: z.string().regex(/^ENV-\d{3,}$/),
+  variables: z.record(z.string(), z.string()).optional(),
+  timeoutMs: z.number().int().min(1000).max(60000).optional(),
 })
 
 /** 批量操作撤销：按前端快照精确回写 status / review / updatedAt（#90）。 */

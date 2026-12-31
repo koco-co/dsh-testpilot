@@ -930,6 +930,9 @@ button.tp-summary-metric:disabled { cursor: default; background: var(--tp-bg-lay
 .tp-panel { border-radius: var(--tp-radius-lg); border: .5px solid var(--tp-border-1); background: var(--tp-bg-card); box-shadow: none; overflow: visible; min-width: 0; max-width: 100%; box-sizing: border-box; transition: border-color .15s ease; }
 
 .tp-card:hover { border-color: var(--tp-border-3); }
+.tp-stat-btn { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.tp-stat-btn[aria-pressed="true"] { border-color: var(--tp-fill-primary); }
+.tp-stat-btn:focus-visible { outline: 2px solid var(--tp-fill-primary); outline-offset: 2px; }
 .tp-table tbody tr { transition: background .1s ease; }
 .tp-select-option-focused { background: var(--tp-fill-hover); }
 .tp-select-wrap.tp-select { border: 0 !important; padding: 0 !important; height: auto !important; background: transparent !important; box-shadow: none !important; }
@@ -1093,4 +1096,3 @@ button.tp-summary-metric:disabled { cursor: default; background: var(--tp-bg-lay
   .tp-device-preview-card { flex-direction: column; align-items: stretch; }
   .tp-phone-bezel.is-compact { align-self: center; }
 }
-

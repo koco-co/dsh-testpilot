@@ -253,6 +253,70 @@ export interface ScenarioResultData {
   steps: ScenarioRunStep[]
 }
 
+/** A10：单接口/协议用例运行记录没有逐节点 steps，合成一条步骤供统一结果视图展示。 */
+function caseRunResultData(run: ScenarioRunRecord): ScenarioResultData {
+  const steps = Array.isArray(run.steps) ? run.steps : []
+  if (steps.length > 0) {
+    return {
+      runId: run.id,
+      status: run.status,
+      error: run.error ?? null,
+      ms: steps.reduce((sum, step) => sum + (Number.isFinite(step.ms) ? step.ms : 0), 0),
+      environmentId: run.environmentId ?? null,
+      steps,
+    }
+  }
+  const rawAssertions = (run.assertions ?? []) as Array<Record<string, any>>
+  const request = run.request as {
+    method?: string
+    url?: string
+    headers?: Record<string, string>
+    body?: string | null
+  }
+  return {
+    runId: run.id,
+    status: run.status,
+    error: run.error ?? null,
+    ms: Number(run.response?.ms ?? run.durationMs ?? 0),
+    environmentId: run.environmentId ?? null,
+    steps: [
+      {
+        index: 1,
+        nodeId: run.interfaceId ?? 'CASE-RUN',
+        name: run.interfaceId ? `接口 ${run.interfaceId}` : '用例执行',
+        kind: 'request',
+        status: run.status,
+        statusCode: run.response?.status ?? null,
+        ms: Number(run.response?.ms ?? run.durationMs ?? 0),
+        assertions: rawAssertions.map((item) => ({
+          type: String(item.type ?? ''),
+          ok: Boolean(item.ok ?? item.passed),
+          expected: item.expected ?? null,
+          actual: item.actual ?? null,
+          message: String(item.message ?? ''),
+        })),
+        extracted: run.extracted ?? {},
+        request: request
+          ? {
+              method: request.method ?? 'GET',
+              url: request.url ?? '',
+              ...(request.headers ? { headers: request.headers } : {}),
+              body: request.body ?? null,
+            }
+          : null,
+        response: run.response
+          ? {
+              status: run.response.status ?? null,
+              bodyPreview: run.response.bodyPreview ?? run.response.body ?? '',
+            }
+          : null,
+        ...(run.protocolLogs ? { protocolLogs: run.protocolLogs } : {}),
+        error: run.error ?? null,
+      },
+    ],
+  }
+}
+
 export function createScenarioModule(kit: ClientKit) {
   const {
     React,
@@ -293,16 +357,338 @@ export function createScenarioModule(kit: ClientKit) {
     ScenarioEditor,
   } = createScenarioDrawers(kit)
 
+  /** A10：用例库「运行」抽屉（选择环境 → 真实执行 → 复用统一结果视图）。 */
+  function CaseRunDrawer(props: {
+    item: Record<string, any>
+    envs: EnvItem[]
+    onClose: () => void
+    onRan: () => void
+  }): JSX.Element {
+    const { h, useState, Select, ErrorBanner, Drawer, Empty, Kv, call } = kit
+    const [envId, setEnvId] = useState<string>(() => {
+      const first = props.envs.find((item) => item.id === 'ENV-001') ?? props.envs[0]
+      return first?.id ?? ''
+    })
+    const [busy, setBusy] = useState(false)
+    const [error, setError] = useState<string | null>(null)
+    const [run, setRun] = useState<ScenarioRunRecord | null>(null)
+    const env = props.envs.find((item) => item.id === envId) ?? null
+    const canRun =
+      !busy &&
+      envId !== '' &&
+      props.item.status === 'confirmed' &&
+      Boolean(props.item.interfaceId || props.item.scenarioId)
+    const runCase = async (): Promise<void> => {
+      setBusy(true)
+      setError(null)
+      try {
+        const res = await call<{ run: ScenarioRunRecord }>(
+          `/tp/api/cases/${encodeURIComponent(String(props.item.id))}/run`,
+          { method: 'POST', body: JSON.stringify({ environmentId: envId }) },
+        )
+        setRun(res.run)
+        props.onRan()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setBusy(false)
+      }
+    }
+    const caseType =
+      props.item.protocol === 'websocket'
+        ? 'WebSocket 用例'
+        : props.item.protocol === 'mqtt'
+          ? 'MQTT 用例'
+          : props.item.kind === 'api'
+            ? '接口用例'
+            : props.item.kind === 'web'
+              ? 'Web 用例'
+              : '手工用例'
+    const envName = env ? env.name : envId || '—'
+    return h(
+      Drawer,
+      {
+        title: '运行用例',
+        subtitle: `${String(props.item.id)} · ${String(props.item.title)}`,
+        wide: true,
+        backdropDismiss: true,
+        onClose: props.onClose,
+        footer: h(
+          'div',
+          { className: 'tp-drawer-foot-split' },
+          h('span', { className: 'tp-hint tp-mono' }, String(props.item.id)),
+          h(
+            'div',
+            { className: 'tp-drawer-foot-group' },
+            h('button', { type: 'button', className: 'tp-btn', onClick: props.onClose }, '关闭'),
+            run
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn',
+                    onClick: () => kit.navigateWorkbench('api', 'reports'),
+                  },
+                  '查看测试报告',
+                )
+              : null,
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tp-btn tp-btn-primary',
+                disabled: !canRun,
+                onClick: () => {
+                  void runCase()
+                },
+              },
+              busy ? '运行中…' : run ? '重新运行' : '运行',
+            ),
+          ),
+        ),
+      },
+      h(ErrorBanner, { error }),
+      h(
+        'dl',
+        { className: 'tp-kv' },
+        h(Kv, { label: '用例' }, `${String(props.item.id)} · ${String(props.item.title)}`),
+        h(Kv, { label: '类型' }, caseType),
+        h(
+          Kv,
+          { label: '关联对象' },
+          props.item.scenarioId
+            ? `节点流 ${String(props.item.scenarioId)}`
+            : props.item.interfaceId
+              ? `接口 ${String(props.item.interfaceId)}`
+              : '未关联接口或节点流',
+        ),
+        h(
+          Kv,
+          { label: '启用状态' },
+          props.item.status === 'confirmed' ? '启用' : props.item.status === 'deprecated' ? '已停用' : '草稿',
+        ),
+      ),
+      props.item.status === 'deprecated'
+        ? h('div', { className: 'tp-alert-bar', role: 'alert' }, '该用例已停用，不能运行。')
+        : null,
+      props.item.status !== 'confirmed' && props.item.status !== 'deprecated'
+        ? h(
+            'div',
+            { className: 'tp-alert-bar', role: 'alert' },
+            '该用例尚未确认启用，草稿用例不提供执行。请先在用例库确认。',
+          )
+        : null,
+      !props.item.interfaceId && !props.item.scenarioId
+        ? h(
+            'div',
+            { className: 'tp-alert-bar', role: 'alert' },
+            '该用例未关联接口或节点流，暂时无法运行。请先新建关联接口/节点流的用例。',
+          )
+        : null,
+      props.envs.length === 0
+        ? h(Empty, {
+            text: '暂无可运行的测试环境',
+            hint: '请先在接口自动化「环境配置」创建并确认环境。',
+            action: h(
+              'button',
+              { type: 'button', className: 'tp-btn', onClick: () => kit.navigateWorkbench('api', 'environments') },
+              '去配置环境',
+            ),
+          })
+        : h(
+            'div',
+            { className: 'tp-field' },
+            h('label', { className: 'tp-field-label' }, '运行环境'),
+            h(
+              Select,
+              {
+                className: 'tp-select',
+                value: envId,
+                onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setEnvId(event.target.value),
+                'aria-label': '选择运行环境',
+              },
+              props.envs.map((item) => h('option', { key: item.id, value: item.id }, `${item.id} · ${item.name}`)),
+            ),
+            h(
+              'div',
+              { className: 'tp-hint' },
+              '将按用例关联的接口或节点流在当前环境真实执行；草稿、停用与敏感配置仍受既有执行约束。',
+            ),
+          ),
+      run
+        ? h(
+            'div',
+            { className: 'tp-stack' },
+            h('h4', null, '执行结果'),
+            h(ScenarioResultView, { data: caseRunResultData(run), envName }),
+          )
+        : null,
+    )
+  }
+
+  /** A10：新建 WebSocket / MQTT 协议用例。 */
+  function NewProtocolCaseDrawer(props: {
+    interfaces: ApiItem[]
+    onClose: () => void
+    onCreated: (id: string) => void
+  }): JSX.Element {
+    const { h, useState, Select, ErrorBanner, Drawer, call } = kit
+    const [title, setTitle] = useState('')
+    const [protocol, setProtocol] = useState<'websocket' | 'mqtt'>('websocket')
+    const [interfaceId, setInterfaceId] = useState('')
+    const [stepsText, setStepsText] = useState('')
+    const [busy, setBusy] = useState(false)
+    const [error, setError] = useState<string | null>(null)
+    const protocolIfaces = props.interfaces.filter((item) => item.protocol === protocol)
+    const submit = async (): Promise<void> => {
+      const titleText = title.trim()
+      const steps = stepsText
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line !== '')
+      if (!titleText) {
+        setError('请输入协议用例名称')
+        return
+      }
+      if (steps.length === 0) {
+        setError('请输入至少一个协议用例步骤（每行一个步骤）')
+        return
+      }
+      setBusy(true)
+      setError(null)
+      try {
+        const res = await call<{ item: Record<string, any> }>('/tp/api/cases', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: titleText,
+            kind: 'api',
+            protocol,
+            interfaceId: interfaceId || null,
+            steps,
+          }),
+        })
+        props.onCreated(String(res.item.id))
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setBusy(false)
+      }
+    }
+    return h(
+      Drawer,
+      {
+        title: '新建协议用例',
+        subtitle: 'WebSocket / MQTT 用例将复用接口执行与报告通道',
+        backdropDismiss: true,
+        onClose: props.onClose,
+        footer: h(
+          'div',
+          { className: 'tp-drawer-foot-split' },
+          h('span', { className: 'tp-hint' }, '新建后为草稿，可在列表确认启用'),
+          h(
+            'div',
+            { className: 'tp-drawer-foot-group' },
+            h('button', { type: 'button', className: 'tp-btn', onClick: props.onClose }, '取消'),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tp-btn tp-btn-primary',
+                disabled: busy,
+                onClick: () => {
+                  void submit()
+                },
+              },
+              busy ? '保存中…' : '保存协议用例',
+            ),
+          ),
+        ),
+      },
+      h(ErrorBanner, { error }),
+      h(
+        'div',
+        { className: 'tp-field' },
+        h('label', { className: 'tp-field-label' }, '用例名称'),
+        h('input', {
+          className: 'tp-input',
+          value: title,
+          onChange: (event: React.ChangeEvent<HTMLInputElement>) => setTitle(event.target.value),
+          placeholder: '例如：商品下单 MQTT 消息校验',
+          'aria-label': '协议用例名称',
+        }),
+      ),
+      h(
+        'div',
+        { className: 'tp-field' },
+        h('label', { className: 'tp-field-label' }, '协议类型'),
+        h(
+          Select,
+          {
+            className: 'tp-select',
+            value: protocol,
+            onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+              setProtocol(event.target.value as 'websocket' | 'mqtt')
+              setInterfaceId('')
+            },
+            'aria-label': '协议用例类型',
+          },
+          h('option', { value: 'websocket' }, 'WebSocket 用例'),
+          h('option', { value: 'mqtt' }, 'MQTT 用例'),
+        ),
+      ),
+      h(
+        'div',
+        { className: 'tp-field' },
+        h('label', { className: 'tp-field-label' }, '关联协议接口（可选）'),
+        h(
+          Select,
+          {
+            className: 'tp-select',
+            value: interfaceId,
+            onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setInterfaceId(event.target.value),
+            'aria-label': '关联协议接口',
+          },
+          h('option', { value: '' }, protocolIfaces.length > 0 ? '不关联协议接口' : '当前没有可用协议接口'),
+          protocolIfaces.map((item) =>
+            h('option', { key: item.id, value: item.id }, `${item.id} · ${item.name} · ${item.path}`),
+          ),
+        ),
+        h(
+          'div',
+          { className: 'tp-hint' },
+          protocolIfaces.length > 0
+            ? '关联后可在「运行」时直接按该接口的协议定义真实执行。'
+            : `当前工作区尚无 ${protocol === 'websocket' ? 'WebSocket' : 'MQTT'} 接口，可先保存协议用例并在后续关联。`,
+        ),
+      ),
+      h(
+        'div',
+        { className: 'tp-field' },
+        h('label', { className: 'tp-field-label' }, '用例步骤'),
+        h('textarea', {
+          className: 'tp-input',
+          rows: 4,
+          value: stepsText,
+          onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => setStepsText(event.target.value),
+          placeholder: '每行一个步骤，例如：\n建立连接并校验鉴权\n发送 subscribe 消息并校验响应',
+          'aria-label': '协议用例步骤',
+        }),
+        h('div', { className: 'tp-hint' }, '每行一个步骤，至少填写一个步骤。'),
+      ),
+    )
+  }
+
   /** 与 host 的 scenarioStepInput 上限一致（steps.max(30)）。 */
 
   /** 「测试用例」页：节点流列表 + 新建 / 编排 / 执行 / 查看结果。 */
   function ScenarioPage(): JSX.Element {
     const list = useLoad<{ items: ScenarioRecord[] }>(() => call('/tp/api/scenarios?limit=100'), [])
-    const interfaces = useLoad<{ items: ApiItem[] }>(() => call('/tp/api/interfaces'), [])
+    const interfaces = useLoad<{ items: ApiItem[] }>(() => call('/tp/api/interfaces?limit=1000'), [])
     const fixtures = useLoad<{ items: FixtureItem[] }>(() => call('/tp/api/fixtures'), [])
     const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
     const runs = useLoad<{ items: ScenarioRunRecord[] }>(() => call('/tp/api/runs?kind=scenario&limit=100'), [])
-    const cases = useLoad<{ items: Array<Record<string, any>> }>(() => call('/tp/api/cases'), [])
+    const cases = useLoad<{ items: Array<Record<string, any>> }>(() => call('/tp/api/cases?limit=1000'), [])
+    const testpoints = useLoad<{ items: Array<Record<string, any>> }>(() => call('/tp/api/testpoints?limit=1000'), [])
     /** #102：当前工作区已确认的最新团队用例规范（无则为内置规范）。 */
     const teamSpecs = useLoad<{ items: Array<Record<string, any>> }>(
       () => call('/tp/api/case-specs?status=confirmed'),
@@ -324,7 +710,8 @@ export function createScenarioModule(kit: ClientKit) {
     /** 用例库：搜索、来源/类型/验证状态筛选与详情。 */
     const [caseQuery, setCaseQuery] = useState('')
     const [caseSource, setCaseSource] = useState<'all' | 'scenario' | 'interface' | 'manual'>('all')
-    const [caseKind, setCaseKind] = useState<'all' | 'api' | 'web' | 'manual'>('all')
+    const [caseKind, setCaseKind] = useState<'all' | 'api' | 'web' | 'manual' | 'websocket' | 'mqtt'>('all')
+    const [caseStatus, setCaseStatus] = useState<'all' | 'confirmed' | 'draft' | 'deprecated'>('all')
     const [caseVerify, setCaseVerify] = useState<'all' | 'verified' | 'pending' | 'disabled'>('all')
     const [caseDetailId, setCaseDetailId] = useState<string | null>(null)
     const [caseContext, setCaseContext] = useState<{ scenarioId?: string; interfaceId?: string; label: string } | null>(
@@ -333,6 +720,14 @@ export function createScenarioModule(kit: ClientKit) {
     const [caseBusy, setCaseBusy] = useState(false)
     const [caseError, setCaseError] = useState<string | null>(null)
     const [caseSelected, setCaseSelected] = useState<string[]>([])
+    const [caseLinkTarget, setCaseLinkTarget] = useState<Record<string, any> | null>(null)
+    const [caseLinkKind, setCaseLinkKind] = useState<'testpoint' | 'interface' | 'scenario'>('testpoint')
+    const [caseLinkValue, setCaseLinkValue] = useState('')
+    const [caseLinkNewTitle, setCaseLinkNewTitle] = useState('')
+    const [caseLinkBusy, setCaseLinkBusy] = useState(false)
+    const [caseLinkError, setCaseLinkError] = useState<string | null>(null)
+    const [caseRunTarget, setCaseRunTarget] = useState<Record<string, any> | null>(null)
+    const [protocolCaseOpen, setProtocolCaseOpen] = useState(false)
     /** 批量操作撤销快照（#90）：仅保留最近一次批量成功操作，20 秒内可用。 */
     const [undoSnapshot, setUndoSnapshot] = useState<{
       items: Array<{ id: string; status: string; review: string; updatedAt?: string }>
@@ -352,6 +747,7 @@ export function createScenarioModule(kit: ClientKit) {
             : '')
       setCaseQuery('')
       setCaseKind('all')
+      setCaseStatus('all')
       setCaseVerify('all')
       setCaseSelected([])
       setCaseSource(payload.scenarioId ? 'scenario' : payload.interfaceId ? 'interface' : 'all')
@@ -431,14 +827,82 @@ export function createScenarioModule(kit: ClientKit) {
     }
     const caseItems = cases.data?.items ?? []
     const caseKeyword = caseQuery.trim().toLowerCase()
+    const caseKindKey = (item: Record<string, any>): string =>
+      item.protocol === 'websocket' || item.protocol === 'mqtt' ? item.protocol : String(item.kind ?? 'manual')
+    const caseKindLabel = (item: Record<string, any>): string => {
+      if (item.protocol === 'websocket') return 'WebSocket 用例'
+      if (item.protocol === 'mqtt') return 'MQTT 用例'
+      return item.kind === 'api' ? '接口用例' : item.kind === 'web' ? 'Web 用例' : '手工用例'
+    }
+    const caseStatusLabel = (item: Record<string, any>): string =>
+      item.status === 'confirmed' ? '启用' : item.status === 'deprecated' ? '已停用' : '草稿'
+    const caseVerifyLabel = (item: Record<string, any>): string => {
+      if (item.status === 'deprecated') return '已停用'
+      if (item.review === 'passed') return '已验证'
+      if (item.review === 'rejected') return '评审不通过'
+      return '待验证'
+    }
+    const caseStats = (() => {
+      const total = caseItems.length
+      const api = caseItems.filter((item) => item.kind === 'api').length
+      const websocket = caseItems.filter((item) => item.protocol === 'websocket').length
+      const mqtt = caseItems.filter((item) => item.protocol === 'mqtt').length
+      const web = caseItems.filter((item) => item.kind === 'web').length
+      const manual = total - api - web
+      const verified = caseItems.filter((item) => item.status !== 'deprecated' && item.review === 'passed').length
+      const pending = caseItems.filter((item) => item.status !== 'deprecated' && item.review !== 'passed').length
+      const disabled = caseItems.filter((item) => item.status === 'deprecated').length
+      const confirmed = caseItems.filter((item) => item.status === 'confirmed').length
+      const draft = total - confirmed - disabled
+      return { total, api, websocket, mqtt, web, manual, verified, pending, disabled, confirmed, draft }
+    })()
+    const reloadCaseLibrary = (): void => {
+      cases.reload()
+      testpoints.reload()
+      interfaces.reload()
+    }
+    const selectCaseStat = (stat: 'total' | 'api' | 'web' | 'verified' | 'pending' | 'disabled'): void => {
+      setCaseQuery('')
+      setCaseSelected([])
+      if (stat === 'total') {
+        setCaseKind('all')
+        setCaseStatus('all')
+        setCaseVerify('all')
+        setCaseSource('all')
+        setCaseContext(null)
+        return
+      }
+      if (stat === 'api') {
+        setCaseKind('api')
+        setCaseStatus('all')
+        setCaseVerify('all')
+        setCaseSource('all')
+        setCaseContext(null)
+        return
+      }
+      if (stat === 'web') {
+        setCaseKind('web')
+        setCaseStatus('all')
+        setCaseVerify('all')
+        setCaseSource('all')
+        setCaseContext(null)
+        return
+      }
+      setCaseKind('all')
+      setCaseStatus('all')
+      setCaseSource('all')
+      setCaseContext(null)
+      setCaseVerify(stat === 'disabled' ? 'disabled' : stat === 'verified' ? 'verified' : 'pending')
+    }
     const filteredCases = caseItems.filter((item) => {
       if (caseContext?.scenarioId && item.scenarioId !== caseContext.scenarioId) return false
       if (caseContext?.interfaceId && item.interfaceId !== caseContext.interfaceId) return false
       if (caseSource === 'scenario' && !item.scenarioId) return false
       if (caseSource === 'interface' && !item.interfaceId) return false
       if (caseSource === 'manual' && (item.scenarioId || item.interfaceId)) return false
-      if (caseKind !== 'all' && item.kind !== caseKind) return false
-      if (caseVerify === 'verified' && item.review !== 'passed') return false
+      if (caseKind !== 'all' && caseKindKey(item) !== caseKind) return false
+      if (caseStatus !== 'all' && (item.status ?? 'draft') !== caseStatus) return false
+      if (caseVerify === 'verified' && (item.status === 'deprecated' || item.review !== 'passed')) return false
       if (caseVerify === 'pending' && (item.status === 'deprecated' || item.review === 'passed')) return false
       if (caseVerify === 'disabled' && item.status !== 'deprecated') return false
       if (caseKeyword) {
@@ -455,14 +919,6 @@ export function createScenarioModule(kit: ClientKit) {
         : item.interfaceId
           ? `接口用例 · ${item.interfaceId} · ${apiMap.get(item.interfaceId)?.name ?? item.interfaceId}`
           : '手工用例'
-    const caseVerifyLabel = (item: Record<string, any>): string => {
-      if (item.status === 'deprecated') return '已停用'
-      if (item.review === 'passed') return '已验证'
-      if (item.review === 'rejected') return '评审不通过'
-      return '待验证'
-    }
-    const caseStatusLabel = (item: Record<string, any>): string =>
-      item.status === 'confirmed' ? '启用' : item.status === 'deprecated' ? '已停用' : '草稿'
     const caseVerifyClass = (item: Record<string, any>): string =>
       item.status === 'deprecated'
         ? 'tp-badge-deprecated'
@@ -586,7 +1042,7 @@ export function createScenarioModule(kit: ClientKit) {
     const caseExportRecord = (item: Record<string, any>): Record<string, unknown> => ({
       id: item.id,
       title: item.title,
-      kind: item.kind === 'api' ? '接口用例' : item.kind === 'web' ? 'Web 用例' : '手工用例',
+      kind: caseKindLabel(item),
       source: caseSourceLabel(item),
       priority: item.priority ?? '',
       verify: caseVerifyLabel(item),
@@ -613,7 +1069,7 @@ export function createScenarioModule(kit: ClientKit) {
         [
           item.id,
           item.title,
-          item.kind === 'api' ? '接口用例' : item.kind === 'web' ? 'Web 用例' : '手工用例',
+          caseKindLabel(item),
           caseSourceLabel(item),
           item.priority ?? '',
           caseVerifyLabel(item),
@@ -663,6 +1119,94 @@ export function createScenarioModule(kit: ClientKit) {
         setCaseError(toErrorMessage(err))
       } finally {
         setCaseBusy(false)
+      }
+    }
+    const openCaseLink = (item: Record<string, any>): void => {
+      setCaseLinkTarget(item)
+      setCaseLinkError(null)
+      setCaseLinkNewTitle('')
+      if (item.testPointId) {
+        setCaseLinkKind('testpoint')
+        setCaseLinkValue(String(item.testPointId))
+      } else if (item.interfaceId) {
+        setCaseLinkKind('interface')
+        setCaseLinkValue(String(item.interfaceId))
+      } else if (item.scenarioId) {
+        setCaseLinkKind('scenario')
+        setCaseLinkValue(String(item.scenarioId))
+      } else {
+        setCaseLinkKind('testpoint')
+        setCaseLinkValue('')
+      }
+    }
+    const submitCaseLink = async (unlink = false): Promise<void> => {
+      const target = caseLinkTarget
+      if (!target) return
+      setCaseLinkBusy(true)
+      setCaseLinkError(null)
+      try {
+        if (unlink) {
+          const field =
+            caseLinkKind === 'testpoint' ? 'testPointId' : caseLinkKind === 'interface' ? 'interfaceId' : 'scenarioId'
+          await call(`/tp/api/cases/${encodeURIComponent(String(target.id))}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ [field]: null }),
+          })
+          setBgNotice('已解除关联')
+        } else if (caseLinkKind === 'testpoint') {
+          let pointId = caseLinkValue
+          if (pointId === '__new__') {
+            const newTitle = caseLinkNewTitle.trim()
+            if (!newTitle) {
+              setCaseLinkError('请输入新建测试点标题')
+              setCaseLinkBusy(false)
+              return
+            }
+            const created = await call<{ item: Record<string, any> }>('/tp/api/testpoints', {
+              method: 'POST',
+              body: JSON.stringify({ title: newTitle, category: 'functional', priority: 'P2' }),
+            })
+            pointId = String(created.item.id)
+          }
+          if (!pointId) {
+            setCaseLinkError('请选择要关联的测试点，或选择新建测试点')
+            setCaseLinkBusy(false)
+            return
+          }
+          await call(`/tp/api/cases/${encodeURIComponent(String(target.id))}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ testPointId: pointId }),
+          })
+          setBgNotice(`已关联测试点 ${pointId}`)
+        } else if (caseLinkKind === 'interface') {
+          if (!caseLinkValue) {
+            setCaseLinkError('请选择要关联的接口')
+            setCaseLinkBusy(false)
+            return
+          }
+          await call(`/tp/api/cases/${encodeURIComponent(String(target.id))}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ interfaceId: caseLinkValue, scenarioId: null, kind: 'api' }),
+          })
+          setBgNotice(`已关联接口 ${caseLinkValue}`)
+        } else {
+          if (!caseLinkValue) {
+            setCaseLinkError('请选择要关联的节点流')
+            setCaseLinkBusy(false)
+            return
+          }
+          await call(`/tp/api/cases/${encodeURIComponent(String(target.id))}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ scenarioId: caseLinkValue, interfaceId: null, kind: 'api' }),
+          })
+          setBgNotice(`已关联节点流 ${caseLinkValue}`)
+        }
+        reloadCaseLibrary()
+        setCaseLinkTarget(null)
+      } catch (err) {
+        setCaseLinkError(toErrorMessage(err))
+      } finally {
+        setCaseLinkBusy(false)
       }
     }
     const caseDetail = caseDetailId ? (caseItems.find((item) => item.id === caseDetailId) ?? null) : null
@@ -774,7 +1318,94 @@ export function createScenarioModule(kit: ClientKit) {
                   : null,
               ],
             }),
-            h('button', { className: 'tp-btn', onClick: () => cases.reload() }, '刷新'),
+            h(
+              'button',
+              { className: 'tp-btn', type: 'button', onClick: () => setProtocolCaseOpen(true) },
+              '新建协议用例',
+            ),
+            h('button', { className: 'tp-btn', type: 'button', onClick: reloadCaseLibrary }, '重新读取'),
+          ),
+        ),
+        h(
+          'div',
+          { className: 'tp-kpis' },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-card tp-stat-btn',
+              'data-testid': 'case-stat-total',
+              'aria-pressed': caseKind === 'all' && caseStatus === 'all' && caseVerify === 'all' && !caseContext,
+              onClick: () => selectCaseStat('total'),
+            },
+            h('h3', null, '用例总数'),
+            h('div', { className: 'tp-num' }, String(caseStats.total)),
+            h('div', { className: 'tp-hint' }, `启用 ${caseStats.confirmed} · 草稿 ${caseStats.draft}`),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-card tp-stat-btn',
+              'data-testid': 'case-stat-api',
+              'aria-pressed': caseKind === 'api' && caseStatus === 'all' && caseVerify === 'all' && !caseContext,
+              onClick: () => selectCaseStat('api'),
+            },
+            h('h3', null, '接口用例'),
+            h('div', { className: 'tp-num' }, String(caseStats.api)),
+            h('div', { className: 'tp-hint' }, `WebSocket ${caseStats.websocket} · MQTT ${caseStats.mqtt}`),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-card tp-stat-btn',
+              'data-testid': 'case-stat-web',
+              'aria-pressed': caseKind === 'web' && caseStatus === 'all' && caseVerify === 'all' && !caseContext,
+              onClick: () => selectCaseStat('web'),
+            },
+            h('h3', null, 'Web 用例'),
+            h('div', { className: 'tp-num' }, String(caseStats.web)),
+            h('div', { className: 'tp-hint' }, `手工用例 ${caseStats.manual}`),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-card tp-stat-btn',
+              'data-testid': 'case-stat-verified',
+              'aria-pressed': caseVerify === 'verified' && !caseContext,
+              onClick: () => selectCaseStat('verified'),
+            },
+            h('h3', null, '已验证'),
+            h('div', { className: 'tp-num' }, String(caseStats.verified)),
+            h('div', { className: 'tp-hint' }, '评审通过且未停用'),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-card tp-stat-btn',
+              'data-testid': 'case-stat-pending',
+              'aria-pressed': caseVerify === 'pending' && !caseContext,
+              onClick: () => selectCaseStat('pending'),
+            },
+            h('h3', null, '待验证'),
+            h('div', { className: 'tp-num' }, String(caseStats.pending)),
+            h('div', { className: 'tp-hint' }, '含草稿与评审不通过'),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-card tp-stat-btn',
+              'data-testid': 'case-stat-disabled',
+              'aria-pressed': caseVerify === 'disabled' && !caseContext,
+              onClick: () => selectCaseStat('disabled'),
+            },
+            h('h3', null, '已停用'),
+            h('div', { className: 'tp-num' }, String(caseStats.disabled)),
+            h('div', { className: 'tp-hint' }, '停用后不提供执行'),
           ),
         ),
         h(
@@ -784,6 +1415,7 @@ export function createScenarioModule(kit: ClientKit) {
               caseQuery,
               caseSource !== 'all' ? caseSource : '',
               caseKind !== 'all' ? caseKind : '',
+              caseStatus !== 'all' ? caseStatus : '',
               caseVerify !== 'all' ? caseVerify : '',
               caseContext ? 'context' : '',
             ].filter(Boolean).length,
@@ -791,6 +1423,7 @@ export function createScenarioModule(kit: ClientKit) {
               setCaseQuery('')
               setCaseSource('all')
               setCaseKind('all')
+              setCaseStatus('all')
               setCaseVerify('all')
               setCaseContext(null)
             },
@@ -843,13 +1476,29 @@ export function createScenarioModule(kit: ClientKit) {
               className: 'tp-select',
               value: caseKind,
               onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
-                setCaseKind(event.target.value as 'all' | 'api' | 'web' | 'manual'),
+                setCaseKind(event.target.value as 'all' | 'api' | 'web' | 'manual' | 'websocket' | 'mqtt'),
               'aria-label': '按用例类型筛选',
             },
             h('option', { value: 'all' }, '全部用例类型'),
             h('option', { value: 'api' }, '接口用例'),
+            h('option', { value: 'websocket' }, 'WebSocket 用例'),
+            h('option', { value: 'mqtt' }, 'MQTT 用例'),
             h('option', { value: 'web' }, 'Web 用例'),
             h('option', { value: 'manual' }, '手工用例'),
+          ),
+          h(
+            Select,
+            {
+              className: 'tp-select',
+              value: caseStatus,
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                setCaseStatus(event.target.value as 'all' | 'confirmed' | 'draft' | 'deprecated'),
+              'aria-label': '按启用状态筛选',
+            },
+            h('option', { value: 'all' }, '全部启用状态'),
+            h('option', { value: 'confirmed' }, '启用'),
+            h('option', { value: 'draft' }, '草稿'),
+            h('option', { value: 'deprecated' }, '已停用'),
           ),
           h(
             Select,
@@ -970,11 +1619,7 @@ export function createScenarioModule(kit: ClientKit) {
                               h('div', { className: 'tp-hint tp-mono' }, item.id),
                             ),
                           ),
-                          h(
-                            'td',
-                            { className: 'tp-nowrap' },
-                            item.kind === 'api' ? '接口用例' : item.kind === 'web' ? 'Web 用例' : '手工用例',
-                          ),
+                          h('td', { className: 'tp-nowrap' }, caseKindLabel(item)),
                           h(
                             'td',
                             { className: 'tp-hint tp-nowrap' },
@@ -1010,6 +1655,13 @@ export function createScenarioModule(kit: ClientKit) {
                             h(RowActions, {
                               direct: [
                                 { label: '查看', onClick: () => setCaseDetailId(item.id) },
+                                item.status === 'confirmed' && (item.interfaceId || item.scenarioId)
+                                  ? {
+                                      label: '运行',
+                                      disabled: caseBusy,
+                                      onClick: () => setCaseRunTarget(item),
+                                    }
+                                  : null,
                                 item.status === 'draft'
                                   ? {
                                       label: '确认',
@@ -1029,6 +1681,11 @@ export function createScenarioModule(kit: ClientKit) {
                                     : null,
                               ],
                               overflow: [
+                                {
+                                  label: '关联',
+                                  disabled: caseBusy,
+                                  onClick: () => openCaseLink(item),
+                                },
                                 item.review !== 'passed'
                                   ? {
                                       label: '评审通过',
@@ -1073,6 +1730,16 @@ export function createScenarioModule(kit: ClientKit) {
                   'div',
                   { className: 'tp-drawer-foot-group' },
                   h('button', { type: 'button', className: 'tp-btn', onClick: () => setCaseDetailId(null) }, '关闭'),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn',
+                      disabled: caseBusy,
+                      onClick: () => openCaseLink(caseDetail),
+                    },
+                    '关联',
+                  ),
                   caseDetail.review !== 'passed'
                     ? h(
                         'button',
@@ -1085,6 +1752,18 @@ export function createScenarioModule(kit: ClientKit) {
                           },
                         },
                         '评审通过',
+                      )
+                    : null,
+                  caseDetail.status === 'confirmed' && (caseDetail.interfaceId || caseDetail.scenarioId)
+                    ? h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tp-btn tp-btn-primary',
+                          disabled: caseBusy,
+                          onClick: () => setCaseRunTarget(caseDetail),
+                        },
+                        '运行',
                       )
                     : null,
                   caseDetail.status === 'draft'
@@ -1108,10 +1787,25 @@ export function createScenarioModule(kit: ClientKit) {
               'dl',
               { className: 'tp-kv' },
               h(Kv, { label: '来源' }, caseSourceLabel(caseDetail)),
+              h(Kv, { label: '类型' }, caseKindLabel(caseDetail)),
               h(
                 Kv,
-                { label: '类型' },
-                caseDetail.kind === 'api' ? '接口用例' : caseDetail.kind === 'web' ? 'Web 用例' : '手工用例',
+                { label: '关联对象' },
+                caseDetail.scenarioId
+                  ? `节点流 ${String(caseDetail.scenarioId)} · ${scenarioNameMap.get(caseDetail.scenarioId) ?? caseDetail.scenarioId}`
+                  : caseDetail.interfaceId
+                    ? `接口 ${String(caseDetail.interfaceId)} · ${apiMap.get(caseDetail.interfaceId)?.name ?? caseDetail.interfaceId}`
+                    : '未关联接口或节点流',
+              ),
+              h(
+                Kv,
+                { label: '关联测试点' },
+                caseDetail.testPointId
+                  ? `${String(caseDetail.testPointId)} · ${
+                      (testpoints.data?.items ?? []).find((point) => point.id === caseDetail.testPointId)?.title ??
+                      caseDetail.testPointId
+                    }`
+                  : '未关联测试点',
               ),
               h(Kv, { label: '优先级' }, caseDetail.priority ?? '—'),
               h(
@@ -1469,6 +2163,195 @@ export function createScenarioModule(kit: ClientKit) {
             error: runs.error,
             envName,
             onClose: () => setResultId(null),
+          })
+        : null,
+      caseLinkTarget
+        ? h(
+            Drawer,
+            {
+              title: '关联资源',
+              subtitle: `${String(caseLinkTarget.id)} · ${String(caseLinkTarget.title)}`,
+              backdropDismiss: true,
+              onClose: () => setCaseLinkTarget(null),
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-split' },
+                h('span', { className: 'tp-hint' }, '关联接口/节点流后可直接运行用例'),
+                h(
+                  'div',
+                  { className: 'tp-drawer-foot-group' },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn',
+                      disabled: caseLinkBusy,
+                      onClick: () => setCaseLinkTarget(null),
+                    },
+                    '取消',
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn',
+                      disabled: caseLinkBusy || !caseLinkValue,
+                      onClick: () => {
+                        void submitCaseLink(true)
+                      },
+                    },
+                    '解除当前关联',
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn tp-btn-primary',
+                      disabled: caseLinkBusy,
+                      onClick: () => {
+                        void submitCaseLink(false)
+                      },
+                    },
+                    caseLinkBusy ? '保存中…' : '保存关联',
+                  ),
+                ),
+              ),
+            },
+            h(ErrorBanner, { error: caseLinkError }),
+            h(
+              'div',
+              { className: 'tp-field' },
+              h('label', { className: 'tp-field-label' }, '关联类型'),
+              h(
+                Select,
+                {
+                  className: 'tp-select',
+                  value: caseLinkKind,
+                  onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+                    setCaseLinkKind(event.target.value as 'testpoint' | 'interface' | 'scenario')
+                    setCaseLinkValue('')
+                    setCaseLinkNewTitle('')
+                  },
+                  'aria-label': '关联类型',
+                },
+                h('option', { value: 'testpoint' }, '测试点'),
+                h('option', { value: 'interface' }, '接口'),
+                h('option', { value: 'scenario' }, '节点流'),
+              ),
+            ),
+            caseLinkKind === 'testpoint'
+              ? h(
+                  React.Fragment,
+                  null,
+                  h(
+                    'div',
+                    { className: 'tp-field' },
+                    h('label', { className: 'tp-field-label' }, '测试点'),
+                    h(
+                      Select,
+                      {
+                        className: 'tp-select',
+                        value: caseLinkValue,
+                        onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setCaseLinkValue(event.target.value),
+                        'aria-label': '选择关联测试点',
+                      },
+                      h('option', { value: '' }, '选择测试点…'),
+                      (testpoints.data?.items ?? []).map((point) =>
+                        h('option', { key: point.id, value: point.id }, `${String(point.id)} · ${String(point.title)}`),
+                      ),
+                      h('option', { value: '__new__' }, '＋ 新建测试点…'),
+                    ),
+                  ),
+                  caseLinkValue === '__new__'
+                    ? h(
+                        'div',
+                        { className: 'tp-field' },
+                        h('label', { className: 'tp-field-label' }, '新建测试点标题'),
+                        h('input', {
+                          className: 'tp-input',
+                          value: caseLinkNewTitle,
+                          onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                            setCaseLinkNewTitle(event.target.value),
+                          placeholder: '例如：商品下单幂等校验',
+                          'aria-label': '新建测试点标题',
+                        }),
+                        h('div', { className: 'tp-hint' }, '新建测试点为草稿，并立即关联到当前用例。'),
+                      )
+                    : null,
+                )
+              : caseLinkKind === 'interface'
+                ? h(
+                    'div',
+                    { className: 'tp-field' },
+                    h('label', { className: 'tp-field-label' }, '接口'),
+                    h(
+                      Select,
+                      {
+                        className: 'tp-select',
+                        value: caseLinkValue,
+                        onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setCaseLinkValue(event.target.value),
+                        'aria-label': '选择关联接口',
+                      },
+                      h('option', { value: '' }, '选择接口…'),
+                      (interfaces.data?.items ?? []).map((iface) =>
+                        h('option', { key: iface.id, value: iface.id }, `${iface.id} · ${iface.name} · ${iface.path}`),
+                      ),
+                    ),
+                  )
+                : h(
+                    'div',
+                    { className: 'tp-field' },
+                    h('label', { className: 'tp-field-label' }, '节点流'),
+                    h(
+                      Select,
+                      {
+                        className: 'tp-select',
+                        value: caseLinkValue,
+                        onChange: (event: React.ChangeEvent<HTMLSelectElement>) => setCaseLinkValue(event.target.value),
+                        'aria-label': '选择关联节点流',
+                      },
+                      h('option', { value: '' }, '选择节点流…'),
+                      items.map((scenarioItem) =>
+                        h(
+                          'option',
+                          { key: scenarioItem.id, value: scenarioItem.id },
+                          `${scenarioItem.id} · ${scenarioItem.name}`,
+                        ),
+                      ),
+                    ),
+                  ),
+            h(
+              'div',
+              { className: 'tp-hint' },
+              caseLinkKind === 'testpoint'
+                ? '同一用例只保留一个测试点关联；选择其他测试点会替换当前关联。'
+                : caseLinkKind === 'interface'
+                  ? '关联接口会把用例类型调整为接口用例，并清空节点流关联。'
+                  : '关联节点流会把用例类型调整为接口用例，并清空接口关联。',
+            ),
+          )
+        : null,
+      caseRunTarget
+        ? h(CaseRunDrawer, {
+            item: caseRunTarget,
+            envs: envs.data?.items ?? [],
+            onClose: () => setCaseRunTarget(null),
+            onRan: () => {
+              reloadCaseLibrary()
+              if (caseRunTarget.id === caseDetailId || !caseDetailId) setBgNotice('用例执行已完成')
+            },
+          })
+        : null,
+      protocolCaseOpen
+        ? h(NewProtocolCaseDrawer, {
+            interfaces: interfaces.data?.items ?? [],
+            onClose: () => setProtocolCaseOpen(false),
+            onCreated: (id) => {
+              setProtocolCaseOpen(false)
+              reloadCaseLibrary()
+              setBgNotice(`已新建协议用例 ${id}`)
+              setCaseDetailId(id)
+            },
           })
         : null,
     )

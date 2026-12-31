@@ -3,6 +3,7 @@
 import {
   sharedStepCreate,
   sharedStepPatch,
+  runCaseRequest,
   type SharedStep,
   testCaseCreate,
   testCasePatch,
@@ -108,6 +109,9 @@ const dispatchFunctionalCasesRoutes = createRouter([
         moduleId: body.moduleId ?? null,
       })
       if (pendingBlocker) throw new HttpError(409, pendingBlocker, 'PENDING_UPDATE_BLOCKED')
+      if (body.protocol && (body.kind ?? 'api') !== 'api') {
+        throw new HttpError(422, '协议用例的类型必须为接口用例（api）')
+      }
       const at = nowIso()
       const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'case')
       const item: TestCase = {
@@ -121,7 +125,8 @@ const dispatchFunctionalCasesRoutes = createRouter([
         caseSpecVersion: body.caseSpecVersion ?? 0,
         caseSpecCoveredFields: body.caseSpecCoveredFields ?? [],
         title: body.title,
-        kind: body.kind ?? 'manual',
+        kind: body.kind ?? (body.protocol ? 'api' : 'manual'),
+        ...(body.protocol ? { protocol: body.protocol } : {}),
         priority: body.priority ?? 'P2',
         ...(body.preconditions !== undefined ? { preconditions: body.preconditions } : {}),
         ...(body.testData !== undefined ? { testData: body.testData } : {}),
@@ -558,6 +563,54 @@ const dispatchFunctionalCasesRoutes = createRouter([
   }),
 
   defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/cases/:id/run',
+    guard: 'write',
+    handler: async ({ rc, params }) => {
+      const { res, req } = rc
+      const input = runCaseRequest.safeParse(await readJson(req))
+      if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
+      const existing = await rc.tables.cases.get(params.id)
+      if (!existing) throw new HttpError(404, `用例不存在：${params.id}`)
+      if (existing.status === 'deprecated') throw new HttpError(422, '用例已停用，不能运行')
+      if (existing.status !== 'confirmed') throw new HttpError(422, '用例尚未确认启用，草稿用例不提供执行')
+      const rawEnv = await rc.tables.environments.get(input.data.environmentId)
+      if (!rawEnv) throw new HttpError(404, `测试环境不存在：${input.data.environmentId}`)
+      const env = await rc.services.resolveEnvironment(rawEnv)
+      if (existing.scenarioId) {
+        const scenario = await rc.tables.scenarios.get(existing.scenarioId)
+        if (!scenario) throw new HttpError(422, `关联节点流不存在：${existing.scenarioId}`)
+        const { run, result } = await rc.services.executeScenarioAndRecord(
+          scenario,
+          env,
+          {
+            variables: input.data.variables,
+            timeoutMs: input.data.timeoutMs,
+            sourceCaseId: existing.id,
+          },
+          rc.activeProjectId,
+        )
+        send(res, 200, { ok: true, caseId: existing.id, run, result })
+        return
+      }
+      if (!existing.interfaceId) throw new HttpError(422, '该用例未关联接口或节点流，暂时无法运行')
+      const iface = await rc.tables.interfaces.get(existing.interfaceId)
+      if (!iface) throw new HttpError(404, `关联接口不存在：${existing.interfaceId}`)
+      if (existing.protocol && iface.protocol !== existing.protocol) {
+        throw new HttpError(422, '用例协议与关联接口协议不一致')
+      }
+      const { run, outcome } = await rc.services.runInterfaceAttempt({
+        iface,
+        env,
+        variables: input.data.variables,
+        timeoutMs: input.data.timeoutMs,
+        sourceCaseId: existing.id,
+      })
+      send(res, 200, { ok: true, caseId: existing.id, run, result: outcome })
+    },
+  }),
+
+  defineRoute({
     method: 'PATCH',
     pattern: '/tp/api/cases/:id',
     guard: 'write',
@@ -571,6 +624,11 @@ const dispatchFunctionalCasesRoutes = createRouter([
       assertVersionMatch(existing, rawBody?.expectedVersion ?? rawBody?.version)
       const input = testCasePatch.safeParse(rawBody)
       if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
+      const nextKind = input.data.kind ?? existing.kind
+      const nextProtocol = input.data.protocol !== undefined ? input.data.protocol : existing.protocol
+      if (nextProtocol && nextKind !== 'api') {
+        throw new HttpError(422, '协议用例的类型必须为接口用例（api）')
+      }
       if (
         input.data.reviewStage === 'approved' ||
         input.data.review === 'passed' ||

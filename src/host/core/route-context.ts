@@ -129,6 +129,7 @@ export interface ExecutionServices {
       timeoutMs?: number
       stopAfterStep?: number
       dataRow?: { name: string; index: number }
+      sourceCaseId?: string | null
     },
     workspaceId?: string,
   ) => Promise<{ run: Run; result: Awaited<ReturnType<typeof executeScenario>> }>
@@ -151,6 +152,7 @@ export interface ExecutionServices {
     protocolQos?: 0 | 1
     protocolRetain?: boolean
     dataRow?: { name: string; index: number } | null
+    sourceCaseId?: string | null
   }) => Promise<{ run: Run; outcome: ExecOutcome }>
   runSuiteScenariosShared: (
     scenarioIds: string[],

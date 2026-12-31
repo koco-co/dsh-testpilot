@@ -51,6 +51,7 @@ export interface ScenarioRunnerService {
       timeoutMs?: number
       stopAfterStep?: number
       dataRow?: { name: string; index: number }
+      sourceCaseId?: string | null
     },
     workspaceId?: string,
   ) => Promise<{ run: Run; result: Awaited<ReturnType<typeof executeScenario>> }>
@@ -77,6 +78,7 @@ export interface ScenarioRunnerService {
       protocolQos?: 0 | 1
       protocolRetain?: boolean
       dataRow?: { name: string; index: number } | null
+      sourceCaseId?: string | null
     },
   ) => Promise<{ run: Run; outcome: ExecOutcome }>
   runSuiteScenariosShared: (
@@ -164,6 +166,7 @@ export function createScenarioRunnerService(deps: {
       timeoutMs?: number
       stopAfterStep?: number
       dataRow?: { name: string; index: number }
+      sourceCaseId?: string | null
     },
     workspaceId: string = DEFAULT_PROJECT_ID,
   ): Promise<{ run: Run; result: Awaited<ReturnType<typeof executeScenario>> }> => {
@@ -202,6 +205,7 @@ export function createScenarioRunnerService(deps: {
       artifactsDir: artifactRoot,
       interfaceId: null,
       environmentId: env.id,
+      ...(input.sourceCaseId ? { sourceCaseId: input.sourceCaseId } : {}),
       dataRow: input.dataRow ?? null,
       request: { method: 'GET', url: `scenario://${scenario.id}`, headers: {}, body: null },
       response: null,
@@ -372,6 +376,7 @@ export function createScenarioRunnerService(deps: {
       artifactsDir: artifactRoot,
       interfaceId: data.iface?.id ?? null,
       environmentId: data.env?.id ?? null,
+      ...(data.sourceCaseId ? { sourceCaseId: data.sourceCaseId } : {}),
       dataRow: data.dataRow ?? null,
       request: {
         method: method as Run['request']['method'],

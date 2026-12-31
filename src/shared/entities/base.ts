@@ -209,6 +209,8 @@ export const testPointSchema = z.object({
 })
 
 export const CASE_REVIEW = z.enum(['pending', 'passed', 'rejected'])
+/** 多协议用例类型（A10）：WebSocket / MQTT 用例复用接口用例的执行通道。 */
+export const CASE_PROTOCOL = z.enum(['websocket', 'mqtt'])
 
 export const testCaseSchema = z.object({
   id: z.string().regex(/^CASE-\d{3,}$/),
@@ -267,6 +269,7 @@ export const testCaseSchema = z.object({
   aggregatedStatus: z.enum(['passed', 'failed', 'incomplete', 'unlinked']).optional(),
   title: z.string().min(1).max(200),
   kind: CASE_KIND,
+  protocol: CASE_PROTOCOL.nullable().optional(),
   priority: CASE_PRIORITY,
   preconditions: z.string().max(2000).optional(),
   testData: z.string().max(4000).optional(),
