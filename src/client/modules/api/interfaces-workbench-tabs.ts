@@ -163,9 +163,32 @@ export interface InterfaceDependencyTabProps {
       targetIn: string
       basis: string
       status: string
+      origin?: string
+      confidence?: string
+      note?: string
     }>
   } | null
   onRefresh: () => void
+  /** A8：在详情内维护参数映射并回写依赖图谱。 */
+  busy?: string | null
+  message?: string | null
+  error?: string | null
+  formOpen?: boolean
+  direction?: 'source' | 'target'
+  otherId?: string
+  sourceField?: string
+  targetParam?: string
+  targetIn?: 'path' | 'query' | 'header' | 'body'
+  onToggleForm?: () => void
+  onCancelForm?: () => void
+  setDirection?: (next: 'source' | 'target') => void
+  setOtherId?: (next: string) => void
+  setSourceField?: (next: string) => void
+  setTargetParam?: (next: string) => void
+  setTargetIn?: (next: 'path' | 'query' | 'header' | 'body') => void
+  onCreate?: () => void
+  onConfirm?: (id: string) => void
+  onDelete?: (id: string, status: string) => void
 }
 
 export function createInterfaceWorkbenchTabs(
@@ -195,6 +218,7 @@ export function createInterfaceWorkbenchTabs(
     nowText,
     Badge,
     Button,
+    Select,
     showToast,
     Modal,
     DrawerSection,
@@ -1673,10 +1697,13 @@ export function createInterfaceWorkbenchTabs(
       (mapping) => mapping.sourceInterfaceId === p.item.id || mapping.targetInterfaceId === p.item.id,
     )
     const nodeById = new Map((p.graph?.nodes ?? []).map((node) => [node.id, node]))
+    const otherNodes = (p.graph?.nodes ?? []).filter((node) => node.id !== p.item.id)
     const nodeText = (id: string): string => {
       const node = nodeById.get(id)
       return node ? `${node.method} ${node.path}` : id
     }
+    const statusLabel = (status: string): string =>
+      status === 'draft' ? '草稿' : status === 'manual' ? '已确认' : '待验证'
     return h(
       'div',
       { style: { display: p.visible ? undefined : 'none' } },
@@ -1691,10 +1718,134 @@ export function createInterfaceWorkbenchTabs(
             { className: 'tp-hint tp-m-0' },
             p.loading ? '正在加载依赖图谱…' : `共 ${mappings.length} 条与当前接口相关的参数映射（响应字段 → 请求参数）`,
           ),
-          h(Button, { size: 'sm', onClick: p.onRefresh }, '刷新依赖'),
+          h(
+            'div',
+            { className: 'tp-flex-row tp-gap-2' },
+            h(
+              Button,
+              { size: 'sm', variant: p.formOpen ? 'default' : 'primary', onClick: p.onToggleForm },
+              p.formOpen ? '收起映射表单' : '新增映射',
+            ),
+            h(Button, { size: 'sm', onClick: p.onRefresh }, '刷新依赖'),
+          ),
         ),
+        p.message ? h('div', { className: 'tp-hint tp-mb-2', role: 'status' }, p.message) : null,
+        p.error ? h('div', { className: 'tp-field-err tp-mb-2', role: 'alert' }, p.error) : null,
+        p.formOpen
+          ? h(
+              'div',
+              {
+                className: 'tp-panel tp-mb-2',
+                style: { padding: '12px 14px' },
+                'data-testid': 'interface-dependency-form',
+              },
+              h(
+                'div',
+                { className: 'tp-hint tp-mb-2' },
+                '手工映射保存后即为已确认并立即回写依赖图谱；确认或丢弃草稿后，图谱统计同步更新。',
+              ),
+              h(
+                'div',
+                { className: 'tp-stack tp-gap-2' },
+                h(
+                  Field,
+                  { label: '映射方向' },
+                  h(
+                    Select,
+                    {
+                      value: p.direction ?? 'source',
+                      'aria-label': '依赖方向',
+                      onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                        p.setDirection?.(event.target.value as 'source' | 'target'),
+                    },
+                    h('option', { value: 'source' }, '当前接口作为源（响应 → 下游参数）'),
+                    h('option', { value: 'target' }, '当前接口作为目标（上游响应 → 请求参数）'),
+                  ),
+                ),
+                h(
+                  'div',
+                  { className: 'tp-hint tp-m-0' },
+                  p.direction === 'target'
+                    ? `目标接口：当前 ${p.item.id} ${p.item.method} ${p.item.path}`
+                    : `源接口：当前 ${p.item.id} ${p.item.method} ${p.item.path}`,
+                ),
+                h(
+                  Field,
+                  { label: p.direction === 'target' ? '源接口' : '目标接口' },
+                  h(
+                    Select,
+                    {
+                      value: p.otherId ?? '',
+                      'aria-label': '关联接口',
+                      searchable: true,
+                      onChange: (event: React.ChangeEvent<HTMLSelectElement>) => p.setOtherId?.(event.target.value),
+                    },
+                    h('option', { value: '' }, '选择关联接口…'),
+                    otherNodes.map((node) =>
+                      h(
+                        'option',
+                        { key: node.id, value: node.id },
+                        `${node.id} ${node.method} ${node.path} · ${node.name}`,
+                      ),
+                    ),
+                  ),
+                ),
+                h(
+                  Field,
+                  { label: '源响应字段' },
+                  h('input', {
+                    className: 'tp-input',
+                    value: p.sourceField ?? '',
+                    'aria-label': '源响应字段',
+                    placeholder: '例如 data.access_token',
+                    onChange: (event: React.ChangeEvent<HTMLInputElement>) => p.setSourceField?.(event.target.value),
+                  }),
+                ),
+                h(
+                  Field,
+                  { label: '目标请求参数' },
+                  h('input', {
+                    className: 'tp-input',
+                    value: p.targetParam ?? '',
+                    'aria-label': '目标请求参数',
+                    placeholder: '例如 Authorization / access_token',
+                    onChange: (event: React.ChangeEvent<HTMLInputElement>) => p.setTargetParam?.(event.target.value),
+                  }),
+                ),
+                h(
+                  Field,
+                  { label: '参数位置' },
+                  h(
+                    Select,
+                    {
+                      value: p.targetIn ?? 'body',
+                      'aria-label': '依赖参数位置',
+                      onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                        p.setTargetIn?.(event.target.value as 'path' | 'query' | 'header' | 'body'),
+                    },
+                    ['path', 'query', 'header', 'body'].map((value) => h('option', { key: value, value }, value)),
+                  ),
+                ),
+                h(
+                  'div',
+                  { className: 'tp-flex-row tp-gap-2' },
+                  h(
+                    Button,
+                    {
+                      size: 'sm',
+                      variant: 'primary',
+                      disabled: p.busy === 'create',
+                      onClick: p.onCreate,
+                    },
+                    p.busy === 'create' ? '保存中…' : '保存映射',
+                  ),
+                  h(Button, { size: 'sm', onClick: p.onCancelForm }, '取消'),
+                ),
+              ),
+            )
+          : null,
         protocolTable(
-          ['来源字段', '目标参数', '位置', '依据'],
+          ['源字段', '目标参数', '位置', '状态', '依据', '操作'],
           mappings.map((mapping) => [
             h(
               'span',
@@ -1707,10 +1858,70 @@ export function createInterfaceWorkbenchTabs(
               h('span', { className: 'tp-mono' }, `${nodeText(mapping.targetInterfaceId)} · ${mapping.targetParam}`),
             ),
             mapping.targetIn,
-            mapping.basis,
+            h(
+              'span',
+              {
+                className: `tp-badge tp-badge-${mapping.status === 'draft' ? 'draft' : mapping.status === 'manual' ? 'confirmed' : 'draft'}`,
+              },
+              statusLabel(mapping.status),
+            ),
+            h(
+              'span',
+              { className: 'tp-deps-basis' },
+              mapping.basis,
+              mapping.confidence ? h('span', { className: 'tp-hint' }, ` · 置信度 ${mapping.confidence}`) : null,
+              mapping.note ? h('div', { className: 'tp-hint' }, mapping.note) : null,
+            ),
+            mapping.status === 'draft'
+              ? h(
+                  'span',
+                  { className: 'tp-flex-row tp-gap-1' },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn tp-btn-sm',
+                      disabled: p.busy === mapping.id,
+                      'aria-label': `确认映射 ${mapping.id}`,
+                      onClick: () => p.onConfirm?.(mapping.id),
+                    },
+                    '确认',
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn tp-btn-sm',
+                      disabled: p.busy === mapping.id,
+                      'aria-label': `丢弃映射 ${mapping.id}`,
+                      onClick: () => p.onDelete?.(mapping.id, mapping.status),
+                    },
+                    '丢弃',
+                  ),
+                )
+              : mapping.status === 'manual'
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn tp-btn-sm',
+                      disabled: p.busy === mapping.id,
+                      'aria-label': `删除映射 ${mapping.id}`,
+                      onClick: () => p.onDelete?.(mapping.id, mapping.status),
+                    },
+                    '删除',
+                  )
+                : h('span', { className: 'tp-hint' }, '由字段名推断'),
           ]),
           '暂无参数依赖映射',
         ),
+        mappings.length === 0
+          ? h(
+              'div',
+              { className: 'tp-hint tp-mt-2' },
+              '可点击「新增映射」手工声明上下游参数关系，保存后同步写入依赖图谱。',
+            )
+          : null,
       ),
     )
   }

@@ -151,6 +151,9 @@ export function createInterfacesWorkbenchSection(
         targetIn: string
         basis: string
         status: string
+        origin?: string
+        confidence?: string
+        note?: string
       }>
     }>(() => call('/tp/api/dependencies'), [props.apiId])
     const relatedScenarios = (scenarios.data?.items ?? []).filter((entry) =>
@@ -197,6 +200,16 @@ export function createInterfacesWorkbenchSection(
     const [protocolQos, setProtocolQos] = useState<0 | 1>(0)
     const [protocolRetain, setProtocolRetain] = useState(false)
     const [protocolTimeoutMs, setProtocolTimeoutMs] = useState('5000')
+    /** A8 参数依赖详情：在抽屉内维护映射并同步回依赖图谱。 */
+    const [dependencyBusy, setDependencyBusy] = useState<string | null>(null)
+    const [dependencyMessage, setDependencyMessage] = useState<string | null>(null)
+    const [dependencyError, setDependencyError] = useState<string | null>(null)
+    const [dependencyFormOpen, setDependencyFormOpen] = useState(false)
+    const [dependencyDirection, setDependencyDirection] = useState<'source' | 'target'>('source')
+    const [dependencyOtherId, setDependencyOtherId] = useState('')
+    const [dependencySourceField, setDependencySourceField] = useState('')
+    const [dependencyTargetParam, setDependencyTargetParam] = useState('')
+    const [dependencyTargetIn, setDependencyTargetIn] = useState<'path' | 'query' | 'header' | 'body'>('body')
     const loadMockPreview = async (interfaceId: string): Promise<void> => {
       setMockBusy(true)
       try {
@@ -262,6 +275,86 @@ export function createInterfacesWorkbenchSection(
         setActionMessage(toErrorMessage(err))
       } finally {
         setMockSaving(false)
+      }
+    }
+    const resetDependencyForm = (): void => {
+      setDependencyFormOpen(false)
+      setDependencyDirection('source')
+      setDependencyOtherId('')
+      setDependencySourceField('')
+      setDependencyTargetParam('')
+      setDependencyTargetIn('body')
+      setDependencyError(null)
+    }
+    const createDependencyMapping = async (): Promise<void> => {
+      if (!dependencyOtherId || !dependencySourceField.trim() || !dependencyTargetParam.trim()) {
+        setDependencyError('请选择关联接口并填写源响应字段与目标请求参数')
+        setDependencyMessage(null)
+        return
+      }
+      if (dependencyOtherId === props.apiId) {
+        setDependencyError('源接口与目标接口不能相同')
+        setDependencyMessage(null)
+        return
+      }
+      setDependencyBusy('create')
+      setDependencyError(null)
+      setDependencyMessage(null)
+      try {
+        await call('/tp/api/dependencies/mappings', {
+          method: 'POST',
+          body: JSON.stringify({
+            sourceInterfaceId: dependencyDirection === 'source' ? props.apiId : dependencyOtherId,
+            sourceField: dependencySourceField.trim(),
+            targetInterfaceId: dependencyDirection === 'source' ? dependencyOtherId : props.apiId,
+            targetParam: dependencyTargetParam.trim(),
+            targetIn: dependencyTargetIn,
+            note: '',
+          }),
+        })
+        resetDependencyForm()
+        setDependencyMessage('手工映射已保存（已确认），并已回写依赖图谱。')
+        dependencyGraph.reload()
+      } catch (err) {
+        setDependencyError(toErrorMessage(err))
+      } finally {
+        setDependencyBusy(null)
+      }
+    }
+    const confirmDependencyMapping = async (id: string): Promise<void> => {
+      setDependencyBusy(id)
+      setDependencyError(null)
+      setDependencyMessage(null)
+      try {
+        await call(`/tp/api/dependencies/drafts/${encodeURIComponent(id)}/confirm`, { method: 'POST' })
+        setDependencyMessage('依赖映射已确认，并已回写依赖图谱。')
+        dependencyGraph.reload()
+      } catch (err) {
+        setDependencyError(toErrorMessage(err))
+      } finally {
+        setDependencyBusy(null)
+      }
+    }
+    const deleteDependencyMapping = async (id: string, status: string): Promise<void> => {
+      const isDraft = status === 'draft'
+      const confirmed = await confirmDialog(
+        isDraft
+          ? '确认丢弃该条依赖映射草稿吗？丢弃后不会计入依赖关系。'
+          : '确认删除该条手工映射吗？删除后需重新登记源字段与目标参数。',
+        { title: isDraft ? '丢弃草稿映射' : '删除手工映射', confirmLabel: isDraft ? '丢弃草稿' : '确认删除' },
+      )
+      if (!confirmed) return
+      setDependencyBusy(id)
+      setDependencyError(null)
+      setDependencyMessage(null)
+      try {
+        await call(`/tp/api/dependencies/mappings/${encodeURIComponent(id)}`, { method: 'DELETE' })
+        setDependencyMessage(isDraft ? '草稿映射已丢弃，并已回写依赖图谱。' : '手工映射已删除，并已回写依赖图谱。')
+        dependencyGraph.reload()
+      } catch (err) {
+        setDependencyError(toErrorMessage(err))
+      } finally {
+        setDependencyBusy(null)
       }
     }
     const moreRef = React.useRef<HTMLDivElement | null>(null)
@@ -1295,6 +1388,36 @@ export function createInterfacesWorkbenchSection(
                 loading: dependencyGraph.loading,
                 graph: dependencyGraph.data ?? null,
                 onRefresh: () => dependencyGraph.reload(),
+                busy: dependencyBusy,
+                message: dependencyMessage,
+                error: dependencyError,
+                formOpen: dependencyFormOpen,
+                direction: dependencyDirection,
+                otherId: dependencyOtherId,
+                sourceField: dependencySourceField,
+                targetParam: dependencyTargetParam,
+                targetIn: dependencyTargetIn,
+                onToggleForm: () => {
+                  setDependencyError(null)
+                  setDependencyMessage(null)
+                  if (dependencyFormOpen) resetDependencyForm()
+                  else setDependencyFormOpen(true)
+                },
+                onCancelForm: resetDependencyForm,
+                setDirection: setDependencyDirection,
+                setOtherId: setDependencyOtherId,
+                setSourceField: setDependencySourceField,
+                setTargetParam: setDependencyTargetParam,
+                setTargetIn: setDependencyTargetIn,
+                onCreate: () => {
+                  void createDependencyMapping()
+                },
+                onConfirm: (id) => {
+                  void confirmDependencyMapping(id)
+                },
+                onDelete: (id, status) => {
+                  void deleteDependencyMapping(id, status)
+                },
               }),
             )
           : h(Empty, { text: detail.loading ? '加载中…' : '加载不到接口详情。' }),

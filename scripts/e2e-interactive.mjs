@@ -1,6 +1,6 @@
 /**
  * 交互级浏览器端到端回归测试（Playwright 真实宿主）：
- * 覆盖 39 组跨模块真实交互闭环（接口分栏调试、三栏 SQL 工作台、SSE 实时进度、APK 拖拽与模拟安装、
+ * 覆盖 40 组跨模块真实交互闭环（接口分栏调试、三栏 SQL 工作台、SSE 实时进度、APK 拖拽与模拟安装、
  * 用例评审与追溯矩阵、缺陷看板与 GitHub 同步、Web 多浏览器矩阵等）。
  *
  * 前置：真实宿主已启动（`./scripts/audit-host.command` 或 `dsh qa-audit --port 7801 --no-open`），且本机可用 Chrome。
@@ -149,6 +149,9 @@ const created = {
   isoWebSuiteId: '',
   a3InterfaceId: '',
   a3ScenarioId: '',
+  a8InterfaceIds: [],
+  a8MappingIds: [],
+  a8ScenarioId: '',
 }
 const consoleErrors = []
 const expectedOfflineConsoleErrors = []
@@ -2706,12 +2709,302 @@ try {
   await a3Drawer.locator('button[aria-label="关闭"]').first().click()
   console.log('✓ E2E 39: 接口行内真实运行、业务流用例运行与详情刷新通过')
 
+  // E2E 40: 接口详情四 tabs、参数依赖维护与操作回归（A8）
+  const a8Stamp = Date.now()
+  const a8SourceName = `E2E_A8_源接口-${a8Stamp}`
+  const a8TargetName = `E2E_A8_目标接口-${a8Stamp}`
+  const a8TempName = `E2E_A8_待删除接口-${a8Stamp}`
+  const a8ScenarioName = `E2E_A8_场景生成-${a8Stamp}`
+  const a8Source = (
+    await api('/tp/api/interfaces', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: a8SourceName,
+        method: 'POST',
+        path: `/e2e/a8/auth-${a8Stamp}`,
+        module: 'E2E_A8',
+        responseFields: ['data.oauth_token', 'data.auth_session', 'data.alt_session'],
+      }),
+    })
+  ).item
+  const a8Target = (
+    await api('/tp/api/interfaces', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: a8TargetName,
+        method: 'GET',
+        path: `/e2e/a8/orders-${a8Stamp}`,
+        module: 'E2E_A8',
+        params: [
+          { name: 'access_token', in: 'query', type: 'string', required: false },
+          { name: 'legacy_token', in: 'query', type: 'string', required: false },
+          { name: 'alt_token', in: 'query', type: 'string', required: false },
+        ],
+      }),
+    })
+  ).item
+  const a8Temp = (
+    await api('/tp/api/interfaces', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: a8TempName,
+        method: 'GET',
+        path: `/e2e/a8/delete-me-${a8Stamp}`,
+        module: 'E2E_A8',
+      }),
+    })
+  ).item
+  created.a8InterfaceIds.push(a8Source.id, a8Target.id, a8Temp.id)
+  const a8Scenario = (
+    await api('/tp/api/scenarios', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: a8ScenarioName,
+        steps: [{ kind: 'request', interfaceId: a8Source.id, name: 'A8 步骤' }],
+      }),
+    })
+  ).item
+  created.a8ScenarioId = a8Scenario.id
+  const a8Drafts = await api('/tp/api/dependencies/drafts', {
+    method: 'POST',
+    body: JSON.stringify({
+      items: [
+        {
+          sourceInterfaceId: a8Source.id,
+          sourceField: 'data.auth_session',
+          targetInterfaceId: a8Target.id,
+          targetParam: 'legacy_token',
+          targetIn: 'query',
+          basis: 'E2E_A8 草稿确认',
+          confidence: 'medium',
+          note: 'E2E_A8 草稿',
+        },
+        {
+          sourceInterfaceId: a8Source.id,
+          sourceField: 'data.alt_session',
+          targetInterfaceId: a8Target.id,
+          targetParam: 'alt_token',
+          targetIn: 'query',
+          basis: 'E2E_A8 草稿丢弃',
+          confidence: 'low',
+        },
+      ],
+    }),
+  })
+  assert(a8Drafts.items?.length === 2, 'A8 should create two dependency drafts')
+  const a8DraftConfirm = a8Drafts.items[0]
+  const a8DraftDiscard = a8Drafts.items[1]
+
+  await clickTopModule('接口自动化')
+  await clickSubmenu('接口管理')
+  // 列表页已在 E2E 39 加载过，刷新一次以拉取刚通过 API 创建的 A8 接口
+  await page.locator('.tp-content .tp-panel-head').getByRole('button', { name: /^更多/ }).first().click()
+  const a8ListMenu = page.locator('.tp-action-menu').last()
+  await a8ListMenu.waitFor({ state: 'visible', timeout: 5000 })
+  await a8ListMenu.getByRole('menuitem', { name: '刷新接口', exact: true }).click()
+  await page.waitForTimeout(800)
+  const a8Search = page.locator('.tp-content input[aria-label="搜索关键字"]').first()
+  await a8Search.waitFor({ state: 'visible', timeout: 10000 })
+  await a8Search.fill('E2E_A8_')
+  await page.waitForTimeout(500)
+  const a8SourceRow = page.locator('.tp-content tbody tr').filter({ hasText: a8SourceName }).first()
+  await a8SourceRow.waitFor({ state: 'visible', timeout: 10000 })
+  for (const name of ['详情', '生成用例', '运行']) {
+    assert((await a8SourceRow.getByRole('button', { name, exact: true }).count()) === 1, `A8 row should expose ${name}`)
+  }
+
+  await a8SourceRow.getByRole('button', { name: '生成用例', exact: true }).click()
+  const a8GenerateModal = page.getByRole('dialog', { name: '生成用例' }).last()
+  await a8GenerateModal.waitFor({ state: 'visible', timeout: 5000 })
+  assert((await a8GenerateModal.innerText()).includes(a8SourceName), 'A8 generate modal should name interface')
+  assert((await a8GenerateModal.innerText()).includes('开始 AI 生成'), 'A8 generate modal should expose AI start')
+  await a8GenerateModal.getByRole('button', { name: '暂不生成', exact: true }).click()
+  await a8GenerateModal.waitFor({ state: 'hidden', timeout: 5000 })
+
+  await a8SourceRow.getByRole('button', { name: '详情', exact: true }).click()
+  const a8Drawer = page.locator('.tp-drawer').last()
+  await a8Drawer.waitFor({ state: 'visible', timeout: 5000 })
+  await a8Drawer.getByRole('tab', { name: '文档', exact: true }).waitFor({ state: 'visible', timeout: 10000 })
+  for (const label of ['文档', '调试', '用例（0）', '参数依赖']) {
+    assert(
+      (await a8Drawer.getByRole('tab', { name: label, exact: true }).count()) === 1,
+      `A8 detail should expose tab ${label}`,
+    )
+  }
+  await a8Drawer.getByRole('button', { name: '刷新接口', exact: true }).click()
+  await a8Drawer.getByText('已刷新接口详情与关联用例', { exact: true }).waitFor({ state: 'visible', timeout: 5000 })
+
+  await a8Drawer.getByRole('button', { name: '按场景生成用例', exact: true }).click()
+  const a8ScenarioModal = page.getByRole('dialog', { name: '生成用例' }).last()
+  await a8ScenarioModal.waitFor({ state: 'visible', timeout: 5000 })
+  assert((await a8ScenarioModal.innerText()).includes(a8Scenario.id), 'A8 scenario generate should name scenario')
+  await a8ScenarioModal.getByRole('button', { name: '暂不生成', exact: true }).click()
+  await a8ScenarioModal.waitFor({ state: 'hidden', timeout: 5000 })
+
+  await a8Drawer.getByRole('tab', { name: '文档', exact: true }).click()
+  assert((await a8Drawer.innerText()).includes('基本信息'), 'A8 doc tab should show basic info')
+  await a8Drawer.getByRole('tab', { name: '调试', exact: true }).click()
+  assert((await a8Drawer.innerText()).includes('调试工作台'), 'A8 debug tab should show workbench')
+  await a8Drawer.getByRole('tab', { name: '用例（0）', exact: true }).click()
+  assert((await a8Drawer.innerText()).includes('刷新用例'), 'A8 cases tab should expose refresh cases')
+  await a8Drawer.getByRole('tab', { name: '参数依赖', exact: true }).click()
+  await a8Drawer.getByRole('button', { name: '新增映射', exact: true }).waitFor({ state: 'visible', timeout: 5000 })
+
+  const a8PickSelect = async (label, optionText) => {
+    await a8Drawer.getByLabel(label, { exact: true }).first().click()
+    const menu = page.locator('.tp-select-menu').last()
+    await menu.waitFor({ state: 'visible', timeout: 5000 })
+    const input = menu.locator('input[aria-label="搜索选项"]')
+    if (await input.count()) await input.fill(optionText)
+    const option = menu.locator('[role="option"]').filter({ hasText: optionText }).first()
+    await option.waitFor({ state: 'visible', timeout: 5000 })
+    await option.click()
+    await page.waitForTimeout(250)
+  }
+  const a8Graph = () => api('/tp/api/dependencies')
+
+  await a8Drawer.getByRole('button', { name: '新增映射', exact: true }).click()
+  await a8PickSelect('关联接口', a8Target.id)
+  await a8Drawer.getByLabel('源响应字段', { exact: true }).fill('data.oauth_token')
+  await a8Drawer.getByLabel('目标请求参数', { exact: true }).fill('access_token')
+  await a8PickSelect('依赖参数位置', 'query')
+  await a8Drawer.getByRole('button', { name: '保存映射', exact: true }).click()
+  await a8Drawer
+    .getByText('手工映射已保存（已确认），并已回写依赖图谱。', { exact: true })
+    .waitFor({ state: 'visible', timeout: 8000 })
+  const a8GraphAfterManual = await a8Graph()
+  const a8Manual = a8GraphAfterManual.mappings.find(
+    (item) =>
+      item.sourceInterfaceId === a8Source.id &&
+      item.targetInterfaceId === a8Target.id &&
+      item.sourceField === 'data.oauth_token' &&
+      item.targetParam === 'access_token',
+  )
+  assert(
+    a8Manual?.status === 'manual' && a8Manual?.origin === 'manual',
+    'A8 manual mapping should be confirmed in graph',
+  )
+  created.a8MappingIds.push(a8Manual.id)
+
+  const a8ConfirmBtn = a8Drawer.getByRole('button', { name: `确认映射 ${a8DraftConfirm.id}`, exact: true })
+  await a8ConfirmBtn.scrollIntoViewIfNeeded()
+  await a8ConfirmBtn.click()
+  await a8Drawer
+    .getByText('依赖映射已确认，并已回写依赖图谱。', { exact: true })
+    .waitFor({ state: 'visible', timeout: 8000 })
+  const a8GraphAfterConfirm = await a8Graph()
+  assert(
+    a8GraphAfterConfirm.mappings.find((item) => item.id === a8DraftConfirm.id)?.status === 'manual',
+    'A8 confirmed draft should become manual in graph',
+  )
+  created.a8MappingIds.push(a8DraftConfirm.id)
+
+  const a8DiscardBtn = a8Drawer.getByRole('button', { name: `丢弃映射 ${a8DraftDiscard.id}`, exact: true })
+  await a8DiscardBtn.scrollIntoViewIfNeeded()
+  await a8DiscardBtn.click()
+  const a8DiscardDialog = page.locator('[role="dialog"]').filter({ hasText: '丢弃草稿映射' }).last()
+  await a8DiscardDialog.waitFor({ state: 'visible', timeout: 5000 })
+  await a8DiscardDialog.getByRole('button', { name: '丢弃草稿', exact: true }).click()
+  await a8Drawer
+    .getByText('草稿映射已丢弃，并已回写依赖图谱。', { exact: true })
+    .waitFor({ state: 'visible', timeout: 8000 })
+  assert(
+    !(await a8Graph()).mappings.some((item) => item.id === a8DraftDiscard.id),
+    'A8 discarded draft should be removed from graph',
+  )
+
+  await a8Drawer.getByRole('button', { name: '新增映射', exact: true }).click()
+  await a8PickSelect('关联接口', a8Target.id)
+  await a8Drawer.getByLabel('源响应字段', { exact: true }).fill('data.alt_session')
+  await a8Drawer.getByLabel('目标请求参数', { exact: true }).fill('alt_token')
+  await a8PickSelect('依赖参数位置', 'query')
+  await a8Drawer.getByRole('button', { name: '保存映射', exact: true }).click()
+  await a8Drawer
+    .getByText('手工映射已保存（已确认），并已回写依赖图谱。', { exact: true })
+    .waitFor({ state: 'visible', timeout: 8000 })
+  const a8SecondManual = (await a8Graph()).mappings.find(
+    (item) =>
+      item.sourceInterfaceId === a8Source.id &&
+      item.targetInterfaceId === a8Target.id &&
+      item.sourceField === 'data.alt_session' &&
+      item.targetParam === 'alt_token',
+  )
+  assert(Boolean(a8SecondManual), 'A8 second manual mapping should exist in graph')
+  const a8DeleteMappingBtn = a8Drawer.getByRole('button', {
+    name: `删除映射 ${a8SecondManual.id}`,
+    exact: true,
+  })
+  await a8DeleteMappingBtn.scrollIntoViewIfNeeded()
+  await a8DeleteMappingBtn.click()
+  const a8DeleteMappingDialog = page.locator('[role="dialog"]').filter({ hasText: '删除手工映射' }).last()
+  await a8DeleteMappingDialog.waitFor({ state: 'visible', timeout: 5000 })
+  await a8DeleteMappingDialog.getByRole('button', { name: '确认删除', exact: true }).click()
+  await a8Drawer
+    .getByText('手工映射已删除，并已回写依赖图谱。', { exact: true })
+    .waitFor({ state: 'visible', timeout: 8000 })
+  assert(
+    !(await a8Graph()).mappings.some((item) => item.id === a8SecondManual.id),
+    'A8 deleted manual mapping should be removed from graph',
+  )
+  await a8Drawer.locator('button[aria-label="关闭"]').first().click()
+  await a8Drawer.waitFor({ state: 'hidden', timeout: 5000 })
+
+  await clickSubmenu('依赖图谱')
+  await page.locator('.tp-deps-toolbar').waitFor({ state: 'visible', timeout: 15000 })
+  await page.getByText('data.oauth_token', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 })
+  await page.getByText('data.auth_session', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 })
+  await clickSubmenu('接口管理')
+  const a8SearchAgain = page.locator('.tp-content input[aria-label="搜索关键字"]').first()
+  await a8SearchAgain.waitFor({ state: 'visible', timeout: 10000 })
+  await a8SearchAgain.fill('E2E_A8_')
+  await page.waitForTimeout(500)
+
+  const a8TempRow = page.locator('.tp-content tbody tr').filter({ hasText: a8TempName }).first()
+  await a8TempRow.waitFor({ state: 'visible', timeout: 10000 })
+  await a8TempRow.getByRole('button', { name: '详情', exact: true }).click()
+  const a8TempDrawer = page.locator('.tp-drawer').last()
+  await a8TempDrawer.waitFor({ state: 'visible', timeout: 5000 })
+  await a8TempDrawer.getByRole('button', { name: '编辑接口', exact: true }).click()
+  const a8Editor = page.locator('.tp-drawer[aria-label="编辑接口"]').last()
+  await a8Editor.waitFor({ state: 'visible', timeout: 5000 })
+  const a8EditedName = `${a8TempName}-已编辑`
+  await a8Editor.getByLabel('接口名称', { exact: true }).fill(a8EditedName)
+  await a8Editor.getByRole('button', { name: '保存修改', exact: true }).click()
+  await a8Editor.waitFor({ state: 'detached', timeout: 10000 })
+  const a8EditedItem = (await api(`/tp/api/interfaces/${a8Temp.id}`)).item
+  assert(a8EditedItem?.name === a8EditedName, 'A8 interface edit should persist via UI')
+  await a8TempDrawer.locator('button[aria-label="关闭"]').first().click()
+  await a8TempDrawer.waitFor({ state: 'hidden', timeout: 5000 })
+  await a8SearchAgain.fill('E2E_A8_')
+  await page.waitForTimeout(500)
+  const a8EditedRow = page.locator('.tp-content tbody tr').filter({ hasText: a8EditedName }).first()
+  await a8EditedRow.waitFor({ state: 'visible', timeout: 10000 })
+  await a8EditedRow.getByRole('button', { name: '详情', exact: true }).click()
+  const a8DeleteDrawer = page.locator('.tp-drawer').last()
+  await a8DeleteDrawer.waitFor({ state: 'visible', timeout: 5000 })
+  await a8DeleteDrawer.getByRole('button', { name: /更多/ }).click()
+  const a8MoreMenu = page.locator('.tp-action-menu').last()
+  await a8MoreMenu.waitFor({ state: 'visible', timeout: 5000 })
+  assert(
+    (await a8MoreMenu.getByRole('menuitem', { name: '复制接口路径', exact: true }).count()) === 1 &&
+      (await a8MoreMenu.getByRole('menuitem', { name: '删除接口', exact: true }).count()) === 1,
+    'A8 more menu should expose copy path and delete',
+  )
+  await a8MoreMenu.getByRole('menuitem', { name: '删除接口', exact: true }).click()
+  const a8DeleteDialog = page.locator('[role="dialog"]').filter({ hasText: '删除后其请求定义与错误码一并移除' }).last()
+  await a8DeleteDialog.waitFor({ state: 'visible', timeout: 5000 })
+  await a8DeleteDialog.getByRole('button', { name: '删除接口', exact: true }).click()
+  await page.waitForTimeout(600)
+  const a8ListAfterDelete = (await api('/tp/api/interfaces?limit=1000')).items
+  assert(!a8ListAfterDelete.some((item) => item.id === a8Temp.id), 'A8 deleted interface should be removed')
+  console.log('✓ E2E 40: 接口详情四 tabs、参数依赖维护与编辑/删除/生成操作通过')
+
   const unexpectedConsoleErrors = filterExternalHostConsoleErrors(consoleErrors)
   assert(
     unexpectedConsoleErrors.length === 0,
     `unexpected browser console errors:\n${unexpectedConsoleErrors.join('\n')}`,
   )
-  console.log('ALL E2E PASSED (39/39, 0 console errors)')
+  console.log('ALL E2E PASSED (40/40, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', {
@@ -2746,6 +3039,11 @@ try {
     await api(`/tp/api/scenarios/${created.failScenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.scenarioId) await api(`/tp/api/scenarios/${created.scenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a3ScenarioId) await api(`/tp/api/scenarios/${created.a3ScenarioId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a8ScenarioId) await api(`/tp/api/scenarios/${created.a8ScenarioId}`, { method: 'DELETE' }).catch(() => {})
+  for (const mappingId of created.a8MappingIds)
+    await api(`/tp/api/dependencies/mappings/${mappingId}`, { method: 'DELETE' }).catch(() => {})
+  for (const interfaceId of created.a8InterfaceIds)
+    await api(`/tp/api/interfaces/${interfaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.failIfaceId) await api(`/tp/api/interfaces/${created.failIfaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.ifaceId) await api(`/tp/api/interfaces/${created.ifaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a3InterfaceId)
