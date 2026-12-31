@@ -454,6 +454,20 @@ export function createIconHelpers(h: typeof React.createElement) {
           h('circle', { cx: 12.2, cy: 11.8, r: 1.6, stroke: 'currentColor', strokeWidth: 1.25 }),
           h('path', { d: 'M5.4 7.3l5.2-2.4M5.4 8.7l5.2 2.4', stroke: 'currentColor', strokeWidth: 1.2 }),
         )
+      case 'specs':
+        // 规范清单/检查表
+        return h(
+          'svg',
+          common,
+          h('rect', { x: 3.2, y: 2.4, width: 9.6, height: 11.2, rx: 1.6, stroke: 'currentColor', strokeWidth: 1.25 }),
+          h('path', {
+            d: 'M5.6 5.4h4.8M5.6 8h4.8M5.6 10.6l1.2 1.2 2.2-2.4',
+            stroke: 'currentColor',
+            strokeWidth: 1.2,
+            strokeLinecap: 'round',
+            strokeLinejoin: 'round',
+          }),
+        )
       case 'flow':
       case 'flows':
         // 业务流程图

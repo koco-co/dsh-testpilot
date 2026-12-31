@@ -820,6 +820,63 @@ export const runsConfigPatch = z.object({
 
 export const CASE_SPEC_STATUS = z.enum(['draft', 'confirmed'])
 
+/** 接口测试规范分类（A17）。 */
+export const API_SPEC_CATEGORIES = [
+  'response_status',
+  'assertions',
+  'auth_dependency',
+  'signing_encryption',
+  'general_business',
+] as const
+
+export const API_SPEC_CATEGORY_LABELS: Record<(typeof API_SPEC_CATEGORIES)[number], string> = {
+  response_status: '响应与状态码',
+  assertions: '断言约定',
+  auth_dependency: '认证与依赖',
+  signing_encryption: '签名与加密',
+  general_business: '通用业务约定',
+}
+
+export const API_SPEC_STATUS = z.enum(['draft', 'published', 'superseded'])
+
+export const apiSpecSourceRefSchema = z.object({
+  kind: z.enum(['doc', 'experience', 'rule']),
+  id: z.string().trim().min(1).max(80),
+  title: z.string().trim().max(200).default(''),
+  excerpt: z.string().max(500).default(''),
+})
+
+export const apiSpecSchema = z.object({
+  id: z.string().regex(/^ASPEC-\d{3,}$/),
+  projectId: z.string(),
+  /** 版本谱系：同一份规范的各版本共享首个版本的编号。 */
+  lineage: z.string().regex(/^ASPEC-\d{3,}$/),
+  title: z.string().trim().min(1).max(120),
+  category: z.enum(API_SPEC_CATEGORIES),
+  content: z.string().max(50000),
+  /** 适用范围，空表示全部接口；支持逗号/顿号/空白分隔多个模块。 */
+  scope: z.string().max(500).default(''),
+  status: API_SPEC_STATUS,
+  source: z.enum(['manual', 'knowledge']),
+  sourceRefs: z.array(apiSpecSourceRefSchema).max(20).default([]),
+  publishedAt: z.string().nullable().default(null),
+  supersededAt: z.string().nullable().default(null),
+  ...meta,
+  version: z.number().int().min(1),
+})
+
+export const apiSpecCreate = z.object({
+  title: z.string().trim().min(1).max(120),
+  category: z.enum(API_SPEC_CATEGORIES),
+  content: z.string().trim().min(1).max(50000),
+  scope: z.string().trim().max(500).optional(),
+  source: z.enum(['manual', 'knowledge']).optional(),
+  sourceRefs: z.array(apiSpecSourceRefSchema).max(20).optional(),
+})
+
+export const apiSpecPatch = apiSpecCreate.partial()
+export const apiSpecNewVersion = apiSpecPatch
+
 const caseSpecField = z.object({
   /** 该字段是否必填。 */
   required: z.boolean().default(false),
@@ -1331,3 +1388,5 @@ export type Fixture = z.infer<typeof fixtureSchema>
 export type Suite = z.infer<typeof suiteSchema>
 export type Plan = z.infer<typeof planSchema>
 export type Clarification = z.infer<typeof clarificationSchema>
+export type ApiTestSpec = z.infer<typeof apiSpecSchema>
+export type ApiSpecSourceRef = z.infer<typeof apiSpecSourceRefSchema>

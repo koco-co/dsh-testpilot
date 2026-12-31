@@ -30,6 +30,7 @@ export const dictionaries = {
     pageApiCoverage: '接口覆盖率',
     pageApiInterfaces: '接口管理',
     pageApiDependencyGraph: '依赖图谱',
+    pageApiSpecs: '接口测试规范',
     pageApiCases: '测试用例',
     pageApiFlows: '业务流程',
     pageApiFixtures: '测试夹具',
@@ -96,6 +97,7 @@ export const dictionaries = {
     pageApiCoverageSub: '查看业务流与单接口用例对已登记接口的覆盖、各模块覆盖进度和执行验证状态',
     pageApiInterfacesSub: '全格式接口资产维护、导入记录与左右分栏单接口调试。',
     pageApiDependencyGraphSub: '从响应字段到请求参数，查看每一条数据传递关系',
+    pageApiSpecsSub: '维护响应、断言、认证及加密约定。保存草稿后发布，新的 AI 任务将自动引用。',
     pageApiCasesSub: '统一承载单接口校验与多接口业务链路场景编排。',
     pageApiFlowsSub: '按模块编排、筛选并批量运行已确认业务流程，支持 AI 盘点与场景草稿生成。',
     pageApiFixturesSub: '维护场景编排的前置造数与后置清理夹具。',
@@ -158,6 +160,7 @@ export const dictionaries = {
     pageApiCoverage: 'API Coverage',
     pageApiInterfaces: 'Interface Management',
     pageApiDependencyGraph: 'Dependency Graph',
+    pageApiSpecs: 'Interface Test Specifications',
     pageApiCases: 'Test Cases',
     pageApiFlows: 'Business Flows',
     pageApiFixtures: 'Test Fixtures',
@@ -235,6 +238,8 @@ export const dictionaries = {
     pageApiInterfacesSub:
       'Maintain multi-format API definitions, import logs, and split-pane single-endpoint debugging.',
     pageApiDependencyGraphSub: 'Trace data flow from response fields to downstream request parameters.',
+    pageApiSpecsSub:
+      'Maintain response, assertion, authentication and encryption conventions. Publish drafts for new AI tasks.',
     pageApiCasesSub: 'Unified workbench for single-endpoint checks and multi-API business flow scenarios.',
     pageApiFlowsSub:
       'Organize, filter and batch-run confirmed business flows, with AI inventory and scenario drafting.',

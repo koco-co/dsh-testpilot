@@ -1371,16 +1371,16 @@ export function createScenarioModule(kit: ClientKit) {
         setFlowBusy(false)
       }
     }
-    const openFlowAi = (mode: 'inventory' | 'scenario'): void => {
+    const openFlowAi = async (mode: 'inventory' | 'scenario'): Promise<void> => {
       setError(null)
       const task =
         mode === 'inventory'
-          ? buildFlowInventoryAiTask({
+          ? await buildFlowInventoryAiTask({
               modules: flowModules,
               interfaceCount: interfaces.data?.items?.length ?? 0,
               scenarioCount: items.length,
             })
-          : buildFlowScenarioAiTask({ modules: flowModules, scenarioNames: items.map((item) => item.name) })
+          : await buildFlowScenarioAiTask({ modules: flowModules, scenarioNames: items.map((item) => item.name) })
       setFlowAiMode(mode)
       setFlowAiText(task.instruction)
     }
@@ -1397,12 +1397,12 @@ export function createScenarioModule(kit: ClientKit) {
       try {
         const base =
           mode === 'inventory'
-            ? buildFlowInventoryAiTask({
+            ? await buildFlowInventoryAiTask({
                 modules: flowModules,
                 interfaceCount: interfaces.data?.items?.length ?? 0,
                 scenarioCount: items.length,
               })
-            : buildFlowScenarioAiTask({ modules: flowModules, scenarioNames: items.map((item) => item.name) })
+            : await buildFlowScenarioAiTask({ modules: flowModules, scenarioNames: items.map((item) => item.name) })
         const sessionId = await startTestModeAiTask({ ...base, instruction })
         setFlowAiMode(null)
         setFlowNotice(
@@ -1431,7 +1431,7 @@ export function createScenarioModule(kit: ClientKit) {
           }),
           call<ScenarioInventory>('/tp/api/scenarios/inventory'),
         ])
-        const task = buildScenarioFlowGenerateAiTask({ scenario: scenarioText, match, inventory })
+        const task = await buildScenarioFlowGenerateAiTask({ scenario: scenarioText, match, inventory })
         const sessionId = await startTestModeAiTask(task)
         setFlowSceneOpen(false)
         setFlowSceneText('')
@@ -2133,8 +2133,8 @@ export function createScenarioModule(kit: ClientKit) {
                   },
                   '场景生成',
                 ),
-                h('button', { className: 'tp-btn', onClick: () => openFlowAi('inventory') }, 'AI 盘点业务流程'),
-                h('button', { className: 'tp-btn', onClick: () => openFlowAi('scenario') }, 'AI 生成测试场景'),
+                h('button', { className: 'tp-btn', onClick: () => void openFlowAi('inventory') }, 'AI 盘点业务流程'),
+                h('button', { className: 'tp-btn', onClick: () => void openFlowAi('scenario') }, 'AI 生成测试场景'),
                 h(
                   'button',
                   { className: 'tp-btn tp-btn-primary', onClick: () => setEditor({ mode: 'create' }) },

@@ -357,10 +357,97 @@ export function createPromptBuilders(call: ApiCallFn) {
     }
   }
 
+  interface PublishedApiSpec {
+    id: string
+    version: number
+    title: string
+    category: string
+    scope: string
+    content: string
+  }
+
+  const API_SPEC_CATEGORY_TEXT: Record<string, string> = {
+    response_status: '响应与状态码',
+    assertions: '断言约定',
+    auth_dependency: '认证与依赖',
+    signing_encryption: '签名与加密',
+    general_business: '通用业务约定',
+  }
+
+  function apiSpecApplies(scope: string, moduleName: string): boolean {
+    const rawScope = scope.trim()
+    if (!rawScope || rawScope.includes('全部') || rawScope === '*') return true
+    const target = moduleName.trim().toLowerCase()
+    if (!target) return false
+    return rawScope
+      .split(/[,，、;；\s]+/)
+      .map((token) => token.trim().toLowerCase())
+      .filter(Boolean)
+      .some((token) => token === '*' || token === target || target.includes(token) || token.includes(target))
+  }
+
+  /** A17：读取已发布生效的接口测试规范；调用失败时按“无适用规范”降级，不阻断 AI 任务创建。 */
+  async function loadPublishedApiSpecs(): Promise<PublishedApiSpec[]> {
+    try {
+      const data = await call('/tp/api/api-specs?status=published')
+      return asItems(data)
+        .filter((item) => item.status === 'published')
+        .map((item) => ({
+          id: String(item.id ?? ''),
+          version: Number(item.version) || 0,
+          title: String(item.title ?? ''),
+          category: String(item.category ?? ''),
+          scope: String(item.scope ?? ''),
+          content: String(item.content ?? ''),
+        }))
+        .filter((item) => item.id)
+    } catch {
+      return []
+    }
+  }
+
+  function apiSpecsForModules(specs: PublishedApiSpec[], modules: string[]): PublishedApiSpec[] {
+    return specs.filter((spec) => modules.some((moduleName) => apiSpecApplies(spec.scope, moduleName)))
+  }
+
+  function apiSpecInstruction(specs: PublishedApiSpec[], flexibleScope = false): string {
+    if (specs.length === 0) {
+      return '**接口测试规范**：当前工作区没有适用于本任务的已发布生效规范，按技能内置约定设计。'
+    }
+    return [
+      flexibleScope
+        ? `**接口测试规范**：以下是当前工作区已发布生效的版本：${specs
+            .map((spec) => `${spec.id} v${spec.version}`)
+            .join('、')}。请按每条流程/模块的适用范围引用对应版本，不适用的规范不要引用。`
+        : `**接口测试规范**：本次任务必须引用以下已发布生效版本：${specs
+            .map((spec) => `${spec.id} v${spec.version}`)
+            .join('、')}。`,
+      '按对应版本内容设计请求、断言与数据校验；规范与团队用例规范同时存在时都需满足，未覆盖处回退技能内置约定。不得在会话内修改或发布规范，也不得把草稿当作生效规范引用。',
+      '在结果汇总中明确列出引用的规范编号与版本，并在生成的用例草稿说明中标注引用的规范编号与版本。',
+    ].join('\n')
+  }
+
+  function apiSpecContext(specs: PublishedApiSpec[]): string {
+    if (specs.length === 0) return '- 已发布接口测试规范：无适用规范'
+    return [
+      '- 已发布接口测试规范（按版本固定引用）：',
+      ...specs.map(
+        (spec) =>
+          `  - ${spec.id} v${spec.version}｜${spec.title}｜分类：${API_SPEC_CATEGORY_TEXT[spec.category] ?? spec.category}｜适用范围：${spec.scope || '全部接口'}\n    规范内容：\n${spec.content
+            .split('\n')
+            .map((line) => `    ${line}`)
+            .join('\n')}`,
+      ),
+    ].join('\n')
+  }
+
   async function buildInterfaceAiTask(interfaceId: string, name?: string): Promise<AiSessionTask> {
     const spec = await loadTeamCaseSpec()
     const detail = await call(`/tp/api/interfaces/${encodeURIComponent(interfaceId)}`)
     const item = asItem(detail)
+    const publishedSpecs = await loadPublishedApiSpecs()
+    const moduleName = String(item.module ?? '').trim()
+    const apiSpecs = apiSpecsForModules(publishedSpecs, [moduleName])
     const cases = await call('/tp/api/cases')
     const linked = asItems(cases).filter((entry) => entry.interfaceId === interfaceId)
     const idText = String(item.id ?? interfaceId)
@@ -395,10 +482,13 @@ export function createPromptBuilders(call: ApiCallFn) {
         spec
           ? `4. **团队用例规范**：本次生成应用已确认规范 ${spec.id}（v${spec.version}${spec.title ? `，${spec.title}` : ''}）。字段级优先级：团队规范已覆盖的字段必须按团队要求书写，未覆盖字段回退内置规范，不做整体替换；通过 \`tp draft cases --stdin\` 写入时传入 caseSpecId: "${spec.id}"。`
           : '4. **团队用例规范**：当前工作区未配置已确认的团队规范，按内置规范生成。',
+        '',
+        apiSpecInstruction(apiSpecs),
       ].join('\n'),
       context: [
         ...contextLines,
         spec ? `- 团队用例规范摘要（字段级）：${spec.lines.join('；')}` : '- 团队用例规范：未配置（使用内置规范）',
+        apiSpecContext(apiSpecs),
       ].join('\n'),
     }
   }
@@ -415,6 +505,7 @@ export function createPromptBuilders(call: ApiCallFn) {
     }>,
   ): Promise<AiSessionTask> {
     const spec = await loadTeamCaseSpec()
+    const publishedSpecs = await loadPublishedApiSpecs()
     const cases = await call('/tp/api/cases')
     const allCases = asItems(cases)
     const validTargets = targets.filter((target) => target && target.id)
@@ -427,8 +518,17 @@ export function createPromptBuilders(call: ApiCallFn) {
         .slice(0, 4)
         .map((entry) => `${String(entry.id)} ${String(entry.title)}`)
         .join('；')
-      return `- ${idText}${nameText ? `（${nameText}）` : ''}｜${methodPath}｜模块 ${String(target.module ?? '未归属')}｜协议 ${String(target.protocol ?? 'http')}｜已有关联用例 ${linked.length} 条${linkedTitles ? `（${linkedTitles}${linked.length > 4 ? '…' : ''}）` : ''}`
+      const targetSpecs = apiSpecsForModules(publishedSpecs, [String(target.module ?? '')])
+      const targetSpecText =
+        targetSpecs.length > 0
+          ? `｜适用接口规范 ${targetSpecs.map((item) => `${item.id} v${item.version}`).join('、')}`
+          : '｜适用接口规范 无'
+      return `- ${idText}${nameText ? `（${nameText}）` : ''}｜${methodPath}｜模块 ${String(target.module ?? '未归属')}｜协议 ${String(target.protocol ?? 'http')}｜已有关联用例 ${linked.length} 条${linkedTitles ? `（${linkedTitles}${linked.length > 4 ? '…' : ''}）` : ''}${targetSpecText}`
     })
+    const apiSpecs = apiSpecsForModules(
+      publishedSpecs,
+      validTargets.map((target) => String(target.module ?? '')),
+    )
     return {
       title: `请为以下 ${validTargets.length} 个接口批量生成或复用测试用例草稿：`,
       skill: 'api-case-orchestration',
@@ -441,10 +541,13 @@ export function createPromptBuilders(call: ApiCallFn) {
         spec
           ? `4. **团队用例规范**：本次生成应用已确认规范 ${spec.id}（v${spec.version}${spec.title ? `，${spec.title}` : ''}）。字段级优先级：团队规范已覆盖的字段必须按团队要求书写，未覆盖字段回退内置规范，不做整体替换；通过 \`tp draft cases --stdin\` 写入时传入 caseSpecId: "${spec.id}"。`
           : '4. **团队用例规范**：当前工作区未配置已确认的团队规范，按内置规范生成。',
+        '',
+        apiSpecInstruction(apiSpecs),
       ].join('\n'),
       context: [
         `- 目标接口（共 ${validTargets.length} 个，按顺序逐个处理）：\n${targetLines.join('\n')}`,
         spec ? `- 团队用例规范摘要（字段级）：${spec.lines.join('；')}` : '- 团队用例规范：未配置（使用内置规范）',
+        apiSpecContext(apiSpecs),
       ].join('\n'),
     }
   }
@@ -452,9 +555,25 @@ export function createPromptBuilders(call: ApiCallFn) {
   /** 构造节点流生成用例的上下文：只保留步骤摘要。 */
   async function buildScenarioAiTask(scenarioId: string, name?: string): Promise<AiSessionTask> {
     const spec = await loadTeamCaseSpec()
+    const publishedSpecs = await loadPublishedApiSpecs()
     const detail = await call(`/tp/api/scenarios/${encodeURIComponent(scenarioId)}`)
     const item = asItem(detail)
     const steps = Array.isArray(item.steps) ? item.steps.map(asRecord) : []
+    let scenarioModules = [String(item.module ?? '').trim()]
+    try {
+      const interfaceData = await call('/tp/api/interfaces?limit=1000')
+      const interfaceModules = new Map<string, string>()
+      for (const entry of asItems(interfaceData)) {
+        interfaceModules.set(String(entry.id ?? ''), String(entry.module ?? '').trim())
+      }
+      scenarioModules.push(
+        ...steps.map((step) => interfaceModules.get(String(step.interfaceId ?? '')) ?? '').filter(Boolean),
+      )
+    } catch {
+      // 无接口清单时仅按流程自身模块匹配。
+    }
+    scenarioModules = Array.from(new Set(scenarioModules))
+    const apiSpecs = apiSpecsForModules(publishedSpecs, scenarioModules)
     const idText = String(item.id ?? scenarioId)
     const nameText = String(item.name ?? name ?? '').trim()
     const stepLines = steps.map((step, index) => {
@@ -474,10 +593,13 @@ export function createPromptBuilders(call: ApiCallFn) {
         spec
           ? `4. **团队用例规范**：本次生成应用已确认规范 ${spec.id}（v${spec.version}${spec.title ? `，${spec.title}` : ''}）。字段级优先级：团队规范已覆盖的字段必须按团队要求书写，未覆盖字段回退内置规范，不做整体替换；通过 \`tp draft cases --stdin\` 写入时传入 caseSpecId: "${spec.id}"。`
           : '4. **团队用例规范**：当前工作区未配置已确认的团队规范，按内置规范生成。',
+        '',
+        apiSpecInstruction(apiSpecs),
       ].join('\n'),
       context: [
         ...stepLines,
         spec ? `- 团队用例规范摘要（字段级）：${spec.lines.join('；')}` : '- 团队用例规范：未配置（使用内置规范）',
+        apiSpecContext(apiSpecs),
       ].join('\n'),
     }
   }
@@ -712,11 +834,14 @@ export function createPromptBuilders(call: ApiCallFn) {
   }
 
   /** 构造「AI 盘点业务流程」任务（A14）：基于接口资产产出业务流程草稿。 */
-  function buildFlowInventoryAiTask(input: {
+  async function buildFlowInventoryAiTask(input: {
     modules: string[]
     interfaceCount: number
     scenarioCount: number
-  }): AiSessionTask {
+  }): Promise<AiSessionTask> {
+    const publishedSpecs = await loadPublishedApiSpecs()
+    const apiSpecs = input.modules.length > 0 ? apiSpecsForModules(publishedSpecs, input.modules) : publishedSpecs
+    const flexibleScope = input.modules.length !== 1
     return {
       title: '请依据当前接口资产盘点业务流程，并通过 CLI 创建业务流程草稿：',
       skill: 'api-case-orchestration',
@@ -727,17 +852,26 @@ export function createPromptBuilders(call: ApiCallFn) {
         '2. **识别业务流程**：按登录鉴权、查询、创建、状态流转、清理等用户旅程归并接口；优先补齐当前尚无覆盖的关键业务链路。',
         '3. **创建草稿**：每条流程单独执行 `tp draft scenarios --stdin`，传入 JSON 对象 { name, description, module, steps }；steps 仅使用已存在的接口 ID，按顺序包含 request 步骤、必要的变量提取和关键断言。module 使用已有模块名称，或从接口名称/路径归纳一个简短模块名。',
         '4. **边界与汇总**：全部保持草稿，禁止确认、删除或修改已有流程与接口；不得写入真实凭据。完成后列出每条新增流程的 SCN 编号、名称、模块、接口节点数及依赖的接口编号。',
+        '',
+        apiSpecInstruction(apiSpecs, flexibleScope),
       ].join('\n'),
       context: [
         `- 当前接口总数：${input.interfaceCount}`,
         `- 当前流程总数：${input.scenarioCount}`,
         `- 已登记模块：${input.modules.length > 0 ? input.modules.join('、') : '尚无模块字段，请按业务语义归纳'}`,
+        apiSpecContext(apiSpecs),
       ].join('\n'),
     }
   }
 
   /** 构造「AI 生成测试场景」任务（A14）：生成业务流程及配套用例草稿。 */
-  function buildFlowScenarioAiTask(input: { modules: string[]; scenarioNames: string[] }): AiSessionTask {
+  async function buildFlowScenarioAiTask(input: {
+    modules: string[]
+    scenarioNames: string[]
+  }): Promise<AiSessionTask> {
+    const publishedSpecs = await loadPublishedApiSpecs()
+    const apiSpecs = input.modules.length > 0 ? apiSpecsForModules(publishedSpecs, input.modules) : publishedSpecs
+    const flexibleScope = input.modules.length !== 1
     return {
       title: '请针对当前接口资产生成新的业务流程测试场景，并写入流程与用例草稿：',
       skill: 'api-case-orchestration',
@@ -749,21 +883,34 @@ export function createPromptBuilders(call: ApiCallFn) {
         '3. **写入流程草稿**：每条流程单独执行 `tp draft scenarios --stdin`，提供 name、description、module、steps；steps 中的 request 步骤必须关联现有 interfaceId，module 请使用已登记模块或按业务归纳。',
         '4. **生成配套用例草稿**：流程创建成功后执行 `tp cases generate --scenario <SCN-ID>` 为每条新流程生成用例草稿，仅保留草稿，不要确认或删除任何资产。',
         '5. **汇总**：列出新增流程编号、模块、接口节点数，以及每个流程生成的用例数量与编号。',
+        '',
+        apiSpecInstruction(apiSpecs, flexibleScope),
       ].join('\n'),
       context: [
         `- 已登记模块：${input.modules.length > 0 ? input.modules.join('、') : '尚无，请按业务语义归纳'}`,
         `- 现有流程名称：${input.scenarioNames.length > 0 ? input.scenarioNames.slice(0, 30).join('、') : '暂无'}`,
+        apiSpecContext(apiSpecs),
       ].join('\n'),
     }
   }
 
   /** 构造「按场景生成业务流」任务（A15）：盘点真实资产，匹配或新建流程并生成配套用例草稿，不自动运行。 */
-  function buildScenarioFlowGenerateAiTask(input: {
+  async function buildScenarioFlowGenerateAiTask(input: {
     scenario: string
     match: ScenarioMatchResult
     inventory: ScenarioInventory
-  }): AiSessionTask {
+  }): Promise<AiSessionTask> {
     const { scenario, match, inventory } = input
+    const publishedSpecs = await loadPublishedApiSpecs()
+    const matchedModules = Array.from(
+      new Set(
+        [
+          ...match.candidates.map((item) => String(item.module ?? '').trim()),
+          ...match.suggestedInterfaces.map((item) => String(item.module ?? '').trim()),
+        ].filter(Boolean),
+      ),
+    )
+    const apiSpecs = matchedModules.length > 0 ? apiSpecsForModules(publishedSpecs, matchedModules) : publishedSpecs
     const candidateLines =
       match.candidates.length > 0
         ? match.candidates
@@ -794,6 +941,8 @@ export function createPromptBuilders(call: ApiCallFn) {
         '4. **生成配套用例**：流程创建或匹配成功后，执行 `tp cases generate --scenario <SCN-ID>` 生成草稿用例；若生成器失败，再用 `tp draft cases --stdin` 手工写入关联该 scenarioId 的草稿用例（仅引用真实接口与字段）。',
         '5. **草稿与边界**：全部保持草稿；本任务“暂不运行”，禁止带 `--env` 生成并运行、禁止执行任何接口、禁止确认/删除/启用流程或修改接口与夹具；不要写入真实凭据。',
         '6. **必须汇总**：盘点数量与模块；最终选择复用的已有流程编号或新建流程编号及原因；关联/生成的用例编号；使用的夹具（如有）；已发现但缺失的真实接口/字段依据（缺依据项）；所有产出均为草稿，需在界面人工确认后才能正式执行。',
+        '',
+        apiSpecInstruction(apiSpecs, matchedModules.length !== 1),
       ].join('\n'),
       context: [
         `- 实时盘点摘要：接口 ${inventory.counts.interfaces}（已确认 ${inventory.counts.confirmedInterfaces}）、依赖 ${inventory.counts.dependencies}、流程 ${inventory.counts.scenarios}（已确认 ${inventory.counts.confirmedScenarios}/草稿 ${inventory.counts.draftScenarios}）、夹具 ${inventory.counts.fixtures}（已确认 ${inventory.counts.confirmedFixtures}）、用例 ${inventory.counts.cases}。`,
@@ -802,6 +951,7 @@ export function createPromptBuilders(call: ApiCallFn) {
         ...candidateLines,
         '- 预匹配相关接口（字段仅来自现有接口定义）：',
         ...suggestedLines,
+        apiSpecContext(apiSpecs),
       ].join('\n'),
     }
   }

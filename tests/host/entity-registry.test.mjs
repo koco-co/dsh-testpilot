@@ -25,6 +25,7 @@ const EXPECTED_TABLES = [
   'defects',
   'casespecs',
   'casespecsuggestions',
+  'apispecs',
   'webscripts',
   'scenarios',
   'fixtures',
@@ -89,6 +90,7 @@ const EXPECTED_PREFIX = {
   aflow: 'AFLOW',
   cspec: 'CSPEC',
   csug: 'CSUG',
+  aspec: 'ASPEC',
   aigen: 'AIGEN',
   aicall: 'AICALL',
   view: 'VIEW',
@@ -109,6 +111,7 @@ const EXPECTED_STRICT_BACKUP = {
   defects: 'BUG',
   casespecs: 'CSPEC',
   casespecsuggestions: 'CSUG',
+  apispecs: 'ASPEC',
   webscripts: 'WEB',
   scenarios: 'SCN',
   fixtures: 'FIX',
@@ -145,9 +148,9 @@ const EXPECTED_LOOSE_BACKUP = {
   dependencymaps: 'MAP',
 }
 
-test('entity-registry 派生表清单与 domainSpec v27 逐项一致', () => {
+test('entity-registry 派生表清单与 domainSpec v28 逐项一致', () => {
   assert.deepStrictEqual(DOMAIN_SPEC_TABLES, EXPECTED_TABLES)
-  assert.equal(DOMAIN_SPEC_TABLES.length, 45)
+  assert.equal(DOMAIN_SPEC_TABLES.length, 46)
 })
 
 test('entity-registry 派生 PREFIX 与现有 CounterKind 映射逐项一致', () => {

@@ -167,6 +167,7 @@ const created = {
   a14InterfaceId: '',
   a14ScenarioIds: [],
   a14BatchId: '',
+  a17DocId: '',
 }
 const consoleErrors = []
 const expectedOfflineConsoleErrors = []
@@ -3740,12 +3741,150 @@ try {
   await a15Modal.waitFor({ state: 'hidden', timeout: 5000 })
   console.log('✓ E2E 46: 业务流程场景生成弹窗、场景说明与生成按钮门控通过')
 
+  // E2E 47: 接口测试规范独立页（A17：统计/分类/搜索/知识库盘点引入/草稿编辑删除/状态筛选/适用规则预览）
+  const a17Stamp = Date.now()
+  const a17SourceTitle = `E2E_A17_规范来源-${a17Stamp}`
+  const a17Doc = await api('/tp/api/docs', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: a17SourceTitle,
+      content:
+        '统一响应：所有接口返回业务 code 与 message，并在断言中同时校验 HTTP 状态码。\n认证：写接口必须携带 Authorization Bearer Token。',
+    }),
+  })
+  assert(a17Doc.item?.id, 'A17 source doc should be created for inventory')
+  created.a17DocId = a17Doc.item.id
+  await clickTopModule('接口自动化')
+  await clickSubmenu('接口测试规范')
+  await page
+    .getByRole('heading', { name: '接口测试规范', exact: true })
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
+  for (const testId of ['spec-stat-total', 'spec-stat-published', 'spec-stat-draft', 'spec-stat-knowledge']) {
+    assert(await page.getByTestId(testId).isVisible(), `A17 spec stat ${testId} should be visible`)
+  }
+  for (const category of ['响应与状态码', '断言约定', '认证与依赖', '签名与加密', '通用业务约定']) {
+    assert(
+      (await page.getByRole('button', { name: new RegExp(`^${category}`) }).count()) === 1,
+      `A17 category ${category} should be visible`,
+    )
+  }
+  await page.getByRole('button', { name: '从知识库盘点', exact: true }).first().click()
+  const a17Inventory = page
+    .locator('.tp-modal[role="dialog"]:visible')
+    .filter({ hasText: '从知识库盘点接口测试规范' })
+    .first()
+  await a17Inventory.waitFor({ state: 'visible', timeout: 5000 })
+  await a17Inventory.getByText(/已扫描：文档/).waitFor({ state: 'visible', timeout: 10000 })
+  const a17Candidate = a17Inventory
+    .locator('.tp-spec-inventory-item')
+    .filter({ hasText: a17SourceTitle })
+    .filter({ hasText: '响应与状态码' })
+    .first()
+  await a17Candidate.waitFor({ state: 'visible', timeout: 5000 })
+  assert(
+    (await a17Candidate.innerText()).includes('HTTP 状态码'),
+    'A17 inventory candidate should carry extracted response/status rule content',
+  )
+  await a17Candidate.getByRole('button', { name: '引入为草稿', exact: true }).click()
+  await page
+    .getByText(/已引入为待发布草稿 ASPEC-\d+/)
+    .first()
+    .waitFor({ state: 'visible', timeout: 5000 })
+  await a17Inventory.waitFor({ state: 'hidden', timeout: 5000 })
+  const a17Created = (await api('/tp/api/api-specs?status=draft')).items.find(
+    (item) => item.source === 'knowledge' && item.title.includes(a17SourceTitle),
+  )
+  assert(
+    a17Created && a17Created.category === 'response_status' && a17Created.sourceRefs?.length > 0,
+    'A17 adopted spec should persist as draft with knowledge source refs',
+  )
+  const a17Title = a17Created.title
+  const a17Search = page.getByLabel('搜索接口测试规范', { exact: true })
+  await a17Search.fill(a17Title)
+  let a17Card = page.locator('.tp-spec-card').filter({ hasText: a17Title }).first()
+  await a17Card.waitFor({ state: 'visible', timeout: 5000 })
+  const a17CardText = await a17Card.innerText()
+  assert(
+    a17CardText.includes('待发布草稿') && a17CardText.includes('v1') && a17CardText.includes('来源：知识库盘点'),
+    `A17 draft card should show status/version/source: ${a17CardText}`,
+  )
+  assert(a17CardText.includes(`文档 ${a17Doc.item.id}`), `A17 draft card should show source reference: ${a17CardText}`)
+  await a17Card.getByRole('button', { name: '编辑规范', exact: true }).click()
+  const a17Editor = page
+    .locator('.tp-modal[role="dialog"]:visible')
+    .filter({ hasText: `编辑接口测试规范 ${a17Created.id}` })
+    .first()
+  await a17Editor.waitFor({ state: 'visible', timeout: 5000 })
+  await a17Editor
+    .getByLabel('规范内容', { exact: true })
+    .fill(`${a17Created.content}\nE2E_A17_修订：必须同时校验响应时间。`)
+  await a17Editor.getByRole('button', { name: '保存修改', exact: true }).click()
+  await a17Editor.waitFor({ state: 'hidden', timeout: 5000 })
+  a17Card = page.locator('.tp-spec-card').filter({ hasText: a17Title }).first()
+  await page
+    .getByText(/E2E_A17_修订：必须同时校验响应时间/)
+    .first()
+    .waitFor({ state: 'visible', timeout: 5000 })
+  assert(await a17Card.isVisible(), 'A17 edited draft should remain in filtered list')
+  await page.getByRole('button', { name: /^响应与状态码/ }).click()
+  await page
+    .getByRole('heading', { name: /^响应与状态码（/ })
+    .first()
+    .waitFor({ state: 'visible', timeout: 5000 })
+  assert(await a17Card.isVisible(), 'A17 category filter should retain response/status draft')
+  await page.getByRole('button', { name: /^全部规范/ }).click()
+  await page.getByLabel('筛选规范状态', { exact: true }).click()
+  const a17StatusMenu = page.locator('.tp-select-menu').last()
+  await a17StatusMenu.waitFor({ state: 'visible', timeout: 5000 })
+  await a17StatusMenu.getByRole('option', { name: '待发布草稿', exact: true }).click()
+  await a17Card.waitFor({ state: 'visible', timeout: 5000 })
+  await page.getByRole('button', { name: '适用规则预览', exact: true }).first().click()
+  const a17Preview = page.locator('.tp-modal[role="dialog"]:visible').filter({ hasText: '适用规则预览' }).first()
+  await a17Preview.waitFor({ state: 'visible', timeout: 5000 })
+  await a17Preview
+    .getByText(/未限定模块：已发布|模块「/)
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
+  assert(
+    (await a17Preview.innerText()).includes('仅展示已发布生效版本'),
+    'A17 preview should describe published-only scope',
+  )
+  assert(
+    !(await a17Preview.innerText()).includes(a17Title),
+    'A17 draft must not appear in published applicable preview',
+  )
+  await a17Preview
+    .locator('button.tp-btn')
+    .filter({ hasText: /^关闭$/ })
+    .last()
+    .click()
+  await a17Preview.waitFor({ state: 'hidden', timeout: 5000 })
+  await a17Card.getByRole('button', { name: /更多/ }).click()
+  const a17ActionMenu = page.locator('.tp-row-actions-menu').last()
+  await a17ActionMenu.waitFor({ state: 'visible', timeout: 5000 })
+  await a17ActionMenu.getByRole('menuitem', { name: '删除规范', exact: true }).click()
+  const a17DeleteDialog = page
+    .locator('.tp-modal[role="dialog"]:visible')
+    .filter({ hasText: '删除接口测试规范草稿' })
+    .first()
+  await a17DeleteDialog.waitFor({ state: 'visible', timeout: 5000 })
+  await a17DeleteDialog.getByRole('button', { name: '删除', exact: true }).click()
+  await page.getByText(`已删除草稿 ${a17Created.id}`, { exact: true }).waitFor({ state: 'visible', timeout: 5000 })
+  assert(
+    !(await api('/tp/api/api-specs')).items.some((item) => item.id === a17Created.id),
+    'A17 deleted draft should be removed',
+  )
+  await api(`/tp/api/docs/${created.a17DocId}`, { method: 'DELETE' }).catch(() => {})
+  created.a17DocId = ''
+  console.log('✓ E2E 47: 接口测试规范统计/分类/知识库盘点引入/草稿编辑与删除/状态筛选/适用规则预览通过')
+
   const unexpectedConsoleErrors = filterExternalHostConsoleErrors(consoleErrors)
   assert(
     unexpectedConsoleErrors.length === 0,
     `unexpected browser console errors:\n${unexpectedConsoleErrors.join('\n')}`,
   )
-  console.log('ALL E2E PASSED (46/46, 0 console errors)')
+  console.log('ALL E2E PASSED (47/47, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', {
@@ -3802,6 +3941,7 @@ try {
     await api(`/tp/api/scenarios/${scenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a14InterfaceId)
     await api(`/tp/api/interfaces/${created.a14InterfaceId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a17DocId) await api(`/tp/api/docs/${created.a17DocId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a11ScenarioId)
     await api(`/tp/api/scenarios/${created.a11ScenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a11FixtureId) await api(`/tp/api/fixtures/${created.a11FixtureId}`, { method: 'DELETE' }).catch(() => {})

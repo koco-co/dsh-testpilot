@@ -331,6 +331,7 @@ export async function ensureDefaultProject(domain: Domain): Promise<void> {
       pbase: 0,
       csrc: 0,
       cimp: 0,
+      aspec: 0,
     },
     createdAt: at,
     updatedAt: at,

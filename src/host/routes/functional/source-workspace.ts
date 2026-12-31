@@ -479,6 +479,7 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
           pbase: 0,
           csrc: 0,
           cimp: 0,
+          aspec: 0,
         },
         createdAt: at,
         updatedAt: at,

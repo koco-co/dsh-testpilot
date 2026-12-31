@@ -3,6 +3,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { WorkspaceRegistryLike } from './http.js'
 import type {
+  ApiTestSpec,
   BusinessRule,
   CaseSpec,
   CaseSpecSuggestion,
@@ -290,6 +291,7 @@ export interface RouteContext {
     defects: KvTable<Defect>
     caseSpecs: KvTable<CaseSpec>
     caseSpecSuggestions: KvTable<CaseSpecSuggestion>
+    apiSpecs: KvTable<ApiTestSpec>
     importRecords: KvTable<ImportRecord>
     generationRecords: KvTable<GenerationRecord>
     smoke: KvTable<{ id: string; at: string; note: string }>

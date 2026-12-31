@@ -5,6 +5,7 @@ import { handleApiEnvironmentRoutes } from './api/environments.js'
 import { handleApiInterfaceRoutes } from './api/interfaces-import.js'
 import { handleApiScenarioRoutes } from './api/scenarios.js'
 import { handleApiExecutionRoutes } from './api/execution.js'
+import { handleApiSpecRoutes } from './api/specs.js'
 
 export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
   if (await handleApiEnvironmentRoutes(rc)) return true
@@ -13,5 +14,6 @@ export async function handleApiRoutes(rc: RouteContext): Promise<boolean> {
   if (await handleApiInterfaceRoutes(rc)) return true
   if (await handleApiScenarioRoutes(rc)) return true
   if (await handleApiExecutionRoutes(rc)) return true
+  if (await handleApiSpecRoutes(rc)) return true
   return false
 }

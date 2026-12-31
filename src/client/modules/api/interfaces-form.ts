@@ -467,11 +467,17 @@ export function createInterfacesFormSection(kit: ClientKit) {
     )
     /** #102：生成用例自动应用当前工作区已确认的最新团队规范。 */
     const specs = useLoad<{ items: Array<Record<string, any>> }>(() => call('/tp/api/case-specs?status=confirmed'), [])
+    /** A17：已发布生效的接口测试规范，生成任务按目标模块适用范围自动引用对应版本。 */
+    const apiSpecs = useLoad<{ items: Array<Record<string, any>> }>(
+      () => call('/tp/api/api-specs?status=published'),
+      [],
+    )
     const envItems = envs.data?.items ?? []
     const dbItems = dbs.data?.items ?? []
     const interfaceItems = interfaces.data?.items ?? []
     const dbOptionGroups = groupDbConnectionOptions(dbItems)
     const teamSpec = (specs.data?.items ?? [])[0] ?? null
+    const publishedApiSpecs = apiSpecs.data?.items ?? []
     const normalizedSearch = interfaceSearch.trim().toLowerCase()
     const visibleInterfaces = interfaceItems.filter((item) => {
       if (!normalizedSearch) return true
@@ -659,6 +665,18 @@ export function createInterfacesFormSection(kit: ClientKit) {
           teamSpec
             ? `团队用例规范：${String(teamSpec.id)}（v${String(teamSpec.version)}）${teamSpec.title ? ` · ${String(teamSpec.title)}` : ''}；本次生成按「团队规范优先、内置兜底」的字段级规则执行，结果将记录规范编号与版本。`
             : '团队用例规范：当前工作区未配置已确认的规范，本次生成按内置规范执行（结果规范来源记为内置规范）。',
+        ),
+        h(
+          'div',
+          { className: 'tp-hint tp-pb-2', 'data-testid': 'generate-api-specs' },
+          publishedApiSpecs.length > 0
+            ? `接口测试规范：已发布生效 ${publishedApiSpecs.length} 条（${publishedApiSpecs
+                .map(
+                  (item) =>
+                    `${String(item.id)} v${String(item.version)}${item.title ? ` ${String(item.title)}` : ''}${item.scope ? ` · 适用于 ${String(item.scope)}` : ' · 全部接口'}`,
+                )
+                .join('；')}）；本次任务将按目标模块适用范围自动引用对应版本。`
+            : '接口测试规范：当前工作区暂无已发布生效的规范，本次生成按技能内置约定执行。',
         ),
         props.target === 'interface'
           ? h(

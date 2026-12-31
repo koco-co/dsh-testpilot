@@ -238,6 +238,7 @@ export const MODULES: WorkbenchModuleDef[] = [
             subtitleKey: 'pageApiDependencyGraphSub',
             ownHead: true,
           },
+          { id: 'specs', labelKey: 'pageApiSpecs', subtitleKey: 'pageApiSpecsSub', ownHead: true },
         ],
       },
       {

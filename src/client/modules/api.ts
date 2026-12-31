@@ -10,6 +10,7 @@ import { createOverviewSection } from './api/overview.js'
 import { createCoverageSection } from './api/coverage.js'
 import { createDependencySection } from './api/dependency.js'
 import { createAutomationSection } from './api/automation.js'
+import { createSpecsSection } from './api/specs.js'
 
 export function createApiModule(kit: ClientKit) {
   return {
@@ -19,5 +20,6 @@ export function createApiModule(kit: ClientKit) {
     ...createCoverageSection(kit),
     ...createDependencySection(kit),
     ...createAutomationSection(kit),
+    ...createSpecsSection(kit),
   }
 }

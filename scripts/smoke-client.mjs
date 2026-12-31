@@ -78,6 +78,7 @@ const EXPECTED_ZH = {
   pageApiCoverage: '接口覆盖率',
   pageApiInterfaces: '接口管理',
   pageApiDependencyGraph: '依赖图谱',
+  pageApiSpecs: '接口测试规范',
   pageApiCases: '测试用例',
   pageApiFlows: '业务流程',
   pageApiFixtures: '测试夹具',

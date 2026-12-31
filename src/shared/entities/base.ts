@@ -109,6 +109,7 @@ export const projectSchema = z.object({
     pbase: z.number().int().nonnegative().default(0),
     csrc: z.number().int().nonnegative().default(0),
     cimp: z.number().int().nonnegative().default(0),
+    aspec: z.number().int().nonnegative().default(0),
   }),
   ...meta,
 })
@@ -472,7 +473,8 @@ export function formatId(
     | 'ABATCH'
     | 'PBASE'
     | 'CSRC'
-    | 'CIMP',
+    | 'CIMP'
+    | 'ASPEC',
   n: number,
 ): string {
   return `${prefix}-${String(n).padStart(ID_WIDTH, '0')}`

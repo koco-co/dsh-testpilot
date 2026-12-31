@@ -3,6 +3,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type {
   AiGeneration,
+  ApiTestSpec,
   BusinessRule,
   CaseSpec,
   CaseSpecSuggestion,
@@ -173,6 +174,7 @@ export function buildRouteContext(deps: {
     defects: store.table<Defect>('defects'),
     caseSpecs: store.table<CaseSpec>('casespecs'),
     caseSpecSuggestions: store.table<CaseSpecSuggestion>('casespecsuggestions'),
+    apiSpecs: store.table<ApiTestSpec>('apispecs'),
     importRecords: store.table<ImportRecord>('importrecords'),
     generationRecords: store.table<GenerationRecord>('generationrecords'),
     smoke: store.table<{ id: string; at: string; note: string }>('smoke'),
