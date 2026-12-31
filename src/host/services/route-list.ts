@@ -67,6 +67,8 @@ export const TP_API_ROUTE_CATALOG: readonly string[] = [
   'GET /tp/api/runs',
   'POST /tp/api/runs/batch-delete',
   'GET /tp/api/reports/summary?days=&format=md|json|html',
+  'GET /tp/api/reports/center?days=&environmentId=&q=&status=',
+  'GET /tp/api/reports/plans/:id',
   'GET|DELETE /tp/api/runs/:id',
   'GET /tp/api/runs/:id/report?format=md|json|html|pdf',
   'POST /tp/api/runs/:id/analyze',

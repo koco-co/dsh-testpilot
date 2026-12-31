@@ -9,6 +9,7 @@ import { RUN_STATUS_FILTERS, isDefectModuleVisible } from '../workbench-config.j
 import type { ApiItem, EnvItem } from './api/types.js'
 import type { RunRecord } from './run-types.js'
 import { toErrorMessage } from '../../shared/utils.js'
+import { createReportCenter } from './reports.js'
 
 export function createRunsSection(kit: ClientKit) {
   const {
@@ -37,6 +38,7 @@ export function createRunsSection(kit: ClientKit) {
     useHashEntity,
   } = kit
   const RunDrawer = kit.RunDrawer
+  const ReportCenter = createReportCenter(kit)
   type RunItem = RunRecord
 
   function RunsTab(): JSX.Element {
@@ -368,6 +370,7 @@ export function createRunsSection(kit: ClientKit) {
       'div',
       { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? cancelError ?? error }),
+      h(ReportCenter, { onViewRun: setDetailRunId }),
       h(
         'div',
         { className: 'tp-panel' },

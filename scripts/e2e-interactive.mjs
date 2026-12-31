@@ -2191,7 +2191,10 @@ try {
   const wfSearch = page.getByPlaceholder('搜索运行编号或请求 URL…')
   await wfSearch.waitFor({ state: 'visible', timeout: 10000 })
   await wfSearch.fill(waterfallRunId)
-  const wfRow = page.locator('tr', { hasText: waterfallRunId }).first()
+  const wfRow = page
+    .locator('tr', { hasText: waterfallRunId })
+    .filter({ has: page.getByRole('button', { name: '查看', exact: true }) })
+    .first()
   await wfRow.waitFor({ state: 'visible', timeout: 10000 })
   await wfRow.getByRole('button', { name: '查看', exact: true }).click()
   const wfDrawer = page.locator('.tp-drawer[role="dialog"]:visible').last()
@@ -4341,12 +4344,88 @@ try {
   assert(a20Disabled, 'A20 UI disable should persist disabled state')
   console.log('✓ E2E 50: 执行计划多套件选择/排序/去重提示、成员开关同步、L2 授权启停、立即执行与批次统计通过')
 
+  // E2E 51：测试报告中心聚合、三类报告、计划报告四页签与 Markdown 导出
+  await clickTopModule('接口自动化')
+  await clickSubmenu('测试报告')
+  const reportCenter = page.locator('.tp-report-center').first()
+  await reportCenter.waitFor({ state: 'visible', timeout: 15000 })
+  await reportCenter
+    .getByRole('heading', { name: '测试报告中心', exact: true })
+    .waitFor({ state: 'visible', timeout: 10000 })
+  await reportCenter.getByText('每日报告趋势', { exact: true }).waitFor({ state: 'visible', timeout: 10000 })
+  const reportCenterText = await reportCenter.innerText()
+  assert(
+    reportCenterText.includes('用例总数') &&
+      reportCenterText.includes('通过率') &&
+      reportCenterText.includes('每日报告趋势') &&
+      reportCenterText.includes('接口 / 场景报告'),
+    'A21 report center should render KPI, trend and report tabs',
+  )
+  const reportTabs = reportCenter.getByRole('tablist', { name: '报告类型' })
+  assert((await reportTabs.getByRole('tab').count()) === 3, 'A21 report center should have 3 report tabs')
+
+  await reportTabs.getByRole('tab', { name: '测试套件报告', exact: true }).click()
+  await reportCenter
+    .getByRole('button', { name: /^查看套件批次 / })
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
+  await reportTabs.getByRole('tab', { name: '计划报告', exact: true }).click()
+  const reportPlanButton = reportCenter.getByLabel(`查看计划报告 ${a20PlanName}`).first()
+  await reportPlanButton.waitFor({ state: 'visible', timeout: 10000 })
+  await reportPlanButton.click()
+  const reportDetail = page.locator('.tp-report-detail').first()
+  await reportDetail.waitFor({ state: 'visible', timeout: 10000 })
+  await reportDetail
+    .locator('.tp-report-detail-name', { hasText: a20PlanName })
+    .waitFor({ state: 'visible', timeout: 10000 })
+  const reportDetailText = await reportDetail.innerText()
+  assert(
+    reportDetailText.includes('套件总数') &&
+      reportDetailText.includes('E2E_A20_套件二') &&
+      reportDetailText.includes('通过率'),
+    'A21 plan report detail should show summary and suites',
+  )
+
+  await reportDetail.getByRole('tab', { name: '用例结果', exact: true }).click()
+  await reportDetail.getByLabel('筛选计划用例', { exact: true }).waitFor({ state: 'visible', timeout: 10000 })
+  await reportDetail.getByText('显示 2 / 2 条', { exact: true }).waitFor({ state: 'visible', timeout: 10000 })
+  await reportDetail.getByLabel('筛选计划用例', { exact: true }).fill('__no_such_case__')
+  await reportDetail.getByText('没有符合条件的执行用例', { exact: true }).waitFor({ state: 'visible', timeout: 10000 })
+  await reportDetail.getByLabel('筛选计划用例', { exact: true }).fill('')
+  await reportDetail.getByText('显示 2 / 2 条', { exact: true }).waitFor({ state: 'visible', timeout: 10000 })
+
+  await reportDetail.getByRole('tab', { name: '耗时分析', exact: true }).click()
+  await reportDetail
+    .getByRole('heading', { name: '最慢用例 Top 10', exact: true })
+    .waitFor({ state: 'visible', timeout: 10000 })
+  await reportDetail.getByRole('tab', { name: '失败分析', exact: true }).click()
+  await reportDetail.getByText('未通过用例：0 条', { exact: true }).waitFor({ state: 'visible', timeout: 10000 })
+
+  const [reportDownload] = await Promise.all([
+    page.waitForEvent('download', { timeout: 10000 }),
+    reportDetail.getByRole('button', { name: '导出报告', exact: true }).click(),
+  ])
+  const reportDownloadPath = await reportDownload.path()
+  assert(reportDownload.suggestedFilename().endsWith('.md'), 'A21 plan report export should default to Markdown')
+  const reportMarkdown = fs.readFileSync(reportDownloadPath, 'utf8')
+  assert(
+    reportMarkdown.includes(`${a20PlanName} · 计划执行报告`) &&
+      reportMarkdown.includes('| 执行用例 | 2 |') &&
+      reportMarkdown.includes('| 通过率 | 100% |'),
+    'A21 exported Markdown should include plan title, case count and pass rate',
+  )
+  await reportDetail.getByLabel('返回报告中心').click()
+  await reportCenter
+    .getByRole('heading', { name: '测试报告中心', exact: true })
+    .waitFor({ state: 'visible', timeout: 10000 })
+  console.log('✓ E2E 51: 测试报告中心统计/趋势图、三类报告页签、计划报告四页签、筛选与 Markdown 导出通过')
+
   const unexpectedConsoleErrors = filterExternalHostConsoleErrors(consoleErrors)
   assert(
     unexpectedConsoleErrors.length === 0,
     `unexpected browser console errors:\n${unexpectedConsoleErrors.join('\n')}`,
   )
-  console.log('ALL E2E PASSED (50/50, 0 console errors)')
+  console.log('ALL E2E PASSED (51/51, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', {

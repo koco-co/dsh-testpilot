@@ -4,7 +4,12 @@ import {
   type AppScript,
   type BatchRun,
   type Defect,
+  type Environment,
+  type Interface,
+  type Plan,
   type Run,
+  type Scenario,
+  type Suite,
   type WebScript,
   TRIAGE_CONCLUSION,
 } from '../../../shared/entities.js'
@@ -29,6 +34,7 @@ import { basename, dirname, resolve } from 'node:path'
 import { sanitizeRun } from '../../redact.js'
 import { isSuiteBatchActive } from './suites-plans.js'
 import { buildDefectDraftFromRun, buildRunReport, buildRunsReport, renderReportPdf } from '../../core/reports.js'
+import { buildPlanReportDetail, buildReportCenter, type ReportCenterCollections } from '../../core/report-center.js'
 import { emitRunEvent, subscribeRunEvents, type RunStreamEvent } from '../../core/run-events.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 import {
@@ -38,6 +44,19 @@ import {
 } from '../../release-readiness.js'
 
 const RUN_ID_RE = /^RUN-\d{3,}$/
+
+async function loadReportCollections(rc: RouteContext): Promise<ReportCenterCollections> {
+  const [runs, batches, plans, suites, scenarios, interfaces, environments] = await Promise.all([
+    collect(rc.tableOf<Run>('runs')),
+    collect(rc.tableOf<BatchRun>('batchruns')),
+    collect(rc.tableOf<Plan>('plans')),
+    collect(rc.tableOf<Suite>('suites')),
+    collect(rc.tableOf<Scenario>('scenarios')),
+    collect(rc.tableOf<Interface>('interfaces')),
+    collect(rc.tableOf<Environment>('environments')),
+  ])
+  return { runs, batches, plans, suites, scenarios, interfaces, environments }
+}
 
 /** 后台套件进程退出后，把遗留的 queued/running 批次校正为 interrupted（含未执行项计数）。 */
 async function reconcileStaleBatch(
@@ -138,6 +157,37 @@ const dispatchRunExecutionRoutes = createRouter([
       const format = requested === 'json' || requested === 'html' ? requested : 'md'
       const all = await collect(runs)
       send(res, 200, { ok: true, ...buildRunsReport(all, { days, format }) })
+    },
+  }),
+
+  defineRoute({
+    method: 'GET',
+    pattern: '/tp/api/reports/center',
+    guard: 'read',
+    handler: async ({ rc }) => {
+      const { res, url } = rc
+      const collections = await loadReportCollections(rc)
+      const report = buildReportCenter(collections, {
+        days: Number(url.searchParams.get('days') ?? 7),
+        environmentId: url.searchParams.get('environmentId'),
+        q: url.searchParams.get('q'),
+        status: url.searchParams.get('status'),
+      })
+      send(res, 200, { ok: true, ...report })
+    },
+  }),
+
+  defineRoute({
+    method: 'GET',
+    pattern: '/tp/api/reports/plans/:id',
+    guard: 'read',
+    handler: async ({ rc, params }) => {
+      const { res } = rc
+      const batchId = params.id
+      const batch = await rc.tableOf<BatchRun>('batchruns').get(batchId)
+      if (!batch) throw new HttpError(404, `计划报告对应批次不存在：${batchId}`)
+      const collections = await loadReportCollections(rc)
+      send(res, 200, { ok: true, report: buildPlanReportDetail(collections, batch) })
     },
   }),
 
