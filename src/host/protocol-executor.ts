@@ -593,9 +593,8 @@ async function runMqtt(spec: ProtocolExecRequest, started: number): Promise<Exec
       }
     }
   } else {
-    let replyTopic = topic
+    const replyTopic = shouldWait ? variables.MQTT_REPLY_TOPIC?.trim() || topic : topic
     if (shouldWait) {
-      replyTopic = variables.MQTT_REPLY_TOPIC?.trim() || topic
       const subscribed = await subscribeTopic(replyTopic, qos)
       if (!subscribed) {
         await closeClient()

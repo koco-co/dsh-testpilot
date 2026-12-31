@@ -590,7 +590,7 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
 
     const retryPolicy = step.retry ?? iface.retry
     let outcome: ExecOutcome
-    let attempts: RunStepAttempt[] = []
+    let attempts: RunStepAttempt[]
     if (isProtocolStep) {
       const defaultAction: ProtocolAction =
         ifaceProtocol === 'websocket'
