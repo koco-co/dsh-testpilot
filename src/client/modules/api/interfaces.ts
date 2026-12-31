@@ -133,7 +133,10 @@ export function createInterfacesSection(kit: ClientKit) {
     const runs = useLoad<{ items: RunItem[] }>(() => call('/tp/api/runs?limit=100&excludeKind=web,app,perf'), [])
     const cases = useLoad<{
       items: Array<{ id: string; title: string; interfaceId?: string | null; scenarioId?: string | null }>
-    }>(() => call('/tp/api/cases'), [])
+    }>(() => call('/tp/api/cases?limit=1000'), [])
+    const scenarios = useLoad<{
+      items: Array<{ id: string; name: string; steps?: Array<{ interfaceId?: string | null; disabled?: boolean }> }>
+    }>(() => call('/tp/api/scenarios?limit=200'), [])
     const casesByInterface = new Map<
       string,
       Array<{ id: string; title: string; interfaceId?: string | null; scenarioId?: string | null }>
@@ -143,6 +146,27 @@ export function createInterfacesSection(kit: ClientKit) {
       const bucket = casesByInterface.get(item.interfaceId) ?? []
       bucket.push(item)
       casesByInterface.set(item.interfaceId, bucket)
+    }
+    // 业务流用例（interfaceId=null）没有直接挂在接口上；通过节点流步骤反查所属接口，
+    // 让“运行全部用例”只执行真正会覆盖当前接口的业务流用例，不伪造单接口用例执行。
+    const runnableCasesByInterface = new Map<
+      string,
+      Array<{ id: string; title: string; scenarioId?: string | null }>
+    >()
+    for (const scenario of scenarios.data?.items ?? []) {
+      const covered = new Set<string>()
+      for (const step of scenario.steps ?? []) {
+        if (!step.disabled && step.interfaceId) covered.add(step.interfaceId)
+      }
+      if (covered.size === 0) continue
+      for (const testCase of cases.data?.items ?? []) {
+        if (testCase.scenarioId !== scenario.id) continue
+        for (const interfaceId of covered) {
+          const bucket = runnableCasesByInterface.get(interfaceId) ?? []
+          if (!bucket.some((entry) => entry.id === testCase.id)) bucket.push(testCase)
+          runnableCasesByInterface.set(interfaceId, bucket)
+        }
+      }
     }
 
     const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments?scope=api'), [])
@@ -187,10 +211,8 @@ export function createInterfacesSection(kit: ClientKit) {
     const [batchFilter, setBatchFilter] = useState<'all' | 'passed' | 'failed'>('all')
     const [expandedCaseIds, setExpandedCaseIds] = useState<Record<string, boolean>>({})
 
-    /** 运行全部用例：展示「用例执行进度」弹窗（可后台运行），完成后展示「运行结果」明细弹窗。 */
-    const runAll = async (item: ApiItem): Promise<void> => {
-      const linked = casesByInterface.get(item.id) ?? []
-      const targets = linked.slice(0, 20).filter((entry) => Boolean(entry.scenarioId))
+    /** 单接口运行：直连真实执行器，展示进度与结果明细。 */
+    const runSingle = async (item: ApiItem): Promise<void> => {
       const envName = activeRunEnv ? activeRunEnv.name : '未配置环境'
       setRunningId(item.id)
       setError(null)
@@ -200,101 +222,127 @@ export function createInterfacesSection(kit: ClientKit) {
       setExpandedCaseIds({})
       const results: BatchRunCaseResult[] = []
       try {
-        if (targets.length === 0) {
-          setBatchProgress({
-            api: item,
-            envName,
-            total: 1,
-            completed: 0,
-            currentTitle: `${item.name}（接口调试）`,
-            hidden: false,
-          })
+        setBatchProgress({
+          api: item,
+          envName,
+          total: 1,
+          completed: 0,
+          currentTitle: `${item.name}（接口调试）`,
+          hidden: false,
+        })
+        const started = Date.now()
+        const data = await call('/tp/api/execute', {
+          method: 'POST',
+          body: JSON.stringify({ interfaceId: item.id, environmentId: effectiveRunEnvId || null }),
+        })
+        const run = data.run as RunRecord
+        results.push({
+          id: item.id,
+          title: `${item.name}（接口调试）`,
+          runId: run.id,
+          status: run.status === 'passed' ? 'passed' : run.status === 'error' ? 'error' : 'failed',
+          startedAt: run.startedAt,
+          ms: Number(run.response?.ms ?? Date.now() - started),
+          error: run.error ?? null,
+          errorDetail: run.errorDetail ?? null,
+          steps: [
+            {
+              name: item.name,
+              method: item.method,
+              kind: '业务',
+              statusCode: run.response?.status ?? null,
+              status: run.status,
+              ms: Number(run.response?.ms ?? 0),
+              error: run.error ?? null,
+              errorDetail: run.errorDetail ?? null,
+            },
+          ],
+        })
+        setBatchProgress((p) => (p ? { ...p, completed: 1 } : null))
+        setBatchProgress(null)
+        setBatchResult({ api: item, envName, items: results })
+        if (results[0]) setExpandedCaseIds({ [results[0].id]: true })
+        runs.reload()
+        list.reload()
+      } catch (err) {
+        setBatchProgress(null)
+        setError(toErrorMessage(err))
+      } finally {
+        setRunningId(null)
+      }
+    }
+
+    /** 运行全部用例：仅执行覆盖当前接口的业务流用例；无可用用例时回退为单接口真实运行。 */
+    const runAll = async (item: ApiItem): Promise<void> => {
+      const targets = (runnableCasesByInterface.get(item.id) ?? []).slice(0, 20)
+      if (targets.length === 0) {
+        await runSingle(item)
+        return
+      }
+      const envName = activeRunEnv ? activeRunEnv.name : '未配置环境'
+      setRunningId(item.id)
+      setError(null)
+      setMessage(null)
+      setBatchResult(null)
+      setBatchFilter('all')
+      setExpandedCaseIds({})
+      const results: BatchRunCaseResult[] = []
+      try {
+        setBatchProgress({
+          api: item,
+          envName,
+          total: targets.length,
+          completed: 0,
+          currentTitle: targets[0]?.title ?? '',
+          hidden: false,
+        })
+        for (let idx = 0; idx < targets.length; idx += 1) {
+          const entry = targets[idx]
+          setBatchProgress((p) => (p ? { ...p, completed: idx, currentTitle: entry.title } : null))
           const started = Date.now()
-          const data = await call('/tp/api/execute', {
-            method: 'POST',
-            body: JSON.stringify({ interfaceId: item.id, environmentId: effectiveRunEnvId || null }),
-          })
-          const run = data.run as RunRecord
-          results.push({
-            id: item.id,
-            title: `${item.name}（接口调试）`,
-            runId: run.id,
-            status: run.status === 'passed' ? 'passed' : run.status === 'error' ? 'error' : 'failed',
-            startedAt: run.startedAt,
-            ms: Number(run.response?.ms ?? Date.now() - started),
-            error: run.error ?? null,
-            errorDetail: run.errorDetail ?? null,
-            steps: [
-              {
-                name: item.name,
-                method: item.method,
-                kind: '业务',
-                statusCode: run.response?.status ?? null,
-                status: run.status,
-                ms: Number(run.response?.ms ?? 0),
-                error: run.error ?? null,
-                errorDetail: run.errorDetail ?? null,
-              },
-            ],
-          })
-          setBatchProgress((p) => (p ? { ...p, completed: 1 } : null))
-        } else {
-          setBatchProgress({
-            api: item,
-            envName,
-            total: targets.length,
-            completed: 0,
-            currentTitle: targets[0]?.title ?? '',
-            hidden: false,
-          })
-          for (let idx = 0; idx < targets.length; idx += 1) {
-            const entry = targets[idx]
-            setBatchProgress((p) => (p ? { ...p, completed: idx, currentTitle: entry.title } : null))
-            const started = Date.now()
-            try {
-              const data = await call(`/tp/api/scenarios/${encodeURIComponent(entry.scenarioId as string)}/execute`, {
-                method: 'POST',
-                body: JSON.stringify({ ...(effectiveRunEnvId ? { environmentId: effectiveRunEnvId } : {}) }),
-              })
-              const run = data.run as RunRecord
-              const runSteps = Array.isArray(run.steps)
-                ? run.steps.map((s) => ({
-                    name: String(s.name ?? '步骤'),
-                    method: s.method ? String(s.method) : undefined,
-                    kind: s.kind ? String(s.kind) : '业务',
-                    statusCode: typeof s.statusCode === 'number' ? s.statusCode : null,
-                    status: String(s.status ?? run.status),
-                    ms: Number(s.ms ?? 0),
-                    error: s.error ? String(s.error) : null,
-                    errorDetail: s.errorDetail ? String(s.errorDetail) : null,
-                  }))
-                : []
-              results.push({
-                id: entry.id,
-                title: entry.title,
-                runId: run.id,
-                status: run.status === 'passed' ? 'passed' : run.status === 'error' ? 'error' : 'failed',
-                startedAt: run.startedAt,
-                ms: Number(run.ms ?? Date.now() - started),
-                error: run.error ?? null,
-                errorDetail: run.errorDetail ?? null,
-                steps: runSteps,
-              })
-            } catch (err) {
-              results.push({
-                id: entry.id,
-                title: entry.title,
-                runId: '—',
-                status: 'error',
-                startedAt: new Date().toISOString(),
-                ms: Date.now() - started,
-                error: toErrorMessage(err),
-                steps: [],
-              })
-            }
+          try {
+            const data = await call(`/tp/api/scenarios/${encodeURIComponent(entry.scenarioId as string)}/execute`, {
+              method: 'POST',
+              body: JSON.stringify({ ...(effectiveRunEnvId ? { environmentId: effectiveRunEnvId } : {}) }),
+            })
+            const run = data.run as RunRecord
+            const runSteps = Array.isArray(run.steps)
+              ? run.steps.map((s) => ({
+                  name: String(s.name ?? '步骤'),
+                  method: s.method ? String(s.method) : undefined,
+                  kind: s.kind ? String(s.kind) : '业务',
+                  statusCode: typeof s.statusCode === 'number' ? s.statusCode : null,
+                  status: String(s.status ?? run.status),
+                  ms: Number(s.ms ?? 0),
+                  error: s.error ? String(s.error) : null,
+                  errorDetail: s.errorDetail ? String(s.errorDetail) : null,
+                }))
+              : []
+            results.push({
+              id: entry.id,
+              title: entry.title,
+              runId: run.id,
+              status: run.status === 'passed' ? 'passed' : run.status === 'error' ? 'error' : 'failed',
+              startedAt: run.startedAt,
+              ms: Number(run.ms ?? Date.now() - started),
+              error: run.error ?? null,
+              errorDetail: run.errorDetail ?? null,
+              steps: runSteps,
+            })
+          } catch (err) {
+            results.push({
+              id: entry.id,
+              title: entry.title,
+              runId: '—',
+              status: 'error',
+              startedAt: new Date().toISOString(),
+              ms: Date.now() - started,
+              error: toErrorMessage(err),
+              steps: [],
+            })
           }
-          setBatchProgress((p) => (p ? { ...p, completed: targets.length } : null))
         }
+        setBatchProgress((p) => (p ? { ...p, completed: targets.length } : null))
         setBatchProgress(null)
         setBatchResult({ api: item, envName, items: results })
         if (results[0]) setExpandedCaseIds({ [results[0].id]: true })
@@ -848,6 +896,7 @@ export function createInterfacesSection(kit: ClientKit) {
                   null,
                   pagedInterfaces.items.map((item: ApiItem) => {
                     const linked = casesByInterface.get(item.id) ?? []
+                    const runnableCount = runnableCasesByInterface.get(item.id)?.length ?? 0
                     const lastRun = lastRunByInterface.get(item.id)
                     return h(
                       'tr',
@@ -902,13 +951,25 @@ export function createInterfacesSection(kit: ClientKit) {
                             { key: 'detail', label: '详情', onClick: () => setDetailId(item.id) },
                             { key: 'generate', label: '生成用例', onClick: () => setGenerateId(item.id) },
                             {
-                              key: 'run',
-                              label: runningId === item.id ? '运行中…' : '运行全部用例',
+                              key: 'runSingle',
+                              label: runningId === item.id ? '运行中…' : '运行',
                               disabled: runningId === item.id,
                               onClick: () => {
-                                void runAll(item)
+                                void runSingle(item)
                               },
                             },
+                            ...(runnableCount > 0
+                              ? [
+                                  {
+                                    key: 'run',
+                                    label: runningId === item.id ? '运行中…' : '运行全部用例',
+                                    disabled: runningId === item.id,
+                                    onClick: () => {
+                                      void runAll(item)
+                                    },
+                                  },
+                                ]
+                              : []),
                           ],
                           overflow: [
                             {
@@ -963,6 +1024,8 @@ export function createInterfacesSection(kit: ClientKit) {
           previewImportDiff,
           readFile,
           removeImportRecord,
+          runAll,
+          runningId,
           selectedDiffFields,
           setBatchFilter,
           setBatchProgress,

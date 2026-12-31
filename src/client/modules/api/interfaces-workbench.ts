@@ -75,6 +75,8 @@ export function createInterfacesWorkbenchSection(
     onChanged: () => void
     onEdit?: (item: ApiItem) => void
     onDeleted?: (item: ApiItem) => void
+    onRunAll?: () => void | Promise<void>
+    runningId?: string | null
   }): JSX.Element {
     const detail = useLoad<{ item: ApiItem }>(
       () => call(`/tp/api/interfaces/${props.apiId}`),
@@ -128,8 +130,9 @@ export function createInterfacesWorkbenchSection(
         status: string
         updatedAt: string
         interfaceId?: string | null
+        scenarioId?: string | null
       }>
-    }>(() => call('/tp/api/cases'), [props.apiId])
+    }>(() => call('/tp/api/cases?limit=1000'), [props.apiId])
     const linkedCases = (cases.data?.items ?? []).filter((entry) => entry.interfaceId === props.apiId)
     const pagedDataRows = usePaged(dataResult?.rows ?? [])
     const pagedLinkedCases = usePaged(linkedCases)
@@ -139,6 +142,9 @@ export function createInterfacesWorkbenchSection(
     }>(() => call('/tp/api/scenarios'), [])
     const relatedScenarios = (scenarios.data?.items ?? []).filter((entry) =>
       (entry.steps ?? []).some((step) => step.interfaceId === props.apiId),
+    )
+    const runnableLinkedCases = (cases.data?.items ?? []).filter(
+      (entry) => entry.scenarioId && relatedScenarios.some((scenario) => scenario.id === entry.scenarioId),
     )
     /** 调试请求覆盖项：请求头 / 请求体 / 变量以文本编辑，执行时覆盖接口定义。 */
     const [headersText, setHeadersText] = useState('{}')
@@ -959,6 +965,20 @@ export function createInterfacesWorkbenchSection(
                       Button,
                       {
                         onClick: () => {
+                          detail.reload()
+                          cases.reload()
+                          scenarios.reload()
+                          props.onChanged()
+                          setActionMessage('已刷新接口详情与关联用例')
+                        },
+                        title: '重新读取接口契约、关联用例与引用场景',
+                      },
+                      '刷新接口',
+                    ),
+                    h(
+                      Button,
+                      {
+                        onClick: () => {
                           const next = !mockOpen
                           setMockOpen(next)
                           if (next) void loadMockPreview(item.id)
@@ -1188,6 +1208,15 @@ export function createInterfacesWorkbenchSection(
                 pagedLinkedCases,
                 onClose: props.onClose,
                 onOpenGenerate: () => setGenerateInterfaceOpen(true),
+                onRefresh: () => {
+                  cases.reload()
+                  scenarios.reload()
+                  props.onChanged()
+                  setActionMessage('已刷新接口的关联用例')
+                },
+                onRunAll: props.onRunAll,
+                running: Boolean(props.runningId && props.runningId === props.apiId),
+                runnableCount: runnableLinkedCases.length,
               }),
             )
           : h(Empty, { text: detail.loading ? '加载中…' : '加载不到接口详情。' }),

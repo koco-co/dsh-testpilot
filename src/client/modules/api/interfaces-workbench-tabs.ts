@@ -131,6 +131,10 @@ export interface CasesTabProps {
   }
   onClose: () => void
   onOpenGenerate: () => void
+  onRefresh?: () => void
+  onRunAll?: () => void | Promise<void>
+  running?: boolean
+  runnableCount?: number
 }
 
 export function createInterfaceWorkbenchTabs(
@@ -1077,11 +1081,28 @@ export function createInterfaceWorkbenchTabs(
           h(
             'div',
             { className: 'tp-flex-row tp-gap-2' },
+            p.onRefresh
+              ? h(Button, { size: 'sm', onClick: p.onRefresh }, '刷新用例')
+              : null,
             h(
               Button,
               { size: 'sm', variant: item.status === 'draft' ? 'default' : 'primary', onClick: p.onOpenGenerate },
               '生成用例',
             ),
+            (p.runnableCount ?? 0) > 0 && p.onRunAll
+              ? h(
+                  Button,
+                  {
+                    size: 'sm',
+                    variant: 'primary',
+                    disabled: Boolean(p.running),
+                    onClick: () => {
+                      void p.onRunAll?.()
+                    },
+                  },
+                  p.running ? '运行中…' : '运行全部用例',
+                )
+              : null,
             h(
               Button,
               {
@@ -1098,6 +1119,13 @@ export function createInterfaceWorkbenchTabs(
             ),
           ),
         ),
+        (p.runnableCount ?? 0) > 0
+          ? h(
+              'div',
+              { className: 'tp-hint tp-mb-2' },
+              `当前接口被 ${p.runnableCount} 条可执行业务流用例覆盖，点击「运行全部用例」将按当前运行环境真实执行。`,
+            )
+          : null,
         p.linkedCases.length === 0
           ? h(Empty, {
               text: '暂无关联用例',

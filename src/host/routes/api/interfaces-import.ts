@@ -689,7 +689,12 @@ const dispatchApiInterfaceRoutes = createRouter([
       // 清理引用该接口的依赖映射，避免图谱里留下悬空节点。
       const mappings = await collect(tableOf<Record<string, unknown>>('dependencymaps'))
       for (const mapping of mappings) {
-        if (mapping.fromInterfaceId === id || mapping.toInterfaceId === id) {
+        if (
+          mapping.sourceInterfaceId === id ||
+          mapping.targetInterfaceId === id ||
+          mapping.fromInterfaceId === id ||
+          mapping.toInterfaceId === id
+        ) {
           await tableOf<Record<string, unknown>>('dependencymaps').delete?.(String(mapping.id))
         }
       }

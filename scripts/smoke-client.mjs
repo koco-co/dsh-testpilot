@@ -1011,6 +1011,14 @@ assert(
   ),
   '#46 run-all must stay a direct row action instead of moving into the more menu',
 )
+// A3：接口行内提供真实单接口运行，详情与用例 tab 提供刷新/可执行反馈。
+assert(clientBundleText.includes('key: "runSingle"'), 'A3 interface rows should expose a direct single-interface run action')
+assert(clientBundleText.includes('刷新接口'), 'A3 interface detail should expose a refresh action')
+assert(clientBundleText.includes('刷新用例'), 'A3 interface cases tab should expose a refresh action')
+assert(
+  clientBundleText.includes('已刷新接口详情与关联用例'),
+  'A3 interface detail refresh should report a visible result',
+)
 // #185：窄屏列表的两行卡片由显式角色 + 断行规则控制；接口页首次加载/失败不能先闪错误空态。
 const apiInterfacesLoadingHtml = renderInitialView({ moduleId: 'api', pageId: 'interfaces' })
 assert(

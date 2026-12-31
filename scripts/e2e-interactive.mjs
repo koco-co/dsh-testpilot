@@ -1,6 +1,6 @@
 /**
  * 交互级浏览器端到端回归测试（Playwright 真实宿主）：
- * 覆盖 38 组跨模块真实交互闭环（接口分栏调试、三栏 SQL 工作台、SSE 实时进度、APK 拖拽与模拟安装、
+ * 覆盖 39 组跨模块真实交互闭环（接口分栏调试、三栏 SQL 工作台、SSE 实时进度、APK 拖拽与模拟安装、
  * 用例评审与追溯矩阵、缺陷看板与 GitHub 同步、Web 多浏览器矩阵等）。
  *
  * 前置：真实宿主已启动（`./scripts/audit-host.command` 或 `dsh qa-audit --port 7801 --no-open`），且本机可用 Chrome。
@@ -147,6 +147,8 @@ const created = {
   isoWebEnvId: '',
   isoPerfEnvId: '',
   isoWebSuiteId: '',
+  a3InterfaceId: '',
+  a3ScenarioId: '',
 }
 const consoleErrors = []
 const expectedOfflineConsoleErrors = []
@@ -2568,12 +2570,152 @@ try {
   await page.getByText('浏览器兼容性矩阵统计').waitFor({ state: 'visible', timeout: 10000 })
   console.log('✓ E2E 38: Web 套件多浏览器兼容性矩阵保存持久化与报告页统计条通过')
 
+  // E2E 39: 接口行内真实运行、业务流用例运行与详情刷新（A3）
+  const a3Stamp = Date.now()
+  const a3IfaceName = `E2E_A3_用户查询-${a3Stamp}`
+  const a3CaseTitle = `E2E_A3_用户查询用例-${a3Stamp}`
+  const a3Iface = (
+    await api('/tp/api/interfaces', {
+      method: 'POST',
+      body: JSON.stringify({ name: a3IfaceName, method: 'GET', path: '/e2e/user', module: 'E2E_A3' }),
+    })
+  ).item
+  created.a3InterfaceId = a3Iface.id
+  const a3Scenario = (
+    await api('/tp/api/scenarios', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: `E2E_A3_用户查询流-${a3Stamp}`,
+        steps: [{ kind: 'request', interfaceId: a3Iface.id, name: '查询 E2E 用户' }],
+      }),
+    })
+  ).item
+  created.a3ScenarioId = a3Scenario.id
+  const a3Case = (
+    await api('/tp/api/cases', {
+      method: 'POST',
+      body: JSON.stringify({
+        kind: 'api',
+        title: a3CaseTitle,
+        priority: 'P1',
+        steps: ['调用 E2E 用户查询接口'],
+        scenarioId: a3Scenario.id,
+      }),
+    })
+  ).item
+  created.extraCaseIds.push(a3Case.id)
+
+  // 通过真实业务流列表的「更多 → 确认」完成草稿启用，再运行
+  await clickTopModule('接口自动化')
+  await clickSubmenu('测试用例')
+  const a3FlowRow = page
+    .locator('tr')
+    .filter({ has: page.locator('td.tp-mono', { hasText: new RegExp(`^${a3Scenario.id}$`) }) })
+    .first()
+  await a3FlowRow.waitFor({ state: 'visible', timeout: 10000 })
+  await a3FlowRow.scrollIntoViewIfNeeded()
+  await a3FlowRow.locator('.tp-row-actions-more-btn').click()
+  await page.getByRole('menuitem', { name: '确认', exact: true }).last().click()
+  for (let i = 0; i < 20; i += 1) {
+    const s = (await api(`/tp/api/scenarios/${a3Scenario.id}`)).item
+    if (s?.status === 'confirmed') break
+    await page.waitForTimeout(250)
+  }
+  assert(
+    (await api(`/tp/api/scenarios/${a3Scenario.id}`)).item.status === 'confirmed',
+    'A3 scenario should be confirmed via the business-flow UI',
+  )
+
+  await clickSubmenu('接口管理')
+  const a3Row = page.locator('tr', { hasText: a3IfaceName }).first()
+  await a3Row.waitFor({ state: 'visible', timeout: 10000 })
+  for (const name of ['详情', '生成用例', '运行', '运行全部用例']) {
+    assert(
+      (await a3Row.getByRole('button', { name, exact: true }).count()) === 1,
+      `A3 row should expose ${name}`,
+    )
+  }
+  const a3ListRunIds = async () =>
+    new Set((await api('/tp/api/runs?limit=200&excludeKind=web,app,perf')).items.map((r) => r.id))
+  const a3WaitNewRun = async (beforeIds, predicate) => {
+    for (let i = 0; i < 40; i += 1) {
+      const items = (await api('/tp/api/runs?limit=200&excludeKind=web,app,perf')).items
+      const hit = items.find((r) => !beforeIds.has(r.id) && predicate(r))
+      if (hit) return hit
+      await page.waitForTimeout(250)
+    }
+    throw new Error('A3 real run record not found')
+  }
+  const a3ModalClose = async (modal) => {
+    await modal.locator('.tp-modal-foot').getByRole('button', { name: '关闭', exact: true }).click()
+    await modal.waitFor({ state: 'hidden', timeout: 5000 })
+  }
+
+  // 行内单接口运行
+  let a3BeforeIds = await a3ListRunIds()
+  await a3Row.getByRole('button', { name: '运行', exact: true }).click()
+  const a3SingleModal = page.getByRole('dialog', { name: `运行结果 · ${a3IfaceName}` })
+  await a3SingleModal.waitFor({ state: 'visible', timeout: 20000 })
+  assert((await a3SingleModal.innerText()).includes('已返回 1 条用例结果'), 'A3 single run modal should show one result')
+  await a3ModalClose(a3SingleModal)
+  const a3SingleRun = await a3WaitNewRun(a3BeforeIds, (r) => r.kind === 'debug' && r.interfaceId === a3Iface.id)
+  assert(a3SingleRun.status === 'passed', 'A3 single run should pass')
+  created.runIds.push(a3SingleRun.id)
+
+  // 行内运行全部用例（真实执行已确认节点流）
+  a3BeforeIds = await a3ListRunIds()
+  await a3Row.getByRole('button', { name: '运行全部用例', exact: true }).click()
+  const a3FlowModal = page.getByRole('dialog', { name: `运行结果 · ${a3IfaceName}` })
+  await a3FlowModal.waitFor({ state: 'visible', timeout: 30000 })
+  const a3FlowModalText = await a3FlowModal.innerText()
+  assert(a3FlowModalText.includes(a3CaseTitle), 'A3 flow run modal should name the linked case')
+  assert(a3FlowModalText.includes('通过 1'), 'A3 flow run modal should show one passed case')
+  await a3ModalClose(a3FlowModal)
+  const a3FlowRun = await a3WaitNewRun(
+    a3BeforeIds,
+    (r) => r.kind === 'scenario' && r.request?.url === `scenario://${a3Scenario.id}`,
+  )
+  assert(a3FlowRun.status === 'passed', 'A3 flow run should pass')
+  created.runIds.push(a3FlowRun.id)
+
+  // 详情刷新、用例 tab 刷新与详情内运行全部用例
+  await a3Row.getByRole('button', { name: '详情', exact: true }).click()
+  const a3Drawer = page.locator('.tp-drawer').last()
+  await a3Drawer.waitFor({ state: 'visible', timeout: 5000 })
+  await a3Drawer.getByRole('button', { name: '刷新接口', exact: true }).click()
+  await a3Drawer
+    .getByText('已刷新接口详情与关联用例', { exact: true })
+    .waitFor({ state: 'visible', timeout: 5000 })
+  await a3Drawer.getByRole('tab', { name: '用例（0）', exact: true }).click()
+  await a3Drawer.getByRole('button', { name: '刷新用例', exact: true }).click()
+  await a3Drawer
+    .getByText('已刷新接口的关联用例', { exact: true })
+    .waitFor({ state: 'visible', timeout: 5000 })
+  assert(
+    (await a3Drawer.innerText()).includes('当前接口被 1 条可执行业务流用例覆盖'),
+    'A3 cases tab should explain runnable flow coverage',
+  )
+  a3BeforeIds = await a3ListRunIds()
+  await a3Drawer.getByRole('button', { name: '运行全部用例', exact: true }).click()
+  const a3DrawerModal = page.getByRole('dialog', { name: `运行结果 · ${a3IfaceName}` })
+  await a3DrawerModal.waitFor({ state: 'visible', timeout: 30000 })
+  assert((await a3DrawerModal.innerText()).includes(a3CaseTitle), 'A3 drawer run should show the linked case')
+  await a3ModalClose(a3DrawerModal)
+  const a3DrawerRun = await a3WaitNewRun(
+    a3BeforeIds,
+    (r) => r.kind === 'scenario' && r.request?.url === `scenario://${a3Scenario.id}`,
+  )
+  assert(a3DrawerRun.status === 'passed', 'A3 drawer flow run should pass')
+  created.runIds.push(a3DrawerRun.id)
+  await a3Drawer.locator('button[aria-label="关闭"]').first().click()
+  console.log('✓ E2E 39: 接口行内真实运行、业务流用例运行与详情刷新通过')
+
   const unexpectedConsoleErrors = filterExternalHostConsoleErrors(consoleErrors)
   assert(
     unexpectedConsoleErrors.length === 0,
     `unexpected browser console errors:\n${unexpectedConsoleErrors.join('\n')}`,
   )
-  console.log('ALL E2E PASSED (38/38, 0 console errors)')
+  console.log('ALL E2E PASSED (39/39, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', {
@@ -2607,8 +2749,12 @@ try {
   if (created.failScenarioId)
     await api(`/tp/api/scenarios/${created.failScenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.scenarioId) await api(`/tp/api/scenarios/${created.scenarioId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a3ScenarioId)
+    await api(`/tp/api/scenarios/${created.a3ScenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.failIfaceId) await api(`/tp/api/interfaces/${created.failIfaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.ifaceId) await api(`/tp/api/interfaces/${created.ifaceId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a3InterfaceId)
+    await api(`/tp/api/interfaces/${created.a3InterfaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.isoWebSuiteId) await api(`/tp/api/suites/${created.isoWebSuiteId}`, { method: 'DELETE' }).catch(() => {})
   if (created.isoWebEnvId)
     await api(`/tp/api/environments/${created.isoWebEnvId}`, { method: 'DELETE' }).catch(() => {})

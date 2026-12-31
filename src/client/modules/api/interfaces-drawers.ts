@@ -68,6 +68,8 @@ export interface InterfacesOverlaysProps {
     onChanged: () => void
     onEdit?: (item: ApiItem) => void
     onDeleted?: (item: ApiItem) => void
+    onRunAll?: () => void | Promise<void>
+    runningId?: string | null
   }) => JSX.Element
   InterfaceEditorDrawer: (props: {
     mode: 'create' | 'edit'
@@ -112,6 +114,8 @@ export interface InterfacesOverlaysProps {
   previewImportDiff: () => Promise<void>
   readFile: (file: File | null) => Promise<void>
   removeImportRecord: (item: ImportRecordItem) => Promise<void>
+  runAll: (item: ApiItem) => Promise<void>
+  runningId: string | null
   selectedDiffFields: Record<string, boolean>
   setBatchFilter: (v: 'all' | 'passed' | 'failed') => void
   setBatchProgress: React.Dispatch<React.SetStateAction<BatchProgressState | null>>
@@ -668,9 +672,16 @@ export function createInterfacesOverlays(kit: ClientKit) {
       detailId && (list.data === null || items.some((item) => item.id === detailId))
         ? (() => {
             const idx = filtered.findIndex((item) => item.id === detailId)
+            const detailTarget = items.find((item) => item.id === detailId)
             return h(InterfaceDrawer, {
               apiId: detailId,
               refreshKey: detailVersion,
+              runningId: p.runningId,
+              onRunAll: detailTarget
+                ? () => {
+                    void p.runAll(detailTarget)
+                  }
+                : undefined,
               nav:
                 idx >= 0
                   ? {
