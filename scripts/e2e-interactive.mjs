@@ -170,6 +170,10 @@ const created = {
   a17DocId: '',
   a18EnvId: '',
   a18CloneEnvId: '',
+  a19InterfaceId: '',
+  a19ScenarioIds: [],
+  a19SuiteId: '',
+  a19CopySuiteId: '',
 }
 const consoleErrors = []
 const expectedOfflineConsoleErrors = []
@@ -3997,12 +4001,148 @@ try {
   })
   console.log('✓ E2E 48: 环境变量类型/密钥遮蔽/账号角色/WS-MQTT 页签/配置预览通过')
 
+  // E2E 49: A19 测试套件编排（按用例/按接口选入、启停、排序、并行配置、详情与复制）
+  const a19Stamp = Date.now()
+  const a19Interface = (
+    await api('/tp/api/interfaces', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: `E2E_A19_接口-${a19Stamp}`,
+        method: 'GET',
+        path: '/e2e/step?delay=120',
+        module: 'E2E_A19',
+        summary: 'A19 suite UI verification interface',
+        headers: {},
+        body: '',
+      }),
+    })
+  ).item
+  created.a19InterfaceId = a19Interface.id
+  const createA19Scenario = async (name, confirm) => {
+    const res = await api('/tp/api/scenarios', {
+      method: 'POST',
+      body: JSON.stringify({
+        name,
+        steps: [{ kind: 'request', interfaceId: created.a19InterfaceId, name: '调用 A19 接口' }],
+      }),
+    })
+    created.a19ScenarioIds.push(res.item.id)
+    if (confirm) {
+      await api(`/tp/api/scenarios/${res.item.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: 'confirmed' }),
+      })
+    }
+    return res.item
+  }
+  const a19A = await createA19Scenario(`E2E_A19_用例A-${a19Stamp}`, true)
+  const a19B = await createA19Scenario(`E2E_A19_用例B-${a19Stamp}`, true)
+  const a19Draft = await createA19Scenario(`E2E_A19_草稿C-${a19Stamp}`, false)
+  const a19SuiteName = `E2E_A19_套件-${a19Stamp}`
+  await clickTopModule('接口自动化')
+  await clickSubmenu('测试套件')
+  await page.locator('input[aria-label="搜索测试套件"]').waitFor({ state: 'visible', timeout: 10000 })
+  await page.locator('input[aria-label="搜索测试套件"]').fill(a19SuiteName)
+  await page.getByRole('button', { name: '新建套件', exact: true }).click()
+  const a19Drawer = page.locator('.tp-drawer:visible').last()
+  await a19Drawer.waitFor({ state: 'visible', timeout: 5000 })
+  await a19Drawer.locator('.tp-field').filter({ hasText: '名称' }).first().locator('input').fill(a19SuiteName)
+  await a19Drawer.getByRole('tab', { name: '并行', exact: true }).click()
+  await a19Drawer.getByLabel('并行并发上限', { exact: true }).fill('2')
+  await a19Drawer.getByLabel(`选择用例 ${a19A.id}`, { exact: true }).check()
+  assert(
+    await a19Drawer.getByLabel(`选择用例 ${a19Draft.id}`, { exact: true }).isDisabled(),
+    'A19 draft scenario candidate should be disabled',
+  )
+  await a19Drawer.getByRole('button', { name: /添加所选（1）/, exact: true }).click()
+  assert(
+    (await a19Drawer.locator(`.tp-suite-order-row[data-member-id="${a19A.id}"]`).count()) === 1,
+    'A19 selected member list should display added scenario',
+  )
+  await a19Drawer.getByRole('tab', { name: '按接口', exact: true }).click()
+  await a19Drawer.getByLabel('搜索候选接口', { exact: true }).fill(a19Interface.id)
+  await a19Drawer.getByLabel(`选择接口 ${a19Interface.id}`, { exact: true }).check()
+  await a19Drawer.getByRole('button', { name: /添加所选（1）/, exact: true }).click()
+  assert(
+    (await a19Drawer.locator('.tp-suite-order-row').count()) === 2,
+    'A19 adding by interface should add all linked confirmed scenarios without duplicating the existing one',
+  )
+  const a19MemberOrderBefore = await a19Drawer
+    .locator('.tp-suite-order-row')
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-member-id')))
+  assert(
+    a19MemberOrderBefore[0] === a19A.id && a19MemberOrderBefore[1] === a19B.id,
+    'A19 interface selection should keep deterministic member order',
+  )
+  await a19Drawer.getByLabel(`启用成员 ${a19A.id}`, { exact: true }).uncheck()
+  await a19Drawer.getByRole('button', { name: `下移 ${a19A.id}`, exact: true }).click()
+  const a19MemberOrderAfter = await a19Drawer
+    .locator('.tp-suite-order-row')
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-member-id')))
+  assert(
+    a19MemberOrderAfter[0] === a19B.id && a19MemberOrderAfter[1] === a19A.id,
+    'A19 moving a member should change execution order in the drawer',
+  )
+  await a19Drawer.getByRole('button', { name: '保存', exact: true }).click()
+  await a19Drawer.waitFor({ state: 'hidden', timeout: 10000 })
+  const a19Saved = (await api('/tp/api/suites?kind=scenario')).items.find((item) => item.name === a19SuiteName)
+  assert(a19Saved, 'A19 UI-created suite should persist')
+  created.a19SuiteId = a19Saved.id
+  assert(
+    a19Saved.executionMode === 'parallel' &&
+      a19Saved.concurrency === 2 &&
+      JSON.stringify(a19Saved.scenarioIds) === JSON.stringify([a19B.id, a19A.id]) &&
+      a19Saved.disabledIds?.length === 1 &&
+      a19Saved.disabledIds[0] === a19A.id,
+    'A19 suite should persist parallel mode, concurrency, reordered members and disabled flag',
+  )
+  const a19Row = page.locator('.tp-content tbody tr').filter({ hasText: a19SuiteName }).first()
+  await a19Row.waitFor({ state: 'visible', timeout: 10000 })
+  assert((await a19Row.innerText()).includes('并行 · 2 并发'), 'A19 suite row should show parallel mode summary')
+  await a19Row.getByRole('button', { name: '详情', exact: true }).click()
+  const a19Detail = page.locator('.tp-drawer:visible').last()
+  await a19Detail.waitFor({ state: 'visible', timeout: 5000 })
+  const a19DetailMembers = await a19Detail.innerText()
+  assert(
+    a19DetailMembers.includes('将执行 1') &&
+      a19DetailMembers.includes('将跳过 1') &&
+      a19DetailMembers.includes('已停用'),
+    'A19 detail composition tab should show runnable/skipped members',
+  )
+  await a19Detail.getByRole('tab', { name: '运行历史', exact: true }).click()
+  await a19Detail.getByText('暂无运行历史', { exact: true }).waitFor({ state: 'visible', timeout: 5000 })
+  await a19Detail.getByRole('tab', { name: '引用计划', exact: true }).click()
+  await a19Detail.getByText('暂无引用该套件的执行计划', { exact: true }).waitFor({ state: 'visible', timeout: 5000 })
+  await a19Detail.locator('.tp-drawer-foot').getByRole('button', { name: '关闭', exact: true }).click()
+  await a19Detail.waitFor({ state: 'hidden', timeout: 5000 })
+  await a19Row.locator('.tp-row-actions-more-btn').click()
+  await page.getByRole('menuitem', { name: '复制套件', exact: true }).click()
+  await page
+    .locator('.tp-success')
+    .filter({ hasText: '测试套件已复制' })
+    .first()
+    .waitFor({ state: 'visible', timeout: 10000 })
+  const a19Copy = (await api('/tp/api/suites?kind=scenario')).items.find(
+    (item) => item.name === `${a19SuiteName}（副本）`,
+  )
+  assert(a19Copy, 'A19 copying a suite from UI should create an independent copy')
+  created.a19CopySuiteId = a19Copy.id
+  assert(
+    a19Copy.id !== a19Saved.id &&
+      a19Copy.executionMode === 'parallel' &&
+      a19Copy.concurrency === 2 &&
+      JSON.stringify(a19Copy.scenarioIds) === JSON.stringify(a19Saved.scenarioIds) &&
+      JSON.stringify(a19Copy.disabledIds) === JSON.stringify(a19Saved.disabledIds),
+    'A19 copied suite should keep configuration and member order under a new id',
+  )
+  console.log('✓ E2E 49: 套件按用例/按接口选入、启停排序、并行配置、详情页签与复制通过')
+
   const unexpectedConsoleErrors = filterExternalHostConsoleErrors(consoleErrors)
   assert(
     unexpectedConsoleErrors.length === 0,
     `unexpected browser console errors:\n${unexpectedConsoleErrors.join('\n')}`,
   )
-  console.log('ALL E2E PASSED (48/48, 0 console errors)')
+  console.log('ALL E2E PASSED (49/49, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', {
@@ -4088,6 +4228,13 @@ try {
   if (created.a18EnvId) await api(`/tp/api/environments/${created.a18EnvId}`, { method: 'DELETE' }).catch(() => {})
   if (created.a18CloneEnvId)
     await api(`/tp/api/environments/${created.a18CloneEnvId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a19CopySuiteId)
+    await api(`/tp/api/suites/${created.a19CopySuiteId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a19SuiteId) await api(`/tp/api/suites/${created.a19SuiteId}`, { method: 'DELETE' }).catch(() => {})
+  for (const scenarioId of created.a19ScenarioIds)
+    await api(`/tp/api/scenarios/${scenarioId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a19InterfaceId)
+    await api(`/tp/api/interfaces/${created.a19InterfaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.dbId) await api(`/tp/api/db/connections/${created.dbId}`, { method: 'DELETE' }).catch(() => {})
   if (created.offlineDbId)
     await api(`/tp/api/db/connections/${created.offlineDbId}`, { method: 'DELETE' }).catch(() => {})

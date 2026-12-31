@@ -3,6 +3,7 @@
 import type { PerfPlan, PerfResult, PerfScenario, Plan, Run, Suite } from '../../shared/entities.js'
 import { cronNext } from './cron.js'
 import { DEFAULT_PROJECT_ID, errorText, HttpError, nowIso } from './http.js'
+import { inspectSuiteMembers, suiteSkippedSummary } from './suite-members.js'
 import { collect, type Domain, type KvTable } from './storage.js'
 
 const MAX_PLAN_TIMER_DELAY = 24 * 60 * 60 * 1000
@@ -111,12 +112,17 @@ export function createSchedulers(deps: SchedulerDeps) {
       try {
         const suite = plan.suiteId ? ((await deps.tableOf<Suite>('suites').get(plan.suiteId)) ?? null) : null
         if (!suite) throw new HttpError(422, `测试套件不存在：${plan.suiteId}`)
+        const inspectedMembers = await inspectSuiteMembers(deps.tableOf, suite)
+        const runnableIds = inspectedMembers.filter((member) => member.status === 'runnable').map((member) => member.id)
         let lastRunId: string | null = null
         if (suite.kind === 'web') {
           if (suite.webScriptIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有 Web 用例')
+          if (runnableIds.length === 0) {
+            throw new HttpError(422, `绑定的 Web 测试套件没有可执行用例（${suiteSkippedSummary(inspectedMembers)}）`)
+          }
           if (!plan.environmentId) throw new HttpError(422, 'Web 套件计划需要绑定测试环境')
           const webResults = await deps.runSuiteWebScriptsShared(
-            suite.webScriptIds,
+            runnableIds,
             plan.environmentId,
             undefined,
             undefined,
@@ -125,8 +131,11 @@ export function createSchedulers(deps: SchedulerDeps) {
           lastRunId = webResults.at(-1)?.runId ?? null
         } else {
           if (suite.scenarioIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有节点流')
+          if (runnableIds.length === 0) {
+            throw new HttpError(422, `绑定的测试套件没有可执行节点流（${suiteSkippedSummary(inspectedMembers)}）`)
+          }
           const results = await deps.runSuiteScenariosShared(
-            suite.scenarioIds,
+            runnableIds,
             plan.environmentId as string,
             undefined,
             undefined,

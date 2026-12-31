@@ -37,6 +37,7 @@ import { collect, nextEntityId, normalizeScenarioSteps } from '../../core/storag
 import type { RouteContext } from '../../core/route-context.js'
 import { cronNext } from '../../core/cron.js'
 import { assertConfirmedSuiteScripts, createRunAppSuiteScripts } from './shared.js'
+import { inspectSuiteMembers, suiteSkippedSummary } from '../../core/suite-members.js'
 import {
   assertFixtureManifestValues,
   assertFixtureNotReferenced,
@@ -324,6 +325,12 @@ const dispatchSuitesPlansRoutes = createRouter([
       )
       const at = nowIso()
       const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'suite')
+      const activeMemberIds =
+        kind === 'web'
+          ? (body.webScriptIds ?? [])
+          : kind === 'app'
+            ? (body.appScriptIds ?? [])
+            : (body.scenarioIds ?? [])
       const item: Suite = {
         id,
         projectId: activeProjectId,
@@ -336,6 +343,11 @@ const dispatchSuitesPlansRoutes = createRouter([
         ...(body.browsers && body.browsers.length > 0 ? { browsers: Array.from(new Set(body.browsers)) } : {}),
         appScriptIds: body.appScriptIds ?? [],
         retryCount: body.retryCount ?? 0,
+        executionMode: body.executionMode ?? 'serial',
+        concurrency: body.concurrency ?? 1,
+        disabledIds: Array.from(new Set(body.disabledIds ?? [])).filter((memberId) =>
+          activeMemberIds.includes(memberId),
+        ),
         createdAt: at,
         updatedAt: at,
         createdBy: createdByOf(req),
@@ -364,16 +376,65 @@ const dispatchSuitesPlansRoutes = createRouter([
       const nextScenarioIds = input.data.scenarioIds ?? current.scenarioIds
       const nextWebScriptIds = input.data.webScriptIds ?? current.webScriptIds
       const nextAppScriptIds = input.data.appScriptIds ?? current.appScriptIds
+      const sameKind = nextKind === current.kind
+      const newlyAdded = (nextIds: string[], currentIds: string[]): string[] =>
+        sameKind ? nextIds.filter((memberId) => !currentIds.includes(memberId)) : nextIds
       await assertConfirmedSuiteScripts(
         tableOf,
         nextKind,
-        { scenarioIds: nextScenarioIds, webScriptIds: nextWebScriptIds, appScriptIds: nextAppScriptIds },
+        {
+          scenarioIds: newlyAdded(nextScenarioIds, current.scenarioIds),
+          webScriptIds: newlyAdded(nextWebScriptIds, current.webScriptIds),
+          appScriptIds: newlyAdded(nextAppScriptIds, current.appScriptIds),
+        },
         nextKind === 'app',
       )
       const { expectedVersion: _ev, ...patch } = input.data as typeof input.data & { expectedVersion?: number }
-      const item: Suite = { ...current, ...patch, updatedAt: nowIso(), version: nextVersion(current) }
+      const activeMemberIds =
+        nextKind === 'web' ? nextWebScriptIds : nextKind === 'app' ? nextAppScriptIds : nextScenarioIds
+      const nextDisabledIds = Array.from(new Set(input.data.disabledIds ?? current.disabledIds ?? [])).filter(
+        (memberId) => activeMemberIds.includes(memberId),
+      )
+      const item: Suite = {
+        ...current,
+        ...patch,
+        disabledIds: nextDisabledIds,
+        updatedAt: nowIso(),
+        version: nextVersion(current),
+      }
       await suites.put(id, item)
       send(res, 200, { ok: true, item })
+    },
+  }),
+
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/suites/:id/copy',
+    guard: 'write',
+    handler: async ({ rc, params }) => {
+      const { req, res, activeProjectId, domain } = rc
+      const { suites } = rc.tables
+      const current = (await suites.get(params.id)) ?? null
+      if (!current) throw new HttpError(404, `测试套件不存在：${params.id}`)
+      const at = nowIso()
+      const id = await nextEntityId(domain, DEFAULT_PROJECT_ID, 'suite')
+      const copiedName = `${current.name}（副本）`.slice(0, 120)
+      const copy: Suite = {
+        ...current,
+        id,
+        projectId: activeProjectId,
+        name: copiedName,
+        scenarioIds: [...current.scenarioIds],
+        webScriptIds: [...current.webScriptIds],
+        appScriptIds: [...current.appScriptIds],
+        disabledIds: [...(current.disabledIds ?? [])],
+        createdAt: at,
+        updatedAt: at,
+        createdBy: createdByOf(req),
+        version: 1,
+      }
+      await suites.put(id, copy)
+      send(res, 201, { ok: true, item: copy })
     },
   }),
 
@@ -411,7 +472,13 @@ const dispatchSuitesPlansRoutes = createRouter([
       const id = params.id
       const suite = (await suites.get(id)) ?? null
       if (!suite) throw new HttpError(404, `测试套件不存在：${id}`)
-      await assertConfirmedSuiteScripts(tableOf, suite.kind, suite, true)
+      const inspectedMembers = await inspectSuiteMembers(tableOf, suite)
+      const runnableIds = inspectedMembers.filter((member) => member.status === 'runnable').map((member) => member.id)
+      const skippedTargets = inspectedMembers.flatMap((member) =>
+        member.status === 'runnable'
+          ? []
+          : [{ id: member.id, title: member.title, kind: member.kind, reason: member.status }],
+      )
       const body = (await readJson(req).catch(() => ({}))) as {
         environmentId?: unknown
         variables?: unknown
@@ -453,8 +520,12 @@ const dispatchSuitesPlansRoutes = createRouter([
       const executeWithRetry = async <T extends { runId: string; status: string; error?: string | null }>(
         scriptIds: string[],
         runOne: (scriptId: string) => Promise<T>,
+        skipped: NonNullable<BatchRun['skippedTargets']> = [],
       ): Promise<{ batchRun: BatchRun; results: Array<T & { retryCount: number; flaky: boolean }> }> => {
         const firstTitle = scriptIds.length > 0 ? await titleOf(scriptIds[0]!) : null
+        const configuredConcurrency =
+          suite.executionMode === 'parallel' ? Math.min(Math.max(suite.concurrency ?? 1, 1), 10) : 1
+        const configuredMode = suite.executionMode === 'parallel' ? 'parallel' : 'serial'
         const batch: BatchRun = {
           id: batchId,
           projectId: activeProjectId,
@@ -464,6 +535,9 @@ const dispatchSuitesPlansRoutes = createRouter([
           status: asyncRequested ? 'queued' : 'running',
           childRunIds: [],
           counts: { total: scriptIds.length, passed: 0, failed: 0, canceled: 0, interrupted: 0 },
+          executionMode: configuredMode,
+          concurrency: configuredConcurrency,
+          ...(skipped.length > 0 ? { skippedTargets: skipped } : {}),
           ...(asyncRequested ? { currentTitle: firstTitle, background: true } : { currentTitle: null }),
           createdAt: batchStartAt,
           updatedAt: batchStartAt,
@@ -471,23 +545,28 @@ const dispatchSuitesPlansRoutes = createRouter([
         }
         await batchRunsTbl.put(batch.id, batch)
 
-        const finalResults: Array<T & { retryCount: number; flaky: boolean }> = []
-        const childRunIds: string[] = []
+        const resultsBySlot: Array<(T & { retryCount: number; flaky: boolean }) | undefined> = new Array(
+          scriptIds.length,
+        )
+        const childRunIdsBySlot: string[][] = scriptIds.map(() => [])
+        const finalized = (): Array<T & { retryCount: number; flaky: boolean }> =>
+          resultsBySlot.filter((entry): entry is T & { retryCount: number; flaky: boolean } => entry !== undefined)
         const snapshot = async (
           status: BatchRun['status'],
           currentTitle?: string | null,
           finishedAt?: string | null,
           error?: string | null,
         ): Promise<BatchRun> => {
-          const passed = finalResults.filter((r) => r.status === 'passed').length
-          const failedRaw = finalResults.filter((r) => r.status === 'failed' || r.status === 'error').length
+          const currentResults = finalized()
+          const passed = currentResults.filter((r) => r.status === 'passed').length
+          const failedRaw = currentResults.filter((r) => r.status === 'failed' || r.status === 'error').length
           const failed = Math.max(failedRaw, status === 'failed' ? 1 : 0)
-          const canceled = finalResults.filter((r) => r.status === 'canceled').length
-          const interrupted = finalResults.filter((r) => r.status === 'interrupted').length
+          const canceled = currentResults.filter((r) => r.status === 'canceled').length
+          const interrupted = currentResults.filter((r) => r.status === 'interrupted').length
           const updatedAt = nowIso()
           const next: BatchRun = {
             ...batch,
-            childRunIds: [...childRunIds],
+            childRunIds: childRunIdsBySlot.flat(),
             counts: { total: scriptIds.length, passed, failed, canceled, interrupted },
             status,
             currentTitle: currentTitle === undefined ? (batch.currentTitle ?? null) : currentTitle,
@@ -502,47 +581,64 @@ const dispatchSuitesPlansRoutes = createRouter([
           batchRun: BatchRun
           results: Array<T & { retryCount: number; flaky: boolean }>
         }> => {
-          try {
-            for (const scriptId of scriptIds) {
-              let lastEntry: T | null = null
-              let attemptsUsed = 0
-              await snapshot('running', await titleOf(scriptId), null)
-              for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
-                attemptsUsed = attempt
-                const resItem = await runOne(scriptId)
-                lastEntry = resItem
-                childRunIds.push(resItem.runId)
-                const isFlakyPass = attempt > 0 && resItem.status === 'passed'
-                const existingRun = await runs.get(resItem.runId)
-                if (existingRun) {
-                  const patchedRun: Run = {
-                    ...existingRun,
-                    parentBatchId: batch.id,
-                    retryCount: attempt,
-                    flaky: isFlakyPass,
-                    updatedAt: nowIso(),
-                  }
-                  await runs.put(resItem.runId, patchedRun)
-                  if (resItem.status === 'passed' || attempt === maxRetries) {
-                    await recomputeCasesForRun(tableOf, patchedRun)
-                  }
+          let fatalError: unknown = null
+          const runSlot = async (slot: number): Promise<void> => {
+            const scriptId = scriptIds[slot]!
+            let lastEntry: T | null = null
+            let attemptsUsed = 0
+            await snapshot('running', await titleOf(scriptId), null)
+            for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+              attemptsUsed = attempt
+              const resItem = await runOne(scriptId)
+              lastEntry = resItem
+              childRunIdsBySlot[slot]!.push(resItem.runId)
+              const isFlakyPass = attempt > 0 && resItem.status === 'passed'
+              const existingRun = await runs.get(resItem.runId)
+              if (existingRun) {
+                const patchedRun: Run = {
+                  ...existingRun,
+                  parentBatchId: batch.id,
+                  retryCount: attempt,
+                  flaky: isFlakyPass,
+                  updatedAt: nowIso(),
                 }
-                await snapshot('running', await titleOf(scriptId), null)
-                if (resItem.status === 'passed') break
+                await runs.put(resItem.runId, patchedRun)
+                if (resItem.status === 'passed' || attempt === maxRetries) {
+                  await recomputeCasesForRun(tableOf, patchedRun)
+                }
               }
-              if (lastEntry) {
-                finalResults.push({
-                  ...lastEntry,
-                  retryCount: attemptsUsed,
-                  flaky: attemptsUsed > 0 && lastEntry.status === 'passed',
-                })
+              await snapshot('running', await titleOf(scriptId), null)
+              if (resItem.status === 'passed') break
+            }
+            if (lastEntry) {
+              resultsBySlot[slot] = {
+                ...lastEntry,
+                retryCount: attemptsUsed,
+                flaky: attemptsUsed > 0 && lastEntry.status === 'passed',
               }
             }
-          } catch (err) {
-            await snapshot('failed', null, nowIso(), errorText(err).slice(0, 4000))
-            throw err
           }
-
+          let nextSlot = 0
+          const worker = async (): Promise<void> => {
+            while (fatalError === null || fatalError === undefined) {
+              const slot = nextSlot
+              nextSlot += 1
+              if (slot >= scriptIds.length) return
+              try {
+                await runSlot(slot)
+              } catch (err) {
+                if (fatalError === null || fatalError === undefined) fatalError = err
+                return
+              }
+            }
+          }
+          const poolSize = Math.min(configuredConcurrency, scriptIds.length)
+          await Promise.all(Array.from({ length: poolSize }, () => worker()))
+          if (fatalError !== null && fatalError !== undefined) {
+            await snapshot('failed', null, nowIso(), errorText(fatalError).slice(0, 4000))
+            throw fatalError
+          }
+          const finalResults = finalized()
           const failed = finalResults.filter((r) => r.status === 'failed' || r.status === 'error').length
           const canceled = finalResults.filter((r) => r.status === 'canceled').length
           const interrupted = finalResults.filter((r) => r.status === 'interrupted').length
@@ -571,20 +667,27 @@ const dispatchSuitesPlansRoutes = createRouter([
 
       if (suite.kind === 'app') {
         if (suite.appScriptIds.length === 0) throw new HttpError(422, '该测试套件还没有 APP 用例')
-        const { batchRun, results } = await executeWithRetry(suite.appScriptIds, async (scriptId) => {
-          const list = await runAppSuiteScripts(
-            { ...suite, appScriptIds: [scriptId] },
-            {
-              deviceId: typeof body.deviceId === 'string' ? body.deviceId : undefined,
-              appiumUrl: typeof body.appiumUrl === 'string' ? body.appiumUrl : undefined,
-              appProfileId: typeof body.appProfileId === 'string' ? body.appProfileId : undefined,
-              credentialId: typeof body.credentialId === 'string' ? body.credentialId : undefined,
-              variables,
-              timeoutMs,
-            },
-          )
-          return list[0]
-        })
+        if (runnableIds.length === 0) {
+          throw new HttpError(422, `该测试套件没有可执行的 APP 用例（${suiteSkippedSummary(inspectedMembers)}）`)
+        }
+        const { batchRun, results } = await executeWithRetry(
+          runnableIds,
+          async (scriptId) => {
+            const list = await runAppSuiteScripts(
+              { ...suite, appScriptIds: [scriptId] },
+              {
+                deviceId: typeof body.deviceId === 'string' ? body.deviceId : undefined,
+                appiumUrl: typeof body.appiumUrl === 'string' ? body.appiumUrl : undefined,
+                appProfileId: typeof body.appProfileId === 'string' ? body.appProfileId : undefined,
+                credentialId: typeof body.credentialId === 'string' ? body.credentialId : undefined,
+                variables,
+                timeoutMs,
+              },
+            )
+            return list[0]
+          },
+          skippedTargets,
+        )
         send(res, asyncRequested ? 202 : 200, {
           ok: true,
           suite,
@@ -599,6 +702,9 @@ const dispatchSuitesPlansRoutes = createRouter([
       }
       if (suite.kind === 'web') {
         if (suite.webScriptIds.length === 0) throw new HttpError(422, '该测试套件还没有 Web 用例')
+        if (runnableIds.length === 0) {
+          throw new HttpError(422, `该测试套件没有可执行的 Web 用例（${suiteSkippedSummary(inspectedMembers)}）`)
+        }
         const envId = body.environmentId
         const rawBrowsers = Array.isArray(body.browsers) ? body.browsers : suite.browsers
         const validBrowsers = (Array.isArray(rawBrowsers) ? rawBrowsers : []).filter(
@@ -606,17 +712,19 @@ const dispatchSuitesPlansRoutes = createRouter([
         )
         const browsers: Array<'chromium' | 'firefox' | 'webkit'> =
           validBrowsers.length > 0 ? Array.from(new Set(validBrowsers)) : ['chromium']
-        const matrixTargets = browsers.flatMap((browser) =>
-          suite.webScriptIds.map((scriptId) => `${browser}::${scriptId}`),
+        const matrixTargets = browsers.flatMap((browser) => runnableIds.map((scriptId) => `${browser}::${scriptId}`))
+        const { batchRun, results } = await executeWithRetry(
+          matrixTargets,
+          async (targetKey) => {
+            const [browser, scriptId] = targetKey.split('::') as ['chromium' | 'firefox' | 'webkit', string]
+            const list = await runSuiteWebScriptsShared([scriptId], envId, variables, timeoutMs, suite.projectId, {
+              browser,
+              traceMode: suite.traceMode,
+            })
+            return list[0]
+          },
+          skippedTargets,
         )
-        const { batchRun, results } = await executeWithRetry(matrixTargets, async (targetKey) => {
-          const [browser, scriptId] = targetKey.split('::') as ['chromium' | 'firefox' | 'webkit', string]
-          const list = await runSuiteWebScriptsShared([scriptId], envId, variables, timeoutMs, suite.projectId, {
-            browser,
-            traceMode: suite.traceMode,
-          })
-          return list[0]
-        })
         send(res, asyncRequested ? 202 : 200, {
           ok: true,
           suite,
@@ -628,11 +736,18 @@ const dispatchSuitesPlansRoutes = createRouter([
         return
       }
       if (suite.scenarioIds.length === 0) throw new HttpError(422, '该测试套件还没有节点流')
+      if (runnableIds.length === 0) {
+        throw new HttpError(422, `该测试套件没有可执行的节点流（${suiteSkippedSummary(inspectedMembers)}）`)
+      }
       const envId = body.environmentId
-      const { batchRun, results } = await executeWithRetry(suite.scenarioIds, async (scriptId) => {
-        const list = await runSuiteScenariosShared([scriptId], envId, variables, timeoutMs, suite.projectId)
-        return list[0]
-      })
+      const { batchRun, results } = await executeWithRetry(
+        runnableIds,
+        async (scriptId) => {
+          const list = await runSuiteScenariosShared([scriptId], envId, variables, timeoutMs, suite.projectId)
+          return list[0]
+        },
+        skippedTargets,
+      )
       send(res, asyncRequested ? 202 : 200, {
         ok: true,
         suite,
@@ -838,7 +953,13 @@ const dispatchSuitesPlansRoutes = createRouter([
       if (!plan.suiteId) throw new HttpError(422, '执行计划尚未绑定测试套件')
       const suite = (await suites.get(plan.suiteId)) ?? null
       if (!suite) throw new HttpError(404, `测试套件不存在：${plan.suiteId}`)
-      await assertConfirmedSuiteScripts(tableOf, suite.kind, suite, true)
+      const inspectedMembers = await inspectSuiteMembers(tableOf, suite)
+      const runnableIds = inspectedMembers.filter((member) => member.status === 'runnable').map((member) => member.id)
+      const skippedTargets = inspectedMembers.flatMap((member) =>
+        member.status === 'runnable'
+          ? []
+          : [{ id: member.id, title: member.title, kind: member.kind, reason: member.status }],
+      )
       const body = (await readJson(req).catch(() => ({}))) as {
         environmentId?: unknown
         timeoutMs?: unknown
@@ -856,17 +977,26 @@ const dispatchSuitesPlansRoutes = createRouter([
       let results: Array<{ runId: string; status: string }>
       if (suite.kind === 'app') {
         if (suite.appScriptIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有 APP 脚本')
-        results = await runAppSuiteScripts(suite, {
-          deviceId: typeof body.deviceId === 'string' ? body.deviceId : (plan.deviceId ?? undefined),
-          appiumUrl: typeof body.appiumUrl === 'string' ? body.appiumUrl : undefined,
-          appProfileId: typeof body.appProfileId === 'string' ? body.appProfileId : undefined,
-          credentialId: typeof body.credentialId === 'string' ? body.credentialId : undefined,
-          timeoutMs: typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined,
-        })
+        if (runnableIds.length === 0) {
+          throw new HttpError(422, `绑定的测试套件没有可执行的 APP 脚本（${suiteSkippedSummary(inspectedMembers)}）`)
+        }
+        results = await runAppSuiteScripts(
+          { ...suite, appScriptIds: runnableIds },
+          {
+            deviceId: typeof body.deviceId === 'string' ? body.deviceId : (plan.deviceId ?? undefined),
+            appiumUrl: typeof body.appiumUrl === 'string' ? body.appiumUrl : undefined,
+            appProfileId: typeof body.appProfileId === 'string' ? body.appProfileId : undefined,
+            credentialId: typeof body.credentialId === 'string' ? body.credentialId : undefined,
+            timeoutMs: typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined,
+          },
+        )
       } else if (suite.kind === 'web') {
         if (suite.webScriptIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有 Web 用例')
+        if (runnableIds.length === 0) {
+          throw new HttpError(422, `绑定的测试套件没有可执行的 Web 用例（${suiteSkippedSummary(inspectedMembers)}）`)
+        }
         results = await runSuiteWebScriptsShared(
-          suite.webScriptIds,
+          runnableIds,
           environmentId as string,
           undefined,
           typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined,
@@ -874,8 +1004,11 @@ const dispatchSuitesPlansRoutes = createRouter([
         )
       } else {
         if (suite.scenarioIds.length === 0) throw new HttpError(422, '绑定的测试套件还没有节点流')
+        if (runnableIds.length === 0) {
+          throw new HttpError(422, `绑定的测试套件没有可执行的节点流（${suiteSkippedSummary(inspectedMembers)}）`)
+        }
         results = await runSuiteScenariosShared(
-          suite.scenarioIds,
+          runnableIds,
           environmentId as string,
           undefined,
           typeof body.timeoutMs === 'number' ? body.timeoutMs : undefined,
@@ -891,7 +1024,7 @@ const dispatchSuitesPlansRoutes = createRouter([
       }
       await plans.put(plan.id, updated)
       schedulePlan(updated)
-      send(res, 200, { ok: true, plan: updated, results })
+      send(res, 200, { ok: true, plan: updated, results, skippedTargets })
     },
   }),
 ])

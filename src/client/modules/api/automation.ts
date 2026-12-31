@@ -20,10 +20,15 @@ import { copyText } from '../../ui/clipboard.js'
 export interface SuiteBatchSnapshot {
   id: string
   status: string
+  suiteId?: string | null
   currentTitle?: string | null
+  executionMode?: 'serial' | 'parallel'
+  concurrency?: number
+  skippedTargets?: Array<{ id: string; title?: string; kind?: string; reason?: string }>
   error?: string | null
   counts?: { total: number; passed: number; failed: number; canceled: number; interrupted: number }
   childRunIds?: string[]
+  createdAt?: string
   finishedAt?: string | null
 }
 
@@ -49,6 +54,8 @@ export function createAutomationSection(kit: ClientKit) {
     InfoTip,
     EntityRef,
     RowActions,
+    Seg,
+    StatCard,
     FilterBar,
     Pager,
     usePaged,
@@ -1298,19 +1305,23 @@ export function createAutomationSection(kit: ClientKit) {
   function SuitesPage(): JSX.Element {
     const list = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites?kind=scenario'), [])
     const scenarios = useLoad<{ items: ScenarioRecord[] }>(() => call('/tp/api/scenarios'), [])
-    const webScripts = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/webscripts'), [])
-    const appScripts = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/appscripts'), [])
+    const interfaces = useLoad<{ items: Array<{ id: string; name: string; method: string; path: string }> }>(
+      () => call('/tp/api/interfaces'),
+      [],
+    )
     const environments = useLoad<{ items: Array<{ id: string; name: string; baseUrl: string }> }>(
       () => call('/tp/api/environments?scope=api'),
       [],
     )
+    const plans = useLoad<{ items: PlanItem[] }>(() => call('/tp/api/plans'), [])
     const [open, setOpen] = useState(false)
     const [editing, setEditing] = useState<SuiteItem | null>(null)
     const [name, setName] = useState('')
     const [description, setDescription] = useState('')
     const [picked, setPicked] = useState<string[]>([])
-    const [pickedWeb, setPickedWeb] = useState<string[]>([])
-    const [pickedApp, setPickedApp] = useState<string[]>([])
+    const [disabledIds, setDisabledIds] = useState<string[]>([])
+    const [mode, setMode] = useState<'serial' | 'parallel'>('serial')
+    const [concurrency, setConcurrency] = useState(1)
     const [retryCount, setRetryCount] = useState(0)
     const [envId, setEnvId] = useState('')
     const [result, setResult] = useState<string | null>(null)
@@ -1321,26 +1332,126 @@ export function createAutomationSection(kit: ClientKit) {
     const [batchEnvName, setBatchEnvName] = useState('')
     const [batchHidden, setBatchHidden] = useState(false)
     const [query, setQuery] = usePageMemory('api-suites:query', '')
-    const [kindFilter, setKindFilter] = usePageMemory<'' | 'scenario' | 'web' | 'app'>('api-suites:kind', '')
+    const [statusFilter, setStatusFilter] = usePageMemory<'' | 'serial' | 'parallel' | 'skip'>('api-suites:status', '')
+    const [pickMode, setPickMode] = useState<'cases' | 'interfaces'>('cases')
+    const [candidateQuery, setCandidateQuery] = useState('')
+    const [candidateStatus, setCandidateStatus] = useState<'all' | 'confirmed' | 'draft'>('all')
+    const [candidatePicked, setCandidatePicked] = useState<string[]>([])
+    const [dragId, setDragId] = useState('')
+    const [detailSource, setDetailSource] = useState<SuiteItem | null>(null)
+    const [detailTab, setDetailTab] = useState<'members' | 'runs' | 'plans'>('members')
+    const [detailMembers, setDetailMembers] = useState<string[]>([])
+    const [detailDisabled, setDetailDisabled] = useState<string[]>([])
+    const [detailRuns, setDetailRuns] = useState<SuiteBatchSnapshot[]>([])
+    const [detailLoading, setDetailLoading] = useState(false)
+    const [detailError, setDetailError] = useState<string | null>(null)
+    const [detailDragId, setDetailDragId] = useState('')
+
     const items = list.data?.items ?? []
     const scenarioItems = scenarios.data?.items ?? []
-    const webScriptItems = webScripts.data?.items ?? []
-    const appScriptItems = appScripts.data?.items ?? []
+    const interfaceItems = interfaces.data?.items ?? []
     const envItems = environments.data?.items ?? []
-    const kindOf = (item: SuiteItem): 'scenario' | 'web' | 'app' =>
-      item.kind === 'web' ? 'web' : item.kind === 'app' ? 'app' : 'scenario'
+    const planItems = plans.data?.items ?? []
+    const detail = detailSource
+
+    type MemberState = 'runnable' | 'disabled' | 'missing' | 'unconfirmed'
+    interface MemberView {
+      id: string
+      name: string
+      state: MemberState
+    }
+
+    const previewMembers = (ids: string[], disabled: string[]): MemberView[] =>
+      ids.map((id) => {
+        const scenario = scenarioItems.find((entry) => entry.id === id)
+        const state: MemberState = !scenario
+          ? 'missing'
+          : disabled.includes(id)
+            ? 'disabled'
+            : scenario.status === 'confirmed'
+              ? 'runnable'
+              : 'unconfirmed'
+        return { id, name: scenario?.name ?? '已删除的节点流', state }
+      })
+    const membersOf = (item: SuiteItem): MemberView[] => previewMembers(item.scenarioIds, item.disabledIds ?? [])
+    const countMembers = (
+      members: MemberView[],
+    ): { runnable: number; disabled: number; missing: number; unconfirmed: number; skipped: number } => {
+      const counts = { runnable: 0, disabled: 0, missing: 0, unconfirmed: 0, skipped: 0 }
+      for (const member of members) {
+        counts[member.state] += 1
+        if (member.state !== 'runnable') counts.skipped += 1
+      }
+      return counts
+    }
+    const memberStateLabel = (state: MemberState): string =>
+      state === 'runnable' ? '可执行' : state === 'disabled' ? '已停用' : state === 'missing' ? '缺失' : '未确认'
+    const memberStateClass = (state: MemberState): string =>
+      state === 'runnable'
+        ? 'tp-pill-green'
+        : state === 'missing'
+          ? 'tp-pill-red'
+          : state === 'unconfirmed'
+            ? 'tp-pill-amber'
+            : 'tp-pill-gray'
+    const skippedText = (members: MemberView[]): string => {
+      const counts = countMembers(members)
+      const parts: string[] = []
+      if (counts.disabled > 0) parts.push(`停用 ${counts.disabled}`)
+      if (counts.missing > 0) parts.push(`缺失 ${counts.missing}`)
+      if (counts.unconfirmed > 0) parts.push(`未确认 ${counts.unconfirmed}`)
+      return parts.join(' · ')
+    }
+    const modeText = (item: SuiteItem): string =>
+      item.executionMode === 'parallel' ? `并行 · ${item.concurrency ?? 1} 并发` : '串行'
+    const fmtTime = (value?: string | null): string => (value ? nowText(value) : '—')
+    const skipReasonLabel = (reason?: string): string =>
+      reason === 'disabled'
+        ? '停用'
+        : reason === 'missing'
+          ? '缺失'
+          : reason === 'unconfirmed'
+            ? '未确认'
+            : (reason ?? '跳过')
+
     const kw = query.trim().toLowerCase()
+    const activeFilters = (query ? 1 : 0) + (statusFilter ? 1 : 0)
     const filtered = items.filter((item) => {
-      if (kindFilter && kindOf(item) !== kindFilter) return false
-      if (kw && !`${item.id} ${item.name} ${item.description}`.toLowerCase().includes(kw)) return false
+      const members = membersOf(item)
+      const modeValue = item.executionMode === 'parallel' ? 'parallel' : 'serial'
+      if (statusFilter === 'serial' && modeValue !== 'serial') return false
+      if (statusFilter === 'parallel' && modeValue !== 'parallel') return false
+      if (statusFilter === 'skip' && !members.some((member) => member.state !== 'runnable')) return false
+      if (kw) {
+        const text = `${item.id} ${item.name} ${item.description} ${members
+          .map((member) => `${member.id} ${member.name}`)
+          .join(' ')}`.toLowerCase()
+        if (!text.includes(kw)) return false
+      }
       return true
     })
     const paged = usePaged(filtered)
-    const kindLabel = (kind: 'scenario' | 'web' | 'app'): string =>
-      kind === 'web' ? 'Web 套件' : kind === 'app' ? 'APP 套件' : '节点流套件'
-    const unitLabel = (kind: 'scenario' | 'web' | 'app'): string =>
-      kind === 'web' ? '个 Web 用例' : kind === 'app' ? '个 APP 用例' : '个节点流'
-    const drawerKindLabel = (): string => (editing ? kindLabel(kindOf(editing)) : kindLabel('scenario'))
+
+    const candidateKw = candidateQuery.trim().toLowerCase()
+    const candidateScenarios = scenarioItems.filter((scenario) => {
+      const statusOk =
+        candidateStatus === 'all' ||
+        (candidateStatus === 'confirmed' ? scenario.status === 'confirmed' : scenario.status !== 'confirmed')
+      if (!statusOk) return false
+      if (!candidateKw) return true
+      return `${scenario.id} ${scenario.name} ${scenario.module ?? ''}`.toLowerCase().includes(candidateKw)
+    })
+    const candidateInterfaces = interfaceItems.filter((iface) => {
+      if (!candidateKw) return true
+      return `${iface.id} ${iface.method} ${iface.path} ${iface.name}`.toLowerCase().includes(candidateKw)
+    })
+    const linkedConfirmedScenarios = (interfaceId: string): ScenarioRecord[] =>
+      scenarioItems.filter(
+        (scenario) =>
+          scenario.status === 'confirmed' && (scenario.steps ?? []).some((step) => step.interfaceId === interfaceId),
+      )
+    const detailPlans = detail ? planItems.filter((plan) => plan.suiteId === detail.id) : []
+
     useEffect(() => {
       if (!batch || !isRunActive(batch.status)) return
       let cancelled = false
@@ -1363,63 +1474,141 @@ export function createAutomationSection(kit: ClientKit) {
         clearInterval(timer)
       }
     }, [batch?.id, batch?.status, list.reload])
-    const contentOf = (item: SuiteItem): string => {
-      const kind = kindOf(item)
-      const ids = kind === 'web' ? item.webScriptIds : kind === 'app' ? item.appScriptIds : item.scenarioIds
-      if (!ids || ids.length === 0) return '—'
-      return ids
-        .map((id) => {
-          const found =
-            kind === 'web'
-              ? webScriptItems.find((entry) => entry.id === id)
-              : kind === 'app'
-                ? appScriptItems.find((entry) => entry.id === id)
-                : scenarioItems.find((entry) => entry.id === id)
-          return found && found.name ? id + ' · ' + found.name : id
+
+    useEffect(() => {
+      if (!detail || detailTab !== 'runs') return
+      let cancelled = false
+      setDetailLoading(true)
+      setDetailError(null)
+      void call<{ items: SuiteBatchSnapshot[] }>('/tp/api/batch-runs')
+        .then((data) => {
+          if (cancelled) return
+          setDetailRuns(data.items.filter((entry) => entry.suiteId === detail.id))
+          setDetailLoading(false)
         })
-        .join('、')
+        .catch((err) => {
+          if (cancelled) return
+          setDetailError(toErrorMessage(err))
+          setDetailLoading(false)
+        })
+      return () => {
+        cancelled = true
+      }
+    }, [detail?.id, detailTab, list.data])
+
+    const toggleId = (ids: string[], id: string, enabled: boolean): string[] =>
+      enabled ? ids.filter((value) => value !== id) : ids.includes(id) ? ids : [...ids, id]
+    const reorderIds = (ids: string[], sourceId: string, targetId: string): string[] => {
+      if (!sourceId || sourceId === targetId) return ids
+      const from = ids.indexOf(sourceId)
+      const to = ids.indexOf(targetId)
+      if (from < 0 || to < 0) return ids
+      const next = [...ids]
+      next.splice(from, 1)
+      next.splice(to, 0, sourceId)
+      return next
     }
+    const moveId = (ids: string[], index: number, delta: number): string[] => {
+      const target = index + delta
+      if (target < 0 || target >= ids.length) return ids
+      const next = [...ids]
+      const [moved] = next.splice(index, 1)
+      next.splice(target, 0, moved)
+      return next
+    }
+    const addPicked = (ids: string[]): boolean => {
+      const unique = Array.from(new Set(ids)).filter((id) => !picked.includes(id))
+      if (unique.length === 0) return true
+      if (picked.length + unique.length > 20) {
+        setError('套件成员最多 20 个，请先移除部分成员后再添加')
+        return false
+      }
+      setPicked([...picked, ...unique])
+      setError(null)
+      return true
+    }
+    const removePicked = (id: string): void => {
+      setPicked((prev) => prev.filter((value) => value !== id))
+      setDisabledIds((prev) => prev.filter((value) => value !== id))
+    }
+    const setPickedAllEnabled = (enabled: boolean): void => {
+      setDisabledIds(enabled ? [] : [...picked])
+    }
+    const removeDetailMember = (id: string): void => {
+      setDetailMembers((prev) => prev.filter((value) => value !== id))
+      setDetailDisabled((prev) => prev.filter((value) => value !== id))
+    }
+    const setDetailAllEnabled = (enabled: boolean): void => {
+      setDetailDisabled(enabled ? [] : [...detailMembers])
+    }
+    const addCandidates = (): void => {
+      const ids =
+        pickMode === 'cases'
+          ? candidatePicked.filter((id) =>
+              scenarioItems.some((entry) => entry.id === id && entry.status === 'confirmed'),
+            )
+          : candidatePicked.flatMap((interfaceId) => linkedConfirmedScenarios(interfaceId).map((entry) => entry.id))
+      if (addPicked(ids)) setCandidatePicked([])
+    }
+
     const openCreate = (): void => {
       setEditing(null)
+      setDetailSource(null)
       setName('')
       setDescription('')
       setPicked([])
-      setPickedWeb([])
-      setPickedApp([])
+      setDisabledIds([])
+      setMode('serial')
+      setConcurrency(1)
       setRetryCount(0)
+      setPickMode('cases')
+      setCandidateQuery('')
+      setCandidateStatus('all')
+      setCandidatePicked([])
       setError(null)
       setOpen(true)
     }
     const openEdit = (item: SuiteItem): void => {
-      const kind = kindOf(item)
       setEditing(item)
+      setDetailSource(null)
       setName(item.name)
       setDescription(item.description)
-      setPicked(kind === 'scenario' ? [...item.scenarioIds] : [])
-      setPickedWeb(kind === 'web' ? [...item.webScriptIds] : [])
-      setPickedApp(kind === 'app' ? [...item.appScriptIds] : [])
+      setPicked([...item.scenarioIds])
+      setDisabledIds((item.disabledIds ?? []).filter((id) => item.scenarioIds.includes(id)))
+      setMode(item.executionMode === 'parallel' ? 'parallel' : 'serial')
+      setConcurrency(typeof item.concurrency === 'number' ? Math.min(Math.max(item.concurrency, 1), 10) : 1)
       setRetryCount(typeof item.retryCount === 'number' ? item.retryCount : 0)
+      setPickMode('cases')
+      setCandidateQuery('')
+      setCandidateStatus('all')
+      setCandidatePicked([])
       setError(null)
       setOpen(true)
+    }
+    const openDetail = (item: SuiteItem, tab: 'members' | 'runs' | 'plans' = 'members'): void => {
+      setOpen(false)
+      setDetailSource(item)
+      setDetailTab(tab)
+      setDetailMembers([...item.scenarioIds])
+      setDetailDisabled((item.disabledIds ?? []).filter((id) => item.scenarioIds.includes(id)))
+      setDetailRuns([])
+      setDetailError(null)
+      void plans.reload()
     }
     const submit = async (event: React.FormEvent): Promise<void> => {
       event.preventDefault()
       setBusy(true)
       setError(null)
       try {
-        const kind = editing ? kindOf(editing) : 'scenario'
-        const ids =
-          kind === 'web'
-            ? { webScriptIds: pickedWeb }
-            : kind === 'app'
-              ? { appScriptIds: pickedApp }
-              : { scenarioIds: picked }
         const payload = {
           name: name.trim(),
           description,
-          kind,
+          kind: 'scenario',
+          scenarioIds: picked,
+          disabledIds: disabledIds.filter((id) => picked.includes(id)),
+          executionMode: mode,
+          concurrency: mode === 'parallel' ? Math.min(Math.max(Number(concurrency) || 1, 1), 10) : 1,
           retryCount: Math.min(Math.max(Number(retryCount) || 0, 0), 3),
-          ...ids,
         }
         if (editing) {
           await call(`/tp/api/suites/${editing.id}`, {
@@ -1429,8 +1618,15 @@ export function createAutomationSection(kit: ClientKit) {
               ...(typeof editing.version === 'number' ? { expectedVersion: editing.version } : {}),
             }),
           })
+          setResult(
+            `测试套件 ${editing.id} 已保存（${mode === 'parallel' ? `并行 · ${payload.concurrency} 并发` : '串行'}）`,
+          )
         } else {
-          await call('/tp/api/suites', { method: 'POST', body: JSON.stringify(payload) })
+          const res = await call<{ item: SuiteItem }>('/tp/api/suites', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          })
+          setResult(`测试套件 ${res.item?.id ?? ''} 已创建`)
         }
         setOpen(false)
         await list.reload()
@@ -1442,12 +1638,42 @@ export function createAutomationSection(kit: ClientKit) {
         setBusy(false)
       }
     }
-    const runSuite = async (item: SuiteItem): Promise<void> => {
-      const kind = kindOf(item)
-      if (kind === 'app') {
-        setError('APP 串行套件自动执行需接入 Appium 与真机/模拟器，当前版本支持在 APP 自动化模块维护套件与回归清单。')
-        return
+    const saveDetailComposition = async (): Promise<void> => {
+      if (!detail) return
+      setBusy(true)
+      setError(null)
+      setDetailError(null)
+      try {
+        const keptDisabled = detailDisabled.filter((id) => detailMembers.includes(id))
+        const res = await call<{ item: SuiteItem }>(`/tp/api/suites/${encodeURIComponent(detail.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            scenarioIds: detailMembers,
+            disabledIds: keptDisabled,
+            ...(typeof detail.version === 'number' ? { expectedVersion: detail.version } : {}),
+          }),
+        })
+        setDetailSource(
+          res.item ?? {
+            ...detail,
+            scenarioIds: [...detailMembers],
+            disabledIds: keptDisabled,
+            version: (detail.version ?? 0) + 1,
+          },
+        )
+        setDetailDisabled(keptDisabled)
+        setResult(`测试套件 ${detail.id} 成员编排已保存`)
+        await list.reload()
+      } catch (err) {
+        const msg = toErrorMessage(err)
+        setError(msg)
+        setDetailError(msg)
+        if (msg.includes('已被他处修改')) await list.reload()
+      } finally {
+        setBusy(false)
       }
+    }
+    const runSuite = async (item: SuiteItem): Promise<void> => {
       const environmentId = envId || envItems[0]?.id || ''
       if (!environmentId) {
         setError('先在「测试环境」创建一个环境再执行套件')
@@ -1476,10 +1702,26 @@ export function createAutomationSection(kit: ClientKit) {
         const results = res.results ?? []
         const batchHint = res.batchRun ? `（批次 ${res.batchRun.id}）` : ''
         setResult(
-          `已执行 ${results.length} ${unitLabel(kind)}${batchHint}：${results
+          `已执行 ${results.length} 个节点流${batchHint}：${results
             .map((entry) => `${entry.runId}(${entry.status}${entry.flaky ? '/偶发' : ''})`)
             .join('、')}`,
         )
+        await list.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setBusy(false)
+      }
+    }
+    const copySuite = async (item: SuiteItem): Promise<void> => {
+      setBusy(true)
+      setError(null)
+      setResult(null)
+      try {
+        const res = await call<{ item: SuiteItem }>(`/tp/api/suites/${encodeURIComponent(item.id)}/copy`, {
+          method: 'POST',
+        })
+        setResult(`测试套件已复制：${res.item.id} · ${res.item.name}（与原件独立维护）`)
         await list.reload()
       } catch (err) {
         setError(toErrorMessage(err))
@@ -1498,16 +1740,208 @@ export function createAutomationSection(kit: ClientKit) {
       setResult(null)
       try {
         await call(`/tp/api/suites/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
+        if (detail?.id === item.id) setDetailSource(null)
         setResult(`测试套件 ${item.id} 已删除`)
         await list.reload()
       } catch (err) {
         setError(toErrorMessage(err))
       }
     }
+
+    const renderEditMember = (id: string, index: number): JSX.Element => {
+      const member = previewMembers([id], disabledIds)[0]
+      const isDisabled = disabledIds.includes(id)
+      return h(
+        'div',
+        {
+          key: id,
+          className: `tp-suite-order-row${isDisabled ? ' is-disabled' : ''}${dragId === id ? ' is-dragging' : ''}`,
+          draggable: true,
+          'data-member-id': id,
+          onDragStart: (event: React.DragEvent<HTMLDivElement>) => {
+            event.dataTransfer.effectAllowed = 'move'
+            event.dataTransfer.setData('text/plain', id)
+            setDragId(id)
+          },
+          onDragOver: (event: React.DragEvent<HTMLDivElement>) => {
+            event.preventDefault()
+            event.dataTransfer.dropEffect = 'move'
+          },
+          onDrop: (event: React.DragEvent<HTMLDivElement>) => {
+            event.preventDefault()
+            const sourceId = dragId || event.dataTransfer.getData('text/plain')
+            setPicked((prev) => reorderIds(prev, sourceId, id))
+            setDragId('')
+          },
+          onDragEnd: () => setDragId(''),
+        },
+        h('span', { className: 'tp-suite-drag', 'aria-hidden': true }, '⋮⋮'),
+        h(
+          'label',
+          { className: 'tp-check-item tp-suite-member-check' },
+          h('input', {
+            type: 'checkbox',
+            checked: !isDisabled,
+            'aria-label': `启用成员 ${id}`,
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+              setDisabledIds((prev) => toggleId(prev, id, event.target.checked)),
+          }),
+          h('span', { className: 'tp-suite-member-name', title: `${id} · ${member.name}` }, `${id} · ${member.name}`),
+        ),
+        h('span', { className: `tp-pill ${memberStateClass(member.state)}` }, memberStateLabel(member.state)),
+        h(
+          'div',
+          { className: 'tp-suite-order-actions' },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn tp-btn-sm tp-btn-ghost',
+              'aria-label': `上移 ${id}`,
+              disabled: index === 0,
+              onClick: () => setPicked((prev) => moveId(prev, index, -1)),
+            },
+            '↑',
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn tp-btn-sm tp-btn-ghost',
+              'aria-label': `下移 ${id}`,
+              disabled: index === picked.length - 1,
+              onClick: () => setPicked((prev) => moveId(prev, index, 1)),
+            },
+            '↓',
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn tp-btn-sm tp-btn-ghost',
+              'aria-label': `移除成员 ${id}`,
+              onClick: () => removePicked(id),
+            },
+            '移除',
+          ),
+        ),
+      )
+    }
+
+    const renderDetailMember = (id: string, index: number): JSX.Element => {
+      const member = previewMembers([id], detailDisabled)[0]
+      const isDisabled = detailDisabled.includes(id)
+      return h(
+        'div',
+        {
+          key: id,
+          className: `tp-suite-order-row${isDisabled ? ' is-disabled' : ''}${detailDragId === id ? ' is-dragging' : ''}`,
+          draggable: true,
+          'data-member-id': id,
+          onDragStart: (event: React.DragEvent<HTMLDivElement>) => {
+            event.dataTransfer.effectAllowed = 'move'
+            event.dataTransfer.setData('text/plain', id)
+            setDetailDragId(id)
+          },
+          onDragOver: (event: React.DragEvent<HTMLDivElement>) => {
+            event.preventDefault()
+            event.dataTransfer.dropEffect = 'move'
+          },
+          onDrop: (event: React.DragEvent<HTMLDivElement>) => {
+            event.preventDefault()
+            const sourceId = detailDragId || event.dataTransfer.getData('text/plain')
+            setDetailMembers((prev) => reorderIds(prev, sourceId, id))
+            setDetailDragId('')
+          },
+          onDragEnd: () => setDetailDragId(''),
+        },
+        h('span', { className: 'tp-suite-drag', 'aria-hidden': true }, '⋮⋮'),
+        h(
+          'label',
+          { className: 'tp-check-item tp-suite-member-check' },
+          h('input', {
+            type: 'checkbox',
+            checked: !isDisabled,
+            'aria-label': `详情启用成员 ${id}`,
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+              setDetailDisabled((prev) => toggleId(prev, id, event.target.checked)),
+          }),
+          h('span', { className: 'tp-suite-member-name', title: `${id} · ${member.name}` }, `${id} · ${member.name}`),
+        ),
+        h('span', { className: `tp-pill ${memberStateClass(member.state)}` }, memberStateLabel(member.state)),
+        h(
+          'div',
+          { className: 'tp-suite-order-actions' },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn tp-btn-sm tp-btn-ghost',
+              'aria-label': `详情上移 ${id}`,
+              disabled: index === 0,
+              onClick: () => setDetailMembers((prev) => moveId(prev, index, -1)),
+            },
+            '↑',
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn tp-btn-sm tp-btn-ghost',
+              'aria-label': `详情下移 ${id}`,
+              disabled: index === detailMembers.length - 1,
+              onClick: () => setDetailMembers((prev) => moveId(prev, index, 1)),
+            },
+            '↓',
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn tp-btn-sm tp-btn-ghost',
+              'aria-label': `详情移除成员 ${id}`,
+              onClick: () => removeDetailMember(id),
+            },
+            '移除',
+          ),
+        ),
+      )
+    }
+
+    const detailTabs: Array<{ value: 'members' | 'runs' | 'plans'; label: string }> = [
+      { value: 'members', label: '成员组成' },
+      { value: 'runs', label: '运行历史' },
+      { value: 'plans', label: '引用计划' },
+    ]
+
     return h(
       'div',
       { className: 'tp-stack' },
       h(ErrorBanner, { error: list.error ?? error }),
+      h(
+        'div',
+        { className: 'tp-kpis' },
+        h(StatCard, {
+          label: '测试套件',
+          value: String(items.length),
+          hint: '节点流组合回归资产',
+        }),
+        h(StatCard, {
+          label: '串行套件',
+          value: String(items.filter((item) => item.executionMode !== 'parallel').length),
+          hint: '按成员顺序逐个执行',
+        }),
+        h(StatCard, {
+          label: '并行套件',
+          value: String(items.filter((item) => item.executionMode === 'parallel').length),
+          hint: '受并发上限约束（1–10）',
+        }),
+        h(StatCard, {
+          label: '含跳过成员',
+          value: String(items.filter((item) => membersOf(item).some((member) => member.state !== 'runnable')).length),
+          hint: '停用、缺失或未确认成员执行时跳过',
+        }),
+      ),
       h(
         'div',
         { className: 'tp-toolbar' },
@@ -1519,7 +1953,7 @@ export function createAutomationSection(kit: ClientKit) {
             null,
             `测试套件（${filtered.length}${filtered.length !== items.length ? `/${items.length}` : ''}）`,
           ),
-          h('span', { className: 'tp-hint' }, '把节点流组合成回归套件，按顺序执行'),
+          h('span', { className: 'tp-hint' }, '组合节点流、编排执行顺序与并发，支持详情、复制与运行历史'),
         ),
         h(
           'div',
@@ -1541,20 +1975,33 @@ export function createAutomationSection(kit: ClientKit) {
       h(
         FilterBar,
         {
-          activeCount: query ? 1 : 0,
+          activeCount: activeFilters,
           onReset: () => {
             setQuery('')
-            setKindFilter('')
+            setStatusFilter('')
           },
         },
         h('input', {
           className: 'tp-input tp-filter-search',
-
           value: query,
           onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value),
-          placeholder: '搜索套件编号、名称或说明…',
+          placeholder: '搜索套件编号、名称、说明或成员…',
           'aria-label': '搜索测试套件',
         }),
+        h(
+          Select,
+          {
+            className: 'tp-select',
+            value: statusFilter,
+            onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
+              setStatusFilter(e.target.value as '' | 'serial' | 'parallel' | 'skip'),
+            'aria-label': '套件筛选',
+          },
+          h('option', { value: '' }, '全部编排'),
+          h('option', { value: 'serial' }, '串行执行'),
+          h('option', { value: 'parallel' }, '并行执行'),
+          h('option', { value: 'skip' }, '含跳过成员'),
+        ),
       ),
       result ? h('div', { className: 'tp-success' }, result) : null,
       batch && batchHidden
@@ -1570,7 +2017,7 @@ export function createAutomationSection(kit: ClientKit) {
           )
         : null,
       items.length === 0
-        ? h(Empty, { text: '暂无测试套件', hint: '新建套件后可选择多个节点流组合执行。' })
+        ? h(Empty, { text: '暂无测试套件', hint: '新建套件后可选择多个节点流组合执行，支持串行/并行与成员启停。' })
         : filtered.length === 0
           ? h(Empty, { text: '暂无匹配的测试套件', hint: '请调整搜索词或筛选条件。' })
           : h(
@@ -1581,16 +2028,19 @@ export function createAutomationSection(kit: ClientKit) {
                 columns: [
                   { label: '编号', narrow: 'secondary' },
                   { label: '名称', narrow: 'primary' },
-                  { label: '类型', compact: true, narrow: 'badge' },
-                  { label: '内容', narrow: 'secondary' },
+                  { label: '执行方式', compact: true, narrow: 'badge' },
+                  { label: '成员编排', narrow: 'secondary' },
                   { label: '操作' },
                 ],
               },
               h(
                 'tbody',
                 null,
-                paged.items.map((item) =>
-                  h(
+                paged.items.map((item) => {
+                  const members = membersOf(item)
+                  const counts = countMembers(members)
+                  const skipped = skippedText(members)
+                  return h(
                     'tr',
                     { key: item.id },
                     h('td', { className: 'tp-mono' }, item.id),
@@ -1607,8 +2057,27 @@ export function createAutomationSection(kit: ClientKit) {
                           : null,
                       ),
                     ),
-                    h('td', null, h('span', { className: 'tp-pill tp-pill-gray' }, kindLabel(kindOf(item)))),
-                    h('td', { className: 'tp-hint' }, contentOf(item)),
+                    h(
+                      'td',
+                      null,
+                      h(
+                        'span',
+                        {
+                          className: `tp-pill ${item.executionMode === 'parallel' ? 'tp-pill-green' : 'tp-pill-gray'}`,
+                        },
+                        modeText(item),
+                      ),
+                    ),
+                    h(
+                      'td',
+                      null,
+                      h('div', { className: 'tp-hint' }, `成员 ${item.scenarioIds.length} · 将执行 ${counts.runnable}`),
+                      h(
+                        'div',
+                        { className: 'tp-hint' },
+                        skipped ? `将跳过：${skipped}` : members.length === 0 ? '暂无成员' : '全部可执行',
+                      ),
+                    ),
                     h(
                       'td',
                       { className: 'tp-table-actions' },
@@ -1616,14 +2085,22 @@ export function createAutomationSection(kit: ClientKit) {
                         direct: [
                           {
                             label: busy ? '执行中…' : '执行',
-                            disabled: busy || kindOf(item) === 'app',
+                            disabled: busy,
                             onClick: () => {
                               void runSuite(item)
                             },
                           },
+                          { label: '详情', onClick: () => openDetail(item) },
                           { label: '编辑', onClick: () => openEdit(item) },
                         ],
                         overflow: [
+                          {
+                            label: '复制套件',
+                            disabled: busy,
+                            onClick: () => {
+                              void copySuite(item)
+                            },
+                          },
                           {
                             label: '删除',
                             danger: true,
@@ -1634,8 +2111,8 @@ export function createAutomationSection(kit: ClientKit) {
                         ],
                       }),
                     ),
-                  ),
-                ),
+                  )
+                }),
               ),
             ),
       h(Pager, { page: paged.page, total: filtered.length, onPage: paged.setPage }),
@@ -1666,12 +2143,19 @@ export function createAutomationSection(kit: ClientKit) {
                 { className: 'tp-stack tp-gap-3' },
                 h(
                   'div',
-                  { className: 'tp-flex-row tp-gap-2' },
+                  { className: 'tp-flex-row tp-gap-2 tp-wrap' },
                   h(Badge, { status: batch.status }),
                   h('span', { className: 'tp-hint' }, `已结束 ${finished} / 总计 ${counts.total}`),
                   batch.currentTitle && isRunActive(batch.status)
                     ? h('span', { className: 'tp-hint' }, `当前执行项：${batch.currentTitle}`)
                     : null,
+                ),
+                h(
+                  'div',
+                  { className: 'tp-hint' },
+                  batch.executionMode === 'parallel'
+                    ? `并行执行 · 并发上限 ${batch.concurrency ?? 1}`
+                    : '串行执行 · 按成员顺序逐个运行',
                 ),
                 h(
                   'div',
@@ -1695,6 +2179,18 @@ export function createAutomationSection(kit: ClientKit) {
                   h('span', { className: 'tp-hint' }, `中断 ${counts.interrupted}`),
                   h('span', { className: 'tp-hint' }, `待执行 ${pending}`),
                 ),
+                batch.skippedTargets && batch.skippedTargets.length > 0
+                  ? h(
+                      'div',
+                      { className: 'tp-hint' },
+                      `已跳过 ${batch.skippedTargets.length} 个成员：${batch.skippedTargets
+                        .map(
+                          (target) =>
+                            `${target.id}${target.title ? ` ${target.title}` : ''}（${skipReasonLabel(target.reason)}）`,
+                        )
+                        .join('、')}`,
+                    )
+                  : null,
                 batch.error ? h(ErrorBanner, { error: batch.error }) : null,
                 h(
                   'div',
@@ -1716,7 +2212,7 @@ export function createAutomationSection(kit: ClientKit) {
               footer: h(
                 'div',
                 { className: 'tp-drawer-foot-split' },
-                h('span', { className: 'tp-hint' }, drawerKindLabel()),
+                h('span', { className: 'tp-hint' }, `节点流套件 · ${picked.length}/20 成员`),
                 h(
                   'div',
                   { className: 'tp-drawer-foot-group' },
@@ -1731,7 +2227,8 @@ export function createAutomationSection(kit: ClientKit) {
             },
             h(
               'form',
-              { id: 'tp-suite-form', onSubmit: submit },
+              { id: 'tp-suite-form', className: 'tp-stack', onSubmit: submit },
+              error ? h(ErrorBanner, { error }) : null,
               h(
                 Field,
                 { label: '名称' },
@@ -1767,66 +2264,423 @@ export function createAutomationSection(kit: ClientKit) {
               ),
               h(
                 Field,
-                { label: drawerKindLabel() + '（按勾选顺序执行）' },
+                { label: '执行模式' },
                 h(
                   'div',
-                  { className: 'tp-check-list' },
-                  ...(drawerKindLabel() === 'Web 套件'
-                    ? webScriptItems.map((script) =>
-                        h(
-                          'label',
-                          { key: script.id, className: 'tp-check-item' },
-                          h('input', {
-                            type: 'checkbox',
-                            checked: pickedWeb.includes(script.id),
-                            onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                              setPickedWeb((prev) =>
-                                e.target.checked ? [...prev, script.id] : prev.filter((id) => id !== script.id),
-                              ),
-                          }),
-                          ' ' + script.id + ' · ' + script.name,
-                        ),
+                  { className: 'tp-suite-mode-row' },
+                  h(Seg, {
+                    value: mode,
+                    items: [
+                      { value: 'serial', label: '串行' },
+                      { value: 'parallel', label: '并行' },
+                    ],
+                    onChange: (next: string) => setMode(next === 'parallel' ? 'parallel' : 'serial'),
+                  }),
+                  mode === 'parallel'
+                    ? h(
+                        'label',
+                        { className: 'tp-suite-concurrency' },
+                        '并发上限',
+                        h('input', {
+                          type: 'number',
+                          min: 1,
+                          max: 10,
+                          value: concurrency,
+                          'aria-label': '并行并发上限',
+                          className: 'tp-input',
+                          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                            setConcurrency(Math.min(Math.max(Number(e.target.value) || 1, 1), 10)),
+                          onBlur: () => setConcurrency((prev) => Math.min(Math.max(Number(prev) || 1, 1), 10)),
+                        }),
                       )
-                    : drawerKindLabel() === 'APP 套件'
-                      ? appScriptItems.map((script) =>
-                          h(
-                            'label',
-                            { key: script.id, className: 'tp-check-item' },
-                            h('input', {
-                              type: 'checkbox',
-                              checked: pickedApp.includes(script.id),
-                              onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                                setPickedApp((prev) =>
-                                  e.target.checked ? [...prev, script.id] : prev.filter((id) => id !== script.id),
-                                ),
-                            }),
-                            ' ' + script.id + ' · ' + script.name,
-                          ),
-                        )
-                      : scenarioItems.map((scenario) =>
-                          h(
-                            'label',
-                            { key: scenario.id, className: 'tp-check-item' },
-                            h('input', {
-                              type: 'checkbox',
-                              checked: picked.includes(scenario.id),
-                              onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                                setPicked((prev) =>
-                                  e.target.checked ? [...prev, scenario.id] : prev.filter((id) => id !== scenario.id),
-                                ),
-                            }),
-                            ` ${scenario.id} · ${scenario.name}`,
-                          ),
-                        )),
-                  drawerKindLabel() === 'Web 套件' && webScriptItems.length === 0
-                    ? h('span', { className: 'tp-hint' }, '还没有 Web 自动化用例，请先在「Web 自动化」创建。')
-                    : drawerKindLabel() === 'APP 套件' && appScriptItems.length === 0
-                      ? h('span', { className: 'tp-hint' }, '还没有 APP 自动化用例，请先在「APP 自动化」创建。')
-                      : drawerKindLabel() === '节点流套件' && scenarioItems.length === 0
-                        ? h('span', { className: 'tp-hint' }, '还没有节点流，请先在「测试用例」创建。')
-                        : null,
+                    : h('span', { className: 'tp-hint' }, '按成员顺序逐个执行'),
+                ),
+                h(
+                  'div',
+                  { className: 'tp-hint' },
+                  mode === 'parallel'
+                    ? `并行模式最多同时执行 ${concurrency} 个成员（上限 10），其余成员排队等待；停用、缺失、未确认成员自动跳过。`
+                    : '串行模式按成员顺序逐个执行；停用、缺失、未确认成员自动跳过。',
                 ),
               ),
+              h(
+                Field,
+                { label: `成员编排（已选 ${picked.length}/20）` },
+                h(
+                  'div',
+                  { className: 'tp-suite-section-head' },
+                  h('span', { className: 'tp-hint' }, '拖动或用 ↑ ↓ 调整执行顺序，取消勾选可临时停用'),
+                  h(
+                    'div',
+                    { className: 'tp-suite-inline-actions' },
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'tp-btn tp-btn-sm tp-btn-ghost',
+                        disabled: picked.length === 0,
+                        onClick: () => setPickedAllEnabled(true),
+                      },
+                      '全部启用',
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'tp-btn tp-btn-sm tp-btn-ghost',
+                        disabled: picked.length === 0,
+                        onClick: () => setPickedAllEnabled(false),
+                      },
+                      '全部停用',
+                    ),
+                  ),
+                ),
+                picked.length === 0
+                  ? h(Empty, { text: '尚未选择成员', hint: '从下方候选区按用例或按接口添加节点流。' })
+                  : h(
+                      'div',
+                      { className: 'tp-suite-order-list', 'aria-label': '已选套件成员' },
+                      picked.map((id, index) => renderEditMember(id, index)),
+                    ),
+              ),
+              h(
+                Field,
+                { label: '候选节点流' },
+                h(
+                  'div',
+                  { className: 'tp-suite-candidate-head' },
+                  h(Seg, {
+                    value: pickMode,
+                    items: [
+                      { value: 'cases', label: '按用例' },
+                      { value: 'interfaces', label: '按接口' },
+                    ],
+                    onChange: (next: string) => {
+                      setPickMode(next === 'interfaces' ? 'interfaces' : 'cases')
+                      setCandidatePicked([])
+                    },
+                  }),
+                  h('input', {
+                    className: 'tp-input tp-filter-search',
+                    value: candidateQuery,
+                    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setCandidateQuery(e.target.value),
+                    placeholder: pickMode === 'cases' ? '搜索用例编号或名称…' : '搜索接口编号、方法或路径…',
+                    'aria-label': pickMode === 'cases' ? '搜索候选用例' : '搜索候选接口',
+                  }),
+                  pickMode === 'cases'
+                    ? h(
+                        Select,
+                        {
+                          className: 'tp-select',
+                          value: candidateStatus,
+                          onChange: (e: React.ChangeEvent<HTMLSelectElement>) =>
+                            setCandidateStatus(e.target.value as 'all' | 'confirmed' | 'draft'),
+                          'aria-label': '候选状态筛选',
+                        },
+                        h('option', { value: 'all' }, '全部状态'),
+                        h('option', { value: 'confirmed' }, '已确认'),
+                        h('option', { value: 'draft' }, '草稿'),
+                      )
+                    : null,
+                ),
+                pickMode === 'cases'
+                  ? candidateScenarios.length === 0
+                    ? h(Empty, { text: '暂无匹配的节点流用例', hint: '调整搜索条件或先在「测试用例」创建并确认用例。' })
+                    : h(
+                        'div',
+                        { className: 'tp-suite-candidate-list', 'aria-label': '候选节点流用例' },
+                        candidateScenarios.map((scenario) => {
+                          const confirmed = scenario.status === 'confirmed'
+                          const already = picked.includes(scenario.id)
+                          const checked = candidatePicked.includes(scenario.id)
+                          return h(
+                            'label',
+                            {
+                              key: scenario.id,
+                              className: `tp-suite-candidate-row${!confirmed || already ? ' is-disabled' : ''}`,
+                            },
+                            h('input', {
+                              type: 'checkbox',
+                              checked,
+                              disabled: !confirmed || already,
+                              'aria-label': `选择用例 ${scenario.id}`,
+                              onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                setCandidatePicked((prev) =>
+                                  event.target.checked
+                                    ? [...prev, scenario.id]
+                                    : prev.filter((value) => value !== scenario.id),
+                                ),
+                            }),
+                            h('span', { className: 'tp-suite-candidate-name' }, `${scenario.id} · ${scenario.name}`),
+                            confirmed
+                              ? already
+                                ? h('span', { className: 'tp-pill tp-pill-green' }, '已添加')
+                                : null
+                              : h('span', { className: 'tp-pill tp-pill-amber' }, '草稿不可选'),
+                          )
+                        }),
+                      )
+                  : candidateInterfaces.length === 0
+                    ? h(Empty, { text: '暂无匹配的接口', hint: '先在「接口管理」维护接口并关联已确认用例。' })
+                    : h(
+                        'div',
+                        { className: 'tp-suite-candidate-list', 'aria-label': '候选接口' },
+                        candidateInterfaces.map((iface) => {
+                          const linked = linkedConfirmedScenarios(iface.id)
+                          const allAdded = linked.length > 0 && linked.every((scenario) => picked.includes(scenario.id))
+                          const checked = candidatePicked.includes(iface.id)
+                          return h(
+                            'label',
+                            {
+                              key: iface.id,
+                              className: `tp-suite-candidate-row${linked.length === 0 || allAdded ? ' is-disabled' : ''}`,
+                            },
+                            h('input', {
+                              type: 'checkbox',
+                              checked,
+                              disabled: linked.length === 0 || allAdded,
+                              'aria-label': `选择接口 ${iface.id}`,
+                              onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                setCandidatePicked((prev) =>
+                                  event.target.checked
+                                    ? [...prev, iface.id]
+                                    : prev.filter((value) => value !== iface.id),
+                                ),
+                            }),
+                            h(
+                              'span',
+                              { className: 'tp-suite-candidate-name' },
+                              `${iface.method} ${iface.path} · ${iface.name}（${linked.length} 个已确认关联用例）`,
+                            ),
+                            allAdded
+                              ? h('span', { className: 'tp-pill tp-pill-green' }, '已全部添加')
+                              : linked.length === 0
+                                ? h('span', { className: 'tp-pill tp-pill-gray' }, '无已确认用例')
+                                : null,
+                          )
+                        }),
+                      ),
+                h(
+                  'div',
+                  { className: 'tp-suite-candidate-foot' },
+                  h(
+                    'span',
+                    { className: 'tp-hint' },
+                    pickMode === 'cases'
+                      ? '仅可添加已确认用例；草稿需先确认，已添加或草稿用例不可选。'
+                      : '勾选接口后点击添加，将加入该接口关联的全部已确认用例。',
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn',
+                      disabled: candidatePicked.length === 0,
+                      onClick: addCandidates,
+                    },
+                    `添加所选（${candidatePicked.length}）`,
+                  ),
+                ),
+              ),
+            ),
+          )
+        : null,
+      detail
+        ? h(
+            Drawer,
+            {
+              title: `测试套件详情 · ${detail.name}`,
+              subtitle: `${detail.id} · 版本 v${detail.version ?? 1} · ${modeText(detail)}`,
+              onClose: () => setDetailSource(null),
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-split' },
+                h('span', { className: 'tp-hint' }, `成员 ${detailMembers.length} · 已停用 ${detailDisabled.length}`),
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => setDetailSource(null) }, '关闭'),
+              ),
+            },
+            h(
+              'div',
+              { className: 'tp-stack' },
+              detailError ? h(ErrorBanner, { error: detailError }) : null,
+              h(
+                'div',
+                { className: 'tp-tabs', role: 'tablist', 'aria-label': '套件详情页签' },
+                detailTabs.map((tab) =>
+                  h(
+                    'button',
+                    {
+                      key: tab.value,
+                      type: 'button',
+                      role: 'tab',
+                      'aria-selected': detailTab === tab.value,
+                      className: `tp-tab${detailTab === tab.value ? ' active' : ''}`,
+                      onClick: () => setDetailTab(tab.value),
+                    },
+                    tab.label,
+                  ),
+                ),
+              ),
+              detailTab === 'members'
+                ? (() => {
+                    const members = previewMembers(detailMembers, detailDisabled)
+                    const counts = countMembers(members)
+                    const skipped = skippedText(members)
+                    return h(
+                      'div',
+                      { className: 'tp-stack' },
+                      h(
+                        'div',
+                        { className: 'tp-drawer-section' },
+                        h(
+                          'div',
+                          { className: 'tp-flex-row tp-gap-2 tp-wrap' },
+                          h('span', { className: 'tp-pill tp-pill-gray' }, modeText(detail)),
+                          h('span', { className: 'tp-pill tp-pill-green' }, `将执行 ${counts.runnable}`),
+                          h(
+                            'span',
+                            { className: `tp-pill ${counts.skipped > 0 ? 'tp-pill-amber' : 'tp-pill-gray'}` },
+                            `将跳过 ${counts.skipped}`,
+                          ),
+                        ),
+                        h(
+                          'div',
+                          { className: 'tp-hint' },
+                          skipped
+                            ? `跳过原因：${skipped}。修改后用「保存编排」写回套件。`
+                            : '全部成员可执行；禁用成员、缺失资产与未确认用例不会被执行且不会计入进度总数。',
+                        ),
+                      ),
+                      h(
+                        'div',
+                        { className: 'tp-suite-section-head' },
+                        h('span', { className: 'tp-hint' }, '拖动或用 ↑ ↓ 调整执行顺序，取消勾选可临时停用'),
+                        h(
+                          'div',
+                          { className: 'tp-suite-inline-actions' },
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tp-btn tp-btn-sm tp-btn-ghost',
+                              disabled: detailMembers.length === 0,
+                              onClick: () => setDetailAllEnabled(true),
+                            },
+                            '全部启用',
+                          ),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tp-btn tp-btn-sm tp-btn-ghost',
+                              disabled: detailMembers.length === 0,
+                              onClick: () => setDetailAllEnabled(false),
+                            },
+                            '全部停用',
+                          ),
+                        ),
+                      ),
+                      detailMembers.length === 0
+                        ? h(Empty, { text: '该套件暂无成员', hint: '可在「编辑」中添加节点流成员。' })
+                        : h(
+                            'div',
+                            { className: 'tp-suite-order-list', 'aria-label': '详情套件成员' },
+                            detailMembers.map((id, index) => renderDetailMember(id, index)),
+                          ),
+                      h(
+                        'div',
+                        { className: 'tp-suite-detail-save' },
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tp-btn tp-btn-primary',
+                            disabled: busy,
+                            onClick: () => {
+                              void saveDetailComposition()
+                            },
+                          },
+                          busy ? '保存中…' : '保存编排',
+                        ),
+                      ),
+                    )
+                  })()
+                : detailTab === 'runs'
+                  ? h(
+                      'div',
+                      { className: 'tp-stack' },
+                      detailLoading
+                        ? h('div', { className: 'tp-hint' }, '正在加载运行历史…')
+                        : detailRuns.length === 0
+                          ? h(Empty, { text: '暂无运行历史', hint: '执行该套件后，批次会记录在这里。' })
+                          : h(
+                              'div',
+                              { className: 'tp-suite-run-list' },
+                              detailRuns.map((entry) =>
+                                h(
+                                  'div',
+                                  { key: entry.id, className: 'tp-suite-run-card' },
+                                  h(
+                                    'div',
+                                    { className: 'tp-flex-row tp-gap-2 tp-wrap' },
+                                    h('span', { className: 'tp-mono' }, entry.id),
+                                    h(Badge, { status: entry.status }),
+                                    h('span', { className: 'tp-hint' }, fmtTime(entry.createdAt)),
+                                  ),
+                                  h(
+                                    'div',
+                                    { className: 'tp-hint' },
+                                    `${entry.executionMode === 'parallel' ? `并行 · 并发上限 ${entry.concurrency ?? 1}` : '串行'} · 通过 ${entry.counts?.passed ?? 0} / 失败 ${entry.counts?.failed ?? 0} / 总计 ${entry.counts?.total ?? 0}`,
+                                  ),
+                                  entry.skippedTargets && entry.skippedTargets.length > 0
+                                    ? h(
+                                        'div',
+                                        { className: 'tp-hint' },
+                                        `跳过成员：${entry.skippedTargets
+                                          .map(
+                                            (target) =>
+                                              `${target.id}${target.title ? ` ${target.title}` : ''}（${skipReasonLabel(target.reason)}）`,
+                                          )
+                                          .join('、')}`,
+                                      )
+                                    : null,
+                                  entry.error ? h(ErrorBanner, { error: entry.error }) : null,
+                                ),
+                              ),
+                            ),
+                    )
+                  : detailPlans.length === 0
+                    ? h(Empty, {
+                        text: '暂无引用该套件的执行计划',
+                        hint: '在「执行计划」创建计划并绑定该套件后会显示在这里。',
+                      })
+                    : h(
+                        'div',
+                        { className: 'tp-suite-plan-list' },
+                        detailPlans.map((plan) =>
+                          h(
+                            'div',
+                            { key: plan.id, className: 'tp-suite-plan-card' },
+                            h(
+                              'div',
+                              { className: 'tp-flex-row tp-gap-2 tp-wrap' },
+                              h('span', { className: 'tp-mono' }, plan.id),
+                              h('strong', null, plan.name),
+                              h(
+                                'span',
+                                { className: `tp-pill ${plan.enabled ? 'tp-pill-green' : 'tp-pill-gray'}` },
+                                plan.enabled ? '已启用' : '已停用',
+                              ),
+                            ),
+                            h(
+                              'div',
+                              { className: 'tp-hint' },
+                              `Cron：${plan.cron} · 下次执行 ${fmtTime(plan.nextRunAt)} · 最近执行 ${fmtTime(plan.lastRunAt)}${plan.lastStatus ? `（${plan.lastStatus}）` : ''}`,
+                            ),
+                            plan.lastError ? h(ErrorBanner, { error: plan.lastError }) : null,
+                          ),
+                        ),
+                      ),
             ),
           )
         : null,

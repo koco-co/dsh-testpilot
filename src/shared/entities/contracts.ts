@@ -1113,6 +1113,7 @@ export const fixturePatch = z.object({
 })
 
 export const SUITE_KIND = z.enum(['scenario', 'web', 'app'])
+export const SUITE_EXECUTION_MODE = z.enum(['serial', 'parallel'])
 
 export const WEB_TRACE_MODE = z.enum(['always', 'on-failure', 'on-first-retry'])
 export type WebTraceMode = z.infer<typeof WEB_TRACE_MODE>
@@ -1145,6 +1146,15 @@ export const suiteSchema = z.object({
     .default([]),
   /** 套件单条失败自动重试次数（0–3 次，重试通过标注 flaky=true）。 */
   retryCount: z.number().int().min(0).max(3).default(0),
+  /** 成员执行方式：串行（默认，兼容既有套件）/ 并行。 */
+  executionMode: SUITE_EXECUTION_MODE.default('serial'),
+  /** 并行执行的最大并发成员数（1–10，串行模式忽略）。 */
+  concurrency: z.number().int().min(1).max(10).default(1),
+  /** 套件编排中主动停用的成员 ID（保留成员与顺序，执行与调度时跳过）。 */
+  disabledIds: z
+    .array(z.string().regex(/^(SCN|WEB|APP)-\d{3,}$/))
+    .max(60)
+    .default([]),
   ...meta,
 })
 
@@ -1167,6 +1177,12 @@ export const suiteCreate = z.object({
     .max(20)
     .optional(),
   retryCount: z.number().int().min(0).max(3).optional(),
+  executionMode: SUITE_EXECUTION_MODE.optional(),
+  concurrency: z.number().int().min(1).max(10).optional(),
+  disabledIds: z
+    .array(z.string().regex(/^(SCN|WEB|APP)-\d{3,}$/))
+    .max(60)
+    .optional(),
 })
 
 export const suitePatch = z.object({
@@ -1188,6 +1204,12 @@ export const suitePatch = z.object({
     .max(20)
     .optional(),
   retryCount: z.number().int().min(0).max(3).optional(),
+  executionMode: SUITE_EXECUTION_MODE.optional(),
+  concurrency: z.number().int().min(1).max(10).optional(),
+  disabledIds: z
+    .array(z.string().regex(/^(SCN|WEB|APP)-\d{3,}$/))
+    .max(60)
+    .optional(),
 })
 
 export const planSchema = z.object({

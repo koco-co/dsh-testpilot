@@ -400,6 +400,18 @@ export const batchRunSchema = z.object({
   targets: z.array(batchTargetSchema).max(500).optional(),
   /** A16：当前正在执行的目标 ID，仅后台场景批次填写。 */
   currentTargetId: z.string().nullable().optional(),
+  /** A19：套件批次执行方式与并行上限。 */
+  executionMode: z.enum(['serial', 'parallel']).optional(),
+  concurrency: z.number().int().min(1).max(10).optional(),
+  /** A19：执行前被跳过的套件成员（停用/缺失/未确认），不计入 counts.total。 */
+  skippedTargets: z
+    .array(
+      batchTargetSchema.extend({
+        reason: z.enum(['disabled', 'missing', 'unconfirmed']),
+      }),
+    )
+    .max(100)
+    .optional(),
   /** 是否由宿主后台任务执行；用于区分进程退出后的陈旧 running 批次。 */
   background: z.boolean().optional(),
   error: z.string().max(4000).nullable().optional(),

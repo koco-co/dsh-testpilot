@@ -31,6 +31,9 @@ export interface SharedSuiteItem {
   appScriptIds: string[]
   browsers?: WebBrowser[]
   retryCount?: number
+  executionMode?: 'serial' | 'parallel'
+  concurrency?: number
+  disabledIds?: string[]
   envId: string | null
   version?: number
   updatedAt?: string
