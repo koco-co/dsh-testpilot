@@ -152,6 +152,9 @@ const created = {
   a8InterfaceIds: [],
   a8MappingIds: [],
   a8ScenarioId: '',
+  a11InterfaceId: '',
+  a11FixtureId: '',
+  a11ScenarioId: '',
 }
 const consoleErrors = []
 const expectedOfflineConsoleErrors = []
@@ -3041,12 +3044,153 @@ try {
   await a9Modal.waitFor({ state: 'hidden', timeout: 5000 })
   console.log('✓ E2E 41: 生成用例弹窗多接口选择、并行子代理会话与预执行范围通过')
 
+  // E2E 42: 节点流 JSON 双向应用/并行标记与测试夹具后置清理 UI（A11）
+  const a11Stamp = Date.now()
+  const a11Iface = (
+    await api('/tp/api/interfaces', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: `E2E_A11_接口-${a11Stamp}`,
+        method: 'GET',
+        path: `/e2e/step?delay=30&stamp=${a11Stamp}`,
+        module: 'E2E_A11',
+        summary: 'A11 UI validation',
+        status: 'confirmed',
+      }),
+    })
+  ).item
+  created.a11InterfaceId = a11Iface.id
+  const a11FixtureName = `E2E_A11_夹具-${a11Stamp}`
+  const a11Fixture = (
+    await api('/tp/api/fixtures', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: a11FixtureName,
+        description: 'A11 UI 后置清理验证',
+        steps: [],
+        afterSteps: [{ kind: 'request', interfaceId: a11Iface.id, name: '清理 A11 数据' }],
+      }),
+    })
+  ).item
+  created.a11FixtureId = a11Fixture.id
+  const a11ScenarioName = `E2E_A11_节点流-${a11Stamp}`
+  const a11Scenario = (
+    await api('/tp/api/scenarios', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: a11ScenarioName,
+        description: 'A11 UI 初始说明',
+        fixtureId: a11Fixture.id,
+        steps: [
+          { kind: 'request', interfaceId: a11Iface.id, name: 'A11 并发步骤一', parallel_with_next: true },
+          { kind: 'request', interfaceId: a11Iface.id, name: 'A11 并发步骤二' },
+        ],
+      }),
+    })
+  ).item
+  created.a11ScenarioId = a11Scenario.id
+
+  await clickTopModule('接口自动化')
+  await clickSubmenu('测试用例')
+  const a11Row = page
+    .locator('.tp-content tbody tr')
+    .filter({ hasText: a11ScenarioName })
+    .filter({ has: page.getByRole('button', { name: '打开编排', exact: true }) })
+    .first()
+  await a11Row.waitFor({ state: 'visible', timeout: 10000 })
+  await a11Row.getByRole('button', { name: '打开编排', exact: true }).click()
+  const a11Drawer = page.locator('.tp-drawer[role="dialog"]:visible').filter({ hasText: a11ScenarioName }).first()
+  await a11Drawer.waitFor({ state: 'visible', timeout: 10000 })
+  assert((await a11Drawer.getByRole('tab', { name: 'JSON', exact: true }).count()) === 1, 'A11 should expose JSON tab')
+  assert(
+    (await a11Drawer.getByRole('button', { name: 'AI 构建', exact: true }).count()) === 1,
+    'A11 should expose AI build button',
+  )
+  assert(
+    (await a11Drawer.getByLabel('第 1 步与下一步并行', { exact: true }).isChecked()) === true,
+    'A11 seeded parallel flag should render checked',
+  )
+  await a11Drawer.getByRole('tab', { name: 'JSON', exact: true }).click()
+  const a11JsonArea = a11Drawer.getByLabel('节点流 JSON', { exact: true })
+  await a11JsonArea.waitFor({ state: 'visible', timeout: 5000 })
+  assert(
+    (await a11Drawer.getByRole('button', { name: '复制 JSON', exact: true }).count()) >= 1,
+    'A11 JSON tab should expose copy JSON',
+  )
+  const a11JsonBefore = JSON.parse(await a11JsonArea.inputValue())
+  assert(a11JsonBefore.steps[0].parallel_with_next === true, 'A11 JSON should carry parallel_with_next')
+  await a11JsonArea.fill('{bad json')
+  await a11Drawer.getByRole('button', { name: '应用 JSON 到表单', exact: true }).click()
+  await a11Drawer.getByText('JSON 应用失败', { exact: false }).first().waitFor({ state: 'visible', timeout: 5000 })
+  const a11JsonNext = {
+    ...a11JsonBefore,
+    name: `${a11ScenarioName}-JSON`,
+    description: 'A11 UI JSON 已应用',
+    steps: [...a11JsonBefore.steps, { kind: 'wait', waitMs: 25, name: 'A11 JSON 追加等待' }],
+  }
+  await a11JsonArea.fill(JSON.stringify(a11JsonNext, null, 2))
+  await a11Drawer.getByRole('button', { name: '应用 JSON 到表单', exact: true }).click()
+  await a11Drawer.getByLabel('第 1 步与下一步并行', { exact: true }).waitFor({ state: 'visible', timeout: 5000 })
+  assert(
+    (await a11Drawer.getByLabel('第 1 步与下一步并行', { exact: true }).isChecked()) === true,
+    'A11 JSON apply should retain parallel flag',
+  )
+  assert(
+    (await a11Drawer.getByLabel('第 3 步与下一步并行', { exact: true }).isDisabled()) === true,
+    'A11 last step parallel checkbox should be disabled',
+  )
+  await a11Drawer.getByLabel('第 1 步与下一步并行', { exact: true }).uncheck()
+  await a11Drawer.getByLabel('第 1 步与下一步并行', { exact: true }).check()
+  await a11Drawer.getByRole('button', { name: '保存', exact: true }).click()
+  await a11Drawer.getByText('已保存', { exact: true }).waitFor({ state: 'visible', timeout: 8000 })
+  const a11Saved = (await api(`/tp/api/scenarios/${a11Scenario.id}`)).item
+  assert(a11Saved.name === `${a11ScenarioName}-JSON`, 'A11 JSON name should persist via UI save')
+  assert(a11Saved.description === 'A11 UI JSON 已应用', 'A11 JSON description should persist via UI save')
+  assert(a11Saved.steps.length === 3 && a11Saved.steps[2].kind === 'wait', 'A11 JSON appended wait step should persist')
+  assert(
+    a11Saved.steps[0].parallel_with_next === true && !a11Saved.steps[1].parallel_with_next,
+    'A11 parallel flag should persist after save',
+  )
+  await a11Drawer.getByRole('button', { name: '取消', exact: true }).click()
+  await a11Drawer.waitFor({ state: 'hidden', timeout: 5000 })
+
+  await clickSubmenu('测试夹具')
+  const a11FixtureRow = page.locator('.tp-content tbody tr').filter({ hasText: a11FixtureName }).first()
+  await a11FixtureRow.waitFor({ state: 'visible', timeout: 10000 })
+  await a11FixtureRow.getByRole('button', { name: '编辑', exact: true }).click()
+  const a11FixtureDrawer = page.locator('.tp-drawer[role="dialog"]:visible').filter({ hasText: '编辑测试夹具' }).first()
+  await a11FixtureDrawer.waitFor({ state: 'visible', timeout: 5000 })
+  const a11FixtureText = await a11FixtureDrawer.innerText()
+  assert(a11FixtureText.includes('后置清理步骤（1/15）'), 'A11 fixture drawer should load afterSteps count')
+  assert(a11FixtureText.includes('A1'), 'A11 fixture drawer should show existing afterSteps row')
+  const a11FixtureInputValues = await a11FixtureDrawer
+    .locator('input')
+    .evaluateAll((inputs) => inputs.map((input) => input.value))
+  assert(a11FixtureInputValues.includes('清理 A11 数据'), 'A11 fixture drawer should load existing afterSteps name')
+  await a11FixtureDrawer.getByRole('button', { name: '添加后置清理步骤', exact: true }).click()
+  await a11FixtureDrawer.getByLabel('夹具后置第 2 步类型', { exact: true }).click()
+  const a11FixtureSelectMenu = page.locator('.tp-select-menu').last()
+  await a11FixtureSelectMenu.waitFor({ state: 'visible', timeout: 5000 })
+  await a11FixtureSelectMenu.getByRole('option', { name: '等待', exact: true }).click()
+  await page.waitForTimeout(200)
+  await a11FixtureDrawer.getByLabel('夹具后置第 2 步等待毫秒', { exact: true }).fill('25')
+  await a11FixtureDrawer.getByRole('button', { name: '保存', exact: true }).click()
+  await a11FixtureDrawer.waitFor({ state: 'hidden', timeout: 8000 })
+  const a11Fixtures = (await api('/tp/api/fixtures')).items
+  const a11FixtureSaved = a11Fixtures.find((item) => item.id === a11Fixture.id)
+  assert(a11FixtureSaved?.afterSteps?.length === 2, 'A11 fixture UI should persist added afterSteps')
+  assert(
+    a11FixtureSaved.afterSteps[1].kind === 'wait' && a11FixtureSaved.afterSteps[1].waitMs === 25,
+    'A11 added afterSteps wait should persist',
+  )
+  console.log('✓ E2E 42: 节点流 JSON 校验/应用/并行标记与测试夹具后置清理 UI 通过')
+
   const unexpectedConsoleErrors = filterExternalHostConsoleErrors(consoleErrors)
   assert(
     unexpectedConsoleErrors.length === 0,
     `unexpected browser console errors:\n${unexpectedConsoleErrors.join('\n')}`,
   )
-  console.log('ALL E2E PASSED (41/41, 0 console errors)')
+  console.log('ALL E2E PASSED (42/42, 0 console errors)')
 } finally {
   if (defectVisibilityBefore !== null) {
     await api('/tp/api/settings', {
@@ -3076,6 +3220,11 @@ try {
   if (created.modBId) await api(`/tp/api/function-modules/${created.modBId}`, { method: 'DELETE' }).catch(() => {})
   if (created.perfId) await api(`/tp/api/perf/scenarios/${created.perfId}`, { method: 'DELETE' }).catch(() => {})
   if (created.webId) await api(`/tp/api/webscripts/${created.webId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a11ScenarioId)
+    await api(`/tp/api/scenarios/${created.a11ScenarioId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a11FixtureId) await api(`/tp/api/fixtures/${created.a11FixtureId}`, { method: 'DELETE' }).catch(() => {})
+  if (created.a11InterfaceId)
+    await api(`/tp/api/interfaces/${created.a11InterfaceId}`, { method: 'DELETE' }).catch(() => {})
   if (created.acScenarioId) await api(`/tp/api/scenarios/${created.acScenarioId}`, { method: 'DELETE' }).catch(() => {})
   if (created.failScenarioId)
     await api(`/tp/api/scenarios/${created.failScenarioId}`, { method: 'DELETE' }).catch(() => {})

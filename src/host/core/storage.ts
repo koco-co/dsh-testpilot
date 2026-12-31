@@ -720,6 +720,9 @@ export async function normalizeScenarioSteps(
     if (input.kind === 'request' && !interfaceId) {
       throw new HttpError(422, `第 ${index + 1} 步 request 缺少 interfaceId`)
     }
+    if (input.parallel_with_next && (input.kind === 'condition' || input.kind === 'loop')) {
+      throw new HttpError(422, `第 ${index + 1} 步控制流步骤不支持 parallel_with_next`)
+    }
     const name = input.name?.trim() || (input.kind === 'wait' ? `等待 ${input.waitMs ?? 0}ms` : `步骤 ${index + 1}`)
     steps.push({
       nodeId: `N${index + 1}`,
@@ -741,6 +744,7 @@ export async function normalizeScenarioSteps(
       ...(input.kind === 'request' && input.protocolRetain ? { protocolRetain: true } : {}),
       body: input.kind === 'request' || input.kind === 'db_assert' ? (input.body ?? null) : null,
       ...(input.continueOnError ? { continueOnError: true } : {}),
+      ...(input.parallel_with_next ? { parallel_with_next: true } : {}),
       assertions: input.assertions ?? [],
       extracts: input.extracts ?? [],
       ...(input.kind === 'request' && input.retry ? { retry: input.retry } : {}),

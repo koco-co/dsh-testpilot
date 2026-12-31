@@ -47,6 +47,7 @@ export function createAutomationSection(kit: ClientKit) {
     const [before, setBefore] = useState('')
     const [after, setAfter] = useState('')
     const [steps, setSteps] = useState<StepDraft[]>([])
+    const [afterSteps, setAfterSteps] = useState<StepDraft[]>([])
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
     const [query, setQuery] = usePageMemory('api-fixtures:query', '')
@@ -63,6 +64,7 @@ export function createAutomationSection(kit: ClientKit) {
       setBefore('')
       setAfter('')
       setSteps([])
+      setAfterSteps([])
       setError(null)
       setOpen(true)
     }
@@ -73,6 +75,7 @@ export function createAutomationSection(kit: ClientKit) {
       setBefore(item.before)
       setAfter(item.after)
       setSteps((item.steps ?? []).map((step) => stepDraftOf(step)))
+      setAfterSteps((item.afterSteps ?? []).map((step) => stepDraftOf(step)))
       setError(null)
       setOpen(true)
     }
@@ -83,6 +86,20 @@ export function createAutomationSection(kit: ClientKit) {
     const removeStep = (index: number): void => setSteps((prev) => prev.filter((_, at) => at !== index))
     const moveStep = (index: number, offset: number): void =>
       setSteps((prev) => {
+        const target = index + offset
+        if (target < 0 || target >= prev.length) return prev
+        const next = prev.slice()
+        const tmp = next[index]
+        next[index] = next[target]
+        next[target] = tmp
+        return next
+      })
+    const updateAfterStep = (index: number, patch: Partial<StepDraft>): void =>
+      setAfterSteps((prev) => prev.map((step, at) => (at === index ? { ...step, ...patch } : step)))
+    const addAfterStep = (): void => setAfterSteps((prev) => (prev.length >= 15 ? prev : [...prev, emptyStepDraft()]))
+    const removeAfterStep = (index: number): void => setAfterSteps((prev) => prev.filter((_, at) => at !== index))
+    const moveAfterStep = (index: number, offset: number): void =>
+      setAfterSteps((prev) => {
         const target = index + offset
         if (target < 0 || target >= prev.length) return prev
         const next = prev.slice()
@@ -111,6 +128,12 @@ export function createAutomationSection(kit: ClientKit) {
           return
         }
       }
+      for (let index = 0; index < afterSteps.length; index += 1) {
+        if (afterSteps[index].kind === 'request' && !afterSteps[index].interfaceId) {
+          setError(`夹具后置第 ${index + 1} 步是调用接口，请选择接口。`)
+          return
+        }
+      }
       setBusy(true)
       setError(null)
       try {
@@ -121,6 +144,7 @@ export function createAutomationSection(kit: ClientKit) {
             before,
             after,
             steps: steps.map(stepDraftPayload),
+            afterSteps: afterSteps.map(stepDraftPayload),
             ...(typeof editing.version === 'number' ? { expectedVersion: editing.version } : {}),
           })
           await call(`/tp/api/fixtures/${editing.id}`, { method: 'PATCH', body: patchBody })
@@ -131,6 +155,7 @@ export function createAutomationSection(kit: ClientKit) {
             before,
             after,
             steps: steps.map(stepDraftPayload),
+            afterSteps: afterSteps.map(stepDraftPayload),
           })
           await call('/tp/api/fixtures', { method: 'POST', body: createBody })
         }
@@ -159,7 +184,9 @@ export function createAutomationSection(kit: ClientKit) {
             null,
             `测试夹具（${filtered.length}${filtered.length !== items.length ? `/${items.length}` : ''}）`,
           ),
-          h(InfoTip, { text: '节点流绑定夹具后，会先执行夹具步骤再执行节点流步骤。' }),
+          h(InfoTip, {
+            text: '节点流绑定夹具后，会先执行夹具前置步骤，结束后在 finally 中执行后置清理步骤（成功或失败都会执行）。',
+          }),
         ),
         h('button', { className: 'tp-btn tp-btn-primary', onClick: openCreate }, '新建夹具'),
       ),
@@ -202,7 +229,13 @@ export function createAutomationSection(kit: ClientKit) {
                     { key: item.id },
                     h('td', { className: 'tp-mono' }, item.id),
                     h('td', null, item.name, h('div', { className: 'tp-hint' }, item.description)),
-                    h('td', { className: 'tp-hint' }, `${(item.steps ?? []).length} 步`),
+                    h(
+                      'td',
+                      { className: 'tp-hint' },
+                      `${(item.steps ?? []).length} 步${
+                        (item.afterSteps ?? []).length > 0 ? ` + 后置 ${item.afterSteps?.length ?? 0} 步` : ''
+                      }`,
+                    ),
                     h('td', { className: 'tp-hint tp-pre-wrap' }, item.before || '—'),
                     h('td', { className: 'tp-hint tp-pre-wrap' }, item.after || '—'),
                     h(
@@ -235,7 +268,11 @@ export function createAutomationSection(kit: ClientKit) {
               footer: h(
                 'div',
                 { className: 'tp-drawer-foot-split' },
-                h('span', { className: 'tp-hint' }, `共 ${steps.length} 个可执行步骤`),
+                h(
+                  'span',
+                  { className: 'tp-hint' },
+                  `共 ${steps.length + afterSteps.length} 个可执行步骤（前置 ${steps.length} / 后置 ${afterSteps.length}）`,
+                ),
                 h(
                   'div',
                   { className: 'tp-drawer-foot-group' },
@@ -395,6 +432,140 @@ export function createAutomationSection(kit: ClientKit) {
                     'button',
                     { type: 'button', className: 'tp-btn', disabled: steps.length >= 15, onClick: addStep },
                     '添加夹具步骤',
+                  ),
+                ),
+              ),
+              h(
+                'div',
+                { className: 'tp-stack tp-mb-3' },
+                h(
+                  'div',
+                  { className: 'tp-hint' },
+                  `后置清理步骤（${afterSteps.length}/15）：节点流主流程结束后在 finally 中按顺序执行（成功或失败均执行）。`,
+                ),
+                afterSteps.length === 0
+                  ? h('div', { className: 'tp-hint' }, '还没有后置清理步骤。')
+                  : h(
+                      'div',
+                      { className: 'tp-stack' },
+                      afterSteps.map((step, index) =>
+                        h(
+                          'div',
+                          { key: index, className: 'tp-step-editor' },
+                          h(
+                            'div',
+                            { className: 'tp-step-editor-head' },
+                            h('span', { className: 'tp-flow-node' }, `A${index + 1}`),
+                            h(
+                              Select,
+                              {
+                                value: step.kind,
+                                onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                  updateAfterStep(index, {
+                                    kind: event.target.value === 'wait' ? 'wait' : 'request',
+                                  }),
+                                'aria-label': `夹具后置第 ${index + 1} 步类型`,
+                              },
+                              h('option', { value: 'request' }, '调用接口'),
+                              h('option', { value: 'wait' }, '等待'),
+                            ),
+                            h(
+                              'div',
+                              { className: 'tp-flow-actions' },
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'tp-btn',
+                                  disabled: index === 0,
+                                  onClick: () => moveAfterStep(index, -1),
+                                },
+                                '上移',
+                              ),
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'tp-btn',
+                                  disabled: index === afterSteps.length - 1,
+                                  onClick: () => moveAfterStep(index, 1),
+                                },
+                                '下移',
+                              ),
+                              h(
+                                'button',
+                                { type: 'button', className: 'tp-btn', onClick: () => removeAfterStep(index) },
+                                '删除',
+                              ),
+                            ),
+                          ),
+                          step.kind === 'request'
+                            ? h(
+                                'div',
+                                { className: 'tp-step-grid' },
+                                h(
+                                  Field,
+                                  { label: '接口' },
+                                  h(
+                                    Select,
+                                    {
+                                      value: step.interfaceId,
+                                      onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                                        updateAfterStep(index, { interfaceId: event.target.value }),
+                                      'aria-label': `夹具后置第 ${index + 1} 步接口`,
+                                      searchable: true,
+                                    },
+                                    h('option', { value: '' }, apiItems.length > 0 ? '选择接口…' : '还没有接口'),
+                                    apiItems.map((api) =>
+                                      h(
+                                        'option',
+                                        { key: api.id, value: api.id },
+                                        `${api.id} · ${api.method} ${api.path}`,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                h(
+                                  Field,
+                                  { label: '步骤名（可空，留空自动）' },
+                                  h('input', {
+                                    value: step.name,
+                                    maxLength: 120,
+                                    onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                      updateAfterStep(index, { name: event.target.value }),
+                                    placeholder: '例如：清理 测试数据',
+                                  }),
+                                ),
+                              )
+                            : h(
+                                Field,
+                                { label: '等待毫秒（0–10000）' },
+                                h('input', {
+                                  type: 'number',
+                                  min: 0,
+                                  max: WAIT_MAX_MS,
+                                  step: 100,
+                                  value: step.waitMs,
+                                  onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                    updateAfterStep(index, { waitMs: event.target.value }),
+                                  'aria-label': `夹具后置第 ${index + 1} 步等待毫秒`,
+                                }),
+                              ),
+                        ),
+                      ),
+                    ),
+                h(
+                  'div',
+                  { className: 'tp-row' },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tp-btn',
+                      disabled: afterSteps.length >= 15,
+                      onClick: addAfterStep,
+                    },
+                    '添加后置清理步骤',
                   ),
                 ),
               ),

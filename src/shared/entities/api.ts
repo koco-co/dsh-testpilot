@@ -250,6 +250,8 @@ export const scenarioStepSchema = z.object({
   body: z.string().max(200_000).nullable().default(null),
   /** 步骤失败后是否继续执行后续步骤（默认 false，失败即停）。 */
   continueOnError: z.boolean().optional(),
+  /** 与相邻下一步并行发送（A11，仅普通可执行步骤；控制流步骤不支持）。 */
+  parallel_with_next: z.boolean().optional(),
   /** 步骤所属分组名称（用于长链路折叠展示）。 */
   group: z.string().max(80).optional(),
   /** 是否禁用该步骤（执行时跳过不中断流程）。 */

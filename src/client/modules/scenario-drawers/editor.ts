@@ -5,13 +5,11 @@ import {
   assertionDraftsOf,
   createRulesEditor,
   extractDraftsOf,
-  rulesDirty,
   validateRules,
   type RulesErrors,
 } from '../../rules-editor.js'
 import {
   WAIT_MAX_MS,
-  clampWaitMs,
   emptyStepDraft,
   stepDraftOf,
   stepDraftPayload,
@@ -23,7 +21,23 @@ import { mergeExtracted, runToResultData, runsOfScenario } from '../scenario-sha
 import type { ApiItem, EnvItem, FixtureItem } from '../api/types.js'
 import { toErrorMessage } from '../../../shared/utils.js'
 import { collectEnvVarSuggestions, createVarAutocomplete, type EnvVarSuggestion } from '../api/env-var-autocomplete.js'
+import { copyText } from '../../ui/clipboard.js'
 import type { createScenarioExecutionDrawers } from './execution.js'
+import type { AiSessionTask } from '../../prompts.js'
+
+/** 清理不再满足并发前提的标记（最后一步、控制流或其下一步是控制流）。 */
+function sanitizeParallelSteps(steps: StepDraft[]): StepDraft[] {
+  return steps.map((step, index) => {
+    const next = steps[index + 1]
+    const eligible =
+      Boolean(next) &&
+      step.kind !== 'condition' &&
+      step.kind !== 'loop' &&
+      next.kind !== 'condition' &&
+      next.kind !== 'loop'
+    return step.parallelWithNext && !eligible ? { ...step, parallelWithNext: false } : step
+  })
+}
 
 export function createScenarioEditorDrawer(
   kit: ClientKit,
@@ -39,6 +53,8 @@ export function createScenarioEditorDrawer(
 
     requestPageAction,
     confirmDialog,
+    showToast,
+    startTestModeAiTask,
 
     Badge,
     Select,
@@ -92,6 +108,9 @@ export function createScenarioEditorDrawer(
     const [error, setError] = useState<string | null>(null)
     const [message, setMessage] = useState<string | null>(null)
     const [outcome, setOutcome] = useState<ScenarioRunRecord | null>(null)
+    const [jsonText, setJsonText] = useState<string | null>(null)
+    const [jsonError, setJsonError] = useState('')
+    const [aiBuilding, setAiBuilding] = useState(false)
     const [stepErrors, setStepErrors] = useState<Record<number, RulesErrors>>({})
     const [scriptTestOut, setScriptTestOut] = useState<Record<number, { ok: boolean; logs: string[]; error?: string }>>(
       {},
@@ -199,12 +218,12 @@ export function createScenarioEditorDrawer(
       setName(item.name)
       setDescription(item.description ?? '')
       setFixtureId(item.fixtureId ?? '')
-      setSteps(item.steps.map(stepDraftOf))
+      setSteps(sanitizeParallelSteps(item.steps.map(stepDraftOf)))
     }, [detail.data, initialized])
 
     const clearStepErrors = (): void => setStepErrors({})
     const updateStep = (index: number, patch: Partial<StepDraft>): void => {
-      setSteps((prev) => prev.map((step, at) => (at === index ? { ...step, ...patch } : step)))
+      setSteps((prev) => sanitizeParallelSteps(prev.map((step, at) => (at === index ? { ...step, ...patch } : step))))
       setStepErrors((prev) => {
         if (!prev[index]) return prev
         const next = { ...prev }
@@ -214,11 +233,11 @@ export function createScenarioEditorDrawer(
     }
     const addStep = (): void => {
       clearStepErrors()
-      setSteps((prev) => (prev.length >= MAX_SCENARIO_STEPS ? prev : [...prev, emptyStepDraft()]))
+      setSteps((prev) => sanitizeParallelSteps(prev.length >= MAX_SCENARIO_STEPS ? prev : [...prev, emptyStepDraft()]))
     }
     const removeStep = (index: number): void => {
       clearStepErrors()
-      setSteps((prev) => prev.filter((_, at) => at !== index))
+      setSteps((prev) => sanitizeParallelSteps(prev.filter((_, at) => at !== index)))
     }
     const moveStep = (index: number, offset: number): void => {
       clearStepErrors()
@@ -229,30 +248,41 @@ export function createScenarioEditorDrawer(
         const tmp = next[index]
         next[index] = next[target]
         next[target] = tmp
-        return next
+        return sanitizeParallelSteps(next)
       })
     }
 
     const savedSteps = current?.steps ?? []
-    const dirty = current
-      ? name.trim() !== current.name ||
-        description.trim() !== (current.description ?? '') ||
-        (current.fixtureId ?? '') !== fixtureId ||
-        savedSteps.length !== steps.length ||
-        steps.some((step, index) => {
-          const saved = savedSteps[index]
-          if (!saved) return true
-          if (saved.kind !== step.kind) return true
-          if (step.kind === 'request') {
-            if ((saved.interfaceId ?? '') !== step.interfaceId || (saved.body ?? '') !== step.body) return true
-            return rulesDirty({ assertions: step.assertions ?? [], extracts: step.extracts ?? [] }, saved)
-          }
-          return (saved.waitMs ?? 0) !== clampWaitMs(step.waitMs)
-        })
-      : false
+    const draftPayload = {
+      name: name.trim(),
+      description: description.trim(),
+      fixtureId: fixtureId || null,
+      steps: steps.map(stepDraftPayload),
+    }
+    const savedPayload = current
+      ? {
+          name: current.name,
+          description: current.description ?? '',
+          fixtureId: current.fixtureId ?? null,
+          steps: savedSteps.map(stepDraftOf).map(stepDraftPayload),
+        }
+      : null
+    const dirty = savedPayload ? JSON.stringify(draftPayload) !== JSON.stringify(savedPayload) : false
+    const draftJson = JSON.stringify(
+      {
+        name,
+        description,
+        fixtureId: fixtureId || null,
+        steps: steps.map(stepDraftPayload),
+      },
+      null,
+      2,
+    )
 
     const [nameError, setNameError] = useState('')
-    const [editorTab, setEditorTab] = useState<'flow' | 'config' | 'runs'>(props.scenarioId ? 'flow' : 'config')
+    const [editorTab, setEditorTab] = useState<'flow' | 'config' | 'json' | 'runs'>(
+      props.scenarioId ? 'flow' : 'config',
+    )
     const duplicateStep = (index: number): void => {
       clearStepErrors()
       setSteps((prev) => {
@@ -267,7 +297,7 @@ export function createScenarioEditorDrawer(
         }
         const next = prev.slice()
         next.splice(index + 1, 0, copy)
-        return next
+        return sanitizeParallelSteps(next)
       })
     }
     const save = async (): Promise<void> => {
@@ -394,9 +424,104 @@ export function createScenarioEditorDrawer(
       const env = envItems.find((item) => item.id === id)
       return env ? env.name : id
     }
+    const copyDraftJson = (): void => {
+      void copyText(jsonText ?? draftJson).then((ok) => {
+        if (ok) showToast.success('已复制节点流 JSON')
+        else showToast.error('复制失败，请检查剪贴板权限')
+      })
+    }
+
+    const applyDraftJson = (): void => {
+      const raw = jsonText ?? draftJson
+      try {
+        const parsed: unknown = JSON.parse(raw)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new Error('顶层必须是 JSON 对象')
+        }
+        const record = parsed as Record<string, unknown>
+        if (typeof record.name !== 'string') throw new Error('name 必须是字符串')
+        if (record.description !== undefined && typeof record.description !== 'string') {
+          throw new Error('description 必须是字符串')
+        }
+        if (record.fixtureId !== undefined && record.fixtureId !== null && typeof record.fixtureId !== 'string') {
+          throw new Error('fixtureId 必须是字符串或 null')
+        }
+        if (record.fixtureId && !/^FIX-\d{3,}$/.test(String(record.fixtureId))) {
+          throw new Error('fixtureId 格式应为 FIX-###')
+        }
+        if (!Array.isArray(record.steps)) throw new Error('steps 必须是数组')
+        if (record.steps.length > MAX_SCENARIO_STEPS) {
+          throw new Error(`steps 最多 ${MAX_SCENARIO_STEPS} 步`)
+        }
+        const validKinds = ['request', 'wait', 'condition', 'loop', 'db_assert']
+        const nextSteps = record.steps.map((rawStep: unknown, index: number) => {
+          if (!rawStep || typeof rawStep !== 'object' || Array.isArray(rawStep)) {
+            throw new Error(`第 ${index + 1} 步必须是对象`)
+          }
+          const stepRecord = rawStep as Record<string, unknown>
+          if (typeof stepRecord.kind !== 'string' || !validKinds.includes(stepRecord.kind)) {
+            throw new Error(`第 ${index + 1} 步 kind 无效`)
+          }
+          return stepDraftOf(stepRecord as Parameters<typeof stepDraftOf>[0])
+        })
+        setName(record.name)
+        setDescription(typeof record.description === 'string' ? record.description : '')
+        setFixtureId(typeof record.fixtureId === 'string' ? record.fixtureId : '')
+        setSteps(sanitizeParallelSteps(nextSteps))
+        setNameError('')
+        setJsonText(null)
+        setJsonError('')
+        setMessage('已从 JSON 应用到表单，请检查后保存生效。')
+        setEditorTab('flow')
+      } catch (err) {
+        setJsonError(`JSON 应用失败：${toErrorMessage(err)}`)
+        setMessage(null)
+      }
+    }
+
+    const startAiBuild = async (): Promise<void> => {
+      if (!current) return
+      setError(null)
+      setAiBuilding(true)
+      const task: AiSessionTask = {
+        title: `请为节点流 ${current.id}（${current.name}，当前 ${steps.length} 步）构建完整的节点流 JSON 草稿：`,
+        skill: 'api-case-orchestration',
+        instruction: [
+          '请依据 `api-case-orchestration` 技能检查并完善当前节点流编排，输出可直接粘贴到节点流编辑器 JSON 页的完整 JSON 草稿。',
+          '',
+          '1. **只输出一个 JSON 代码块**，顶层字段为 name/description/fixtureId/steps；不要修改或删除已有节点流资产，也不要直接写入正式配置。',
+          '2. **保持编辑器字段契约**：步骤支持 kind(request|wait|condition|loop|db_assert)、interfaceId、name、waitMs、body、assertions、extracts、preScript、postScript、group、disabled、parallel_with_next 等；request 步骤必须关联上下文中已存在的接口 ID。',
+          '3. **检查编排质量**：核对步骤顺序、变量引用、断言与提取；仅在确实需要并发时对相邻非控制流步骤设置 parallel_with_next=true，并说明原因。',
+          '4. **输出由人工确认**：回复中简要说明调整点，并给出完整 JSON；由我在编辑器内应用并保存。',
+        ].join('\n'),
+        context: [
+          `- 节点流：${current.id} ${current.name}（状态 ${current.status}）`,
+          `- 当前编辑器步骤 JSON：\n${draftJson}`,
+          `- 可用接口（最多展示 80 个）：\n${
+            apiItems.length > 0
+              ? apiItems
+                  .slice(0, 80)
+                  .map((item) => `  - ${item.id} ${item.method} ${item.path}`)
+                  .join('\n')
+              : '  （暂无接口）'
+          }`,
+          `- 当前选择环境：${environmentId || '未选择'}`,
+        ].join('\n'),
+      }
+      try {
+        await startTestModeAiTask(task)
+        setMessage('已在 test-mode 新会话发送节点流构建提示，请等待 AI 返回 JSON 草稿。')
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setAiBuilding(false)
+      }
+    }
+
     const headerExtra = h(
       React.Fragment,
       null,
+      h('button', { type: 'button', className: 'tp-btn tp-btn-sm', onClick: copyDraftJson }, '复制 JSON'),
       current ? h(Badge, { status: current.status }) : null,
       current && current.status === 'draft'
         ? h(
@@ -481,11 +606,26 @@ export function createScenarioEditorDrawer(
                 {
                   type: 'button',
                   role: 'tab',
+                  'aria-selected': editorTab === 'json',
+                  className: `tp-tab${editorTab === 'json' ? ' tp-tab-active' : ''}`,
+                  onClick: () => {
+                    setJsonText(null)
+                    setJsonError('')
+                    setEditorTab('json')
+                  },
+                },
+                'JSON',
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  role: 'tab',
                   'aria-selected': editorTab === 'runs',
                   className: `tp-tab${editorTab === 'runs' ? ' tp-tab-active' : ''}`,
                   onClick: () => setEditorTab('runs'),
                 },
-                `运行记录（${historyRuns.length}）`,
+                `运行结果（${historyRuns.length}）`,
               ),
             ),
             editorTab === 'config'
@@ -584,13 +724,40 @@ export function createScenarioEditorDrawer(
                           : h(
                               'div',
                               { className: 'tp-hint' },
-                              '按节点顺序串行执行，失败即停，变量以 {{name}} 自动传递。',
+                              '按节点顺序执行，失败即停；开启「与下一步并行」的相邻步骤会同时发送，变量以 {{name}} 自动传递。',
                             ),
                       )
                     : null,
                   h(
                     DrawerSection,
                     { title: `步骤编排（${steps.length}）` },
+                    current
+                      ? h(
+                          'div',
+                          { className: 'tp-row tp-gap-2 tp-mb-2' },
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tp-btn',
+                              disabled: aiBuilding,
+                              onClick: () => {
+                                void startAiBuild()
+                              },
+                            },
+                            aiBuilding ? 'AI 构建中…' : 'AI 构建',
+                          ),
+                          h(
+                            'span',
+                            { className: 'tp-hint' },
+                            '在 test-mode 新会话中由 AI 生成当前节点流 JSON 草稿（不直接写入，需人工应用保存）。',
+                          ),
+                        )
+                      : h(
+                          'div',
+                          { className: 'tp-hint tp-mb-2' },
+                          '保存节点流后可使用「AI 构建」生成节点流 JSON 草稿。',
+                        ),
                     activeFixture
                       ? h(
                           React.Fragment,
@@ -661,6 +828,13 @@ export function createScenarioEditorDrawer(
                                       : 'http'))
                                 : 'http'
                               const groupKey = (step.group ?? '').trim()
+                              const nextStep = steps[index + 1]
+                              const parallelDisabled =
+                                !nextStep ||
+                                step.kind === 'condition' ||
+                                step.kind === 'loop' ||
+                                nextStep.kind === 'condition' ||
+                                nextStep.kind === 'loop'
                               if (groupKey && collapsedGroups[groupKey]) {
                                 return h(
                                   'div',
@@ -738,6 +912,25 @@ export function createScenarioEditorDrawer(
                                       onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
                                         updateStep(index, { group: event.target.value }),
                                     }),
+                                    h(
+                                      'label',
+                                      {
+                                        className: 'tp-flex-row tp-gap-1 tp-text-sm',
+                                        title: parallelDisabled
+                                          ? '仅相邻的非控制流步骤支持并行'
+                                          : '开启后与相邻下一步同时发送',
+                                        style: parallelDisabled ? { opacity: 0.5 } : undefined,
+                                      },
+                                      h('input', {
+                                        type: 'checkbox',
+                                        checked: Boolean(step.parallelWithNext),
+                                        disabled: parallelDisabled,
+                                        'aria-label': `第 ${index + 1} 步与下一步并行`,
+                                        onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+                                          updateStep(index, { parallelWithNext: event.target.checked }),
+                                      }),
+                                      '与下一步并行',
+                                    ),
                                     h(
                                       'div',
                                       { className: 'tp-flow-actions' },
@@ -1349,7 +1542,7 @@ export function createScenarioEditorDrawer(
                       h(
                         'span',
                         { className: 'tp-hint' },
-                        `步骤按 N1、N2… 顺序串行执行（最多 ${MAX_SCENARIO_STEPS} 个）。`,
+                        `步骤按 N1、N2… 顺序执行（最多 ${MAX_SCENARIO_STEPS} 个）；开启「与下一步并行」时相邻两步同时发送。`,
                       ),
                     ),
                   ),
@@ -1363,6 +1556,46 @@ export function createScenarioEditorDrawer(
                         }),
                       )
                     : null,
+                )
+              : null,
+            editorTab === 'json'
+              ? h(
+                  DrawerSection,
+                  { title: '节点流 JSON' },
+                  h(
+                    'div',
+                    { className: 'tp-hint' },
+                    'JSON 与当前用例配置、节点流表单保持同一份草稿；修改文本后点击「应用 JSON 到表单」再保存。',
+                  ),
+                  h('textarea', {
+                    className: 'tp-input tp-mono',
+                    style: { width: '100%', minHeight: 380, marginTop: 8 },
+                    'aria-label': '节点流 JSON',
+                    value: jsonText ?? draftJson,
+                    spellCheck: false,
+                    onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => {
+                      setJsonText(event.target.value)
+                      if (jsonError) setJsonError('')
+                    },
+                  }),
+                  jsonError ? h('div', { className: 'tp-field-err' }, jsonError) : null,
+                  h(
+                    'div',
+                    { className: 'tp-row tp-gap-2 tp-mt-2' },
+                    h('button', { type: 'button', className: 'tp-btn', onClick: copyDraftJson }, '复制 JSON'),
+                    h(
+                      'button',
+                      { type: 'button', className: 'tp-btn tp-btn-primary', onClick: applyDraftJson },
+                      '应用 JSON 到表单',
+                    ),
+                    h(
+                      'span',
+                      { className: 'tp-hint' },
+                      jsonText !== null && jsonText !== draftJson
+                        ? 'JSON 已修改，应用后回填表单。'
+                        : '当前 JSON 与表单一致。',
+                    ),
+                  ),
                 )
               : null,
             editorTab === 'runs'
@@ -1385,7 +1618,7 @@ export function createScenarioEditorDrawer(
                         { title: '历史执行' },
                         h(ScenarioHistory, { scenarioId: current.id, runs: historyRuns, envName }),
                       )
-                    : h(Empty, { text: '保存节点流并执行后，将在此展示历史运行记录。' }),
+                    : h(Empty, { text: '保存节点流并执行后，将在此展示历史运行结果。' }),
                 )
               : null,
           ),

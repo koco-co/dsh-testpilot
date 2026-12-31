@@ -138,6 +138,7 @@ export interface FixtureItem {
   before: string
   after: string
   steps?: ScenarioStepRecord[]
+  afterSteps?: ScenarioStepRecord[]
   version?: number
   updatedAt: string
 }

@@ -475,6 +475,8 @@ export const scenarioStepInput = z.object({
   protocolRetain: z.boolean().optional(),
   /** 步骤失败后是否继续执行后续步骤。 */
   continueOnError: z.boolean().optional(),
+  /** 与相邻下一步并行发送（A11）。 */
+  parallel_with_next: z.boolean().optional(),
   group: z.string().max(80).optional(),
   disabled: z.boolean().optional(),
   assertions: z.array(assertionSchema).max(20).optional(),

@@ -818,6 +818,41 @@ export async function executeScenario(spec: ScenarioExecRequest, signal?: AbortS
           continue
         }
       }
+      const nextStep = scenario.steps[index + 1]
+      if (
+        step.parallel_with_next &&
+        index + 1 < mainLimit &&
+        nextStep &&
+        nextStep.kind !== 'condition' &&
+        nextStep.kind !== 'loop'
+      ) {
+        const before = steps.length
+        const [firstRes, secondRes] = await Promise.all([
+          runSingleStep(step, index, false),
+          runSingleStep(nextStep, index + 1, false),
+        ])
+        const added = steps.splice(before).sort((a, b) => a.index - b.index)
+        steps.push(...added)
+        index += 1
+        const pairs = [
+          { res: firstRes, step },
+          { res: secondRes, step: nextStep },
+        ]
+        const abortedPair = pairs.find((pair) => pair.res.aborted)
+        if (abortedPair) {
+          status = scenarioTimedOut ? 'error' : 'canceled'
+          error = scenarioTimedOut ? `场景超时（${scenarioTimeoutMs}ms）` : '执行已取消'
+          break
+        }
+        const failedPairs = pairs.filter((pair) => !pair.res.ok)
+        if (failedPairs.length > 0) {
+          const firstFailed = failedPairs[0]
+          status = firstFailed.res.stepStatus === 'error' ? 'error' : 'failed'
+          error = firstFailed.res.errMsg
+          if (failedPairs.some((pair) => !pair.step.continueOnError)) break
+        }
+        continue
+      }
       const res = await runSingleStep(step, index, false)
       if (res.aborted) {
         status = scenarioTimedOut ? 'error' : 'canceled'

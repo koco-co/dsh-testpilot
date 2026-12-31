@@ -55,6 +55,8 @@ export interface StepDraft {
   /** 分组名称与禁用跳过开关（#452）。 */
   group?: string
   disabled?: boolean
+  /** 与相邻下一步并行发送（A11）。 */
+  parallelWithNext?: boolean
 }
 
 export const WAIT_MAX_MS = 10_000
@@ -81,6 +83,7 @@ export const emptyStepDraft = (): StepDraft => ({
   postScriptAlways: false,
   group: '',
   disabled: false,
+  parallelWithNext: false,
 })
 
 export const clampWaitMs = (text: string): number => {
@@ -112,6 +115,7 @@ export const stepDraftOf = (step: {
   postScriptAlways?: boolean | null
   group?: string | null
   disabled?: boolean | null
+  parallel_with_next?: boolean | null
 }): StepDraft => ({
   kind:
     step.kind === 'wait' || step.kind === 'condition' || step.kind === 'loop' || step.kind === 'db_assert'
@@ -138,6 +142,7 @@ export const stepDraftOf = (step: {
   postScriptAlways: Boolean(step.postScriptAlways),
   group: step.group ?? '',
   disabled: Boolean(step.disabled),
+  parallelWithNext: Boolean(step.parallel_with_next),
 })
 
 export const stepDraftPayload = (step: StepDraft): Record<string, unknown> => {
@@ -147,6 +152,7 @@ export const stepDraftPayload = (step: StepDraft): Record<string, unknown> => {
   const group = (step.group ?? '').trim()
   if (group) payload.group = group
   if (step.disabled) payload.disabled = true
+  if (step.parallelWithNext) payload.parallel_with_next = true
   if (step.kind === 'wait') {
     payload.interfaceId = null
     payload.waitMs = clampWaitMs(step.waitMs)
@@ -201,6 +207,7 @@ export interface ScenarioStepRecord {
   expectedRowCount?: number
   assertions: ApiAssertion[]
   extracts: ApiExtract[]
+  parallel_with_next?: boolean
 }
 
 export interface ScenarioRecord {
