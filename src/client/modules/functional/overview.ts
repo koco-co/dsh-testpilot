@@ -992,13 +992,7 @@ export function createOverviewSection(kit: ClientKit) {
               title: '项目版本',
               description: '查看当前工作区已保存的工作版快照，或保存当前资产计数作为基线版本。',
               onClose: () => setVersionsOpen(false),
-              footer: [
-                h(
-                  Button,
-                  { key: 'close', onClick: () => setVersionsOpen(false) },
-                  '关闭',
-                ),
-              ],
+              footer: [h(Button, { key: 'close', onClick: () => setVersionsOpen(false) }, '关闭')],
             },
             h(
               'div',

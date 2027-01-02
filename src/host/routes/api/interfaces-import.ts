@@ -388,8 +388,7 @@ const dispatchApiInterfaceRoutes = createRouter([
         })
         return
       } catch (firstErr) {
-        const looksHtml =
-          fetched.contentType.includes('html') || /^\s*(?:<!doctype html|<html)/i.test(fetched.text)
+        const looksHtml = fetched.contentType.includes('html') || /^\s*(?:<!doctype html|<html)/i.test(fetched.text)
         if (!looksHtml) {
           throw new HttpError(422, `未能解析该在线文档：${toErrorMessage(firstErr)}`)
         }

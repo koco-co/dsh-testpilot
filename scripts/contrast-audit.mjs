@@ -264,7 +264,9 @@ try {
   assert(pageCount > 40, `只巡检到 ${pageCount} 个页面，未完成全站扫描`)
   assert(disabledControls.length >= 10, `只抓到 ${disabledControls.length} 个禁用控件，覆盖不足`)
   if (disabledControls.length < 20) {
-    console.log(`  ! 当前工作区数据较少，可见禁用控件为 ${disabledControls.length} 个（业务数据填充后会自动复核 >= 20）`)
+    console.log(
+      `  ! 当前工作区数据较少，可见禁用控件为 ${disabledControls.length} 个（业务数据填充后会自动复核 >= 20）`,
+    )
   }
   const failedDisabled = disabledControls.filter((r) => r.ratio < MIN_CONTRAST)
   if (failedDisabled.length) {

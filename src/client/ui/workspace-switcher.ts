@@ -306,12 +306,24 @@ export function createWorkspaceSwitcher(deps: {
                     },
                     h(
                       'div',
-                      { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, minWidth: 0, flex: 1 } },
+                      {
+                        style: {
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'flex-start',
+                          gap: 2,
+                          minWidth: 0,
+                          flex: 1,
+                        },
+                      },
                       h('span', { className: 'tp-ellipsis', style: { maxWidth: '100%' } }, item.title),
                       item.path || item.createdAt
                         ? h(
                             'span',
-                            { className: 'tp-hint tp-text-sm tp-ellipsis', style: { maxWidth: '100%', fontSize: 12, fontWeight: 400 } },
+                            {
+                              className: 'tp-hint tp-text-sm tp-ellipsis',
+                              style: { maxWidth: '100%', fontSize: 12, fontWeight: 400 },
+                            },
                             [
                               item.path ? item.path.split('/').filter(Boolean).slice(-2).join('/') : '',
                               item.createdAt ? `创建于 ${String(item.createdAt).slice(0, 10)}` : '',

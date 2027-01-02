@@ -574,7 +574,9 @@ export function createInterfacesFormSection(kit: ClientKit) {
                       ? `**高风险确认结果：已拒绝向高风险接口发起真实请求**（命中：${highRiskTargets
                           .map((i) => i.path || i.name)
                           .slice(0, 8)
-                          .join('、')}），请保留用例草稿并写入 \`executionDisposition: "not_sent"\` 与 \`dispositionReason\`，列入「未执行项（未发请求）」。`
+                          .join(
+                            '、',
+                          )}），请保留用例草稿并写入 \`executionDisposition: "not_sent"\` 与 \`dispositionReason\`，列入「未执行项（未发请求）」。`
                       : highRiskTargets.length > 0 && highRiskPolicy === 'allow_execute'
                         ? '**高风险确认结果：用户已在确认卡显式授权执行高风险接口**；请仅按约定参数范围执行，执行后如实汇报结果。'
                         : '遇到重置、改密、停用、上限造数等破坏性动作须先在会话内明确列出接口、环境与影响范围并向我确认，被拒绝项保留草稿并标 `executionDisposition: "not_sent"`（未发请求）。'
@@ -893,7 +895,11 @@ export function createInterfacesFormSection(kit: ClientKit) {
                 'data-testid': 'high-risk-confirm-card',
                 style: { borderColor: 'var(--tp-danger-border)', background: 'var(--tp-danger-fill)' },
               },
-              h('strong', { className: 'tp-text-sm' }, `高风险操作确认卡（命中 ${highRiskTargets.length} 个高风险目标）`),
+              h(
+                'strong',
+                { className: 'tp-text-sm' },
+                `高风险操作确认卡（命中 ${highRiskTargets.length} 个高风险目标）`,
+              ),
               h(
                 'div',
                 { className: 'tp-hint tp-text-sm' },

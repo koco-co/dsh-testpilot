@@ -257,7 +257,12 @@ try {
     assert(tempDefectId, '清库状态下创建错误边界临时缺陷失败')
     await gotoTestPilot()
     await clickTop('缺陷管理')
-    await page.locator('.tp-subnav-item').filter({ hasText: '缺陷列表' }).first().click().catch(() => {})
+    await page
+      .locator('.tp-subnav-item')
+      .filter({ hasText: '缺陷列表' })
+      .first()
+      .click()
+      .catch(() => {})
   }
   const firstRow = page.locator('table.tp-table tbody tr').first()
   await firstRow.waitFor({ state: 'visible', timeout: 10000 })

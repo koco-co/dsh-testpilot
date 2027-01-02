@@ -580,7 +580,7 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
       const settingsTbl = domain.table<SettingsRow>('settings')
       const existingRow = await settingsTbl.get(key)
       const existing = Array.isArray((existingRow?.value as { items?: unknown } | undefined)?.items)
-        ? ((existingRow!.value as { items: Array<Record<string, unknown>> }).items)
+        ? (existingRow!.value as { items: Array<Record<string, unknown>> }).items
         : []
       const [docs, modules, rules, cases, interfaces, scenarios, suites, plans] = await Promise.all([
         collect(tables.docs),

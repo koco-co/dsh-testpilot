@@ -88,9 +88,7 @@ export function createWorkspaceState(deps: {
           ...workspaceSnapshot,
           items: workspaceSnapshot.items.map((item) => {
             const meta = workspaceMetaById.get(item.workspaceId)
-            return meta
-              ? { ...item, path: item.path ?? meta.path, createdAt: item.createdAt ?? meta.createdAt }
-              : item
+            return meta ? { ...item, path: item.path ?? meta.path, createdAt: item.createdAt ?? meta.createdAt } : item
           }),
           registered: data.workspaceIds as string[],
         })
@@ -109,9 +107,7 @@ export function createWorkspaceState(deps: {
     const rawIds = new Set(items.map((item) => item.workspaceId))
     const withLocal: WorkspaceOption[] = items.slice().map((item) => {
       const meta = workspaceMetaById.get(item.workspaceId)
-      return meta
-        ? { ...item, path: item.path ?? meta.path, createdAt: item.createdAt ?? meta.createdAt }
-        : item
+      return meta ? { ...item, path: item.path ?? meta.path, createdAt: item.createdAt ?? meta.createdAt } : item
     })
     for (const [id, option] of locallyAddedWorkspaces) {
       if (rawIds.has(id)) {

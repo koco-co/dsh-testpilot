@@ -38,7 +38,10 @@ test('A18 测试环境：默认环境、变量类型、账号引用、WS/MQTT �
     assert.equal(env.isDefault, true)
     assert.equal(env.variables.find((v) => v.key === 'password').value, '')
     assert.equal(env.variables.find((v) => v.key === 'password').secret, true)
-    assert.ok(env.variables.find((v) => v.key === 'password').masked, 'POST 创建返回须经 describeEnvironment 标注已配置/遮蔽')
+    assert.ok(
+      env.variables.find((v) => v.key === 'password').masked,
+      'POST 创建返回须经 describeEnvironment 标注已配置/遮蔽',
+    )
     assert.equal(env.variables.find((v) => v.key === 'timeout').type, 'number')
     assert.equal(env.variables.find((v) => v.key === 'debug').type, 'boolean')
     assert.equal(env.accounts[0].id, 'EA-1')

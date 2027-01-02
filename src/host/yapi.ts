@@ -147,12 +147,9 @@ export function parseYApiJson(text: string, meta?: { fileName?: string }): Impor
       }
       const resJson = tryParseJson(rec.res_body)
       const responseFields = resJson ? Array.from(collectJsonFields(resJson)) : []
-      const responseExamples =
-        resJson && !asRecord(resJson).properties ? [JSON.stringify(resJson).slice(0, 2000)] : []
+      const responseExamples = resJson && !asRecord(resJson).properties ? [JSON.stringify(resJson).slice(0, 2000)] : []
 
-      const name =
-        (typeof rec.title === 'string' && rec.title.trim()) ||
-        `${method} ${path}`
+      const name = (typeof rec.title === 'string' && rec.title.trim()) || `${method} ${path}`
       const summary =
         (typeof rec.desc === 'string' && rec.desc.trim()) ||
         (typeof rec.markdown === 'string' && rec.markdown.trim()) ||
