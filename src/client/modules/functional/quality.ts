@@ -417,14 +417,15 @@ export function createQualitySection(kit: ClientKit) {
       setError(null)
       try {
         await startTestModeAiTask({
-          title: `请根据以下 ${resolvedTargets.length} 条已确认的澄清结论，增量更新业务规则与测试点草稿：`,
+          title: `请根据以下 ${resolvedTargets.length} 条已确认的澄清结论，执行二阶段深挖补充生成（补齐业务规则、测试点与功能用例草稿）：`,
           skill: 'requirement-design',
           context: lines.join('\n'),
           instruction: [
-            '请依据 `requirement-design` 技能执行以下闭环更新：',
-            '1. 先查阅受影响模块现有的业务规则与测试点，避免重复创建。',
+            '请依据 `requirement-design` 技能执行以下二阶段闭环补充生成：',
+            '1. 先通过 `tp query rules`、`tp query testpoints`、`tp query cases` 查阅受影响模块现有资产与结构化覆盖缺口，避免重复创建。',
             '2. 将每条已确认的澄清结论落为对应的业务规则草稿（或给出既有规则修订建议），并补充/更新受影响的测试点草稿（保持 `draft` 状态）。',
-            '3. 汇报本次新增或建议调整的规则编号、测试点编号及受影响用例范围。',
+            '3. **逐模块执行二阶段深挖补充生成**：针对澄清解开的业务边界与第一轮未覆盖的结构化缺口，通过 `tp draft cases` 补充生成结构化功能用例草稿（`kind: "manual"`，关联对应 `moduleId`、`testPointId`，`tags` 含 `"二阶段补全"`，保留来源引用指向 `CLR-###`）。',
+            '4. 按模块汇总本次二阶段新增的业务规则编号、测试点编号、功能用例编号及覆盖缺口收敛情况。',
           ].join('\n'),
         })
       } catch (err) {
@@ -604,10 +605,11 @@ export function createQualitySection(kit: ClientKit) {
                   {
                     type: 'button',
                     className: 'tp-btn',
+                    'data-testid': 'clarification-stage2-generate',
                     disabled: busy,
                     onClick: () => void syncResolvedToAi(resolvedInFiltered),
                   },
-                  `同步结论给 AI（${resolvedInFiltered.length}）`,
+                  `二阶段补充生成（${resolvedInFiltered.length}）`,
                 )
               : null,
             h(
