@@ -36,6 +36,7 @@ export const TP_API_ROUTE_CATALOG: readonly string[] = [
   'GET|PATCH /tp/api/settings',
   'GET|POST /tp/api/interfaces',
   'POST /tp/api/uploads',
+  'POST /tp/api/interfaces/fetch-url',
   'POST /tp/api/interfaces/import',
   'GET|PATCH|DELETE /tp/api/interfaces/:id',
   'GET|POST /tp/api/api-specs',

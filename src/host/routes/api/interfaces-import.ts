@@ -22,8 +22,10 @@ import {
   DEFAULT_PROJECT_ID,
   HttpError,
   assertVersionMatch,
+  checkNetworkTargetUrlStrict,
   createdByOf,
   formatZodIssue,
+  getWorkspaceSecurityConfig,
   nextVersion,
   nowIso,
   paginateItems,
@@ -47,10 +49,102 @@ import { parseOpenApi } from '../../openapi.js'
 import { parseProtocolDocument } from '../../protocol-doc.js'
 import { isPostmanCollection, parsePostmanCollection } from '../../postman.js'
 import { parseCurlImport } from '../../curl.js'
+import { isYApiJson, parseYApiJson } from '../../yapi.js'
 import { extractInterfaceDocument, findEmbeddedContract, type InterfaceDocFormat } from '../../interface-doc.js'
 import { isCurlCommand } from '../../../shared/curl.js'
 import { artifactsRoot, prepareArtifactDir } from '../../web.js'
 import { toErrorMessage } from '../../../shared/utils.js'
+
+const MAX_FETCH_BYTES = 5_000_000
+const MAX_FETCH_REDIRECTS = 5
+
+async function safeFetchText(
+  rawUrl: string,
+  allowlist: Parameters<typeof checkNetworkTargetUrlStrict>[1],
+): Promise<{ resolvedUrl: string; contentType: string; text: string }> {
+  let current = rawUrl.trim()
+  for (let hop = 0; hop <= MAX_FETCH_REDIRECTS; hop += 1) {
+    const check = await checkNetworkTargetUrlStrict(current, allowlist)
+    if (!check.ok) {
+      throw new HttpError(422, check.message, check.allowlistBlocked ? 'ALLOWLIST_BLOCKED' : undefined)
+    }
+    const response = await fetch(current, {
+      method: 'GET',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(15_000),
+      headers: {
+        Accept: 'application/json, application/yaml, text/yaml, text/plain, text/html, */*',
+        'User-Agent': 'TestPilot-Importer/1.0',
+      },
+    })
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get('location')
+      if (!location) throw new HttpError(422, `远程地址返回重定向 (${response.status}) 但缺少 Location`)
+      current = new URL(location, current).toString()
+      continue
+    }
+    if (!response.ok) {
+      throw new HttpError(422, `抓取在线文档失败：HTTP ${response.status} (${current})`)
+    }
+    const declaredLen = Number(response.headers.get('content-length') ?? 0)
+    if (declaredLen > MAX_FETCH_BYTES) {
+      throw new HttpError(422, `在线文档体积超过 5MB 上限（${declaredLen} bytes）`)
+    }
+    const buffer = Buffer.from(await response.arrayBuffer())
+    if (buffer.byteLength > MAX_FETCH_BYTES) {
+      throw new HttpError(422, `在线文档体积超过 5MB 上限（${buffer.byteLength} bytes）`)
+    }
+    return {
+      resolvedUrl: current,
+      contentType: (response.headers.get('content-type') ?? '').toLowerCase(),
+      text: buffer.toString('utf8'),
+    }
+  }
+  throw new HttpError(422, '在线文档重定向次数超过上限（5 次）')
+}
+
+function extractSpecCandidates(html: string, baseUrl: string): string[] {
+  const base = new URL(baseUrl)
+  const raw = new Set<string>()
+  const patterns = [
+    /url\s*:\s*['"]([^'"]+\.(?:json|ya?ml)(?:\?[^'"]*)?)['"]/gi,
+    /spec-url\s*=\s*['"]([^'"]+)['"]/gi,
+    /['"]([^'"\s]*?(?:openapi|swagger|api-docs)\.(?:json|ya?ml)(?:\?[^'"\s]*)?)['"]/gi,
+    /['"]([^'"\s]*\/(?:openapi\.json|v3\/api-docs|swagger\.json))['"]/gi,
+  ]
+  for (const re of patterns) {
+    let match: RegExpExecArray | null
+    while ((match = re.exec(html)) !== null) {
+      if (match[1]) raw.add(match[1])
+    }
+  }
+  for (const fallback of ['openapi.json', '/openapi.json', '/v3/api-docs', '/swagger.json', '/api-docs']) {
+    raw.add(fallback)
+  }
+  const resolved: string[] = []
+  const seen = new Set<string>()
+  for (const item of raw) {
+    try {
+      const next = new URL(item, base)
+      if (next.origin !== base.origin) continue
+      if (next.protocol !== 'http:' && next.protocol !== 'https:') continue
+      const str = next.toString()
+      if (str === base.toString() || seen.has(str)) continue
+      seen.add(str)
+      resolved.push(str)
+    } catch {
+      /* 忽略非法相对链接 */
+    }
+  }
+  return resolved
+}
+
+function detectContractFormat(text: string): 'curl' | 'postman' | 'yapi' | 'openapi' {
+  if (isCurlCommand(text)) return 'curl'
+  if (isPostmanCollection(text)) return 'postman'
+  if (isYApiJson(text)) return 'yapi'
+  return 'openapi'
+}
 
 function parseContractText(
   text: string,
@@ -58,11 +152,14 @@ function parseContractText(
 ): { parsed: ReturnType<typeof parseOpenApi>; content: string } {
   const curlDocument = isCurlCommand(text)
   const postmanDocument = !curlDocument && isPostmanCollection(text)
+  const yapiDocument = !curlDocument && !postmanDocument && isYApiJson(text)
   const parsed = curlDocument
     ? parseCurlImport(text, { fileName })
     : postmanDocument
       ? parsePostmanCollection(text, { fileName })
-      : parseOpenApi(text, { fileName })
+      : yapiDocument
+        ? parseYApiJson(text, { fileName })
+        : parseOpenApi(text, { fileName })
   return { parsed, content: text }
 }
 
@@ -246,6 +343,81 @@ const dispatchApiInterfaceRoutes = createRouter([
         delayMs: resolved.delayMs,
         payload: resolved.payload,
       })
+    },
+  }),
+
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/interfaces/fetch-url',
+    guard: 'write',
+    handler: async ({ rc }) => {
+      const { req, res, domain, activeProjectId } = rc
+      const body = (await readJson(req)) as { url?: unknown }
+      const rawUrl = typeof body?.url === 'string' ? body.url.trim() : ''
+      if (!rawUrl) throw new HttpError(422, '缺少在线文档地址 url')
+      let parsedUrl: URL
+      try {
+        parsedUrl = new URL(rawUrl)
+      } catch {
+        throw new HttpError(422, '请输入合法的文档地址，需以 http:// 或 https:// 开头')
+      }
+      if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+        throw new HttpError(422, '仅支持 http:// 或 https:// 协议的在线文档地址')
+      }
+      const wsSec = await getWorkspaceSecurityConfig(domain, activeProjectId)
+      const fetched = await safeFetchText(parsedUrl.toString(), wsSec.allowlist)
+      const fileNameFromUrl = (urlStr: string): string => {
+        try {
+          const u = new URL(urlStr)
+          const last = u.pathname.split('/').filter(Boolean).pop() ?? 'remote-spec.json'
+          return last.slice(0, 120)
+        } catch {
+          return 'remote-spec.json'
+        }
+      }
+      try {
+        const result = parseInterfaceDocumentText(fetched.text, fileNameFromUrl(fetched.resolvedUrl), null)
+        send(res, 200, {
+          ok: true,
+          resolvedUrl: fetched.resolvedUrl,
+          format: detectContractFormat(result.content),
+          title: result.parsed.title,
+          version: result.parsed.version,
+          interfaceCount: result.parsed.interfaces.length,
+          content: result.content,
+        })
+        return
+      } catch (firstErr) {
+        const looksHtml =
+          fetched.contentType.includes('html') || /^\s*(?:<!doctype html|<html)/i.test(fetched.text)
+        if (!looksHtml) {
+          throw new HttpError(422, `未能解析该在线文档：${toErrorMessage(firstErr)}`)
+        }
+        const candidates = extractSpecCandidates(fetched.text, fetched.resolvedUrl)
+        for (const candidate of candidates) {
+          try {
+            const sub = await safeFetchText(candidate, wsSec.allowlist)
+            const result = parseInterfaceDocumentText(sub.text, fileNameFromUrl(sub.resolvedUrl), null)
+            send(res, 200, {
+              ok: true,
+              resolvedUrl: sub.resolvedUrl,
+              sourcePageUrl: fetched.resolvedUrl,
+              format: detectContractFormat(result.content),
+              title: result.parsed.title,
+              version: result.parsed.version,
+              interfaceCount: result.parsed.interfaces.length,
+              content: result.content,
+            })
+            return
+          } catch {
+            /* 继续探测下一候选契约地址 */
+          }
+        }
+        throw new HttpError(
+          422,
+          '未能从该网页自动探测到可导入的 OpenAPI / Swagger / Postman / YApi 文档，请直接填写 /openapi.json 地址或改用「解析并进入 AI 对话」。',
+        )
+      }
     },
   }),
 

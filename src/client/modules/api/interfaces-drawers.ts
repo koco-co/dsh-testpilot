@@ -110,6 +110,9 @@ export interface InterfacesOverlaysProps {
   importTab: 'paste' | 'file' | 'url'
   importUrl: string
   importUrlError: string
+  importUrlStatus: string
+  fetchUrlAndPreview: () => Promise<void>
+  fetchUrlAndImport: () => Promise<void>
   importViaAi: () => Promise<void>
   items: ApiItem[]
   launchContractRepairAi: (
@@ -233,6 +236,9 @@ export function createInterfacesOverlays(kit: ClientKit) {
       importTab,
       importUrl,
       importUrlError,
+      importUrlStatus,
+      fetchUrlAndPreview,
+      fetchUrlAndImport,
       importViaAi,
       items,
       launchContractRepairAi,
@@ -610,26 +616,60 @@ export function createInterfacesOverlays(kit: ClientKit) {
                 : importTab === 'url'
                   ? h(
                       'div',
-                      { className: 'tp-field' },
-                      h('label', null, '在线文档地址'),
-                      h('input', {
-                        id: 'tp-import-url-input',
-                        className: `tp-input${importUrlError ? ' tp-input-err' : ''}`,
-                        value: importUrl,
-                        onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
-                          setImportUrl(event.target.value)
-                          if (importUrlError) setImportUrlError('')
-                        },
-                        placeholder: 'https://example.com/openapi.json',
-                        'aria-label': '在线接口文档地址',
-                      }),
-                      importUrlError
-                        ? h('div', { className: 'tp-field-err' }, importUrlError)
-                        : h(
-                            'div',
-                            { className: 'tp-hint' },
-                            '可以填写文档分享页、Swagger UI 或原始 JSON / YAML 地址。',
-                          ),
+                      { className: 'tp-stack tp-gap-3' },
+                      h(
+                        'div',
+                        { className: 'tp-field' },
+                        h('label', null, '在线文档地址'),
+                        h('input', {
+                          id: 'tp-import-url-input',
+                          className: `tp-input${importUrlError ? ' tp-input-err' : ''}`,
+                          value: importUrl,
+                          onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                            setImportUrl(event.target.value)
+                            if (importUrlError) setImportUrlError('')
+                          },
+                          placeholder: 'https://example.com/docs 或 /openapi.json',
+                          'aria-label': '在线接口文档地址',
+                        }),
+                        importUrlError
+                          ? h('div', { className: 'tp-field-err' }, importUrlError)
+                          : importUrlStatus
+                            ? h('div', { className: 'tp-hint', 'data-testid': 'import-url-status' }, importUrlStatus)
+                            : h(
+                                'div',
+                                { className: 'tp-hint' },
+                                '支持 Swagger / FastAPI /docs 页面自动探测 /openapi.json，以及 OpenAPI、Postman、Apifox、YApi JSON 原始地址。',
+                              ),
+                      ),
+                      h(
+                        'div',
+                        { className: 'tp-flex-row tp-flex-end tp-gap-2' },
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tp-btn',
+                            disabled: busy || !importUrl.trim(),
+                            onClick: () => {
+                              void fetchUrlAndPreview()
+                            },
+                          },
+                          '抓取并预览',
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tp-btn',
+                            disabled: busy || !importUrl.trim(),
+                            onClick: () => {
+                              void fetchUrlAndImport()
+                            },
+                          },
+                          busy ? '抓取导入中…' : '直接导入',
+                        ),
+                      ),
                     )
                   : h(
                       'div',

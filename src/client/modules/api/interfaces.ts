@@ -386,6 +386,7 @@ export function createInterfacesSection(kit: ClientKit) {
 
     const [importAiPrompt, setImportAiPrompt] = useState(DEFAULT_IMPORT_PROMPT)
     const [importUrlError, setImportUrlError] = useState('')
+    const [importUrlStatus, setImportUrlStatus] = useState('')
     const [importFileError, setImportFileError] = useState('')
     const [uploadPath, setUploadPath] = useState('')
     const [uploadSize, setUploadSize] = useState<number | null>(null)
@@ -491,6 +492,115 @@ export function createInterfacesSection(kit: ClientKit) {
         setHistoryError(null)
       } catch (error) {
         setHistoryError(toErrorMessage(error))
+      }
+    }
+
+    const fetchRemoteContract = async (): Promise<{
+      resolvedUrl: string
+      title: string
+      format: string
+      interfaceCount: number
+      content: string
+    } | null> => {
+      setImportUrlError('')
+      setImportUrlStatus('')
+      const trimmedUrl = importUrl.trim()
+      if (!trimmedUrl) {
+        setImportUrlError('请填写在线文档地址')
+        document.getElementById('tp-import-url-input')?.focus()
+        return null
+      }
+      let parsedUrl: URL | null
+      try {
+        parsedUrl = new URL(trimmedUrl)
+      } catch {
+        parsedUrl = null
+      }
+      if (!parsedUrl || (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') || !parsedUrl.hostname) {
+        setImportUrlError('请输入合法的文档地址，需以 http:// 或 https:// 开头')
+        document.getElementById('tp-import-url-input')?.focus()
+        return null
+      }
+      const fetched = (await call('/tp/api/interfaces/fetch-url', {
+        method: 'POST',
+        body: JSON.stringify({ url: trimmedUrl }),
+      })) as {
+        resolvedUrl: string
+        title: string
+        format: string
+        interfaceCount: number
+        content: string
+      }
+      setContent(fetched.content)
+      setUploadPath('')
+      setFileName(fetched.resolvedUrl)
+      setImportUrlStatus(`已抓取：${fetched.resolvedUrl}（${fetched.format}，共 ${fetched.interfaceCount} 个接口）`)
+      return fetched
+    }
+
+    const fetchUrlAndPreview = async (): Promise<void> => {
+      setBusy(true)
+      setError(null)
+      try {
+        const fetched = await fetchRemoteContract()
+        if (!fetched) return
+        const data = (await call('/tp/api/interfaces/import', {
+          method: 'POST',
+          body: JSON.stringify({ content: fetched.content, fileName: fetched.resolvedUrl, mode: 'preview' }),
+        })) as ContractPreviewState
+        setContractPreview(data)
+        const defaults: Record<string, boolean> = {}
+        for (const u of data.updated ?? []) {
+          for (const ch of u.changes ?? []) {
+            if (!ch.conflict) defaults[`${u.interfaceId}:${ch.field}`] = true
+          }
+        }
+        setSelectedDiffFields(defaults)
+      } catch (cause) {
+        setImportUrlError(toErrorMessage(cause))
+      } finally {
+        setBusy(false)
+      }
+    }
+
+    const fetchUrlAndImport = async (): Promise<void> => {
+      setBusy(true)
+      setError(null)
+      setMessage(null)
+      try {
+        const fetched = await fetchRemoteContract()
+        if (!fetched) return
+        const data = await call('/tp/api/interfaces/import', {
+          method: 'POST',
+          body: JSON.stringify({ content: fetched.content, fileName: fetched.resolvedUrl, mode: 'apply' }),
+        })
+        const record = data.record as ImportRecordItem | undefined
+        setImportSummary(
+          record ?? {
+            id: 'local',
+            title: String(data.title ?? ''),
+            version: String(data.version ?? ''),
+            fileName: fetched.resolvedUrl,
+            source: 'openapi',
+            imported: Number(data.imported ?? 0),
+            enriched: Number(data.enriched ?? 0),
+            skippedExisting: Number(data.skippedExisting ?? 0),
+            skipped: Number(data.skipped ?? 0),
+            cleanedMappings: Number(data.cleanedMappings ?? 0),
+            createdAt: new Date().toISOString(),
+            createdBy: 'human',
+          },
+        )
+        setContractPreview(null)
+        setShowImport(false)
+        setMessage(
+          `在线导入完成：新增 ${Number(data.imported ?? 0)} 个、补全 ${Number(data.enriched ?? 0)} 个、已存在 ${Number(data.skippedExisting ?? 0)} 个。`,
+        )
+        list.reload()
+      } catch (cause) {
+        setImportUrlError(toErrorMessage(cause))
+      } finally {
+        setBusy(false)
       }
     }
 
@@ -1049,6 +1159,9 @@ export function createInterfacesSection(kit: ClientKit) {
           importTab,
           importUrl,
           importUrlError,
+          importUrlStatus,
+          fetchUrlAndPreview,
+          fetchUrlAndImport,
           importViaAi,
           items,
           launchContractRepairAi,
