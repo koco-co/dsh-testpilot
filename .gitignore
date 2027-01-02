@@ -9,6 +9,7 @@ lib/
 
 # local raw evidence (frames, OCR, screenshots, logs)
 artifacts/
+docs/video/
 
 # secrets / local env
 .env

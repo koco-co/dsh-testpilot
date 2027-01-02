@@ -16,6 +16,15 @@ description: dsh-testpilot（TestPilot）DSH 插件的开发与维护技能：�
 | 决定跑哪些验证、排查验证失败 | [references/testing.md](references/testing.md) |
 | 用真实被测系统验证业务模块 | [references/test-arena.md](references/test-arena.md) |
 
+## 首选测试环境
+
+验证 **接口自动化、功能测试（Web 轨）、Web 自动化、性能测试、缺陷管理** 时，默认首选公共测试站点（站点不可访问时再按 [references/test-arena.md](references/test-arena.md) 降级为本地 Docker 靶场；数据库配置与 APP 自动化仍用本地 `db-pagila` / Android 模拟器 `My Demo App`）：
+
+- 站点：<https://shop.mstest.vip/>
+- 接口文档：<https://shop.mstest.vip/docs>（OpenAPI `/openapi.json`）
+- 测试账号：`user01` / `Test@1234`
+- 压测红线：并发 ≤ 10、单次 ≤ 60 秒；出现大量错误或明显变慢立即停止，禁止破坏性操作。
+
 ## 工作流
 
 1. **定位**：先读要改的代码和相邻实现，再看 `docs/adr/README.md` 里的相关决策。文档与代码冲突时以代码和实测为准，并顺手修文档。
@@ -31,15 +40,15 @@ description: dsh-testpilot（TestPilot）DSH 插件的开发与维护技能：�
 - **依赖声明完整**：用到的宿主服务写进 `inject`；可能缺失的服务判空后给出明确的 503。
 - **无原生模块**：宿主是 Electron Node，原生编译依赖可能直接加载失败。
 - **边界处校验**：请求体用 Zod，写库走 `wrapValidatedDomain`。不要用 `as any` / `as unknown as` 绕过类型。
-- **隔离与脱敏**：读写经 `createScopedDomain`；密钥只存 `credentials` 引用，日志、运行记录、报告、备份里一律脱敏。
-- **AI 权限最小**：AI 产出默认草稿；确认、删除、启用定时计划等动作留给人。守卫写在 host 端，提示词里的约定不算防线。
+- **隔离与凭据**：读写经 `createScopedDomain`；密钥与账号密码只存 `credentials` 引用，不落明文。开发阶段按 ADR-0080 不额外投入脱敏逻辑，也无需兼容或迁移旧版存储数据。
+- **AI 会话闭环与人工红线（ADR-0080）**：允许 AI 经 `tp` CLI 配置测试环境（密钥自动写入 `credentials` 引用），并允许对草稿资产直接发起预执行验证与自愈复跑（预执行范围「仅只读 / 全部」及重置、改密、上限造数等破坏性操作须在会话/确认卡先向用户确认，拒绝项标注「未发请求/未执行」）。AI 资产仍保留草稿标识供界面确认转正；**删除资产、启用定时计划、修改域名白名单**强制走 host 端 `uiNonce` 人工界面守卫。
 - **可发现、可诊断**：错误带稳定的 `code` 和中文说明；提供 `doctor` 类自检。
 
 ## 已知陷阱
 
 - 运行记录的 `projectId` 用资产所属工作区，编号分配用全局计数器。host 内部 fetch 不会自动带工作区头，要显式传。
 - 历史 `PROJ-001` 迁移改为一次性固化映射 `legacy-default-workspace-map`（按 `workspaceId` 比对，新装为 `null`，见 ADR-0071），不再按标题 `dsh-testpilot` 特殊映射。做隔离测试时仍建议使用独立工作区名称避免混淆。
-- 人工确认红线（L2/L3）改为正向校验 `uiNonce`（`assertHumanUiAction`），`/tp/api/bootstrap` 强制经 DSH Cookie 鉴权且拒绝带 `x-tp-token` 的请求签发 `uiNonce`（见 ADR-0070）。涉及确认类动作时一律让用户在界面操作，不要伪造或绕过凭证。
+- 人工确认红线（L2/L3）改为正向校验 `uiNonce`（`assertHumanUiAction`），`/tp/api/bootstrap` 强制经 DSH Cookie 鉴权且拒绝带 `x-tp-token` 的请求签发 `uiNonce`（见 ADR-0070）。按 ADR-0080，删除资产、启用定时计划、修改白名单仍强制 `uiNonce`；AI 会话写测试环境（密钥走 `credentials`）及草稿预执行/自愈复跑按确认卡放开。涉及界面专属动作时一律让用户在界面操作，不要伪造或绕过凭证。
 - Web 与 APP 脚本沙箱的 API 不相同。改 runner 后同步对应内置技能的 `references/` 契约。
 - 新页面默认带「实验性」标识，经用户验收后才能加入 `STABLE_MODULES`。
 
