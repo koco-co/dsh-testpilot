@@ -1126,9 +1126,9 @@ export function createFunctionalExtrasHandler(): (rc: RouteContext) => Promise<b
         const table = rc.tableOf<ExperienceRecord>('experiences')
         const q = (rc.url.searchParams.get('q') ?? '').trim().toLowerCase()
         const folderId = rc.url.searchParams.get('folderId') ?? ''
-        const kind = rc.url.searchParams.get('kind') ?? ''
+        const kind = (rc.url.searchParams.get('kind') ?? '').trim()
         const items = (await collect(table))
-          .filter((item) => (item.kind ?? 'experience') === (kind || 'project'))
+          .filter((item) => !kind || kind === 'all' || (item.kind ?? 'experience') === kind)
           .filter((item) => !folderId || item.folderId === folderId)
           .filter(
             (item) =>
@@ -1183,7 +1183,7 @@ export function createFunctionalExtrasHandler(): (rc: RouteContext) => Promise<b
       handler: async ({ rc, params, body }) => {
         const table = rc.tableOf<ExperienceRecord>('experiences')
         const existing = await table.get(params.id)
-        if (!existing || (existing.kind ?? 'experience') !== 'project') {
+        if (!existing) {
           throw new HttpError(404, `知识文章不存在：${params.id}`)
         }
         if (body.folderId && !(await rc.tables.knowledgeFolders.get(body.folderId))) {
@@ -1207,7 +1207,7 @@ export function createFunctionalExtrasHandler(): (rc: RouteContext) => Promise<b
       handler: async ({ rc, params }) => {
         const table = rc.tableOf<ExperienceRecord>('experiences')
         const existing = await table.get(params.id)
-        if (!existing || (existing.kind ?? 'experience') !== 'project') {
+        if (!existing) {
           throw new HttpError(404, `知识文章不存在：${params.id}`)
         }
         await table.delete?.(params.id)
@@ -1282,9 +1282,7 @@ export function createFunctionalExtrasHandler(): (rc: RouteContext) => Promise<b
       pattern: '/tp/api/knowledge/graph',
       guard: 'read',
       handler: async ({ rc }) => {
-        const articles = (await collect(rc.tableOf<ExperienceRecord>('experiences'))).filter(
-          (item) => (item.kind ?? 'experience') === 'project',
-        )
+        const articles = await collect(rc.tableOf<ExperienceRecord>('experiences'))
         const folders = await collect(rc.tables.knowledgeFolders)
         const nodes = folders.map((folder) => ({
           id: folder.id,
@@ -1309,6 +1307,8 @@ export function createFunctionalExtrasHandler(): (rc: RouteContext) => Promise<b
             tags: article.tags,
             moduleIds: article.moduleIds ?? [],
             interfaceId: article.interfaceId ?? null,
+            kind: article.kind ?? 'experience',
+            channel: article.channel ?? '',
             updatedAt: article.meta.updatedAt,
           })),
           interfaceLinks,

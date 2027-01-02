@@ -181,6 +181,44 @@ test('F1–F9 功能测试增量：文档、模块、公共规范、知识库、
     assert.equal(graph.body.edges.length, 1)
     assert.equal(graph.body.articles.length, 1)
 
+    // F8 统一视图：AI 自愈沉淀经验（kind: 'experience'）同样出现在知识库与图谱，并支持归类目录及按 kind 筛选
+    const selfHealExp = await json('/tp/api/experiences', 'POST', {
+      title: '自愈沉淀：订单断言修正',
+      content: '将过期业务码断言 99999 修正为 0。',
+      channel: 'AI自愈沉淀',
+      tags: ['AI自愈'],
+    })
+    assert.equal(selfHealExp.status, 201, JSON.stringify(selfHealExp.body))
+    const selfHealExpId = selfHealExp.body.item.id
+    const unifiedArticles = await json('/tp/api/knowledge/articles')
+    assert.equal(unifiedArticles.status, 200, JSON.stringify(unifiedArticles.body))
+    assert.equal(unifiedArticles.body.items.length, 2)
+    assert.ok(unifiedArticles.body.items.some((item) => item.id === selfHealExpId))
+    const onlyExp = await json('/tp/api/knowledge/articles?kind=experience')
+    assert.equal(onlyExp.body.items.length, 1)
+    assert.equal(onlyExp.body.items[0].id, selfHealExpId)
+    const onlyProj = await json('/tp/api/knowledge/articles?kind=project')
+    assert.equal(onlyProj.body.items.length, 1)
+    assert.equal(onlyProj.body.items[0].id, articleId)
+    const movedExp = await json(`/tp/api/knowledge/articles/${selfHealExpId}`, 'PATCH', {
+      folderId: subFolder.body.item.id,
+    })
+    assert.equal(movedExp.status, 200, JSON.stringify(movedExp.body))
+    assert.equal(movedExp.body.item.folderId, subFolder.body.item.id)
+    const unifiedGraph = await json('/tp/api/knowledge/graph')
+    assert.equal(unifiedGraph.status, 200, JSON.stringify(unifiedGraph.body))
+    assert.equal(unifiedGraph.body.articles.length, 2)
+    const graphExpNode = unifiedGraph.body.articles.find((item) => item.id === selfHealExpId)
+    assert.equal(graphExpNode.kind, 'experience')
+    assert.equal(graphExpNode.channel, 'AI自愈沉淀')
+
+    // 无 uiNonce 调用知识库目录/文章 DELETE 必须返回 403
+    assert.equal(
+      (await host.tokenOnly(`/tp/api/knowledge/folders/${subFolder.body.item.id}`, { method: 'DELETE' })).status,
+      403,
+    )
+    assert.equal((await host.tokenOnly(`/tp/api/knowledge/articles/${articleId}`, { method: 'DELETE' })).status, 403)
+
     // F9 源码 ZIP 上传校验与手工回归清单/确认
     const zipDir = mkdtempSync(join(tmpdir(), 'tp-source-zip-'))
     let zipBase64 = ''
@@ -237,7 +275,7 @@ test('F1–F9 功能测试增量：文档、模块、公共规范、知识库、
     assert.equal(board.docs.archived, 1)
     assert.ok(board.publicSpecs.confirmed === 0)
     assert.ok(board.knowledge.folders >= 2)
-    assert.equal(board.knowledge.articles, 1)
+    assert.equal(board.knowledge.articles, 2)
     assert.equal(board.source.archives, 1)
     assert.equal(board.source.reports, 1)
     assert.equal(board.source.confirmedReports, 1)
@@ -342,6 +380,10 @@ test('F1–F9 功能测试增量：文档、模块、公共规范、知识库、
     )
     assert.equal(draftRule.status, 'draft')
     assert.deepEqual(draftRule.sourceRefs, ['DOC-001片段1'])
+
+    // 无 uiNonce 调用源码归档/报告 DELETE 必须返回 403
+    assert.equal((await host.tokenOnly(`/tp/api/source/archives/${archiveId}`, { method: 'DELETE' })).status, 403)
+    assert.equal((await host.tokenOnly(`/tp/api/source/reports/${reportId}`, { method: 'DELETE' })).status, 403)
 
     // 已确认的分析报告可删除，重复删除返回 404
     const deletedReport = await json(`/tp/api/source/reports/${reportId}`, 'DELETE')

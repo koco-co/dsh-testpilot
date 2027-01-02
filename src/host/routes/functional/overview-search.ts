@@ -438,9 +438,7 @@ const dispatchFunctionalOverviewSearchRoutes = createRouter([
       }
       const publicSpecs = await collect(rc.tables.publicSpecs)
       const knowledgeFolders = await collect(rc.tables.knowledgeFolders)
-      const knowledgeArticles = (await collect(rc.tableOf<ExperienceRecord>('experiences'))).filter(
-        (item) => (item.kind ?? 'experience') === 'project',
-      )
+      const knowledgeArticles = await collect(rc.tableOf<ExperienceRecord>('experiences'))
       const sourceArchives = await collect(rc.tables.sourceArchives)
       const sourceReports = await collect(rc.tables.sourceReports)
       const allInterfaces = await collect(interfaces)

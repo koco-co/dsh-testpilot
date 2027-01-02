@@ -359,7 +359,7 @@ export function createParitySection(kit: ClientKit) {
         h(
           'div',
           { className: 'tp-inline-actions tp-wrap' },
-          button('新建文档', () => openModal({ type: 'docCreate' }), 'tp-btn-primary'),
+          button('新建文档', () => openModal({ type: 'docCreate' })),
           button('上传文档', () => openModal({ type: 'docUpload' })),
           button('登记原型图组 / 设计稿', () => openModal({ type: 'designDoc' })),
           button('批量解析当前列表', () => {
@@ -710,7 +710,7 @@ export function createParitySection(kit: ClientKit) {
                                     }),
                                   '公共规范已确认并生效',
                                 ),
-                              'tp-btn-sm tp-btn-primary',
+                              'tp-btn-sm',
                             )
                           : null,
                         item.status === 'confirmed'
@@ -975,19 +975,49 @@ export function createParitySection(kit: ClientKit) {
       )
     }
 
-    function folderLabel(folderId: string | undefined): string {
+    function orderedFolders(list: AnyRecord[]): Array<{ folder: AnyRecord; depth: number }> {
+      const byParent = new Map<string, AnyRecord[]>()
+      const idSet = new Set(list.map((f) => String(f.id)))
+      for (const f of list) {
+        const key = f.parentId && idSet.has(String(f.parentId)) ? String(f.parentId) : '__root__'
+        const bucket = byParent.get(key) ?? []
+        bucket.push(f)
+        byParent.set(key, bucket)
+      }
+      for (const bucket of byParent.values()) {
+        bucket.sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? ''), 'zh-CN'))
+      }
+      const out: Array<{ folder: AnyRecord; depth: number }> = []
+      const seen = new Set<string>()
+      const walk = (parentKey: string, depth: number) => {
+        for (const f of byParent.get(parentKey) ?? []) {
+          const id = String(f.id)
+          if (seen.has(id)) continue
+          seen.add(id)
+          out.push({ folder: f, depth })
+          walk(id, depth + 1)
+        }
+      }
+      walk('__root__', 0)
+      return out
+    }
+
+    function folderLabel(folderId: string | undefined, explicitDepth?: number): string {
       if (!folderId) return '未分类'
       const found = folders.find((f) => f.id === folderId)
       if (!found) return folderId
-      let cur = found
-      let depth = 0
-      while (cur.parentId && depth < 8) {
-        const parent = folders.find((f) => f.id === cur.parentId)
-        if (!parent) break
-        cur = parent
-        depth += 1
+      let depth = explicitDepth ?? 0
+      if (explicitDepth === undefined) {
+        let cur: AnyRecord | undefined = found
+        while (cur?.parentId && depth < 8) {
+          const parent = folders.find((f) => f.id === cur!.parentId)
+          if (!parent) break
+          cur = parent
+          depth += 1
+        }
       }
-      return `${'  '.repeat(depth)}${cur.name}`
+      const prefix = depth > 0 ? `${'\u3000'.repeat(depth - 1)}└ ` : ''
+      return `${prefix}${String(found.name ?? found.id)}`
     }
 
     function graphPanel(): React.ReactNode {
@@ -995,9 +1025,18 @@ export function createParitySection(kit: ClientKit) {
       const gFolders = Array.isArray(data.folders) ? (data.folders as AnyRecord[]) : []
       const gEdges = Array.isArray(data.edges) ? (data.edges as AnyRecord[]) : []
       const gArticles = Array.isArray(data.articles) ? (data.articles as AnyRecord[]) : []
+      const cols = 4
+      const cellW = 184
+      const cellH = 86
+      const pillW = 144
+      const pillH = 38
+      const posOf = (idx: number) => ({
+        x: 96 + (idx % cols) * cellW,
+        y: 48 + Math.floor(idx / cols) * cellH,
+      })
       const index = new Map(gFolders.map((f, i) => [f.id, i]))
       const width = 760
-      const height = 190
+      const height = Math.max(150, 40 + Math.ceil(Math.max(gFolders.length, 1) / cols) * cellH)
       return h(
         'div',
         { className: 'tp-stack' },
@@ -1016,38 +1055,44 @@ export function createParitySection(kit: ClientKit) {
               const a = index.get(edge.from)
               const b = index.get(edge.to)
               if (a === undefined || b === undefined) return null
+              const pa = posOf(a)
+              const pb = posOf(b)
               return h('line', {
                 key: `edge-${i}`,
-                x1: 60 + (a % 6) * 120,
-                y1: 55 + Math.floor(a / 6) * 70,
-                x2: 60 + (b % 6) * 120,
-                y2: 55 + Math.floor(b / 6) * 70,
-                stroke: '#94a3b8',
+                x1: pa.x,
+                y1: pa.y,
+                x2: pb.x,
+                y2: pb.y,
+                stroke: 'var(--tp-border-3)',
                 strokeWidth: 2,
               })
             }),
             gFolders.map((folder, i) => {
-              const x = 60 + (i % 6) * 120
-              const y = 55 + Math.floor(i / 6) * 70
+              const { x, y } = posOf(i)
+              const name = String(folder.name ?? folder.id)
+              const display = name.length > 9 ? `${name.slice(0, 8)}…` : name
               return h(
                 'g',
                 { key: folder.id },
-                h('circle', {
-                  cx: x,
-                  cy: y,
-                  r: 24,
-                  fill: folder.parentId ? '#eef2ff' : '#dcfce7',
-                  stroke: '#818cf8',
+                h('title', null, name),
+                h('rect', {
+                  x: x - pillW / 2,
+                  y: y - pillH / 2,
+                  width: pillW,
+                  height: pillH,
+                  rx: pillH / 2,
+                  fill: folder.parentId ? 'var(--tp-info-fill)' : 'var(--tp-success-fill)',
+                  stroke: folder.parentId ? 'var(--tp-info-border)' : 'var(--tp-success-border)',
                   strokeWidth: 1.5,
                 }),
                 h(
                   'text',
-                  { x, y: y + 4, textAnchor: 'middle', fontSize: 11, fill: '#1e293b' },
-                  String(folder.name).slice(0, 6),
+                  { x, y: y + 4, textAnchor: 'middle', fontSize: 12, fill: 'var(--tp-text-primary)' },
+                  display,
                 ),
                 h(
                   'text',
-                  { x, y: y + 40, textAnchor: 'middle', fontSize: 10, fill: '#64748b' },
+                  { x, y: y + 34, textAnchor: 'middle', fontSize: 11, fill: 'var(--tp-text-secondary)' },
                   `${folder.articleCount ?? 0} 篇`,
                 ),
               )
@@ -1102,8 +1147,9 @@ export function createParitySection(kit: ClientKit) {
 
     function renderKnowledge(): React.ReactNode {
       const q = query.trim().toLowerCase()
-      const folderOptions = folders.map((f) =>
-        h('option', { key: f.id, value: f.id }, `${folderLabel(f.id).trim()} · ${f.id}`),
+      const sortedFolders = orderedFolders(folders)
+      const folderOptions = sortedFolders.map(({ folder: f, depth }) =>
+        h('option', { key: f.id, value: f.id }, `${folderLabel(f.id, depth)} · ${f.id}`),
       )
       const list = articles.filter(
         (a) =>
@@ -1113,8 +1159,8 @@ export function createParitySection(kit: ClientKit) {
               .toLowerCase()
               .includes(q)),
       )
-      const folderFiltered = folders.filter(
-        (f) => !selectedFolder || f.id === selectedFolder || f.parentId === selectedFolder,
+      const folderFiltered = sortedFolders.filter(
+        ({ folder: f }) => !selectedFolder || f.id === selectedFolder || f.parentId === selectedFolder,
       )
       return h(
         'div',
@@ -1151,7 +1197,7 @@ export function createParitySection(kit: ClientKit) {
             placeholder: '搜索知识标题、正文、渠道、外部编号…',
             'aria-label': '搜索项目知识库',
           }),
-          button('新建目录', () => openModal({ type: 'folderCreate' }), 'tp-btn-primary'),
+          button('新建目录', () => openModal({ type: 'folderCreate' })),
           button('新建知识文章', () => openModal({ type: 'articleEdit', item: null }), 'tp-btn-primary'),
           button('同步接口经验', () => {
             if (interfaces.length === 0) {
@@ -1185,7 +1231,7 @@ export function createParitySection(kit: ClientKit) {
                   },
                   `全部目录（${folders.length}）`,
                 ),
-                folderFiltered.map((f) =>
+                folderFiltered.map(({ folder: f, depth }) =>
                   h(
                     'button',
                     {
@@ -1194,7 +1240,7 @@ export function createParitySection(kit: ClientKit) {
                       className: selectedFolder === f.id ? 'tp-parity-folder active' : 'tp-parity-folder',
                       onClick: () => setSelectedFolder(f.id),
                     },
-                    folderLabel(f.id),
+                    folderLabel(f.id, depth),
                   ),
                 ),
               ),
@@ -1219,7 +1265,11 @@ export function createParitySection(kit: ClientKit) {
                             },
                             a.title,
                           ),
-                          badge(a.interfaceId ? '接口经验' : '项目知识', a.interfaceId ? 'confirmed' : 'draft'),
+                          a.interfaceId
+                            ? badge('接口经验', 'confirmed')
+                            : a.channel === 'AI自愈沉淀' || a.kind === 'experience'
+                              ? badge('自愈经验', 'confirmed')
+                              : badge('项目知识', 'draft'),
                         ),
                         h(
                           'div',
@@ -1395,7 +1445,7 @@ export function createParitySection(kit: ClientKit) {
                                 })
                               }, '版本影响分析草稿已生成')
                             },
-                            'tp-btn-sm tp-btn-primary',
+                            'tp-btn-sm',
                           ),
                           button(
                             '删除',
@@ -1484,7 +1534,7 @@ export function createParitySection(kit: ClientKit) {
                                       }),
                                     '报告已确认，关联用例已标记待更新',
                                   ),
-                                'tp-btn-sm tp-btn-primary',
+                                'tp-btn-sm',
                               )
                             : null,
                         ),
