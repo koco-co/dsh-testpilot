@@ -102,7 +102,8 @@ export function createWorkbenchPageRegistry(
     AppDeviceWorkbenchPage,
     AppEnvSimulatorPage,
   } = createAppModule(fullKit)
-  const { WebCasesPage, WebReportPage, WebOverviewPage, WebFlowsPage, WebSuitesPage } = createWebModule(fullKit)
+  const { WebCasesPage, WebAutonomousPage, WebReportPage, WebOverviewPage, WebFlowsPage, WebSuitesPage } =
+    createWebModule(fullKit)
   const {
     OverviewTab,
     DocsTab,
@@ -148,6 +149,7 @@ export function createWorkbenchPageRegistry(
     'api:plans': () => h(PlansPage, { moduleKind: 'scenario' }),
     'api:environments': () => h(EnvironmentsTab, { scope: 'api' }),
     'api:reports': RunsTab,
+    'web:autonomous': WebAutonomousPage,
     'web:cases': WebCasesPage,
     'web:overview': WebOverviewPage,
     'web:env': () => h(EnvironmentsTab, { scope: 'web' }),

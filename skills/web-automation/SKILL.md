@@ -41,6 +41,7 @@ selfCheck:
   - 已先查重、优先语义定位器与幂等弹窗清理，未硬编码明文密码或使用 child_process/fs
   - 未经 tp run web 实测通过前，description 中未自称「已实测通过/全绿」
 entryPoints:
+  - web:autonomous
   - web:cases
   - web:flow
   - web:report

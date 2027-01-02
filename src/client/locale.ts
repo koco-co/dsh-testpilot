@@ -43,6 +43,8 @@ export const dictionaries = {
     pageWebEnv: '环境配置',
     pageWebCases: '自动化用例',
     pageWebCasesSub: '使用 Playwright 脚本维护 Web 自动化步骤，执行后自动留存截图与 Trace 追踪文件',
+    pageWebAutonomous: '自主测试',
+    pageWebAutonomousSub: '基于真实浏览器与 AI 规划探索业务路径，完成页面与 API 交叉核对并一键沉淀用例草稿',
     pageWebSuites: '测试套件',
     pageWebFlows: '公共流程与状态',
     pageWebReports: '测试报告',
@@ -177,6 +179,9 @@ export const dictionaries = {
     pageWebCases: 'Automation Cases',
     pageWebCasesSub:
       'Maintain web automation steps as Playwright scripts; screenshots and traces are kept after each run',
+    pageWebAutonomous: 'Autonomous Testing',
+    pageWebAutonomousSub:
+      'Explore user journeys with a real browser and AI planning, cross-check UI against API responses, and convert into script drafts',
     pageWebSuites: 'Test Suites',
     pageWebFlows: 'Shared Flows & States',
     pageWebReports: 'Test Reports',

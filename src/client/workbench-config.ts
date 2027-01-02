@@ -279,6 +279,7 @@ export const MODULES: WorkbenchModuleDef[] = [
         eyebrow: 'LIBRARY',
         titleKey: 'groupWebLibrary',
         items: [
+          { id: 'autonomous', labelKey: 'pageWebAutonomous', subtitleKey: 'pageWebAutonomousSub' },
           { id: 'cases', labelKey: 'pageWebCases', subtitleKey: 'pageWebCasesSub' },
           { id: 'flow', labelKey: 'pageWebFlows', subtitleKey: 'pageWebFlowsSub' },
           { id: 'suite', labelKey: 'pageWebSuites', subtitleKey: 'pageWebSuitesSub' },

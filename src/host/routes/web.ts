@@ -53,6 +53,7 @@ import { emitRunEvent } from '../core/run-events.js'
 import { recomputeCasesForRun } from '../core/traceability.js'
 import { RUN_WORKER_ID, putRunIfNotTerminal, startRunHeartbeat } from '../core/run-lifecycle.js'
 import { resolveLoginStatePath, webLoginStateRoutes } from './web/login-states.js'
+import { webAutonomousRoutes } from './web/autonomous.js'
 import { generateScriptFromGoal, snapshotPageDom } from './web/ai-replay.js'
 import type { Suite } from '../../shared/entities.js'
 
@@ -131,6 +132,7 @@ async function resolveRunScreenshotFile(
 
 const webRouter = createRouter([
   ...webLoginStateRoutes,
+  ...webAutonomousRoutes,
   /* ---------------- Web 公共流程（v1.5）：可复用步骤片段 ---------------- */
   defineRoute({
     method: 'GET',

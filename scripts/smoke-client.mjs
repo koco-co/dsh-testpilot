@@ -809,6 +809,14 @@ for (const expected of ['测试套件', '新建套件']) {
 }
 assert(!webSuiteHtml.includes('当前可以直接使用的能力'), 'web:suite must render a real page')
 
+// web:autonomous「自主测试」（W3/W4/W5）：任务表单、三段视图切换、列表与非占位页断言。
+const webAutonomousHtml = renderView('autonomous')
+for (const expected of ['自主测试', '测试任务', '执行现场', '核对结果', '新建自主测试任务', '自然语言测试目标', '保存任务']) {
+  assert(webAutonomousHtml.includes(expected), `web:autonomous render is missing ${JSON.stringify(expected)}`)
+}
+assert(!webAutonomousHtml.includes('这个页面还没有实现'), 'web:autonomous must render a real page, not the placeholder')
+assert(!webAutonomousHtml.includes('undefined'), 'web:autonomous leaked undefined values')
+
 // 交互部分（新建/编辑抽屉、执行结果、证据图片）SSR 到不了，用构建产物断言关键文案与端点。
 for (const expected of [
   '/tp/api/webscripts',

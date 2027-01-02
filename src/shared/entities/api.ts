@@ -577,6 +577,19 @@ export const webAutoTaskSchema = z.object({
 })
 export type WebAutoTask = z.infer<typeof webAutoTaskSchema>
 
+export const webAutoTaskSettingsInputSchema = z.object({
+  entryPath: z.string().max(500).optional(),
+  maxDurationSec: z.number().int().min(15).max(1800).optional(),
+  maxSteps: z.number().int().min(3).max(100).optional(),
+  headless: z.boolean().optional(),
+  deviceMode: WEB_DEVICE_MODE.optional(),
+  viewportWidth: z.number().int().min(320).max(2560).optional(),
+  viewportHeight: z.number().int().min(480).max(1600).optional(),
+  preFlowId: z.string().nullable().optional(),
+  variables: z.record(z.string(), z.string()).optional(),
+  recordVideo: z.boolean().optional(),
+})
+
 export const webAutoTaskCreate = z.object({
   name: z.string().trim().min(1).max(160),
   goal: z.string().trim().min(1).max(4000),
@@ -584,7 +597,7 @@ export const webAutoTaskCreate = z.object({
   testPointIds: z.array(z.string()).optional(),
   environmentId: z.string().nullable().optional(),
   loginStateId: z.string().nullable().optional(),
-  settings: webAutoTaskSettingsSchema.partial().optional(),
+  settings: webAutoTaskSettingsInputSchema.optional(),
   schedule: z.object({ enabled: z.boolean().optional(), cron: z.string().max(120).optional() }).optional(),
 })
 

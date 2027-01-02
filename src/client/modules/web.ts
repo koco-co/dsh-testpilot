@@ -23,6 +23,7 @@ import {
   type WebScript,
 } from './web/types.js'
 import { createWebReportsSection } from './web/reports.js'
+import { createWebAutonomousSection } from './web/autonomous.js'
 import { createWebFlowsSuitesSection } from './web/flows-suites.js'
 
 export function createWebModule(kit: ClientKit) {
@@ -1832,10 +1833,12 @@ export function createWebModule(kit: ClientKit) {
     webStatusText,
     webRunDuration,
   })
+  const { WebAutonomousPage } = createWebAutonomousSection(kit, { useArtifactToken })
   const { WebFlowsPage, WebSuitesPage } = createWebFlowsSuitesSection(kit)
 
   return {
     WebCasesPage,
+    WebAutonomousPage,
     WebReportPage,
     WebOverviewPage,
     WebFlowsPage,

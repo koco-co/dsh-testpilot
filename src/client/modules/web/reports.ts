@@ -692,11 +692,15 @@ export function createWebReportsSection(
                       h(
                         'td',
                         null,
-                        h('div', null, h('div', null, webRunScriptName(run, scripts))),
+                        h('div', { className: 'tp-cell-title' }, webRunScriptName(run, scripts)),
                         h(
                           'div',
                           { className: 'tp-flex-row tp-gap-1 tp-flex-wrap' },
-                          h('span', { className: 'tp-mono' }, webRunScriptId(run)),
+                          h(
+                            'span',
+                            { className: 'tp-mono' },
+                            /^https?:/i.test(webRunScriptId(run)) ? '自主测试' : webRunScriptId(run),
+                          ),
                           h(
                             'span',
                             { className: 'tp-pill tp-pill-gray' },
@@ -946,11 +950,26 @@ export function createWebReportsSection(
   function WebOverviewPage(): JSX.Element {
     const scripts = useLoad<{ items: WebScript[] }>(() => call('/tp/api/webscripts'), [])
     const runs = useLoad<{ items: RunRecord[] }>(() => call('/tp/api/runs?kind=web&limit=200'), [])
+    const autoRuns = useLoad<{
+      items: Array<{
+        id: string
+        status: string
+        testPointResults?: unknown[]
+        dataSummary?: Record<string, number>
+      }>
+    }>(() => call('/tp/api/web/auto-runs'), [])
     const envs = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
     const [openRunId, setOpenRunId] = useState<string | null>(null)
     const [rangeDays, setRangeDays] = usePageMemory('web-overview:days', 7)
     const [envFilter, setEnvFilter] = usePageMemory('web-overview:env', '')
     const scriptItems = scripts.data?.items ?? []
+    const autoRunItems = autoRuns.data?.items ?? []
+    const draftScriptCount = scriptItems.filter((s) => s.status === 'draft').length
+    const confirmedScriptCount = scriptItems.length - draftScriptCount
+    const exploredPointsCount = autoRunItems.reduce(
+      (sum, r) => sum + ((r.testPointResults?.length ?? 0) || (r.dataSummary?.executedCount ?? 0)),
+      0,
+    )
     const envItems = envs.data?.items ?? []
     const allRuns = runs.data?.items ?? []
     const settledAll = allRuns.filter(
@@ -963,8 +982,11 @@ export function createWebReportsSection(
     const settled = envScoped.filter(inRange)
     const passed = settled.filter((run) => run.status === 'passed').length
     const failed = settled.length - passed
-    const scriptReplayCount = settled.filter((run) => (run as WebRun).replayMode !== 'ai').length
+    const scriptReplayCount = settled.filter(
+      (run) => (run as WebRun).replayMode !== 'ai' && (run as WebRun).replayMode !== 'autonomous',
+    ).length
     const aiReplayCount = settled.filter((run) => (run as WebRun).replayMode === 'ai').length
+    const autoReplayCount = settled.filter((run) => (run as WebRun).replayMode === 'autonomous').length
     const passRate = formatPercent(settled.length > 0 ? passed / settled.length : null)
     const pickedEnv = envFilter ? envItems.find((env) => env.id === envFilter) : null
     const recent = (envFilter ? allRuns.filter((run) => run.environmentId === envFilter) : allRuns).slice(0, 8)
@@ -976,6 +998,7 @@ export function createWebReportsSection(
     const refresh = (): void => {
       scripts.reload()
       runs.reload()
+      autoRuns.reload()
       envs.reload()
     }
     const scriptName = (run: RunRecord): string => {
@@ -1074,18 +1097,26 @@ export function createWebReportsSection(
       h(
         'div',
         { className: 'tp-grid' },
-        h(StatCard, { label: 'Web 脚本', value: scriptItems.length }),
+        h(StatCard, {
+          label: 'Web 脚本',
+          value: scriptItems.length,
+          hint: `正式 ${confirmedScriptCount} · 草稿 ${draftScriptCount}`,
+        }),
         h(StatCard, {
           label: '回放执行',
           value: settled.length,
-          hint: `脚本回放 ${scriptReplayCount} · AI 回放 ${aiReplayCount}`,
+          hint: `脚本回放 ${scriptReplayCount} · AI 回放 ${aiReplayCount} · 自主测试 ${autoReplayCount}`,
         }),
         h(StatCard, {
           label: '回放通过率',
           value: passRate,
           hint: settled.length > 0 ? passed + ' 次通过 / ' + settled.length + ' 次已判定' : '暂无执行记录',
         }),
-        h(StatCard, { label: '探索测试点', value: '—' }),
+        h(StatCard, {
+          label: '探索测试点',
+          value: exploredPointsCount,
+          hint: autoRunItems.length > 0 ? `来自 ${autoRunItems.length} 次自主测试` : '暂无自主测试记录',
+        }),
       ),
       h(
         'div',
@@ -1157,7 +1188,15 @@ export function createWebReportsSection(
                   h(
                     'tr',
                     { key: run.id },
-                    h('td', null, '脚本回放'),
+                    h(
+                      'td',
+                      null,
+                      (run as WebRun).replayMode === 'ai'
+                        ? 'AI 回放'
+                        : (run as WebRun).replayMode === 'autonomous'
+                          ? '自主测试'
+                          : '脚本回放',
+                    ),
                     h(
                       'td',
                       null,
