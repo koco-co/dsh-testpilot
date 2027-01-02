@@ -1639,11 +1639,11 @@ export function createInterfaceWorkbenchTabs(
                   className: 'tp-table',
                   tableId: 'api-interface-linked-cases',
                   columns: [
-                    { label: '用例编号', width: '16%', align: 'left', compact: true, narrow: 'secondary' },
-                    { label: '标题', width: '40%', align: 'left', narrow: 'primary' },
-                    { label: '优先级', width: '12%', align: 'center', compact: true, narrow: 'badge' },
-                    { label: '状态', width: '14%', align: 'center', compact: true, narrow: 'badge' },
-                    { label: '操作', width: '18%', align: 'center' },
+                    { label: '用例编号', width: '14%', align: 'left', compact: true, narrow: 'secondary' },
+                    { label: '标题', width: '48%', align: 'left', narrow: 'primary' },
+                    { label: '优先级', width: '10%', align: 'center', compact: true, narrow: 'badge' },
+                    { label: '状态', width: '12%', align: 'center', compact: true, narrow: 'badge' },
+                    { label: '操作', width: '16%', align: 'center' },
                   ],
                 },
                 h(
@@ -1654,7 +1654,18 @@ export function createInterfaceWorkbenchTabs(
                       'tr',
                       { key: entry.id },
                       h('td', { className: 'tp-mono' }, entry.id),
-                      h('td', null, entry.title),
+                      h(
+                        'td',
+                        {
+                          title: entry.title,
+                          style: {
+                            whiteSpace: 'normal',
+                            wordBreak: 'break-word',
+                            lineHeight: 1.45,
+                          },
+                        },
+                        entry.title,
+                      ),
                       h('td', { className: 'tp-mono' }, entry.priority),
                       h('td', null, h(Badge, { status: entry.status })),
                       h(
