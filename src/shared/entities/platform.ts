@@ -248,6 +248,12 @@ export const automationBatchSchema = z.object({
     .default(null),
   caseIds: z.array(z.string().regex(/^CASE-\d{3,}$/)).min(1),
   status: z.enum(['active', 'finished']).default('active'),
+  /** W2：批量录制模式与目标元数据（手动/AI 录制进度列表）。 */
+  mode: z.enum(['case_batch', 'manual_record', 'ai_record']).optional(),
+  targetUrl: z.string().max(2000).optional(),
+  environmentId: z.string().nullable().optional(),
+  goal: z.string().max(2000).optional(),
+  generatedScriptIds: z.array(z.string()).max(100).optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
   createdBy: z.enum(['human', 'ai']).default('human'),
@@ -403,6 +409,15 @@ export const batchRunSchema = z.object({
   /** A19：套件批次执行方式与并行上限。 */
   executionMode: z.enum(['serial', 'parallel']).optional(),
   concurrency: z.number().int().min(1).max(10).optional(),
+  /** W6：Web 套件批次执行配置快照。 */
+  batchName: z.string().max(200).optional(),
+  environmentId: z.string().nullable().optional(),
+  replayMode: z.enum(['script', 'ai']).optional(),
+  evidenceLevel: z.enum(['standard', 'minimal', 'none']).optional(),
+  headless: z.boolean().optional(),
+  browsers: z.array(z.enum(['chromium', 'firefox', 'webkit'])).max(3).optional(),
+  dataSetCount: z.number().int().min(1).max(50).optional(),
+  loginStateId: z.string().nullable().optional(),
   /** A19：执行前被跳过的套件成员（停用/缺失/未确认），不计入 counts.total。 */
   skippedTargets: z
     .array(

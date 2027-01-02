@@ -95,7 +95,16 @@ export interface ScenarioRunnerService {
     variables: Record<string, string> | undefined,
     timeoutMs: number | undefined,
     workspaceId: string,
-    options?: { browser?: WebBrowser; traceMode?: WebTraceMode },
+    options?: {
+      browser?: WebBrowser
+      traceMode?: WebTraceMode
+      replayMode?: 'script' | 'ai'
+      evidenceLevel?: 'standard' | 'minimal' | 'none'
+      headless?: boolean
+      loginStateId?: string | null
+      deviceMode?: 'pc' | 'h5-webkit'
+      dataRow?: { name: string; index: number }
+    },
   ) => Promise<Array<{ scriptId: string; runId: string; status: string; browser?: 'chromium' | 'firefox' | 'webkit' }>>
 }
 
@@ -529,7 +538,16 @@ export function createScenarioRunnerService(deps: {
     variables: Record<string, string> | undefined,
     timeoutMs: number | undefined,
     workspaceId: string,
-    options?: { browser?: WebBrowser; traceMode?: WebTraceMode },
+    options?: {
+      browser?: WebBrowser
+      traceMode?: WebTraceMode
+      replayMode?: 'script' | 'ai'
+      evidenceLevel?: 'standard' | 'minimal' | 'none'
+      headless?: boolean
+      loginStateId?: string | null
+      deviceMode?: 'pc' | 'h5-webkit'
+      dataRow?: { name: string; index: number }
+    },
   ): Promise<
     Array<{ scriptId: string; runId: string; status: string; browser?: 'chromium' | 'firefox' | 'webkit' }>
   > => {
@@ -556,6 +574,12 @@ export function createScenarioRunnerService(deps: {
           timeoutMs,
           ...(options?.browser ? { browser: options.browser } : {}),
           ...(options?.traceMode ? { traceMode: options.traceMode } : {}),
+          ...(options?.replayMode ? { replayMode: options.replayMode } : {}),
+          ...(options?.evidenceLevel ? { evidenceLevel: options.evidenceLevel } : {}),
+          ...(typeof options?.headless === 'boolean' ? { headless: options.headless } : {}),
+          ...(options?.loginStateId ? { loginStateId: options.loginStateId } : {}),
+          ...(options?.deviceMode ? { deviceMode: options.deviceMode } : {}),
+          ...(options?.dataRow ? { dataRow: options.dataRow } : {}),
         }),
         signal: AbortSignal.timeout(Math.max(30_000, (timeoutMs ?? 60_000) + 30_000)),
       })

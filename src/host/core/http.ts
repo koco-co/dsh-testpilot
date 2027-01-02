@@ -1,6 +1,6 @@
 /** Host HTTP / 基础常量与通用辅助函数。 */
 
-import { readFileSync } from 'node:fs'
+import { createReadStream, readFileSync } from 'node:fs'
 import { timingSafeEqual } from 'node:crypto'
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
@@ -360,18 +360,52 @@ export const ARTIFACT_MIME: Record<string, string> = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.webm': 'video/webm',
+  '.mp4': 'video/mp4',
   '.zip': 'application/zip',
   '.json': 'application/json; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
 }
 
-/** 以只读方式发送证据文件（图片直接给 <img> 展示，zip 供下载）。 */
-export async function sendFile(res: ServerResponse, file: string): Promise<void> {
+/** 以只读方式发送证据文件（图片直接给 <img> 展示，视频支持 Range 206 流式播放，zip 供下载）。 */
+export async function sendFile(res: ServerResponse, file: string, req?: IncomingMessage): Promise<void> {
   const info = await stat(file)
   const ext = file.slice(file.lastIndexOf('.')).toLowerCase()
+  const contentType = ARTIFACT_MIME[ext] ?? 'application/octet-stream'
+  const rangeHeader = req?.headers?.range
+  if (typeof rangeHeader === 'string' && /^bytes=/i.test(rangeHeader) && info.size > 0) {
+    const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim())
+    if (match) {
+      const start = match[1] ? Number.parseInt(match[1], 10) : 0
+      const end = match[2] ? Math.min(Number.parseInt(match[2], 10), info.size - 1) : info.size - 1
+      if (Number.isFinite(start) && Number.isFinite(end) && start >= 0 && start <= end && start < info.size) {
+        res.writeHead(206, {
+          'content-type': contentType,
+          'content-length': String(end - start + 1),
+          'content-range': `bytes ${start}-${end}/${info.size}`,
+          'accept-ranges': 'bytes',
+          'cache-control': 'no-store',
+        })
+        await new Promise<void>((resolve, reject) => {
+          const stream = createReadStream(file, { start, end })
+          stream.on('error', reject)
+          stream.on('end', () => resolve())
+          stream.pipe(res)
+        })
+        return
+      }
+      res.writeHead(416, {
+        'content-range': `bytes */${info.size}`,
+        'accept-ranges': 'bytes',
+      })
+      res.end()
+      return
+    }
+  }
   res.writeHead(200, {
-    'content-type': ARTIFACT_MIME[ext] ?? 'application/octet-stream',
+    'content-type': contentType,
     'content-length': info.size,
+    'accept-ranges': 'bytes',
     'cache-control': 'no-store',
   })
   res.end(await readFile(file))

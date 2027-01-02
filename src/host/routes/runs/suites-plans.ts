@@ -526,6 +526,13 @@ const dispatchSuitesPlansRoutes = createRouter([
         credentialId?: unknown
         browsers?: unknown
         async?: unknown
+        batchName?: unknown
+        concurrency?: unknown
+        replayMode?: unknown
+        evidenceLevel?: unknown
+        headless?: unknown
+        loginStateId?: unknown
+        dataSets?: unknown
       }
       const variables =
         body.variables && typeof body.variables === 'object' && !Array.isArray(body.variables)
@@ -538,6 +545,30 @@ const dispatchSuitesPlansRoutes = createRouter([
         body.async === true ||
         body.async === 1 ||
         body.async === '1'
+      const batchName =
+        typeof body.batchName === 'string' && body.batchName.trim() ? body.batchName.trim().slice(0, 200) : undefined
+      const concurrencyOverride =
+        typeof body.concurrency === 'number' && Number.isFinite(body.concurrency)
+          ? Math.min(Math.max(Math.round(body.concurrency), 1), 4)
+          : undefined
+      const replayMode: 'script' | 'ai' = body.replayMode === 'ai' ? 'ai' : 'script'
+      const evidenceLevel: 'standard' | 'minimal' | 'none' =
+        body.evidenceLevel === 'minimal' || body.evidenceLevel === 'none' ? body.evidenceLevel : 'standard'
+      const headlessOverride = typeof body.headless === 'boolean' ? body.headless : undefined
+      const loginStateId =
+        typeof body.loginStateId === 'string' && body.loginStateId.trim() ? body.loginStateId.trim() : null
+      const rawDataSets = Array.isArray(body.dataSets) ? body.dataSets : []
+      const parsedDataSets: Array<Record<string, string>> = rawDataSets
+        .filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === 'object' && !Array.isArray(row))
+        .slice(0, 50)
+        .map((row) => {
+          const out: Record<string, string> = {}
+          for (const [k, v] of Object.entries(row)) {
+            if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') out[k] = String(v)
+          }
+          return out
+        })
+      const effectiveDataSets = parsedDataSets.length > 0 ? parsedDataSets : [{}]
       const batchStartAt = nowIso()
       const batchId = `BRUN-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
       const batchRunsTbl = tableOf<BatchRun>('batchruns')
@@ -550,19 +581,25 @@ const dispatchSuitesPlansRoutes = createRouter([
           const item = await tableOf<AppScript>('appscripts').get(target)
           return (item?.name ?? target).slice(0, 200)
         }
-        const [browser, scriptId] = target.split('::')
+        const parts = target.split('::')
+        const browser = parts[0]
+        const dataIdx = parts.length >= 3 ? Number(parts[1]) : 0
+        const scriptId = parts.length >= 3 ? parts[2] : (parts[1] ?? target)
         const item = await rc.tables.webscripts.get(scriptId ?? target)
-        return (item ? `${browser ?? ''} · ${item.name}`.replace(/^ · /, '') : target).slice(0, 200)
+        const suffix = parsedDataSets.length > 0 ? ` #${dataIdx + 1}` : ''
+        return (item ? `${browser ?? ''} · ${item.name}${suffix}`.replace(/^ · /, '') : target).slice(0, 200)
       }
       const executeWithRetry = async <T extends { runId: string; status: string; error?: string | null }>(
         scriptIds: string[],
         runOne: (scriptId: string) => Promise<T>,
         skipped: NonNullable<BatchRun['skippedTargets']> = [],
+        extraBatch?: Partial<BatchRun>,
       ): Promise<{ batchRun: BatchRun; results: Array<T & { retryCount: number; flaky: boolean }> }> => {
         const firstTitle = scriptIds.length > 0 ? await titleOf(scriptIds[0]!) : null
         const configuredConcurrency =
-          suite.executionMode === 'parallel' ? Math.min(Math.max(suite.concurrency ?? 1, 1), 10) : 1
-        const configuredMode = suite.executionMode === 'parallel' ? 'parallel' : 'serial'
+          concurrencyOverride ??
+          (suite.executionMode === 'parallel' ? Math.min(Math.max(suite.concurrency ?? 1, 1), 10) : 1)
+        const configuredMode = configuredConcurrency > 1 ? 'parallel' : 'serial'
         const batch: BatchRun = {
           id: batchId,
           projectId: activeProjectId,
@@ -574,6 +611,8 @@ const dispatchSuitesPlansRoutes = createRouter([
           counts: { total: scriptIds.length, passed: 0, failed: 0, canceled: 0, interrupted: 0 },
           executionMode: configuredMode,
           concurrency: configuredConcurrency,
+          ...(batchName ? { batchName } : {}),
+          ...(extraBatch ?? {}),
           ...(skipped.length > 0 ? { skippedTargets: skipped } : {}),
           ...(asyncRequested ? { currentTitle: firstTitle, background: true } : { currentTitle: null }),
           createdAt: batchStartAt,
@@ -749,18 +788,51 @@ const dispatchSuitesPlansRoutes = createRouter([
         )
         const browsers: Array<'chromium' | 'firefox' | 'webkit'> =
           validBrowsers.length > 0 ? Array.from(new Set(validBrowsers)) : ['chromium']
-        const matrixTargets = browsers.flatMap((browser) => runnableIds.map((scriptId) => `${browser}::${scriptId}`))
+        const matrixTargets = browsers.flatMap((browser) =>
+          effectiveDataSets.flatMap((_, dIdx) => runnableIds.map((scriptId) => `${browser}::${dIdx}::${scriptId}`)),
+        )
+        const plannedTargets = await Promise.all(
+          matrixTargets.map(async (key) => {
+            const [browser, dIdxStr, scriptId] = key.split('::') as [string, string, string]
+            const script = await rc.tables.webscripts.get(scriptId)
+            const label = `${browser} · ${script?.name ?? scriptId}${parsedDataSets.length > 0 ? ` · #${Number(dIdxStr) + 1}` : ''}`
+            return { id: scriptId, title: label.slice(0, 200), kind: 'web' }
+          }),
+        )
         const { batchRun, results } = await executeWithRetry(
           matrixTargets,
           async (targetKey) => {
-            const [browser, scriptId] = targetKey.split('::') as ['chromium' | 'firefox' | 'webkit', string]
-            const list = await runSuiteWebScriptsShared([scriptId], envId, variables, timeoutMs, suite.projectId, {
+            const [browser, dIdxStr, scriptId] = targetKey.split('::') as [
+              'chromium' | 'firefox' | 'webkit',
+              string,
+              string,
+            ]
+            const dIdx = Number(dIdxStr) || 0
+            const rowVars = effectiveDataSets[dIdx] ?? {}
+            const mergedVars =
+              variables || Object.keys(rowVars).length > 0 ? { ...(variables ?? {}), ...rowVars } : undefined
+            const list = await runSuiteWebScriptsShared([scriptId], envId, mergedVars, timeoutMs, suite.projectId, {
               browser,
               traceMode: suite.traceMode,
+              replayMode,
+              evidenceLevel,
+              ...(headlessOverride !== undefined ? { headless: headlessOverride } : {}),
+              loginStateId,
+              dataRow: { name: rowVars.__name || `数据组 #${dIdx + 1}`, index: dIdx + 1 },
             })
             return list[0]
           },
           skippedTargets,
+          {
+            environmentId: envId,
+            replayMode,
+            evidenceLevel,
+            ...(headlessOverride !== undefined ? { headless: headlessOverride } : {}),
+            browsers,
+            dataSetCount: effectiveDataSets.length,
+            loginStateId,
+            targets: plannedTargets,
+          },
         )
         send(res, asyncRequested ? 202 : 200, {
           ok: true,

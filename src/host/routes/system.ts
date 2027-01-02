@@ -243,7 +243,7 @@ export async function handleSystemRoutes(
       res.end(cleanZip)
       return true
     }
-    await sendFile(res, file)
+    await sendFile(res, file, req)
     return true
   }
 

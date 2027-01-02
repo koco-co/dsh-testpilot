@@ -1,4 +1,7 @@
 /** Host 路由子模块：运行记录、报告、批次、归因与自愈 */
+import { existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import {
   runsConfigPatch,
   type BatchRun,
@@ -777,6 +780,64 @@ const dispatchRunExecutionRoutes = createRouter([
         }
       })
       send(res, 200, { ok: true, batch: { ...batch, counts: effectiveCounts }, childRuns, targets })
+    },
+  }),
+
+  defineRoute({
+    method: 'GET',
+    pattern: '/tp/api/batch-runs/:id/live',
+    guard: 'read',
+    handler: async ({ rc, params }) => {
+      const batch = await rc.tableOf<BatchRun>('batchruns').get(params.id)
+      if (!batch) throw new HttpError(404, `批次运行不存在：${params.id}`)
+      const { root: defaultArtRoot } = await rc.services.resolveArtifactPaths(rc.activeProjectId)
+      const items = []
+      for (const runId of batch.childRunIds) {
+        const run = await rc.tables.runs.get(runId)
+        if (!run) continue
+        const artRoot = run.artifactsDir || defaultArtRoot
+        const runDir = join(artRoot, 'runs', run.id)
+        const liveStateFile = join(runDir, 'live-state.json')
+        let liveState: Record<string, unknown> | null = null
+        if (existsSync(liveStateFile)) {
+          try {
+            liveState = JSON.parse(await readFile(liveStateFile, 'utf8')) as Record<string, unknown>
+          } catch {
+            liveState = null
+          }
+        }
+        const livePngExists = existsSync(join(runDir, 'screenshots', 'live.png'))
+        const latestStepShot = [...(run.steps ?? [])]
+          .reverse()
+          .map((s) => s.afterScreenshot ?? s.beforeScreenshot)
+          .find(Boolean)
+        const fallbackShot = (run.artifacts ?? []).find((a) =>
+          /screenshots\/(failure|final)\.png$/i.test(a),
+        )
+        const previewArtifact = livePngExists
+          ? 'screenshots/live.png'
+          : (latestStepShot ?? fallbackShot ?? null)
+        items.push({
+          runId: run.id,
+          status: run.status,
+          browser: run.browser ?? 'chromium',
+          replayMode: run.replayMode ?? 'script',
+          dataRow: run.dataRow ?? null,
+          target: run.request?.url ?? '',
+          stepCount: (run.steps ?? []).length,
+          currentStepName:
+            (typeof liveState?.stepName === 'string' && liveState.stepName) ||
+            (run.steps ?? []).at(-1)?.name ||
+            null,
+          liveState,
+          previewArtifact,
+          videoArtifact: run.videoArtifact ?? null,
+          startedAt: run.startedAt,
+          finishedAt: run.finishedAt,
+          error: run.error,
+        })
+      }
+      send(rc.res, 200, { ok: true, batch, items })
     },
   }),
 

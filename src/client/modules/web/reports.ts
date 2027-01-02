@@ -73,111 +73,441 @@ export function createWebReportsSection(
     RowActions,
     TableFrame,
   } = kit
-  const { useArtifactToken, WebEvidence, WebStepsTable, webStatusText, webRunDuration } = shared
+  const { useArtifactToken, WebEvidence, webStatusText, webRunDuration } = shared
 
   function WebRunDrawer(props: { runId: string; token: string; onClose: () => void }): JSX.Element {
-    const detail = useLoad<{ item: WebRun }>(() => call(`/tp/api/runs/${props.runId}`), [props.runId])
+    const [activeRunId, setActiveRunId] = useState(props.runId)
+    const [reportTab, setReportTab] = useState<'steps' | 'evidence' | 'config'>('steps')
+    const [stepQuery, setStepQuery] = useState('')
+    const [stepStatusFilter, setStepStatusFilter] = useState('')
+    const [selectedStepIdx, setSelectedStepIdx] = useState(0)
+    const [mediaTab, setMediaTab] = useState<'shots' | 'video'>('shots')
+    const [rerunBusy, setRerunBusy] = useState(false)
+    const [rerunError, setRerunError] = useState<string | null>(null)
+    useEffect(() => {
+      setActiveRunId(props.runId)
+      setSelectedStepIdx(0)
+      setMediaTab('shots')
+    }, [props.runId])
+    const detail = useLoad<{ item: WebRun }>(() => call(`/tp/api/runs/${activeRunId}`), [activeRunId])
     /** 本地副本：AI 归因 / 建缺陷 / 缺陷流转后立即刷新抽屉内容。 */
     const [localRun, setLocalRun] = useState<WebRun | null>(null)
     useEffect(() => {
       setLocalRun(null)
-    }, [props.runId])
+    }, [activeRunId])
     useEffect(() => {
       if (detail.data?.item) setLocalRun(detail.data.item)
     }, [detail.data])
     const run = localRun ?? detail.data?.item ?? null
     const webAudit = run?.webAudit
+    const steps = run?.steps ?? []
+    const stepKw = stepQuery.trim().toLowerCase()
+    const filteredSteps = steps.filter(
+      (s) =>
+        (!stepStatusFilter || s.status === stepStatusFilter) &&
+        (!stepKw || `${s.name} ${s.targetElement ?? ''} ${s.actionKind ?? ''}`.toLowerCase().includes(stepKw)),
+    )
+    const activeStep = filteredSteps.find((s) => s.index === selectedStepIdx) ?? filteredSteps[0] ?? steps[0] ?? null
+    const videoPath =
+      run?.videoArtifact ?? (run?.artifacts ?? []).find((a) => /\.(webm|mp4)$/i.test(a)) ?? null
+    const artifactUrl = (rel: string): string => {
+      const encoded = rel
+        .split('/')
+        .filter((p) => p.length > 0)
+        .map((p) => encodeURIComponent(p))
+        .join('/')
+      return `/tp/api/artifacts/${encodeURIComponent(activeRunId)}/${encoded}?token=${encodeURIComponent(props.token)}&workspaceId=${encodeURIComponent(kit.activeWorkspaceId())}`
+    }
+    const rerunCurrent = async (): Promise<void> => {
+      if (!run) return
+      setRerunBusy(true)
+      setRerunError(null)
+      try {
+        const res = (await call(`/tp/api/runs/${encodeURIComponent(run.id)}/rerun`, {
+          method: 'POST',
+          body: JSON.stringify({}),
+        })) as { run?: { id?: string } }
+        if (res.run?.id) {
+          showToast.success(`已重新执行：${res.run.id}`)
+          setActiveRunId(res.run.id)
+          setSelectedStepIdx(0)
+        }
+      } catch (err) {
+        setRerunError(toErrorMessage(err))
+      } finally {
+        setRerunBusy(false)
+      }
+    }
     return h(
       Drawer,
       {
-        title: `运行详情 ${props.runId}`,
-        subtitle: run ? run.request.url : undefined,
+        title: `用例执行报告 · ${activeRunId}`,
+        subtitle: run
+          ? [
+              webAudit?.scriptName || run.request.url,
+              run.deviceMode === 'h5-webkit' ? 'H5 WebKit' : 'PC 网页',
+              WEB_BROWSER_LABELS[(run.browser ?? 'chromium') as WebBrowserKind] ?? run.browser ?? 'Chromium',
+              run.replayMode === 'ai' ? 'AI 回放' : run.replayMode === 'autonomous' ? '自主测试' : '脚本回放',
+              `耗时 ${webRunDuration(run)}`,
+              `${steps.length} 步`,
+            ].join(' · ')
+          : undefined,
         wide: true,
         backdropDismiss: true,
-        headerExtra: run ? h(Badge, { status: run.status }) : null,
+        headerExtra: h(
+          'div',
+          { className: 'tp-row tp-gap-2' },
+          run ? h(Badge, { status: run.status }) : null,
+          run
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn tp-btn-sm',
+                  disabled: rerunBusy,
+                  'data-testid': 'w7-rerun-btn',
+                  onClick: () => {
+                    void rerunCurrent()
+                  },
+                },
+                rerunBusy ? '重跑中…' : '重新执行',
+              )
+            : null,
+        ),
         onClose: props.onClose,
       },
-      h(ErrorBanner, { error: detail.error, detail: detail.errorDetail }),
+      h(ErrorBanner, { error: detail.error ?? rerunError, detail: detail.errorDetail }),
       !run
         ? h(Empty, { text: detail.loading ? '加载中…' : '加载不到运行记录。' })
         : h(
-            React.Fragment,
-            null,
-            h(
-              DrawerSection,
-              { title: '运行信息' },
-              h(
-                'dl',
-                { className: 'tp-kv' },
-                h(Kv, { label: '运行编号' }, h('span', { className: 'tp-mono' }, run.id)),
-                h(Kv, { label: '脚本地址' }, h('span', { className: 'tp-mono' }, run.request.url)),
-                h(
-                  Kv,
-                  { label: '浏览器' },
-                  WEB_BROWSER_LABELS[(run.browser ?? 'chromium') as WebBrowserKind] ?? run.browser ?? 'Chromium',
-                ),
-                h(Kv, { label: '状态' }, webStatusText(run.status)),
-                h(Kv, { label: '耗时' }, webRunDuration(run)),
-                h(Kv, { label: '开始时间' }, nowText(run.startedAt)),
-                h(Kv, { label: '结束时间' }, nowText(run.finishedAt ?? undefined)),
-              ),
-              run.error ? h(ErrorBanner, { error: run.error, detail: run.errorDetail }) : null,
-            ),
-            webAudit
+            'div',
+            { className: 'tp-stack' },
+            h(Seg, {
+              value: reportTab,
+              items: [
+                { value: 'steps', label: `步骤明细（${steps.length}）` },
+                { value: 'evidence', label: `执行证据（${(run.artifacts ?? []).length}）` },
+                { value: 'config', label: '日志与配置' },
+              ],
+              onChange: (val: string) => setReportTab(val as 'steps' | 'evidence' | 'config'),
+            }),
+            run.error ? h(ErrorBanner, { error: run.error, detail: run.errorDetail }) : null,
+            reportTab === 'steps'
+              ? steps.length === 0
+                ? h(Empty, { text: '本次运行暂无步骤明细。' })
+                : h(
+                    'div',
+                    { className: 'tp-web-step-grid', 'data-testid': 'w7-step-report' },
+                    h(
+                      'div',
+                      { className: 'tp-stack' },
+                      h(
+                        'div',
+                        { className: 'tp-row tp-gap-2' },
+                        h('input', {
+                          className: 'tp-input tp-flex-1',
+                          value: stepQuery,
+                          placeholder: '搜索步骤…',
+                          'aria-label': '搜索执行步骤',
+                          onChange: (e: React.ChangeEvent<HTMLInputElement>) => setStepQuery(e.target.value),
+                        }),
+                        h(
+                          Select,
+                          {
+                            className: 'tp-select',
+                            value: stepStatusFilter,
+                            'aria-label': '按步骤状态筛选',
+                            onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setStepStatusFilter(e.target.value),
+                          },
+                          h('option', { value: '' }, '全部'),
+                          h('option', { value: 'passed' }, '通过'),
+                          h('option', { value: 'failed' }, '失败'),
+                        ),
+                      ),
+                      h(
+                        'div',
+                        { className: 'tp-web-step-list' },
+                        filteredSteps.map((s) =>
+                          h(
+                            'button',
+                            {
+                              key: s.index,
+                              type: 'button',
+                              className:
+                                activeStep?.index === s.index ? 'tp-web-step-item active' : 'tp-web-step-item',
+                              onClick: () => setSelectedStepIdx(s.index),
+                            },
+                            h(
+                              'div',
+                              { className: 'tp-flex-between tp-gap-2' },
+                              h(
+                                'span',
+                                { className: 'tp-text-sm' },
+                                `${String(s.index + 1).padStart(2, '0')} · ${s.name}`,
+                              ),
+                              h(Badge, { status: s.status }),
+                            ),
+                            h(
+                              'div',
+                              { className: 'tp-flex-between tp-hint' },
+                              h('span', null, s.actionKind || 'step'),
+                              h('span', { className: 'tp-mono' }, `${s.ms} ms`),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    activeStep
+                      ? h(
+                          'div',
+                          { className: 'tp-panel tp-p-3 tp-stack' },
+                          h(
+                            'div',
+                            { className: 'tp-flex-between tp-flex-wrap tp-gap-2' },
+                            h(
+                              'div',
+                              { className: 'tp-row tp-gap-2' },
+                              h(
+                                'strong',
+                                null,
+                                `第 ${activeStep.index + 1} 步 · ${activeStep.name}`,
+                              ),
+                              h(Badge, { status: activeStep.status }),
+                            ),
+                            h(
+                              'div',
+                              { className: 'tp-row tp-gap-2' },
+                              h('span', { className: 'tp-mono tp-hint' }, `耗时 ${activeStep.ms} ms`),
+                              h(Seg, {
+                                value: mediaTab,
+                                items: [
+                                  { value: 'shots', label: '截图' },
+                                  { value: 'video', label: videoPath ? '录屏' : '录屏（无）' },
+                                ],
+                                onChange: (val: string) => setMediaTab(val as 'shots' | 'video'),
+                              }),
+                            ),
+                          ),
+                          mediaTab === 'video'
+                            ? videoPath
+                              ? h(
+                                  'div',
+                                  { className: 'tp-stack' },
+                                  h('video', {
+                                    className: 'tp-web-video',
+                                    controls: true,
+                                    preload: 'metadata',
+                                    src: artifactUrl(videoPath),
+                                    'data-testid': 'w7-video-player',
+                                  }),
+                                  h(
+                                    'a',
+                                    {
+                                      className: 'tp-link tp-text-sm',
+                                      href: artifactUrl(videoPath),
+                                      target: '_blank',
+                                      rel: 'noreferrer',
+                                    },
+                                    `下载/打开录屏文件（${videoPath}）`,
+                                  ),
+                                )
+                              : h(Empty, { text: '本次运行未生成录屏文件（仅标准证据档位且支持 FFmpeg 时录制）。' })
+                            : activeStep.beforeScreenshot || activeStep.afterScreenshot
+                              ? h(
+                                  'div',
+                                  { className: 'tp-web-dual-shots', 'data-testid': 'w7-dual-screenshots' },
+                                  h(
+                                    'div',
+                                    { className: 'tp-web-shot-box' },
+                                    h(
+                                      'div',
+                                      { className: 'tp-web-shot-head' },
+                                      h('span', null, '操作前'),
+                                      activeStep.beforeScreenshot
+                                        ? h(
+                                            'a',
+                                            {
+                                              className: 'tp-link',
+                                              href: artifactUrl(activeStep.beforeScreenshot),
+                                              target: '_blank',
+                                              rel: 'noreferrer',
+                                            },
+                                            '查看原图',
+                                          )
+                                        : null,
+                                    ),
+                                    activeStep.beforeScreenshot
+                                      ? h('img', {
+                                          className: 'tp-web-shot-img',
+                                          src: artifactUrl(activeStep.beforeScreenshot),
+                                          alt: `步骤 ${activeStep.index + 1} 操作前截图`,
+                                        })
+                                      : h(Empty, { text: '无操作前截图' }),
+                                  ),
+                                  h(
+                                    'div',
+                                    { className: 'tp-web-shot-box' },
+                                    h(
+                                      'div',
+                                      { className: 'tp-web-shot-head' },
+                                      h('span', null, '操作后'),
+                                      activeStep.afterScreenshot
+                                        ? h(
+                                            'a',
+                                            {
+                                              className: 'tp-link',
+                                              href: artifactUrl(activeStep.afterScreenshot),
+                                              target: '_blank',
+                                              rel: 'noreferrer',
+                                            },
+                                            '查看原图',
+                                          )
+                                        : null,
+                                    ),
+                                    activeStep.afterScreenshot
+                                      ? h('img', {
+                                          className: 'tp-web-shot-img',
+                                          src: artifactUrl(activeStep.afterScreenshot),
+                                          alt: `步骤 ${activeStep.index + 1} 操作后截图`,
+                                        })
+                                      : h(Empty, { text: '无操作后截图' }),
+                                  ),
+                                )
+                              : h(Empty, {
+                                  text: '该历史步骤未采集操作前后双截图，可切换到「执行证据」查看最终/失败截图。',
+                                }),
+                          h(
+                            'dl',
+                            { className: 'tp-kv' },
+                            h(Kv, { label: '动作' }, activeStep.actionKind || '—'),
+                            h(
+                              Kv,
+                              { label: '目标元素' },
+                              h('span', { className: 'tp-mono' }, activeStep.targetElement || '—'),
+                            ),
+                            h(
+                              Kv,
+                              { label: '操作前地址' },
+                              h('span', { className: 'tp-mono' }, activeStep.beforeUrl || '—'),
+                            ),
+                            h(
+                              Kv,
+                              { label: '操作后地址' },
+                              h('span', { className: 'tp-mono' }, activeStep.afterUrl || '—'),
+                            ),
+                            h(
+                              Kv,
+                              { label: '耗时拆分' },
+                              activeStep.timing
+                                ? `等待页面 ${activeStep.timing.waitMs} 毫秒 · 动作 ${activeStep.timing.actionMs} 毫秒 · 逐步截图 ${activeStep.timing.screenshotMs} 毫秒`
+                                : `${activeStep.ms} 毫秒`,
+                            ),
+                          ),
+                          activeStep.error
+                            ? h(ErrorBanner, { error: activeStep.error, detail: activeStep.errorDetail })
+                            : null,
+                          activeStep.stepLogs && activeStep.stepLogs.length > 0
+                            ? h(
+                                'div',
+                                { className: 'tp-surface-box tp-stack' },
+                                h('strong', { className: 'tp-text-sm' }, `本步日志 · ${activeStep.stepLogs.length} 条`),
+                                h(
+                                  'div',
+                                  { className: 'tp-mono tp-hint', style: { whiteSpace: 'pre-wrap' } },
+                                  activeStep.stepLogs.join('\n'),
+                                ),
+                              )
+                            : null,
+                        )
+                      : null,
+                  )
+              : null,
+            reportTab === 'evidence'
               ? h(
                   DrawerSection,
-                  { title: 'Web 执行审计' },
-                  h(
-                    'dl',
-                    { className: 'tp-kv' },
-                    h(
-                      Kv,
-                      { label: '脚本来源' },
-                      [
-                        webAudit.scriptId,
-                        webAudit.scriptName,
-                        webAudit.scriptCreator === 'ai' ? 'AI 生成' : '人工创建',
-                        webAudit.sourceCaseId || '',
-                        webAudit.batchId || '',
-                      ]
-                        .filter(Boolean)
-                        .join(' · '),
-                    ),
-                    h(Kv, { label: '权限模式' }, h('span', { className: 'tp-mono' }, webAudit.permissionMode)),
-                    h(Kv, { label: '是否访问网络' }, webAudit.networkAccessed ? '是' : '否'),
-                  ),
+                  { title: '执行证据' },
+                  h(WebEvidence, {
+                    runId: run.id,
+                    artifacts: run.artifacts ?? [],
+                    token: props.token,
+                    scriptId:
+                      webAudit?.scriptId ??
+                      (run.request?.url?.startsWith('web://') ? run.request.url.slice('web://'.length) : undefined),
+                  }),
                 )
               : null,
-            h(DrawerSection, { title: '执行步骤' }, h(WebStepsTable, { steps: run.steps ?? [] })),
-            h(
-              DrawerSection,
-              { title: '执行证据' },
-              h(WebEvidence, {
-                runId: run.id,
-                artifacts: run.artifacts ?? [],
-                token: props.token,
-                scriptId:
-                  webAudit?.scriptId ??
-                  (run.request?.url?.startsWith('web://') ? run.request.url.slice('web://'.length) : undefined),
-              }),
-            ),
-            h(AnalysisSection, {
-              run,
-              onChange: (next) =>
-                setLocalRun({
-                  ...run,
-                  status: next.status,
-                  analysis: next.analysis,
-                  error: next.error,
-                  errorDetail: next.errorDetail,
-                  defectId: next.defectId,
-                }),
-            }),
-            h(DefectSection, {
-              run,
-              onChange: (next) => setLocalRun({ ...run, status: next.status, defectId: next.defectId }),
-            }),
-            h(ReportExportSection, { run }),
+            reportTab === 'config'
+              ? h(
+                  React.Fragment,
+                  null,
+                  h(
+                    DrawerSection,
+                    { title: '运行信息' },
+                    h(
+                      'dl',
+                      { className: 'tp-kv' },
+                      h(Kv, { label: '运行编号' }, h('span', { className: 'tp-mono' }, run.id)),
+                      h(Kv, { label: '脚本地址' }, h('span', { className: 'tp-mono' }, run.request.url)),
+                      h(
+                        Kv,
+                        { label: '浏览器' },
+                        WEB_BROWSER_LABELS[(run.browser ?? 'chromium') as WebBrowserKind] ?? run.browser ?? 'Chromium',
+                      ),
+                      h(
+                        Kv,
+                        { label: '回放模式' },
+                        run.replayMode === 'ai' ? 'AI 回放' : run.replayMode === 'autonomous' ? '自主测试' : '脚本回放',
+                      ),
+                      h(Kv, { label: '状态' }, webStatusText(run.status)),
+                      h(Kv, { label: '耗时' }, webRunDuration(run)),
+                      h(Kv, { label: '开始时间' }, nowText(run.startedAt)),
+                      h(Kv, { label: '结束时间' }, nowText(run.finishedAt ?? undefined)),
+                    ),
+                  ),
+                  webAudit
+                    ? h(
+                        DrawerSection,
+                        { title: 'Web 执行审计' },
+                        h(
+                          'dl',
+                          { className: 'tp-kv' },
+                          h(
+                            Kv,
+                            { label: '脚本来源' },
+                            [
+                              webAudit.scriptId,
+                              webAudit.scriptName,
+                              webAudit.scriptCreator === 'ai' ? 'AI 生成' : '人工创建',
+                              webAudit.sourceCaseId || '',
+                              webAudit.batchId || '',
+                            ]
+                              .filter(Boolean)
+                              .join(' · '),
+                          ),
+                          h(Kv, { label: '权限模式' }, h('span', { className: 'tp-mono' }, webAudit.permissionMode)),
+                          h(Kv, { label: '是否访问网络' }, webAudit.networkAccessed ? '是' : '否'),
+                        ),
+                      )
+                    : null,
+                  h(AnalysisSection, {
+                    run,
+                    onChange: (next) =>
+                      setLocalRun({
+                        ...run,
+                        status: next.status,
+                        analysis: next.analysis,
+                        error: next.error,
+                        errorDetail: next.errorDetail,
+                        defectId: next.defectId,
+                      }),
+                  }),
+                  h(DefectSection, {
+                    run,
+                    onChange: (next) => setLocalRun({ ...run, status: next.status, defectId: next.defectId }),
+                  }),
+                  h(ReportExportSection, { run }),
+                )
+              : null,
           ),
     )
   }
@@ -633,6 +963,8 @@ export function createWebReportsSection(
     const settled = envScoped.filter(inRange)
     const passed = settled.filter((run) => run.status === 'passed').length
     const failed = settled.length - passed
+    const scriptReplayCount = settled.filter((run) => (run as WebRun).replayMode !== 'ai').length
+    const aiReplayCount = settled.filter((run) => (run as WebRun).replayMode === 'ai').length
     const passRate = formatPercent(settled.length > 0 ? passed / settled.length : null)
     const pickedEnv = envFilter ? envItems.find((env) => env.id === envFilter) : null
     const recent = (envFilter ? allRuns.filter((run) => run.environmentId === envFilter) : allRuns).slice(0, 8)
@@ -743,7 +1075,11 @@ export function createWebReportsSection(
         'div',
         { className: 'tp-grid' },
         h(StatCard, { label: 'Web 脚本', value: scriptItems.length }),
-        h(StatCard, { label: '回放执行', value: settled.length, hint: '最近 ' + rangeDays + ' 天已判定运行' }),
+        h(StatCard, {
+          label: '回放执行',
+          value: settled.length,
+          hint: `脚本回放 ${scriptReplayCount} · AI 回放 ${aiReplayCount}`,
+        }),
         h(StatCard, {
           label: '回放通过率',
           value: passRate,

@@ -37,6 +37,9 @@ const EXPECTED_TABLES = [
   'dbconnections',
   'sqlsnippets',
   'webflows',
+  'webloginstates',
+  'webautotasks',
+  'webautoruns',
   'perfscenarios',
   'perfdatasets',
   'perfplans',
@@ -73,6 +76,9 @@ const EXPECTED_PREFIX = {
   kfolder: 'KFOLDER',
   srca: 'SRCA',
   sana: 'SANA',
+  wstate: 'WSTATE',
+  wtask: 'WTASK',
+  wrun: 'WRUN',
   tp: 'TP',
   case: 'CASE',
   mod: 'MOD',
@@ -133,6 +139,9 @@ const EXPECTED_STRICT_BACKUP = {
   dbconnections: 'DB',
   sqlsnippets: 'SQL',
   webflows: 'FLOW',
+  webloginstates: 'WSTATE',
+  webautotasks: 'WTASK',
+  webautoruns: 'WRUN',
   perfscenarios: 'PERF',
   perfdatasets: 'PDATA',
   perfplans: 'PPLAN',
@@ -163,9 +172,9 @@ const EXPECTED_LOOSE_BACKUP = {
   dependencymaps: 'MAP',
 }
 
-test('entity-registry 派生表清单与 domainSpec v29 逐项一致', () => {
+test('entity-registry 派生表清单与 domainSpec v30 逐项一致', () => {
   assert.deepStrictEqual(DOMAIN_SPEC_TABLES, EXPECTED_TABLES)
-  assert.equal(DOMAIN_SPEC_TABLES.length, 51)
+  assert.equal(DOMAIN_SPEC_TABLES.length, 54)
 })
 
 test('entity-registry 派生 PREFIX 与现有 CounterKind 映射逐项一致', () => {

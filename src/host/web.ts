@@ -19,6 +19,14 @@ export interface WebStepOutcome {
   status: 'passed' | 'failed' | 'error'
   ms: number
   error: string | null
+  actionKind?: string
+  targetElement?: string
+  beforeUrl?: string
+  afterUrl?: string
+  beforeScreenshot?: string | null
+  afterScreenshot?: string | null
+  timing?: { waitMs: number; actionMs: number; screenshotMs: number }
+  stepLogs?: string[]
 }
 
 export interface WebOutcome {
@@ -26,6 +34,8 @@ export interface WebOutcome {
   steps: WebStepOutcome[]
   error: string | null
   artifacts: string[]
+  videoArtifact?: string | null
+  livePreviewArtifact?: string | null
   durationMs: number
   browser: string
   /** 本次执行是否实际发起过 http(s) 请求。 */
@@ -69,6 +79,13 @@ export interface RunWebOptions {
   attempt?: number
   /** 目标浏览器内核（#460，默认 chromium）。 */
   browser?: 'chromium' | 'firefox' | 'webkit'
+  /** W6/W7：证据档位、录屏开关、登录态文件路径、设备模拟与视口。 */
+  evidenceLevel?: 'standard' | 'minimal' | 'none'
+  recordVideo?: boolean
+  storageStatePath?: string
+  deviceMode?: 'pc' | 'h5-webkit'
+  viewportWidth?: number
+  viewportHeight?: number
 }
 
 const RUN_ID_RE = /^RUN-\d{3,}$/
@@ -193,6 +210,7 @@ export async function runWebScript(options: RunWebOptions): Promise<WebOutcome> 
   const startedAt = Date.now()
   const root = options.artifactsRoot || artifactsRoot()
   const jobDir = join(root, 'jobs', `job-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
+  const liveDir = await prepareArtifactDir(root, 'runs', options.runId).catch(() => undefined)
   await mkdir(jobDir, { recursive: true, mode: 0o700 })
   await chmod(jobDir, 0o700).catch(() => undefined)
   const jobPath = join(jobDir, 'job.json')
@@ -209,6 +227,13 @@ export async function runWebScript(options: RunWebOptions): Promise<WebOutcome> 
       traceMode: options.traceMode ?? 'always',
       attempt: options.attempt ?? 0,
       browser: options.browser ?? 'chromium',
+      evidenceLevel: options.evidenceLevel ?? 'standard',
+      recordVideo: options.recordVideo ?? (options.evidenceLevel ?? 'standard') === 'standard',
+      ...(options.storageStatePath ? { storageStatePath: options.storageStatePath } : {}),
+      ...(options.deviceMode ? { deviceMode: options.deviceMode } : {}),
+      ...(options.viewportWidth ? { viewportWidth: options.viewportWidth } : {}),
+      ...(options.viewportHeight ? { viewportHeight: options.viewportHeight } : {}),
+      ...(liveDir ? { liveDir } : {}),
     }),
     { encoding: 'utf8', mode: 0o600 },
   )

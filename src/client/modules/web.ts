@@ -9,12 +9,15 @@ import {
   WEB_BROWSER_LABELS,
   WEB_DEFAULT_BASE_URL,
   WEB_DEFAULT_SOURCE,
+  WEB_ORIGIN_LABELS,
   webRunMs,
   webRunScriptId,
+  type AutomationBatchItem,
   type EnvItem,
   type RunRecord,
   type WebBrowserKind,
   type WebExecuteResult,
+  type WebLoginStateItem,
   type WebRun,
   type WebRunStep,
   type WebScript,
@@ -45,6 +48,8 @@ export function createWebModule(kit: ClientKit) {
     ErrorBanner,
     Drawer,
     DrawerSection,
+    Modal,
+    Seg,
     Kv,
     Empty,
     Field,
@@ -909,13 +914,39 @@ export function createWebModule(kit: ClientKit) {
 
   /** 「自动化用例」页：脚本列表 + 新建/查看/编辑 + 执行抽屉。 */
   function WebCasesPage(): JSX.Element {
-    const scriptsQuery = useLoad<{ items: WebScript[] }>(() => call('/tp/api/webscripts?limit=100'), [])
+    const scriptsQuery = useLoad<{ items: WebScript[] }>(() => call('/tp/api/webscripts?limit=200'), [])
     const runsQuery = useLoad<{ items: RunRecord[] }>(() => call('/tp/api/runs?kind=web&limit=100'), [])
     const envsQuery = useLoad<{ items: EnvItem[] }>(() => call('/tp/api/environments'), [])
     const casesQuery = useLoad<{ items: Array<{ id: string; title: string }> }>(
       () => call('/tp/api/cases?limit=200'),
       [],
     )
+    const modulesQuery = useLoad<{ items: Array<{ id: string; name: string }> }>(
+      () => call('/tp/api/function-modules'),
+      [],
+    )
+    const loginStatesQuery = useLoad<{ items: WebLoginStateItem[] }>(() => call('/tp/api/web/login-states'), [])
+    const batchesQuery = useLoad<{ items: AutomationBatchItem[] }>(() => call('/tp/api/automation-batches'), [])
+    const [casesTab, setCasesTab] = useState<'formal' | 'recording' | 'drafts' | 'trash'>('formal')
+    const [selectedMod, setSelectedMod] = useState<string>('')
+    const [modSearch, setModSearch] = useState('')
+    const [envFilter, setEnvFilter] = useState('')
+    const [originFilter, setOriginFilter] = useState('')
+    const [selectedIds, setSelectedIds] = useState<string[]>([])
+    const [aiRecOpen, setAiRecOpen] = useState(false)
+    const [aiRecName, setAiRecName] = useState('')
+    const [aiRecGoal, setAiRecGoal] = useState('')
+    const [aiRecEnv, setAiRecEnv] = useState('')
+    const [aiRecMod, setAiRecMod] = useState('')
+    const [aiRecState, setAiRecState] = useState('')
+    const [aiRecBusy, setAiRecBusy] = useState(false)
+    const [manualRecOpen, setManualRecOpen] = useState(false)
+    const [manualRecUrl, setManualRecUrl] = useState('')
+    const [manualRecBusy, setManualRecBusy] = useState(false)
+    const [suiteModalOpen, setSuiteModalOpen] = useState(false)
+    const [suiteName, setSuiteName] = useState('')
+    const [suiteConfirmDrafts, setSuiteConfirmDrafts] = useState(false)
+    const [suiteBusy, setSuiteBusy] = useState(false)
     const [editor, setEditor] = useState<{ scriptId: string | null; readOnly: boolean } | null>(null)
     usePageAction('web:new-script', () => setEditor({ scriptId: null, readOnly: false }))
     const [execScript, setExecScript] = useState<WebScript | null>(null)
@@ -965,11 +996,27 @@ export function createWebModule(kit: ClientKit) {
     }
     const scripts = scriptsQuery.data?.items ?? []
     const environments = envsQuery.data?.items ?? []
+    const funcModules = modulesQuery.data?.items ?? []
+    const loginStates = loginStatesQuery.data?.items ?? []
+    const recBatches = batchesQuery.data?.items ?? []
     const caseById = new Map((casesQuery.data?.items ?? []).map((c) => [c.id, c.title]))
+    const envById = new Map(environments.map((e) => [e.id, e.name]))
+    const stateById = new Map(loginStates.map((s) => [s.id, s.name]))
+    const formalScripts = scripts.filter((s) => !s.deletedAt && (s.status ?? 'confirmed') === 'confirmed')
+    const draftScripts = scripts.filter((s) => !s.deletedAt && (s.status ?? 'confirmed') !== 'confirmed')
+    const trashScripts = scripts.filter((s) => Boolean(s.deletedAt))
+    const activePool =
+      casesTab === 'drafts' ? draftScripts : casesTab === 'trash' ? trashScripts : formalScripts
+    const countSteps = (src: string): number => (src.match(/\bstep\s*\(/g) ?? []).length
+    const countAsserts = (src: string): number => (src.match(/\bassert\s*\(/g) ?? []).length
     // host 已支持 kind 过滤；再在前端兜底过滤，兼容旧 host。
     const webRuns = (runsQuery.data?.items ?? []).filter((item) => item.kind === 'web')
     const kw = query.trim().toLowerCase()
-    const filteredScripts = scripts.filter((s) => {
+    const filteredScripts = activePool.filter((s) => {
+      if (selectedMod === '__none__' && s.moduleId) return false
+      if (selectedMod && selectedMod !== '__none__' && s.moduleId !== selectedMod) return false
+      if (envFilter && s.environmentId !== envFilter) return false
+      if (originFilter && (s.originKind ?? 'manual') !== originFilter) return false
       if (modeFilter === 'headless' && !s.headless) return false
       if (modeFilter === 'headed' && s.headless) return false
       if (kw && !`${s.id} ${s.name} ${s.description ?? ''} ${s.sourceCaseId ?? ''}`.toLowerCase().includes(kw))
@@ -981,6 +1028,113 @@ export function createWebModule(kit: ClientKit) {
       scriptsQuery.reload()
       runsQuery.reload()
       envsQuery.reload()
+      batchesQuery.reload()
+      loginStatesQuery.reload()
+    }
+    const toggleSelect = (id: string): void => {
+      setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+    }
+    const confirmDraft = async (script: WebScript): Promise<void> => {
+      setActionError(null)
+      try {
+        await call(`/tp/api/webscripts/${encodeURIComponent(script.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: 'confirmed' }),
+        })
+        showToast.success(`已确认转正：${script.id}`)
+        refresh()
+      } catch (err) {
+        setActionError(toErrorMessage(err))
+      }
+    }
+    const trashScript = async (script: WebScript): Promise<void> => {
+      setActionError(null)
+      try {
+        await call(`/tp/api/webscripts/${encodeURIComponent(script.id)}/trash`, { method: 'POST', body: '{}' })
+        showToast.success(`已移入回收站：${script.id}`)
+        setSelectedIds((prev) => prev.filter((x) => x !== script.id))
+        refresh()
+      } catch (err) {
+        setActionError(toErrorMessage(err))
+      }
+    }
+    const restoreScript = async (script: WebScript): Promise<void> => {
+      setActionError(null)
+      try {
+        await call(`/tp/api/webscripts/${encodeURIComponent(script.id)}/restore`, { method: 'POST', body: '{}' })
+        showToast.success(`已从回收站恢复：${script.id}`)
+        refresh()
+      } catch (err) {
+        setActionError(toErrorMessage(err))
+      }
+    }
+    const submitAiRecord = async (e: React.FormEvent): Promise<void> => {
+      e.preventDefault()
+      setAiRecBusy(true)
+      setActionError(null)
+      try {
+        const res = (await call('/tp/api/webscripts/ai-record', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: aiRecName.trim() || undefined,
+            goal: aiRecGoal.trim(),
+            environmentId: aiRecEnv || environments[0]?.id || undefined,
+            moduleId: aiRecMod || null,
+            loginStateId: aiRecState || null,
+          }),
+        })) as { item?: { id: string } }
+        setAiRecOpen(false)
+        setAiRecName('')
+        setAiRecGoal('')
+        setCasesTab('drafts')
+        showToast.success(`AI 录制已生成草稿：${res.item?.id ?? ''}`)
+        refresh()
+      } catch (err) {
+        setActionError(toErrorMessage(err))
+      } finally {
+        setAiRecBusy(false)
+      }
+    }
+    const submitManualRecord = async (e: React.FormEvent): Promise<void> => {
+      e.preventDefault()
+      setManualRecBusy(true)
+      setActionError(null)
+      try {
+        await call('/tp/api/webscripts/codegen', {
+          method: 'POST',
+          body: JSON.stringify({ url: manualRecUrl.trim(), environmentId: environments[0]?.id || undefined }),
+        })
+        setManualRecOpen(false)
+        setCasesTab('recording')
+        refresh()
+      } catch (err) {
+        setActionError(toErrorMessage(err))
+      } finally {
+        setManualRecBusy(false)
+      }
+    }
+    const submitSaveSuite = async (e: React.FormEvent): Promise<void> => {
+      e.preventDefault()
+      setSuiteBusy(true)
+      setActionError(null)
+      try {
+        const res = (await call('/tp/api/webscripts/save-suite', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: suiteName.trim(),
+            webScriptIds: selectedIds,
+            confirmDrafts: suiteConfirmDrafts,
+          }),
+        })) as { item?: { id: string } }
+        setSuiteModalOpen(false)
+        setSuiteName('')
+        setSelectedIds([])
+        showToast.success(`已保存为测试套件：${res.item?.id ?? ''}`)
+      } catch (err) {
+        setActionError(toErrorMessage(err))
+      } finally {
+        setSuiteBusy(false)
+      }
     }
     const removeScript = async (script: WebScript): Promise<void> => {
       const ok = await confirmDialog(`删除 Web 脚本「${script.name}」？历史运行记录会保留。`, {
@@ -1013,22 +1167,45 @@ export function createWebModule(kit: ClientKit) {
       ? h('div', { className: 'tp-empty' }, '加载中…')
       : scriptsQuery.error
         ? h(ErrorBanner, { error: scriptsQuery.error })
-        : scripts.length === 0
-          ? h(Empty, { text: '暂无 Web 脚本', hint: '点击右上角「新建脚本」创建第一条 Playwright 自动化脚本。' })
+        : activePool.length === 0
+          ? h(Empty, {
+              text:
+                casesTab === 'trash'
+                  ? '回收站为空'
+                  : casesTab === 'drafts'
+                    ? '暂无历史草稿'
+                    : '暂无 Web 脚本',
+              hint:
+                casesTab === 'trash'
+                  ? '移入回收站的用例可在这里恢复或彻底删除。'
+                  : '点击右上角「新建脚本」或「AI 录制生成」创建 Web 自动化脚本。',
+            })
           : filteredScripts.length === 0
-            ? h(Empty, { text: '暂无匹配的 Web 脚本', hint: '请调整搜索词或状态筛选。' })
+            ? h(Empty, { text: '暂无匹配的 Web 脚本', hint: '请调整搜索词或筛选条件。' })
             : h(
                 'div',
                 { className: 'tp-web-list' },
                 pagedScripts.items.map((script) => {
                   const lastRun = lastRunOf(script)
                   const syncStatus = (script as WebScript & { syncStatus?: string }).syncStatus
+                  const origin = script.originKind ?? (script.createdBy === 'ai' ? 'ai_record' : 'manual')
+                  const stepCnt = countSteps(script.source)
+                  const assertCnt = countAsserts(script.source)
                   return h(
                     'div',
                     { key: script.id, className: 'tp-web-row' },
                     h(
                       'div',
                       { className: 'tp-web-row-top' },
+                      casesTab !== 'trash'
+                        ? h('input', {
+                            type: 'checkbox',
+                            'aria-label': `选择 ${script.id}`,
+                            checked: selectedIds.includes(script.id),
+                            onChange: () => toggleSelect(script.id),
+                            style: { marginTop: 4 },
+                          })
+                        : null,
                       h(
                         'div',
                         { className: 'tp-web-main' },
@@ -1036,6 +1213,7 @@ export function createWebModule(kit: ClientKit) {
                           'div',
                           { className: 'tp-web-line' },
                           h('span', { className: 'tp-web-name' }, script.name),
+                          h('span', { className: 'tp-pill tp-pill-gray' }, WEB_ORIGIN_LABELS[origin] ?? origin),
                           syncStatus && syncStatus !== 'synced'
                             ? h(
                                 'span',
@@ -1052,19 +1230,21 @@ export function createWebModule(kit: ClientKit) {
                             : h(
                                 'span',
                                 { className: 'tp-badge tp-badge-deprecated' },
-                                script.createdBy === 'ai' ? 'AI 生成 · 未验证' : '未执行',
+                                script.status === 'draft' ? '草稿 · 待确认' : '未执行',
                               ),
-                          lastRun &&
-                            (lastRun.status === 'failed' || lastRun.status === 'error') &&
-                            script.createdBy === 'ai'
-                            ? h('span', { className: 'tp-hint tp-text-danger' }, '平台回放失败，需排查后使用')
-                            : null,
                           h('span', { className: 'tp-mono' }, script.id),
                         ),
                         script.description ? h('div', { className: 'tp-web-desc' }, script.description) : null,
                         h(
                           'div',
                           { className: 'tp-web-meta' },
+                          h('span', null, `${stepCnt} 步 · ${assertCnt} 项断言`),
+                          script.environmentId
+                            ? h('span', null, `环境：${envById.get(script.environmentId) ?? script.environmentId}`)
+                            : null,
+                          script.loginStateId
+                            ? h('span', null, `登录态：${stateById.get(script.loginStateId) ?? script.loginStateId}`)
+                            : null,
                           h(
                             'span',
                             null,
@@ -1077,42 +1257,71 @@ export function createWebModule(kit: ClientKit) {
                                 onClick: () => navigateWorkbench('testsuite', 'cases'),
                               })
                             : null,
-                          h('span', null, `更新时间：${nowText(script.updatedAt)}`),
                           h('span', null, script.headless ? 'Headless' : '有头模式'),
                         ),
                       ),
                       h(
                         'div',
                         { className: 'tp-table-actions' },
-                        h(RowActions, {
-                          direct: [
-                            { label: '执行', onClick: () => setExecScript(script) },
-                            { label: '编辑', onClick: () => setEditor({ scriptId: script.id, readOnly: false }) },
-                          ],
-                          overflow: [
-                            { label: '查看详情', onClick: () => setEditor({ scriptId: script.id, readOnly: true }) },
-                            syncStatus === 'pending_sync' || syncStatus === 'upstream_warning'
-                              ? {
-                                  label: 'AI 对比更新',
+                        casesTab === 'trash'
+                          ? h(RowActions, {
+                              direct: [
+                                {
+                                  label: '恢复',
                                   onClick: () => {
-                                    void buildScriptSyncAiTask(call, 'web', {
-                                      id: script.id,
-                                      name: script.name,
-                                      sourceCaseId: script.sourceCaseId,
-                                      syncStatus,
-                                    }).then((task) => startTestModeAiTask(task))
+                                    void restoreScript(script)
                                   },
-                                }
-                              : null,
-                            {
-                              label: '删除',
-                              danger: true,
-                              onClick: () => {
-                                void removeScript(script)
-                              },
-                            },
-                          ],
-                        }),
+                                },
+                              ],
+                              overflow: [
+                                {
+                                  label: '彻底删除',
+                                  danger: true,
+                                  onClick: () => {
+                                    void removeScript(script)
+                                  },
+                                },
+                              ],
+                            })
+                          : h(RowActions, {
+                              direct: [
+                                { label: '执行', onClick: () => setExecScript(script) },
+                                casesTab === 'drafts'
+                                  ? {
+                                      label: '确认转正',
+                                      onClick: () => {
+                                        void confirmDraft(script)
+                                      },
+                                    }
+                                  : { label: '编辑', onClick: () => setEditor({ scriptId: script.id, readOnly: false }) },
+                              ],
+                              overflow: [
+                                { label: '查看详情', onClick: () => setEditor({ scriptId: script.id, readOnly: true }) },
+                                casesTab === 'drafts'
+                                  ? { label: '编辑', onClick: () => setEditor({ scriptId: script.id, readOnly: false }) }
+                                  : null,
+                                syncStatus === 'pending_sync' || syncStatus === 'upstream_warning'
+                                  ? {
+                                      label: 'AI 对比更新',
+                                      onClick: () => {
+                                        void buildScriptSyncAiTask(call, 'web', {
+                                          id: script.id,
+                                          name: script.name,
+                                          sourceCaseId: script.sourceCaseId,
+                                          syncStatus,
+                                        }).then((task) => startTestModeAiTask(task))
+                                      },
+                                    }
+                                  : null,
+                                {
+                                  label: '移入回收站',
+                                  danger: true,
+                                  onClick: () => {
+                                    void trashScript(script)
+                                  },
+                                },
+                              ],
+                            }),
                       ),
                     ),
                   )
@@ -1147,6 +1356,43 @@ export function createWebModule(kit: ClientKit) {
             },
             'AI 生成脚本',
           ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn',
+              onClick: () => {
+                if (!manualRecUrl && environments[0]?.baseUrl) setManualRecUrl(environments[0].baseUrl)
+                setManualRecOpen(true)
+              },
+            },
+            '手动录制',
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tp-btn',
+              'data-testid': 'w2-ai-record-btn',
+              onClick: () => {
+                if (!aiRecEnv && environments[0]?.id) setAiRecEnv(environments[0].id)
+                setAiRecOpen(true)
+              },
+            },
+            'AI 录制生成',
+          ),
+          selectedIds.length > 0
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn',
+                  'data-testid': 'w2-save-suite-btn',
+                  onClick: () => setSuiteModalOpen(true),
+                },
+                `保存为套件（${selectedIds.length}）`,
+              )
+            : null,
           h(
             'button',
             {
@@ -1253,56 +1499,304 @@ export function createWebModule(kit: ClientKit) {
       bgNotice ? h('div', { className: 'tp-run-live-notice', style: { margin: '0 0 12px' } }, bgNotice) : null,
       h(
         'div',
-        { className: 'tp-panel' },
-        h(
-          'div',
-          { className: 'tp-panel-head' },
-          h(
-            'div',
-            { className: 'tp-flex-row tp-gap-1' },
-            h('h3', null, '脚本列表'),
-            h(InfoTip, { text: '脚本以 TypeScript 保存并支持一键回放，截图与日志自动归档至「测试报告」。' }),
-          ),
-          h(
-            'span',
-            { className: 'tp-hint' },
-            `共 ${filteredScripts.length}${filteredScripts.length !== scripts.length ? `/${scripts.length}` : ''} 个脚本 · ${webRuns.length} 条 Web 执行记录`,
-          ),
-        ),
-        h(
-          FilterBar,
-          {
-            activeCount: [query, modeFilter].filter(Boolean).length,
-            onReset: () => {
-              setQuery('')
-              setModeFilter('')
-            },
+        { 'data-testid': 'web-cases-tabs', style: { marginBottom: 12 } },
+        h(Seg, {
+          value: casesTab,
+          items: [
+            { value: 'formal', label: `正式用例（${formalScripts.length}）` },
+            { value: 'recording', label: `录制进度（${recBatches.length}）` },
+            { value: 'drafts', label: `历史草稿（${draftScripts.length}）` },
+            { value: 'trash', label: `回收站（${trashScripts.length}）` },
+          ],
+          onChange: (val: string) => {
+            setCasesTab(val as 'formal' | 'recording' | 'drafts' | 'trash')
+            setSelectedIds([])
           },
-          h('input', {
-            className: 'tp-input tp-filter-search',
-
-            value: query,
-            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
-            placeholder: '搜索脚本编号、名称、说明或来源用例…',
-            'aria-label': '搜索 Web 脚本',
-          }),
-          h(
-            Select,
-            {
-              className: 'tp-select',
-              value: modeFilter,
-              onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
-                setModeFilter(event.target.value as '' | 'headless' | 'headed'),
-              'aria-label': '按执行模式筛选',
-            },
-            h('option', { value: '' }, '全部模式'),
-            h('option', { value: 'headless' }, 'Headless'),
-            h('option', { value: 'headed' }, '有头模式'),
-          ),
-        ),
-        list,
-        h(Pager, { page: pagedScripts.page, total: filteredScripts.length, onPage: pagedScripts.setPage }),
+        }),
       ),
+      casesTab === 'recording'
+        ? h(
+            'div',
+            { className: 'tp-panel' },
+            h(
+              'div',
+              { className: 'tp-panel-head' },
+              h('h3', null, `录制进度（${recBatches.length}）`),
+            ),
+            recBatches.length === 0
+              ? h(Empty, { text: '暂无录制记录', hint: '使用「手动录制」或「AI 录制生成」后将在此追踪生成进度与草稿。' })
+              : h(
+                  TableFrame,
+                  {
+                    tableId: 'web-record-batches',
+                    className: 'tp-table',
+                    columns: [
+                      { label: '编号', narrow: 'secondary' },
+                      { label: '录制任务', narrow: 'primary' },
+                      { label: '方式', narrow: 'secondary' },
+                      { label: '状态', narrow: 'badge' },
+                      { label: '生成脚本', narrow: 'secondary' },
+                      { label: '时间', optional: true, narrow: 'hidden' },
+                    ],
+                  },
+                  h(
+                    'tbody',
+                    null,
+                    recBatches.map((b) =>
+                      h(
+                        'tr',
+                        { key: b.id },
+                        h('td', { className: 'tp-mono' }, b.id),
+                        h(
+                          'td',
+                          null,
+                          h('div', { className: 'tp-cell-title' }, b.name),
+                          b.targetUrl ? h('div', { className: 'tp-cell-sub tp-mono' }, b.targetUrl) : null,
+                        ),
+                        h(
+                          'td',
+                          null,
+                          b.mode === 'ai_record' ? 'AI 录制' : b.mode === 'manual_record' ? '手动录制' : '批量转换',
+                        ),
+                        h('td', null, h(Badge, { status: b.status === 'finished' ? 'passed' : 'running' })),
+                        h(
+                          'td',
+                          { className: 'tp-mono' },
+                          (b.generatedScriptIds ?? []).join('、') || (b.counts ? `${b.counts.generated}/${b.counts.total}` : '—'),
+                        ),
+                        h('td', { className: 'tp-hint' }, nowText(b.updatedAt)),
+                      ),
+                    ),
+                  ),
+                ),
+          )
+        : h(
+            'div',
+            { className: 'tp-web-cases-grid' },
+            h(
+              'aside',
+              { className: 'tp-web-mod-tree', 'aria-label': '功能模块筛选' },
+              h('strong', { className: 'tp-text-sm', style: { padding: '2px 6px' } }, '功能模块'),
+              h('input', {
+                className: 'tp-input',
+                value: modSearch,
+                onChange: (e: React.ChangeEvent<HTMLInputElement>) => setModSearch(e.target.value),
+                placeholder: '筛选模块…',
+                'aria-label': '筛选功能模块',
+                style: { marginBottom: 4 },
+              }),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: selectedMod === '' ? 'tp-web-mod-item active' : 'tp-web-mod-item',
+                  onClick: () => setSelectedMod(''),
+                },
+                h('span', null, '全部用例'),
+                h('span', { className: 'tp-mono' }, String(activePool.length)),
+              ),
+              ...funcModules
+                .filter((m) => !modSearch.trim() || m.name.toLowerCase().includes(modSearch.trim().toLowerCase()))
+                .map((m) =>
+                  h(
+                    'button',
+                    {
+                      key: m.id,
+                      type: 'button',
+                      className: selectedMod === m.id ? 'tp-web-mod-item active' : 'tp-web-mod-item',
+                      onClick: () => setSelectedMod(m.id),
+                    },
+                    h('span', null, m.name),
+                    h('span', { className: 'tp-mono' }, String(activePool.filter((s) => s.moduleId === m.id).length)),
+                  ),
+                ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: selectedMod === '__none__' ? 'tp-web-mod-item active' : 'tp-web-mod-item',
+                  onClick: () => setSelectedMod('__none__'),
+                },
+                h('span', null, '未分类'),
+                h('span', { className: 'tp-mono' }, String(activePool.filter((s) => !s.moduleId).length)),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'tp-panel' },
+              h(
+                'div',
+                { className: 'tp-panel-head' },
+                h(
+                  'div',
+                  { className: 'tp-flex-row tp-gap-1' },
+                  h('h3', null, '脚本列表'),
+                  h(InfoTip, { text: '脚本以 TypeScript 保存并支持一键回放，截图与录屏自动归档至「测试报告」。' }),
+                ),
+                h(
+                  'span',
+                  { className: 'tp-hint' },
+                  `共 ${filteredScripts.length}${filteredScripts.length !== activePool.length ? `/${activePool.length}` : ''} 个脚本 · ${webRuns.length} 条 Web 执行记录`,
+                ),
+              ),
+              h(
+                FilterBar,
+                {
+                  activeCount: [query, modeFilter, envFilter, originFilter].filter(Boolean).length,
+                  onReset: () => {
+                    setQuery('')
+                    setModeFilter('')
+                    setEnvFilter('')
+                    setOriginFilter('')
+                  },
+                },
+                h('input', {
+                  className: 'tp-input tp-filter-search',
+                  value: query,
+                  onChange: (event: React.ChangeEvent<HTMLInputElement>) => setQuery(event.target.value),
+                  placeholder: '搜索脚本编号、名称、说明或来源用例…',
+                  'aria-label': '搜索 Web 脚本',
+                }),
+                h(
+                  Select,
+                  {
+                    className: 'tp-select',
+                    value: envFilter,
+                    onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setEnvFilter(e.target.value),
+                    'aria-label': '按环境筛选',
+                  },
+                  h('option', { value: '' }, '全部环境'),
+                  ...environments.map((e) => h('option', { key: e.id, value: e.id }, e.name)),
+                ),
+                h(
+                  Select,
+                  {
+                    className: 'tp-select',
+                    value: originFilter,
+                    onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setOriginFilter(e.target.value),
+                    'aria-label': '按来源筛选',
+                  },
+                  h('option', { value: '' }, '全部来源'),
+                  Object.entries(WEB_ORIGIN_LABELS).map(([k, label]) => h('option', { key: k, value: k }, label)),
+                ),
+                h(
+                  Select,
+                  {
+                    className: 'tp-select',
+                    value: modeFilter,
+                    onChange: (event: React.ChangeEvent<HTMLSelectElement>) =>
+                      setModeFilter(event.target.value as '' | 'headless' | 'headed'),
+                    'aria-label': '按执行模式筛选',
+                  },
+                  h('option', { value: '' }, '全部模式'),
+                  h('option', { value: 'headless' }, 'Headless'),
+                  h('option', { value: 'headed' }, '有头模式'),
+                ),
+              ),
+              list,
+              h(Pager, { page: pagedScripts.page, total: filteredScripts.length, onPage: pagedScripts.setPage }),
+            ),
+          ),
+      aiRecOpen
+        ? h(
+            Modal,
+            {
+              title: 'AI 录制生成 Web 用例草稿',
+              description: '抓取目标站点真实 DOM 摘要并由当前模型生成 Playwright 脚本草稿（需确认转正）。',
+              onClose: () => {
+                if (!aiRecBusy) setAiRecOpen(false)
+              },
+              footer: h(
+                React.Fragment,
+                null,
+                h('button', { type: 'button', className: 'tp-btn', disabled: aiRecBusy, onClick: () => setAiRecOpen(false) }, '取消'),
+                h('button', { type: 'submit', form: 'tp-w2-airec-form', className: 'tp-btn tp-btn-primary', disabled: aiRecBusy }, aiRecBusy ? '生成中…' : '开始 AI 录制'),
+              ),
+            },
+            h(
+              'form',
+              { id: 'tp-w2-airec-form', className: 'tp-stack', onSubmit: (e: React.FormEvent) => void submitAiRecord(e) },
+              h(Field, { label: '用例名称（可选）' }, h('input', { className: 'tp-input', value: aiRecName, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setAiRecName(e.target.value), placeholder: '如：商城首页商品搜索' })),
+              h(Field, { label: '录制目标（自然语言）' }, h('textarea', { className: 'tp-textarea', required: true, rows: 3, value: aiRecGoal, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setAiRecGoal(e.target.value), placeholder: '描述要验证的用户流程与断言' })),
+              h(
+                Field,
+                { label: '目标环境' },
+                h(Select, { className: 'tp-select', value: aiRecEnv, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setAiRecEnv(e.target.value) }, ...environments.map((env) => h('option', { key: env.id, value: env.id }, `${env.id} · ${env.name}`))),
+              ),
+              h(
+                Field,
+                { label: '所属功能模块' },
+                h(
+                  Select,
+                  { className: 'tp-select', value: aiRecMod, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setAiRecMod(e.target.value) },
+                  h('option', { value: '' }, '未分类'),
+                  ...funcModules.map((m) => h('option', { key: m.id, value: m.id }, `${m.id} · ${m.name}`)),
+                ),
+              ),
+              h(
+                Field,
+                { label: '复用登录状态' },
+                h(
+                  Select,
+                  { className: 'tp-select', value: aiRecState, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setAiRecState(e.target.value) },
+                  h('option', { value: '' }, '匿名访问'),
+                  ...loginStates.map((st) => h('option', { key: st.id, value: st.id }, `${st.id} · ${st.name}`)),
+                ),
+              ),
+            ),
+          )
+        : null,
+      manualRecOpen
+        ? h(
+            Modal,
+            {
+              title: '手动录制（Playwright Codegen）',
+              description: '唤起本机 Chrome 录制操作，关闭浏览器后自动登记到「录制进度」。',
+              onClose: () => {
+                if (!manualRecBusy) setManualRecOpen(false)
+              },
+              footer: h(
+                React.Fragment,
+                null,
+                h('button', { type: 'button', className: 'tp-btn', disabled: manualRecBusy, onClick: () => setManualRecOpen(false) }, '取消'),
+                h('button', { type: 'submit', form: 'tp-w2-manrec-form', className: 'tp-btn tp-btn-primary', disabled: manualRecBusy }, manualRecBusy ? '录制中…' : '启动录制窗口'),
+              ),
+            },
+            h(
+              'form',
+              { id: 'tp-w2-manrec-form', className: 'tp-stack', onSubmit: (e: React.FormEvent) => void submitManualRecord(e) },
+              h(Field, { label: '目标 URL' }, h('input', { className: 'tp-input', required: true, value: manualRecUrl, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setManualRecUrl(e.target.value), placeholder: 'https://shop.mstest.vip/' })),
+            ),
+          )
+        : null,
+      suiteModalOpen
+        ? h(
+            Modal,
+            {
+              title: `保存为 Web 测试套件（已选 ${selectedIds.length} 条）`,
+              onClose: () => {
+                if (!suiteBusy) setSuiteModalOpen(false)
+              },
+              footer: h(
+                React.Fragment,
+                null,
+                h('button', { type: 'button', className: 'tp-btn', disabled: suiteBusy, onClick: () => setSuiteModalOpen(false) }, '取消'),
+                h('button', { type: 'submit', form: 'tp-w2-suite-form', className: 'tp-btn tp-btn-primary', disabled: suiteBusy }, suiteBusy ? '保存中…' : '确认保存套件'),
+              ),
+            },
+            h(
+              'form',
+              { id: 'tp-w2-suite-form', className: 'tp-stack', onSubmit: (e: React.FormEvent) => void submitSaveSuite(e) },
+              h(Field, { label: '套件名称' }, h('input', { className: 'tp-input', required: true, value: suiteName, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSuiteName(e.target.value), placeholder: '如：商城核心冒烟套件' })),
+              h(
+                'label',
+                { className: 'tp-check' },
+                h('input', { type: 'checkbox', checked: suiteConfirmDrafts, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSuiteConfirmDrafts(e.target.checked) }),
+                '若含草稿用例，同步确认转正并入套（需界面授权）',
+              ),
+            ),
+          )
+        : null,
       editor
         ? h(WebScriptDrawer, {
             scriptId: editor.scriptId,

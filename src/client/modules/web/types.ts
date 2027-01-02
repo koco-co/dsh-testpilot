@@ -26,16 +26,63 @@ export interface WebFlowItem {
   meta: { createdAt: string; updatedAt: string }
 }
 
+export type WebOriginKind = 'manual' | 'manual_record' | 'ai_record' | 'autonomous' | 'case_sync'
+
+export const WEB_ORIGIN_LABELS: Record<WebOriginKind, string> = {
+  manual: '手动编写',
+  manual_record: '手动录制',
+  ai_record: 'AI 录制',
+  autonomous: '自主测试',
+  case_sync: '用例同步',
+}
+
+export interface WebLoginStateItem {
+  id: string
+  name: string
+  roleLabel: string
+  environmentId: string | null
+  loginUrl: string
+  accountHint: string
+  secretCredentialRef: string | null
+  storageStateFile: string | null
+  verifiedStatus: 'unverified' | 'valid' | 'expired'
+  verifiedAt: string | null
+  hasSecret?: boolean
+  hasStorageFile?: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AutomationBatchItem {
+  id: string
+  name: string
+  mode?: 'case_batch' | 'manual_record' | 'ai_record'
+  status: 'active' | 'finished'
+  targetUrl?: string
+  environmentId?: string | null
+  goal?: string
+  generatedScriptIds?: string[]
+  createdAt: string
+  updatedAt: string
+  counts?: { total: number; generated: number; pending: number; unlinked: number }
+}
+
 export interface WebScript {
   id: string
   name: string
   description: string
   source: string
-  status?: 'draft' | 'confirmed'
+  status?: 'draft' | 'confirmed' | 'deprecated'
   headless: boolean
   browser?: WebBrowserKind
   lastRunId: string | null
   sourceCaseId?: string | null
+  batchId?: string | null
+  moduleId?: string | null
+  originKind?: WebOriginKind
+  environmentId?: string | null
+  loginStateId?: string | null
+  deletedAt?: string | null
   createdBy?: 'human' | 'ai'
   createdAt: string
   updatedAt: string
@@ -49,6 +96,14 @@ export interface WebRunStep {
   ms: number
   error: string | null
   errorDetail?: string | null
+  actionKind?: string
+  targetElement?: string
+  beforeUrl?: string
+  afterUrl?: string
+  beforeScreenshot?: string | null
+  afterScreenshot?: string | null
+  timing?: { waitMs: number; actionMs: number; screenshotMs: number }
+  stepLogs?: string[]
   assertions?: Array<{ status?: string; passed?: boolean }>
 }
 
@@ -68,6 +123,13 @@ export type WebRun = RunRecord & {
   steps: WebRunStep[]
   artifacts: string[]
   sourceCaseId?: string | null
+  replayMode?: 'script' | 'ai' | 'autonomous'
+  evidenceLevel?: 'standard' | 'minimal' | 'none'
+  deviceMode?: 'pc' | 'h5-webkit'
+  loginStateId?: string | null
+  videoArtifact?: string | null
+  livePreviewArtifact?: string | null
+  dataRow?: { name: string; index: number } | null
   webAudit?: WebRunAudit | null
   analysis?: RunAnalysis | null
   defectId?: string | null

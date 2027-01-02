@@ -52,6 +52,9 @@ import { redactText } from '../redact.js'
 import { emitRunEvent } from '../core/run-events.js'
 import { recomputeCasesForRun } from '../core/traceability.js'
 import { RUN_WORKER_ID, putRunIfNotTerminal, startRunHeartbeat } from '../core/run-lifecycle.js'
+import { resolveLoginStatePath, webLoginStateRoutes } from './web/login-states.js'
+import { generateScriptFromGoal, snapshotPageDom } from './web/ai-replay.js'
+import type { Suite } from '../../shared/entities.js'
 
 const UNVERIFIED_CLAIM_RE =
   /(?:[（(]\s*)?(?:已(?:在本地)?(?:实测|验证)(?:连续[^，,。；;）)\n]{0,16})?(?:回放)?(?:全绿|通过)|(?:在)?本地回放(?:连续[^，,。；;）)\n]{0,12})?(?:全绿|通过)|实测(?:连续[^，,。；;）)\n]{0,16})?(?:回放)?(?:全绿|通过))(?:\s*[）)])?/g
@@ -127,6 +130,7 @@ async function resolveRunScreenshotFile(
 }
 
 const webRouter = createRouter([
+  ...webLoginStateRoutes,
   /* ---------------- Web 公共流程（v1.5）：可复用步骤片段 ---------------- */
   defineRoute({
     method: 'GET',
@@ -269,6 +273,11 @@ const webRouter = createRouter([
         lastRunId: null,
         sourceCaseId,
         batchId: body.batchId ?? null,
+        ...(body.moduleId !== undefined ? { moduleId: body.moduleId } : {}),
+        originKind: body.originKind ?? (sourceCaseId ? 'case_sync' : 'manual'),
+        ...(body.environmentId !== undefined ? { environmentId: body.environmentId } : {}),
+        ...(body.loginStateId !== undefined ? { loginStateId: body.loginStateId } : {}),
+        deletedAt: null,
         status: body.status ?? (!isAiOrCliRequest(rc.req) && hasValidUiNonce(rc.req) ? 'confirmed' : 'draft'),
         createdAt: at,
         updatedAt: at,
@@ -313,13 +322,235 @@ const webRouter = createRouter([
         timeoutMs: typeof raw.timeoutMs === 'number' ? raw.timeoutMs : undefined,
       })
       if (!outcome.ok) throw new HttpError(500, outcome.error ?? '启动 Playwright 录制器失败')
+      let batchId: string | null = null
+      if (!outcome.empty && outcome.source) {
+        const at = nowIso()
+        const bId = await nextEntityId(rc.domain, DEFAULT_PROJECT_ID, 'abatch')
+        const recordBatch: AutomationBatch = {
+          id: bId,
+          projectId: rc.activeProjectId,
+          name: `手动录制 · ${targetUrl}`.slice(0, 120),
+          docId: null,
+          caseIds: ['CASE-001'],
+          status: 'finished',
+          mode: 'manual_record',
+          targetUrl,
+          environmentId: envId ?? null,
+          generatedScriptIds: [],
+          createdAt: at,
+          updatedAt: at,
+          createdBy: createdByOf(rc.req),
+        }
+        await rc.tableOf<AutomationBatch>('automationbatches').put(bId, recordBatch)
+        batchId = bId
+      }
       send(rc.res, 200, {
         ok: true,
         url: targetUrl,
         source: outcome.source,
         rawSource: outcome.rawSource,
         empty: outcome.empty,
+        batchId,
       })
+    },
+  }),
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/webscripts/ai-record',
+    guard: 'write',
+    handler: async ({ rc }) => {
+      const raw = (await readJson(rc.req)) as {
+        name?: unknown
+        goal?: unknown
+        url?: unknown
+        environmentId?: unknown
+        moduleId?: unknown
+        loginStateId?: unknown
+        sourceCaseId?: unknown
+      }
+      const goal = typeof raw.goal === 'string' ? raw.goal.trim() : ''
+      if (!goal) throw new HttpError(422, '请填写 AI 录制目标')
+      const envId =
+        typeof raw.environmentId === 'string' && raw.environmentId.trim() ? raw.environmentId.trim() : null
+      let envBaseUrl = ''
+      if (envId) {
+        const env = await rc.tables.environments.get(envId)
+        if (!env) throw new HttpError(404, `测试环境不存在：${envId}`)
+        envBaseUrl = env.baseUrl
+      }
+      const targetUrl = (typeof raw.url === 'string' ? raw.url.trim() : '') || envBaseUrl
+      if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
+        throw new HttpError(422, '请填写合法的目标站点地址或选择已配置 baseUrl 的测试环境')
+      }
+      const wsSec = await getWorkspaceSecurityConfig(rc.domain, rc.activeProjectId)
+      const urlCheck = await checkTargetUrlStrict(targetUrl, wsSec.allowlist)
+      if (!urlCheck.ok) {
+        throw new HttpError(422, urlCheck.message, urlCheck.allowlistBlocked ? 'ALLOWLIST_BLOCKED' : undefined)
+      }
+      const loginStateId =
+        typeof raw.loginStateId === 'string' && raw.loginStateId.trim() ? raw.loginStateId.trim() : null
+      const moduleId = typeof raw.moduleId === 'string' && raw.moduleId.trim() ? raw.moduleId.trim() : null
+      const sourceCaseId =
+        typeof raw.sourceCaseId === 'string' && /^CASE-\d{3,}$/.test(raw.sourceCaseId) ? raw.sourceCaseId : null
+      const storageStatePath = await resolveLoginStatePath(rc, loginStateId)
+
+      const batchId = await nextEntityId(rc.domain, DEFAULT_PROJECT_ID, 'abatch')
+      const at0 = nowIso()
+      const batchesTbl = rc.tableOf<AutomationBatch>('automationbatches')
+      const batch: AutomationBatch = {
+        id: batchId,
+        projectId: rc.activeProjectId,
+        name: (typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : `AI 录制 · ${goal}`).slice(0, 120),
+        docId: null,
+        caseIds: [sourceCaseId ?? 'CASE-001'],
+        status: 'active',
+        mode: 'ai_record',
+        targetUrl,
+        environmentId: envId,
+        goal: goal.slice(0, 2000),
+        generatedScriptIds: [],
+        createdAt: at0,
+        updatedAt: at0,
+        createdBy: 'ai',
+      }
+      await batchesTbl.put(batchId, batch)
+
+      const dom = await snapshotPageDom({
+        url: targetUrl,
+        allowlist: wsSec.allowlist,
+        storageStatePath,
+      })
+      const generated = await generateScriptFromGoal(rc, {
+        goal,
+        nameHint: typeof raw.name === 'string' ? raw.name.trim() : undefined,
+        url: targetUrl,
+        dom,
+        label: 'Web AI 录制生成',
+      })
+      const id = await nextEntityId(rc.domain, DEFAULT_PROJECT_ID, 'web')
+      const at = nowIso()
+      const item: WebScript = {
+        id,
+        projectId: rc.activeProjectId,
+        name: (typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : generated.name).slice(0, 120),
+        description: sanitizeUnverifiedWebDescription(generated.description, false),
+        source: generated.source,
+        headless: true,
+        browser: 'chromium',
+        lastRunId: null,
+        sourceCaseId,
+        batchId,
+        moduleId,
+        originKind: 'ai_record',
+        environmentId: envId,
+        loginStateId,
+        deletedAt: null,
+        status: 'draft',
+        createdAt: at,
+        updatedAt: at,
+        createdBy: 'ai',
+      }
+      await rc.tables.webscripts.put(id, item)
+      const finishedBatch: AutomationBatch = {
+        ...batch,
+        status: 'finished',
+        generatedScriptIds: [id],
+        updatedAt: at,
+      }
+      await batchesTbl.put(batchId, finishedBatch)
+      await rc.services.recordGenerated('webscript', [id])
+      send(rc.res, 201, { ok: true, item, batch: finishedBatch, model: generated.model })
+    },
+  }),
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/webscripts/save-suite',
+    guard: 'write',
+    handler: async ({ rc }) => {
+      const raw = (await readJson(rc.req)) as {
+        name?: unknown
+        description?: unknown
+        webScriptIds?: unknown
+        browsers?: unknown
+        confirmDrafts?: unknown
+      }
+      const name = typeof raw.name === 'string' ? raw.name.trim() : ''
+      if (!name) throw new HttpError(422, '请填写测试套件名称')
+      const ids = Array.isArray(raw.webScriptIds)
+        ? Array.from(new Set(raw.webScriptIds.filter((x): x is string => typeof x === 'string' && /^WEB-\d{3,}$/.test(x))))
+        : []
+      if (ids.length === 0) throw new HttpError(422, '请至少选择一条 Web 用例')
+      const confirmDrafts = raw.confirmDrafts === true
+      if (confirmDrafts) assertHumanUiAction(rc.req, '批量确认草稿脚本并保存为套件')
+      const unconfirmed: string[] = []
+      const at = nowIso()
+      for (const sid of ids) {
+        const script = await rc.tables.webscripts.get(sid)
+        if (!script || script.deletedAt) throw new HttpError(404, `Web 用例不存在或已在回收站：${sid}`)
+        if ((script.status ?? 'confirmed') !== 'confirmed') {
+          if (confirmDrafts) {
+            await rc.tables.webscripts.put(sid, { ...script, status: 'confirmed', updatedAt: at })
+          } else {
+            unconfirmed.push(sid)
+          }
+        }
+      }
+      if (unconfirmed.length > 0) {
+        throw new HttpError(
+          422,
+          `所选用例含未确认草稿（${unconfirmed.join('、')}），请先确认转正或勾选「自动确认草稿」`,
+        )
+      }
+      const rawBrowsers = Array.isArray(raw.browsers) ? raw.browsers : []
+      const browsers = rawBrowsers.filter(
+        (b): b is 'chromium' | 'firefox' | 'webkit' => b === 'chromium' || b === 'firefox' || b === 'webkit',
+      )
+      const suiteId = await nextEntityId(rc.domain, DEFAULT_PROJECT_ID, 'suite')
+      const suite: Suite = {
+        id: suiteId,
+        projectId: rc.activeProjectId,
+        name: name.slice(0, 120),
+        description: typeof raw.description === 'string' ? raw.description.slice(0, 500) : '',
+        kind: 'web',
+        scenarioIds: [],
+        webScriptIds: ids,
+        appScriptIds: [],
+        browsers: browsers.length > 0 ? Array.from(new Set(browsers)) : ['chromium'],
+        executionMode: 'serial',
+        concurrency: 1,
+        retryCount: 0,
+        disabledIds: [],
+        traceMode: 'on-failure',
+        createdAt: at,
+        updatedAt: at,
+        createdBy: createdByOf(rc.req),
+      }
+      await rc.tables.suites.put(suiteId, suite)
+      send(rc.res, 201, { ok: true, item: suite })
+    },
+  }),
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/webscripts/:id/trash',
+    guard: 'write',
+    handler: async ({ rc, params }) => {
+      const existing = await rc.tables.webscripts.get(params.id)
+      if (!existing) throw new HttpError(404, `Web 脚本不存在：${params.id}`)
+      const item: WebScript = { ...existing, deletedAt: nowIso(), updatedAt: nowIso() }
+      await rc.tables.webscripts.put(params.id, item)
+      send(rc.res, 200, { ok: true, item })
+    },
+  }),
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/webscripts/:id/restore',
+    guard: 'write',
+    handler: async ({ rc, params }) => {
+      const existing = await rc.tables.webscripts.get(params.id)
+      if (!existing) throw new HttpError(404, `Web 脚本不存在：${params.id}`)
+      const item: WebScript = { ...existing, deletedAt: null, updatedAt: nowIso() }
+      await rc.tables.webscripts.put(params.id, item)
+      send(rc.res, 200, { ok: true, item })
     },
   }),
   defineRoute({
@@ -510,6 +741,64 @@ const webRouter = createRouter([
           : script.browser === 'firefox' || script.browser === 'webkit'
             ? script.browser
             : 'chromium'
+      const replayMode: 'script' | 'ai' = body.replayMode === 'ai' ? 'ai' : 'script'
+      const evidenceLevel: 'standard' | 'minimal' | 'none' =
+        body.evidenceLevel === 'minimal' || body.evidenceLevel === 'none' ? body.evidenceLevel : 'standard'
+      const deviceMode: 'pc' | 'h5-webkit' = body.deviceMode === 'h5-webkit' ? 'h5-webkit' : 'pc'
+      const headless = typeof body.headless === 'boolean' ? body.headless : script.headless
+      const loginStateId =
+        typeof body.loginStateId === 'string' && body.loginStateId.trim()
+          ? body.loginStateId.trim()
+          : (script.loginStateId ?? null)
+      const storageStatePath = await resolveLoginStatePath(rc, loginStateId)
+      const rawDataRow = body.dataRow as { name?: unknown; index?: unknown } | undefined
+      const dataRow =
+        rawDataRow && typeof rawDataRow.name === 'string' && typeof rawDataRow.index === 'number'
+          ? { name: rawDataRow.name.slice(0, 120), index: Math.max(1, Math.floor(rawDataRow.index)) }
+          : undefined
+      let scriptSourceToRun = script.source
+      if (replayMode === 'ai') {
+        const dom = await snapshotPageDom({
+          url: baseUrl,
+          allowlist: wsSec.allowlist,
+          storageStatePath,
+          deviceMode,
+        })
+        const generated = await generateScriptFromGoal(rc, {
+          goal: `AI 回放并验证用例「${script.name}」：${script.description || script.name}`,
+          nameHint: script.name,
+          url: baseUrl,
+          dom,
+          existingScript: script.source,
+          label: 'Web AI 回放动态生成',
+        })
+        scriptSourceToRun = generated.source
+      }
+      const mapWebSteps = (outcomeSteps: WebOutcome['steps']) =>
+        outcomeSteps.map((step, index) => {
+          const stepError = webOutcomeError(step.error, webSecrets, 'Web 步骤执行失败，请查看失败证据与原始详情')
+          return {
+            index,
+            nodeId: `N${index + 1}`,
+            name: step.name,
+            kind: 'web' as const,
+            status: step.status,
+            statusCode: null,
+            ms: step.ms,
+            assertions: [],
+            extracted: {},
+            ...(step.actionKind ? { actionKind: step.actionKind } : {}),
+            ...(step.targetElement ? { targetElement: step.targetElement } : {}),
+            ...(step.beforeUrl ? { beforeUrl: step.beforeUrl } : {}),
+            ...(step.afterUrl ? { afterUrl: step.afterUrl } : {}),
+            ...(step.beforeScreenshot !== undefined ? { beforeScreenshot: step.beforeScreenshot } : {}),
+            ...(step.afterScreenshot !== undefined ? { afterScreenshot: step.afterScreenshot } : {}),
+            ...(step.timing ? { timing: step.timing } : {}),
+            ...(step.stepLogs ? { stepLogs: step.stepLogs } : {}),
+            error: stepError.error,
+            errorDetail: stepError.errorDetail,
+          }
+        })
 
       if (url.searchParams.get('async') === '1') {
         if (activeRuns.size >= MAX_ACTIVE_RUNS) {
@@ -534,8 +823,14 @@ const webRouter = createRouter([
           interfaceId: null,
           environmentId,
           sourceCaseId: script.sourceCaseId ?? null,
+          ...(dataRow ? { dataRow } : {}),
           request: { method: 'GET', url: `web://${script.id}`, headers: {}, body: null },
           browser: targetBrowser,
+          replayMode,
+          evidenceLevel,
+          deviceMode,
+          loginStateId,
+          livePreviewArtifact: 'screenshots/live.png',
           ...(isTrial ? { isTrialRun: true } : {}),
           response: null,
           assertions: [],
@@ -575,10 +870,10 @@ const webRouter = createRouter([
             await putRunIfNotTerminal(runs, runningRun)
             emitRunEvent(runId, { type: 'snapshot', run: runningRun, at: startedAt })
             const outcome = await runWebScript({
-              script: script.source,
+              script: scriptSourceToRun,
               baseUrl,
               variables,
-              headless: script.headless,
+              headless,
               timeoutMs: typeof body.timeoutMs === 'number' ? body.timeoutMs : 60_000,
               runId,
               spawn: ctx.subprocess!.spawn.bind(ctx.subprocess),
@@ -590,29 +885,19 @@ const webRouter = createRouter([
                 body.traceMode === 'on-failure' || body.traceMode === 'on-first-retry' ? body.traceMode : 'always',
               attempt: typeof body.attempt === 'number' && body.attempt >= 0 ? Math.floor(body.attempt) : 0,
               browser: targetBrowser,
+              evidenceLevel,
+              recordVideo: evidenceLevel === 'standard',
+              storageStatePath,
+              deviceMode,
             })
             const finishedAt = nowIso()
             const status = controller.signal.aborted ? 'canceled' : outcome.status
             const described = webOutcomeError(controller.signal.aborted ? null : outcome.error, webSecrets)
             const finalRun: Run = {
               ...stub,
-              steps: outcome.steps.map((step, index) => {
-                const stepError = webOutcomeError(step.error, webSecrets, 'Web 步骤执行失败，请查看失败证据与原始详情')
-                return {
-                  index,
-                  nodeId: `N${index + 1}`,
-                  name: step.name,
-                  kind: 'web' as const,
-                  status: step.status,
-                  statusCode: null,
-                  ms: step.ms,
-                  assertions: [],
-                  extracted: {},
-                  error: stepError.error,
-                  errorDetail: stepError.errorDetail,
-                }
-              }),
+              steps: mapWebSteps(outcome.steps),
               artifacts: outcome.artifacts,
+              videoArtifact: outcome.videoArtifact ?? null,
               webAudit: makeWebAudit(script, outcome.networkAccessed === true),
               status,
               error: controller.signal.aborted ? '执行已取消' : described.error,
@@ -679,10 +964,10 @@ const webRouter = createRouter([
         () => undefined,
       )
       const outcome: WebOutcome = await runWebScript({
-        script: script.source,
+        script: scriptSourceToRun,
         baseUrl,
         variables,
-        headless: script.headless,
+        headless,
         timeoutMs: typeof body.timeoutMs === 'number' ? body.timeoutMs : 60_000,
         runId,
         spawn: ctx.subprocess.spawn.bind(ctx.subprocess),
@@ -692,6 +977,10 @@ const webRouter = createRouter([
         traceMode: body.traceMode === 'on-failure' || body.traceMode === 'on-first-retry' ? body.traceMode : 'always',
         attempt: typeof body.attempt === 'number' && body.attempt >= 0 ? Math.floor(body.attempt) : 0,
         browser: targetBrowser,
+        evidenceLevel,
+        recordVideo: evidenceLevel === 'standard',
+        storageStatePath,
+        deviceMode,
       })
       const finishedAt = nowIso()
       const webAudit = makeWebAudit(script, outcome.networkAccessed === true)
@@ -704,28 +993,20 @@ const webRouter = createRouter([
         interfaceId: null,
         environmentId,
         sourceCaseId: script.sourceCaseId ?? null,
+        ...(dataRow ? { dataRow } : {}),
         request: { method: 'GET', url: `web://${script.id}`, headers: {}, body: null },
         browser: targetBrowser,
+        replayMode,
+        evidenceLevel,
+        deviceMode,
+        loginStateId,
+        videoArtifact: outcome.videoArtifact ?? null,
+        livePreviewArtifact: 'screenshots/live.png',
         ...(isTrial ? { isTrialRun: true } : {}),
         response: null,
         assertions: [],
         extracted: {},
-        steps: outcome.steps.map((step, index) => {
-          const stepError = webOutcomeError(step.error, webSecrets, 'Web 步骤执行失败，请查看失败证据与原始详情')
-          return {
-            index,
-            nodeId: `N${index + 1}`,
-            name: step.name,
-            kind: 'web' as const,
-            status: step.status,
-            statusCode: null,
-            ms: step.ms,
-            assertions: [],
-            extracted: {},
-            error: stepError.error,
-            errorDetail: stepError.errorDetail,
-          }
-        }),
+        steps: mapWebSteps(outcome.steps),
         artifacts: outcome.artifacts,
         webAudit,
         defectId: null,
@@ -752,6 +1033,37 @@ const webRouter = createRouter([
         console.warn(`[dsh-testpilot] writeRunLog 失败（${runId}）:`, redactText(msg, webSecrets) ?? msg)
       })
       send(res, 200, { ok: true, run, result: outcome })
+    },
+  }),
+
+  /* ---------------- W7：按原运行配置一键重跑 Web 用例 ---------------- */
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/runs/:id/rerun',
+    guard: 'write',
+    handler: async ({ rc, params }) => {
+      const existing = await rc.tables.runs.get(params.id)
+      if (!existing) throw new HttpError(404, `运行记录不存在：${params.id}`)
+      if (existing.kind !== 'web') {
+        throw new HttpError(422, `当前仅支持对 Web 运行记录一键重新执行（收到 kind=${existing.kind}）`)
+      }
+      const scriptId = (existing.request?.url ?? '').replace(/^web:\/\//, '')
+      if (!/^WEB-\d{3,}$/.test(scriptId)) {
+        throw new HttpError(422, '该运行记录未关联可重跑的 Web 脚本')
+      }
+      const envId = existing.environmentId
+      if (!envId) throw new HttpError(422, '原运行记录缺少测试环境配置，无法自动重跑')
+      const list = await rc.services.runSuiteWebScriptsShared([scriptId], envId, undefined, undefined, rc.activeProjectId, {
+        browser: existing.browser ?? 'chromium',
+        replayMode: existing.replayMode === 'ai' ? 'ai' : 'script',
+        evidenceLevel: existing.evidenceLevel ?? 'standard',
+        deviceMode: existing.deviceMode ?? 'pc',
+        ...(existing.loginStateId ? { loginStateId: existing.loginStateId } : {}),
+      })
+      const first = list[0]
+      if (!first) throw new HttpError(502, '重新执行未返回运行记录')
+      const nextRun = await rc.tables.runs.get(first.runId)
+      send(rc.res, 200, { ok: true, run: nextRun ?? { id: first.runId, status: first.status } })
     },
   }),
 

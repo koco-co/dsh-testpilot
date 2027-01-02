@@ -181,7 +181,16 @@ export interface ExecutionServices {
     variables: Record<string, string> | undefined,
     timeoutMs: number | undefined,
     workspaceId: string,
-    options?: { browser?: WebBrowser; traceMode?: WebTraceMode },
+    options?: {
+      browser?: WebBrowser
+      traceMode?: WebTraceMode
+      replayMode?: 'script' | 'ai'
+      evidenceLevel?: 'standard' | 'minimal' | 'none'
+      headless?: boolean
+      loginStateId?: string | null
+      deviceMode?: 'pc' | 'h5-webkit'
+      dataRow?: { name: string; index: number }
+    },
   ) => Promise<Array<{ scriptId: string; runId: string; status: string; browser?: 'chromium' | 'firefox' | 'webkit' }>>
 }
 

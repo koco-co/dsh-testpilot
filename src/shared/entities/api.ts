@@ -395,6 +395,15 @@ export const runStepSchema = z.object({
   scriptLogs: z.array(z.string().max(500)).max(200).optional(),
   /** 多协议步骤的事件日志（连接、收发消息、断开等，A6）。 */
   protocolLogs: z.array(z.string().max(1000)).max(200).optional(),
+  /** W7：Web 步骤动作、目标元素、操作前后 URL、双截图、耗时拆分与本步日志。 */
+  actionKind: z.string().max(60).optional(),
+  targetElement: z.string().max(500).optional(),
+  beforeUrl: z.string().max(2000).optional(),
+  afterUrl: z.string().max(2000).optional(),
+  beforeScreenshot: z.string().max(500).nullable().optional(),
+  afterScreenshot: z.string().max(500).nullable().optional(),
+  timing: z.object({ waitMs: z.number(), actionMs: z.number(), screenshotMs: z.number() }).optional(),
+  stepLogs: z.array(z.string().max(1000)).max(100).optional(),
   error: z.string().nullable().default(null),
   /** 中文主文案对应的原始底层错误，供运行详情折叠查看（#133；旧记录可缺省）。 */
   errorDetail: z.string().max(4000).nullable().optional(),
@@ -402,6 +411,9 @@ export const runStepSchema = z.object({
 
 export const WEB_BROWSER = z.enum(['chromium', 'firefox', 'webkit'])
 export type WebBrowser = z.infer<typeof WEB_BROWSER>
+
+export const WEB_ORIGIN_KIND = z.enum(['manual', 'manual_record', 'ai_record', 'autonomous', 'case_sync'])
+export type WebOriginKind = z.infer<typeof WEB_ORIGIN_KIND>
 
 export const webScriptSchema = z.object({
   id: z.string().regex(/^WEB-\d{3,}$/),
@@ -427,6 +439,12 @@ export const webScriptSchema = z.object({
     .regex(/^ABATCH-\d{3,}$/)
     .nullable()
     .optional(),
+  /** W2：所属功能模块、来源类型、默认环境、默认登录态与回收站软删时间戳。 */
+  moduleId: z.string().nullable().optional(),
+  originKind: WEB_ORIGIN_KIND.optional(),
+  environmentId: z.string().nullable().optional(),
+  loginStateId: z.string().nullable().optional(),
+  deletedAt: z.string().nullable().optional(),
   ...meta,
 })
 
@@ -447,6 +465,10 @@ export const webScriptCreate = z.object({
     .regex(/^ABATCH-\d{3,}$/)
     .nullable()
     .optional(),
+  moduleId: z.string().nullable().optional(),
+  originKind: WEB_ORIGIN_KIND.optional(),
+  environmentId: z.string().nullable().optional(),
+  loginStateId: z.string().nullable().optional(),
   rebind: z.boolean().optional(),
 })
 
@@ -457,5 +479,146 @@ export const webScriptPatch = z.object({
   status: z.enum(['draft', 'confirmed', 'deprecated']).optional(),
   headless: z.boolean().optional(),
   browser: WEB_BROWSER.optional(),
+  moduleId: z.string().nullable().optional(),
+  originKind: WEB_ORIGIN_KIND.optional(),
+  environmentId: z.string().nullable().optional(),
+  loginStateId: z.string().nullable().optional(),
+  deletedAt: z.string().nullable().optional(),
   expectedVersion: z.number().int().min(1).optional(),
 })
+
+/* ---------- W2/W3/W4/W5：Web 可复用登录态与自主测试任务/运行（v30） ---------- */
+export const WEB_LOGIN_STATE_STATUS = z.enum(['unverified', 'valid', 'expired'])
+export const webLoginStateSchema = z.object({
+  id: z.string().regex(/^WSTATE-\d{3,}$/),
+  projectId: z.string(),
+  name: z.string().trim().min(1).max(120),
+  roleLabel: z.string().max(80).default(''),
+  environmentId: z.string().nullable().default(null),
+  loginUrl: z.string().max(2000).default(''),
+  /** 仅存展示用账号提示（如 user01），严禁落明文密码/Cookie/Token。 */
+  accountHint: z.string().max(120).default(''),
+  secretCredentialRef: z.string().max(200).nullable().default(null),
+  /** 落在 <artifactsRoot>/web-states/<id>.json 的相对文件名（0o600）。 */
+  storageStateFile: z.string().max(200).nullable().default(null),
+  verifiedStatus: WEB_LOGIN_STATE_STATUS.default('unverified'),
+  verifiedAt: z.string().nullable().default(null),
+  ...meta,
+})
+export type WebLoginState = z.infer<typeof webLoginStateSchema>
+
+export const webLoginStateCreate = z.object({
+  name: z.string().trim().min(1).max(120),
+  roleLabel: z.string().max(80).optional(),
+  environmentId: z.string().nullable().optional(),
+  loginUrl: z.string().max(2000).optional(),
+  accountHint: z.string().max(120).optional(),
+  /** 仅用于写入 DSH credentials 引用，不落数据库明文。 */
+  password: z.string().max(500).optional(),
+})
+
+export const webLoginStatePatch = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  roleLabel: z.string().max(80).optional(),
+  environmentId: z.string().nullable().optional(),
+  loginUrl: z.string().max(2000).optional(),
+  accountHint: z.string().max(120).optional(),
+  password: z.string().max(500).optional(),
+  verifiedStatus: WEB_LOGIN_STATE_STATUS.optional(),
+})
+
+export const WEB_DEVICE_MODE = z.enum(['pc', 'h5-webkit'])
+export type WebDeviceMode = z.infer<typeof WEB_DEVICE_MODE>
+
+export const webAutoTaskSettingsSchema = z.object({
+  entryPath: z.string().max(500).default('/'),
+  maxDurationSec: z.number().int().min(15).max(1800).default(180),
+  maxSteps: z.number().int().min(3).max(100).default(20),
+  headless: z.boolean().default(true),
+  deviceMode: WEB_DEVICE_MODE.default('pc'),
+  viewportWidth: z.number().int().min(320).max(2560).default(1440),
+  viewportHeight: z.number().int().min(480).max(1600).default(900),
+  preFlowId: z.string().nullable().default(null),
+  variables: z.record(z.string(), z.string()).default({}),
+  recordVideo: z.boolean().default(true),
+})
+
+export const webAutoTaskSchema = z.object({
+  id: z.string().regex(/^WTASK-\d{3,}$/),
+  projectId: z.string(),
+  name: z.string().trim().min(1).max(160),
+  goal: z.string().trim().min(1).max(4000),
+  moduleIds: z.array(z.string()).default([]),
+  testPointIds: z.array(z.string()).default([]),
+  environmentId: z.string().nullable().default(null),
+  loginStateId: z.string().nullable().default(null),
+  settings: webAutoTaskSettingsSchema.default({
+    entryPath: '/',
+    maxDurationSec: 180,
+    maxSteps: 20,
+    headless: true,
+    deviceMode: 'pc',
+    viewportWidth: 1440,
+    viewportHeight: 900,
+    preFlowId: null,
+    variables: {},
+    recordVideo: true,
+  }),
+  schedule: z
+    .object({
+      enabled: z.boolean().default(false),
+      cron: z.string().max(120).default(''),
+    })
+    .default({ enabled: false, cron: '' }),
+  runCount: z.number().int().nonnegative().default(0),
+  lastAutoRunId: z.string().nullable().default(null),
+  lastStatus: z.string().nullable().default(null),
+  ...meta,
+})
+export type WebAutoTask = z.infer<typeof webAutoTaskSchema>
+
+export const webAutoTaskCreate = z.object({
+  name: z.string().trim().min(1).max(160),
+  goal: z.string().trim().min(1).max(4000),
+  moduleIds: z.array(z.string()).optional(),
+  testPointIds: z.array(z.string()).optional(),
+  environmentId: z.string().nullable().optional(),
+  loginStateId: z.string().nullable().optional(),
+  settings: webAutoTaskSettingsSchema.partial().optional(),
+  schedule: z.object({ enabled: z.boolean().optional(), cron: z.string().max(120).optional() }).optional(),
+})
+
+export const webAutoTaskPatch = webAutoTaskCreate.partial()
+
+export const webAutoRunSchema = z.object({
+  id: z.string().regex(/^WRUN-\d{3,}$/),
+  projectId: z.string(),
+  taskId: z.string(),
+  artifactRunId: z.string().nullable().default(null),
+  goal: z.string().max(4000).default(''),
+  environmentId: z.string().nullable().default(null),
+  loginStateId: z.string().nullable().default(null),
+  deviceMode: WEB_DEVICE_MODE.default('pc'),
+  phase: z.enum(['planning', 'executing', 'verifying', 'done', 'failed', 'paused', 'stopped']).default('planning'),
+  status: z.enum(['queued', 'running', 'paused', 'passed', 'failed', 'error', 'stopped']).default('queued'),
+  stepBudget: z.object({ used: z.number().int().nonnegative(), max: z.number().int().positive() }).default({
+    used: 0,
+    max: 20,
+  }),
+  liveUrl: z.string().max(2000).default(''),
+  lastEvidenceAt: z.string().nullable().default(null),
+  liveScreenshot: z.string().max(500).nullable().default(null),
+  plannedScenarios: z.array(z.record(z.string(), z.unknown())).default([]),
+  testPointResults: z.array(z.record(z.string(), z.unknown())).default([]),
+  findings: z.array(z.record(z.string(), z.unknown())).default([]),
+  screenshots: z.array(z.record(z.string(), z.unknown())).default([]),
+  dataSummary: z.record(z.string(), z.number()).default({}),
+  logs: z.array(z.record(z.string(), z.unknown())).default([]),
+  summary: z.string().max(10_000).default(''),
+  model: z.string().max(200).default(''),
+  startedAt: z.string(),
+  finishedAt: z.string().nullable().default(null),
+  error: z.string().max(4000).nullable().default(null),
+  ...meta,
+})
+export type WebAutoRun = z.infer<typeof webAutoRunSchema>

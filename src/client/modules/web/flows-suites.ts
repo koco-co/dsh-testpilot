@@ -3,18 +3,31 @@ import type React from 'react'
 import type { ClientKit } from '../../kit.js'
 import { copyText } from '../../ui/clipboard.js'
 import { toErrorMessage } from '../../../shared/utils.js'
-import { WEB_BROWSER_LABELS, type SuiteItem, type WebBrowserKind, type WebFlowItem, type WebScript } from './types.js'
+import {
+  WEB_BROWSER_LABELS,
+  type SuiteItem,
+  type WebBrowserKind,
+  type WebFlowItem,
+  type WebLoginStateItem,
+  type WebScript,
+} from './types.js'
 
 export function createWebFlowsSuitesSection(kit: ClientKit) {
   const {
+    React,
     h,
     useState,
+    useEffect,
     call,
     useLoad,
     usePageMemory,
     confirmDialog,
+    navigateWorkbench,
     nowText,
     Select,
+    Seg,
+    Modal,
+    Badge,
     InfoTip,
     ErrorBanner,
     Drawer,
@@ -26,10 +39,17 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
     Pager,
     usePaged,
     EntityRef,
+    showToast,
   } = kit
 
   function WebFlowsPage(): JSX.Element {
+    const [viewTab, setViewTab] = useState<'flows' | 'states'>('flows')
     const list = useLoad<{ items: WebFlowItem[] }>(() => call('/tp/api/weflows'), [])
+    const statesQuery = useLoad<{ items: WebLoginStateItem[] }>(() => call('/tp/api/web/login-states'), [])
+    const envsQuery = useLoad<{ items: Array<{ id: string; name: string; baseUrl?: string }> }>(
+      () => call('/tp/api/environments'),
+      [],
+    )
     const [open, setOpen] = useState(false)
     const [name, setName] = useState('')
     const [description, setDescription] = useState('')
@@ -40,7 +60,18 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
     const [editingId, setEditingId] = useState<string | null>(null)
     const [editContent, setEditContent] = useState('')
     const [query, setQuery] = usePageMemory('web-flows:query', '')
+    // 可复用登录状态表单
+    const [stateModal, setStateModal] = useState(false)
+    const [stName, setStName] = useState('')
+    const [stRole, setStRole] = useState('买家')
+    const [stEnvId, setStEnvId] = useState('')
+    const [stLoginUrl, setStLoginUrl] = useState('')
+    const [stAccount, setStAccount] = useState('')
+    const [stPassword, setStPassword] = useState('')
+    const [capturingId, setCapturingId] = useState<string | null>(null)
     const items = list.data?.items ?? []
+    const states = statesQuery.data?.items ?? []
+    const envItems = envsQuery.data?.items ?? []
     const kw = query.trim().toLowerCase()
     const filtered = items.filter((f) => !kw || `${f.id} ${f.name} ${f.description}`.toLowerCase().includes(kw))
     const paged = usePaged(filtered)
@@ -121,13 +152,234 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
       }
     }
 
+    async function saveLoginState(event: React.FormEvent): Promise<void> {
+      event.preventDefault()
+      setBusy(true)
+      setError(null)
+      try {
+        await call('/tp/api/web/login-states', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: stName.trim(),
+            roleLabel: stRole.trim(),
+            environmentId: stEnvId || null,
+            loginUrl: stLoginUrl.trim(),
+            accountHint: stAccount.trim(),
+            ...(stPassword ? { password: stPassword } : {}),
+          }),
+        })
+        setStateModal(false)
+        setStName('')
+        setStAccount('')
+        setStPassword('')
+        showToast.success('登录状态已创建（密码已存入 credentials 引用）')
+        statesQuery.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setBusy(false)
+      }
+    }
+
+    async function captureState(state: WebLoginStateItem, manualWindow = false): Promise<void> {
+      setCapturingId(state.id)
+      setError(null)
+      try {
+        await call(`/tp/api/web/login-states/${encodeURIComponent(state.id)}/capture`, {
+          method: 'POST',
+          body: JSON.stringify({ manualWindow }),
+        })
+        showToast.success(`登录状态 ${state.name} 已采集并验证可用`)
+        statesQuery.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      } finally {
+        setCapturingId(null)
+      }
+    }
+
+    async function removeState(state: WebLoginStateItem): Promise<void> {
+      if (!(await confirmDialog(`删除可复用登录状态「${state.name}」？`, { title: '删除登录状态', danger: true }))) return
+      setError(null)
+      try {
+        await call(`/tp/api/web/login-states/${encodeURIComponent(state.id)}`, { method: 'DELETE' })
+        showToast.success(`已删除登录状态 ${state.id}`)
+        statesQuery.reload()
+      } catch (err) {
+        setError(toErrorMessage(err))
+      }
+    }
+
     return h(
       'div',
       { className: 'tp-stack' },
-      h(ErrorBanner, { error: list.error ?? error }),
-      h(
-        'div',
-        { className: 'tp-panel' },
+      h(ErrorBanner, { error: list.error ?? statesQuery.error ?? error }),
+      h(Seg, {
+        value: viewTab,
+        items: [
+          { value: 'flows', label: `公共流程（${items.length}）` },
+          { value: 'states', label: `可复用登录状态（${states.length}）` },
+        ],
+        onChange: (val: string) => setViewTab(val as 'flows' | 'states'),
+      }),
+      viewTab === 'states'
+        ? h(
+            'div',
+            { className: 'tp-panel' },
+            h(
+              'div',
+              { className: 'tp-panel-head' },
+              h(
+                'h3',
+                null,
+                `可复用登录状态（${states.length}）`,
+                h(InfoTip, { text: '密码仅存 DSH credentials 引用；采集后的 storageState 文件供 Web 脚本与自主测试复用（含扫码/短信手动窗口模式）。' }),
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn tp-btn-primary',
+                  onClick: () => {
+                    if (!stEnvId && envItems[0]?.id) setStEnvId(envItems[0].id)
+                    if (!stLoginUrl && envItems[0]?.baseUrl) setStLoginUrl(envItems[0].baseUrl)
+                    setStateModal(true)
+                  },
+                },
+                '新建登录状态',
+              ),
+            ),
+            states.length === 0
+              ? h(Empty, { text: '暂无可复用登录状态', hint: '新建登录状态并采集一次，后续 Web 用例与套件可直接复用登录态。' })
+              : h(
+                  TableFrame,
+                  {
+                    tableId: 'web-login-states',
+                    className: 'tp-table',
+                    columns: [
+                      { label: '编号', narrow: 'secondary' },
+                      { label: '名称 / 角色', narrow: 'primary' },
+                      { label: '账号提示', narrow: 'secondary' },
+                      { label: '状态', narrow: 'badge' },
+                      { label: '最近验证', optional: true, narrow: 'hidden' },
+                      { label: '操作' },
+                    ],
+                  },
+                  h(
+                    'tbody',
+                    null,
+                    states.map((st) =>
+                      h(
+                        'tr',
+                        { key: st.id },
+                        h('td', { className: 'tp-mono' }, st.id),
+                        h(
+                          'td',
+                          null,
+                          h('div', { className: 'tp-cell-title' }, st.name),
+                          h('div', { className: 'tp-cell-sub' }, [st.roleLabel, st.loginUrl].filter(Boolean).join(' · ') || '—'),
+                        ),
+                        h('td', { className: 'tp-mono' }, st.accountHint || '—'),
+                        h(
+                          'td',
+                          null,
+                          h(Badge, {
+                            status: st.verifiedStatus === 'valid' ? 'passed' : st.verifiedStatus === 'expired' ? 'failed' : 'draft',
+                          }),
+                        ),
+                        h('td', { className: 'tp-hint' }, st.verifiedAt ? nowText(st.verifiedAt) : '未采集'),
+                        h(
+                          'td',
+                          { className: 'tp-table-actions' },
+                          h(RowActions, {
+                            direct: [
+                              {
+                                label: capturingId === st.id ? '采集中…' : '自动采集',
+                                disabled: capturingId !== null,
+                                onClick: () => {
+                                  void captureState(st, false)
+                                },
+                              },
+                              {
+                                label: '扫码窗口',
+                                disabled: capturingId !== null,
+                                onClick: () => {
+                                  void captureState(st, true)
+                                },
+                              },
+                            ],
+                            overflow: [
+                              {
+                                label: '删除',
+                                danger: true,
+                                onClick: () => {
+                                  void removeState(st)
+                                },
+                              },
+                            ],
+                          }),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            stateModal
+              ? h(
+                  Modal,
+                  {
+                    title: '新建可复用登录状态',
+                    onClose: () => setStateModal(false),
+                    footer: h(
+                      React.Fragment,
+                      null,
+                      h('button', { type: 'button', className: 'tp-btn', onClick: () => setStateModal(false) }, '取消'),
+                      h(
+                        'button',
+                        { type: 'submit', form: 'tp-wstate-form', className: 'tp-btn tp-btn-primary', disabled: busy },
+                        busy ? '保存中…' : '保存登录状态',
+                      ),
+                    ),
+                  },
+                  h(
+                    'form',
+                    {
+                      id: 'tp-wstate-form',
+                      className: 'tp-stack',
+                      onSubmit: (e: React.FormEvent) => {
+                        void saveLoginState(e)
+                      },
+                    },
+                    h(Field, { label: '名称' }, h('input', { className: 'tp-input', required: true, value: stName, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setStName(e.target.value), placeholder: '例如 买家登录 · user01' })),
+                    h(Field, { label: '角色标签' }, h('input', { className: 'tp-input', value: stRole, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setStRole(e.target.value), placeholder: '买家 / 运营 / 管理员' })),
+                    h(
+                      Field,
+                      { label: '关联测试环境' },
+                      h(
+                        Select,
+                        {
+                          className: 'tp-select',
+                          value: stEnvId,
+                          onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
+                            const id = e.target.value
+                            setStEnvId(id)
+                            const found = envItems.find((x) => x.id === id)
+                            if (found?.baseUrl && !stLoginUrl) setStLoginUrl(found.baseUrl)
+                          },
+                        },
+                        h('option', { value: '' }, '不指定环境'),
+                        ...envItems.map((env) => h('option', { key: env.id, value: env.id }, `${env.id} · ${env.name}`)),
+                      ),
+                    ),
+                    h(Field, { label: '登录页 URL' }, h('input', { className: 'tp-input', value: stLoginUrl, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setStLoginUrl(e.target.value), placeholder: 'https://shop.mstest.vip/' })),
+                    h(Field, { label: '账号（展示提示）' }, h('input', { className: 'tp-input', value: stAccount, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setStAccount(e.target.value), placeholder: 'user01' })),
+                    h(Field, { label: '密码（仅存 credentials 引用，不落明文）' }, h('input', { className: 'tp-input', type: 'password', value: stPassword, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setStPassword(e.target.value), placeholder: '扫码/短信登录可留空' })),
+                  ),
+                )
+              : null,
+          )
+        : h(
+            'div',
+            { className: 'tp-panel' },
         h(
           'div',
           { className: 'tp-panel-head' },
@@ -300,6 +552,8 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
     const list = useLoad<{ items: SuiteItem[] }>(() => call('/tp/api/suites?kind=web'), [])
     const scripts = useLoad<{ items: WebScript[] }>(() => call('/tp/api/webscripts'), [])
     const environments = useLoad<{ items: Array<{ id: string; name: string }> }>(() => call('/tp/api/environments'), [])
+    const loginStatesQuery = useLoad<{ items: WebLoginStateItem[] }>(() => call('/tp/api/web/login-states'), [])
+    const batchesQuery = useLoad<{ items: Array<{ id: string; batchName?: string; suiteId?: string; status: string; counts?: { total: number; passed: number; failed: number }; replayMode?: string; createdAt: string }> }>(() => call('/tp/api/batch-runs?limit=15'), [])
     const [open, setOpen] = useState(false)
     const [editingId, setEditingId] = useState<string | null>(null)
     const [name, setName] = useState('')
@@ -312,10 +566,66 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
     const [query, setQuery] = usePageMemory('web-suites:query', '')
+    // W6 执行套件配置 Modal & 实时状态预览 Drawer
+    const [runModalSuite, setRunModalSuite] = useState<SuiteItem | null>(null)
+    const [runTab, setRunTab] = useState<'basic' | 'browser' | 'data'>('basic')
+    const [runBatchName, setRunBatchName] = useState('')
+    const [runReplayMode, setRunReplayMode] = useState<'script' | 'ai'>('script')
+    const [runEvidence, setRunEvidence] = useState<'standard' | 'minimal' | 'none'>('standard')
+    const [runHeadless, setRunHeadless] = useState(true)
+    const [runLoginStateId, setRunLoginStateId] = useState('')
+    const [runBrowsers, setRunBrowsers] = useState<WebBrowserKind[]>(['chromium'])
+    const [runConcurrency, setRunConcurrency] = useState(1)
+    const [runDataJson, setRunDataJson] = useState('[{}]')
+    const [liveBatchId, setLiveBatchId] = useState<string | null>(null)
+    const [liveData, setLiveData] = useState<{
+      batch?: { id: string; batchName?: string; status: string; concurrency?: number; replayMode?: string; counts: { total: number; passed: number; failed: number; canceled: number } }
+      items?: Array<{ runId: string; status: string; browser: string; replayMode: string; target: string; stepCount: number; currentStepName: string | null; previewArtifact: string | null; videoArtifact: string | null; error: string | null; dataRow?: { name: string; index: number } | null }>
+    } | null>(null)
+    const [liveSelectedRunId, setLiveSelectedRunId] = useState<string | null>(null)
+    const [artifactToken, setArtifactToken] = useState('')
+    useEffect(() => {
+      let alive = true
+      call('/tp/api/bootstrap')
+        .then((d) => {
+          if (alive && d?.token) setArtifactToken(String(d.token))
+        })
+        .catch(() => undefined)
+      return () => {
+        alive = false
+      }
+    }, [])
+    useEffect(() => {
+      if (!liveBatchId) return undefined
+      let alive = true
+      const pull = async () => {
+        try {
+          const data = await call(`/tp/api/batch-runs/${encodeURIComponent(liveBatchId)}/live`)
+          if (alive) {
+            setLiveData(data)
+            if (Array.isArray(data?.items) && data.items.length > 0) {
+              setLiveSelectedRunId((prev) => prev ?? data.items[0].runId)
+            }
+          }
+        } catch {
+          /* ignore transient poll error */
+        }
+      }
+      void pull()
+      const timer = window.setInterval(() => {
+        void pull()
+      }, 1500)
+      return () => {
+        alive = false
+        window.clearInterval(timer)
+      }
+    }, [liveBatchId])
     const items = list.data?.items ?? []
     const scriptItems = scripts.data?.items ?? []
     const scriptById = new Map(scriptItems.map((s) => [s.id, s]))
     const envItems = environments.data?.items ?? []
+    const loginStates = loginStatesQuery.data?.items ?? []
+    const webBatches = (batchesQuery.data?.items ?? []).filter((b) => (b as { scope?: string }).scope === 'web' || Boolean(b.batchName))
     const kw = query.trim().toLowerCase()
     const filtered = items.filter(
       (item) => !kw || `${item.id} ${item.name} ${item.description}`.toLowerCase().includes(kw),
@@ -422,27 +732,69 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
         setBusy(false)
       }
     }
-    const runSuite = async (item: SuiteItem): Promise<void> => {
+    const openRunModal = (item: SuiteItem): void => {
+      setRunModalSuite(item)
+      setRunTab('basic')
+      setRunBatchName(`${item.name} · ${new Date().toISOString().slice(11, 16)}`)
+      if (!runEnv && envItems[0]?.id) setRunEnv(envItems[0].id)
+      setRunBrowsers(item.browsers && item.browsers.length > 0 ? [...item.browsers] : ['chromium'])
+      setRunReplayMode('script')
+      setRunEvidence('standard')
+      setRunHeadless(true)
+      setRunConcurrency(item.executionMode === 'parallel' ? Math.min(4, Math.max(1, item.concurrency ?? 2)) : 1)
+      setRunDataJson('[{}]')
+      setError(null)
+    }
+    const parsedDataSetsCount = (): number => {
+      try {
+        const parsed = JSON.parse(runDataJson)
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed.length
+      } catch {
+        /* fallback */
+      }
+      return 1
+    }
+    const submitRunModal = async (): Promise<void> => {
+      if (!runModalSuite) return
       const environmentId = runEnv || envItems[0]?.id || ''
       if (!environmentId) {
         setError('先在「环境配置」创建一个环境再执行套件')
+        return
+      }
+      let dataSets: Array<Record<string, unknown>> = [{}]
+      try {
+        const parsed = JSON.parse(runDataJson)
+        if (Array.isArray(parsed) && parsed.length > 0) dataSets = parsed
+      } catch {
+        setError('数据与参数需为合法 JSON 数组，如 [{}]')
         return
       }
       setBusy(true)
       setError(null)
       setMessage(null)
       try {
-        const res: { results: Array<{ scriptId: string; runId: string; status: string }> } = await call(
-          `/tp/api/suites/${item.id}/run`,
-          {
-            method: 'POST',
-            body: JSON.stringify({ environmentId }),
-          },
-        )
-        setMessage(
-          `已执行 ${res.results.length} 个 Web 用例：${res.results.map((entry) => `${entry.runId}(${entry.status})`).join('、')}`,
-        )
+        const res = (await call(`/tp/api/suites/${runModalSuite.id}/run?async=1`, {
+          method: 'POST',
+          body: JSON.stringify({
+            environmentId,
+            batchName: runBatchName.trim() || runModalSuite.name,
+            browsers: runBrowsers,
+            concurrency: runConcurrency,
+            replayMode: runReplayMode,
+            evidenceLevel: runEvidence,
+            headless: runHeadless,
+            ...(runLoginStateId ? { loginStateId: runLoginStateId } : {}),
+            dataSets,
+          }),
+        })) as { batchRun?: { id: string } }
+        setRunModalSuite(null)
+        if (res.batchRun?.id) {
+          setLiveSelectedRunId(null)
+          setLiveBatchId(res.batchRun.id)
+          setMessage(`已启动批次 ${res.batchRun.id}（并发 ${runConcurrency}，${runReplayMode === 'ai' ? 'AI 回放' : '脚本回放'}）`)
+        }
         await list.reload()
+        batchesQuery.reload()
       } catch (err) {
         setError(toErrorMessage(err))
       } finally {
@@ -480,6 +832,20 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
             h('option', { value: '' }, envItems.length > 0 ? '选择执行环境' : '无可用环境'),
             ...envItems.map((env) => h('option', { key: env.id, value: env.id }, `${env.id} · ${env.name}`)),
           ),
+          webBatches.length > 0
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tp-btn',
+                  onClick: () => {
+                    setLiveSelectedRunId(null)
+                    setLiveBatchId(webBatches[0]!.id)
+                  },
+                },
+                '最近批次状态',
+              )
+            : null,
           h('button', { className: 'tp-btn tp-btn-primary', onClick: startCreate }, '新建套件'),
         ),
       ),
@@ -566,9 +932,7 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
                           {
                             label: '批量执行',
                             disabled: busy,
-                            onClick: () => {
-                              void runSuite(item)
-                            },
+                            onClick: () => openRunModal(item),
                           },
                           { label: '编辑', onClick: () => startEdit(item) },
                         ],
@@ -682,6 +1046,275 @@ export function createWebFlowsSuitesSection(kit: ClientKit) {
                     ),
                 formErrs.selected ? h('div', { className: 'tp-field-err' }, formErrs.selected) : null,
               ),
+            ),
+          )
+        : null,
+      runModalSuite
+        ? h(
+            Modal,
+            {
+              title: `执行套件 · ${runModalSuite.name}`,
+              description: `${runModalSuite.id} · 配置回放模式、证据档位、并发与参数矩阵`,
+              onClose: () => {
+                if (!busy) setRunModalSuite(null)
+              },
+              footer: h(
+                React.Fragment,
+                null,
+                h('button', { type: 'button', className: 'tp-btn', disabled: busy, onClick: () => setRunModalSuite(null) }, '取消'),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tp-btn tp-btn-primary',
+                    disabled: busy,
+                    'data-testid': 'w6-start-suite-run',
+                    onClick: () => {
+                      void submitRunModal()
+                    },
+                  },
+                  busy ? '启动中…' : '开始执行',
+                ),
+              ),
+            },
+            h(
+              'div',
+              { className: 'tp-stack' },
+              h(
+                'div',
+                { className: 'tp-surface-box tp-flex-between tp-flex-wrap tp-gap-2', 'data-testid': 'w6-estimated-summary' },
+                h(
+                  'strong',
+                  null,
+                  `预计执行 ${runModalSuite.webScriptIds.length * runBrowsers.length * parsedDataSetsCount()} 项`,
+                ),
+                h(
+                  'span',
+                  { className: 'tp-hint' },
+                  `${runModalSuite.webScriptIds.length} 条用例 × ${runBrowsers.length} 种浏览器配置 × ${parsedDataSetsCount()} 组数据 · 并发 ${runConcurrency}`,
+                ),
+              ),
+              h(Seg, {
+                value: runTab,
+                items: [
+                  { value: 'basic', label: '基本设置' },
+                  { value: 'browser', label: '浏览器与并发' },
+                  { value: 'data', label: '数据与参数' },
+                ],
+                onChange: (v: string) => setRunTab(v as 'basic' | 'browser' | 'data'),
+              }),
+              runTab === 'basic'
+                ? h(
+                    'div',
+                    { className: 'tp-stack' },
+                    h(Field, { label: '批次名称' }, h('input', { className: 'tp-input', value: runBatchName, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setRunBatchName(e.target.value) })),
+                    h(
+                      Field,
+                      { label: '执行环境' },
+                      h(
+                        Select,
+                        { className: 'tp-select', value: runEnv, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setRunEnv(e.target.value) },
+                        ...envItems.map((env) => h('option', { key: env.id, value: env.id }, `${env.id} · ${env.name}`)),
+                      ),
+                    ),
+                    h(
+                      Field,
+                      { label: '回放模式' },
+                      h(
+                        'div',
+                        { className: 'tp-web-mode-grid' },
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: runReplayMode === 'script' ? 'tp-web-mode-card active' : 'tp-web-mode-card',
+                            onClick: () => setRunReplayMode('script'),
+                          },
+                          h('strong', null, '脚本回放'),
+                          h('span', { className: 'tp-hint' }, '按已保存的脚本稳定执行'),
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: runReplayMode === 'ai' ? 'tp-web-mode-card active' : 'tp-web-mode-card',
+                            onClick: () => setRunReplayMode('ai'),
+                          },
+                          h('strong', null, 'AI 回放'),
+                          h('span', { className: 'tp-hint' }, '由真实模型读取最新 DOM 动态执行'),
+                        ),
+                      ),
+                    ),
+                    h(
+                      Field,
+                      { label: '回放证据' },
+                      h(
+                        Select,
+                        { className: 'tp-select', value: runEvidence, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setRunEvidence(e.target.value as 'standard' | 'minimal' | 'none') },
+                        h('option', { value: 'standard' }, '标准：每步前后双截图、录屏与失败 Trace'),
+                        h('option', { value: 'minimal' }, '精简：仅最终/失败截图与 Trace'),
+                        h('option', { value: 'none' }, '仅结果：不留存截图与录屏'),
+                      ),
+                    ),
+                    h(
+                      Field,
+                      { label: '浏览器模式' },
+                      h(Seg, {
+                        value: runHeadless ? 'headless' : 'headed',
+                        items: [
+                          { value: 'headless', label: '无头模式' },
+                          { value: 'headed', label: '有界面模式' },
+                        ],
+                        onChange: (v: string) => setRunHeadless(v === 'headless'),
+                      }),
+                    ),
+                    h(
+                      Field,
+                      { label: '可复用登录状态' },
+                      h(
+                        Select,
+                        { className: 'tp-select', value: runLoginStateId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setRunLoginStateId(e.target.value) },
+                        h('option', { value: '' }, '沿用各用例自身配置'),
+                        ...loginStates.map((st) => h('option', { key: st.id, value: st.id }, `${st.id} · ${st.name}`)),
+                      ),
+                    ),
+                  )
+                : null,
+              runTab === 'browser'
+                ? h(
+                    'div',
+                    { className: 'tp-stack' },
+                    h(
+                      Field,
+                      { label: '目标浏览器矩阵' },
+                      h(
+                        'div',
+                        { className: 'tp-row tp-gap-3 tp-flex-wrap' },
+                        (['chromium', 'firefox', 'webkit'] as WebBrowserKind[]).map((b) =>
+                          h(
+                            'label',
+                            { key: b, className: 'tp-check' },
+                            h('input', {
+                              type: 'checkbox',
+                              checked: runBrowsers.includes(b),
+                              onChange: () =>
+                                setRunBrowsers((prev) =>
+                                  prev.includes(b) ? (prev.length > 1 ? prev.filter((x) => x !== b) : prev) : [...prev, b],
+                                ),
+                            }),
+                            WEB_BROWSER_LABELS[b],
+                          ),
+                        ),
+                      ),
+                    ),
+                    h(
+                      Field,
+                      { label: '并发数（1–4）' },
+                      h('input', {
+                        type: 'number',
+                        className: 'tp-input',
+                        min: 1,
+                        max: 4,
+                        value: String(runConcurrency),
+                        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                          setRunConcurrency(Math.min(4, Math.max(1, Number(e.target.value) || 1))),
+                      }),
+                    ),
+                  )
+                : null,
+              runTab === 'data'
+                ? h(
+                    Field,
+                    { label: '数据参数数组（JSON）' },
+                    h('textarea', {
+                      className: 'tp-textarea tp-mono',
+                      rows: 5,
+                      value: runDataJson,
+                      onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setRunDataJson(e.target.value),
+                      placeholder: '[{"keyword":"手机"},{"keyword":"耳机"}]',
+                    }),
+                    h('div', { className: 'tp-hint' }, '每项作为一组环境变量覆盖注入脚本，预计执行项自动乘以数组长度。'),
+                  )
+                : null,
+            ),
+          )
+        : null,
+      liveBatchId
+        ? h(
+            Drawer,
+            {
+              title: `套件实时执行预览 · ${liveData?.batch?.batchName || liveBatchId}`,
+              subtitle: liveData?.batch
+                ? `状态 ${liveData.batch.status} · 已完成 ${liveData.batch.counts.passed + liveData.batch.counts.failed}/${liveData.batch.counts.total} · 通过 ${liveData.batch.counts.passed} · 失败 ${liveData.batch.counts.failed} · 并发 ${liveData.batch.concurrency ?? 1}`
+                : '轮询中…',
+              wide: true,
+              onClose: () => setLiveBatchId(null),
+              footer: h(
+                'div',
+                { className: 'tp-drawer-foot-group' },
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => navigateWorkbench('web', 'report') }, '前往测试报告'),
+                h('button', { type: 'button', className: 'tp-btn', onClick: () => setLiveBatchId(null) }, '关闭'),
+              ),
+            },
+            h(
+              'div',
+              { className: 'tp-web-live-grid', 'data-testid': 'w6-live-preview' },
+              h(
+                'div',
+                { className: 'tp-web-step-list' },
+                (liveData?.items ?? []).length === 0
+                  ? h(Empty, { text: '正在启动执行队列…' })
+                  : (liveData?.items ?? []).map((entry) =>
+                      h(
+                        'button',
+                        {
+                          key: entry.runId,
+                          type: 'button',
+                          className: liveSelectedRunId === entry.runId ? 'tp-web-step-item active' : 'tp-web-step-item',
+                          onClick: () => setLiveSelectedRunId(entry.runId),
+                        },
+                        h(
+                          'div',
+                          { className: 'tp-flex-between tp-gap-2' },
+                          h('span', { className: 'tp-mono tp-text-sm' }, entry.runId),
+                          h(Badge, { status: entry.status }),
+                        ),
+                        h('div', { className: 'tp-hint' }, `${entry.browser} · ${entry.replayMode === 'ai' ? 'AI 回放' : '脚本回放'}${entry.dataRow ? ` · ${entry.dataRow.name}` : ''}`),
+                        entry.currentStepName ? h('div', { className: 'tp-text-sm' }, `当前：${entry.currentStepName}`) : null,
+                      ),
+                    ),
+              ),
+              (() => {
+                const active = (liveData?.items ?? []).find((x) => x.runId === liveSelectedRunId) ?? liveData?.items?.[0]
+                if (!active) return h(Empty, { text: '等待首条子用例产出实时画面…' })
+                const shotUrl =
+                  active.previewArtifact && artifactToken
+                    ? `/tp/api/artifacts/${encodeURIComponent(active.runId)}/${active.previewArtifact
+                        .split('/')
+                        .map(encodeURIComponent)
+                        .join('/')}?token=${encodeURIComponent(artifactToken)}&workspaceId=${encodeURIComponent(kit.activeWorkspaceId())}`
+                    : ''
+                return h(
+                  'div',
+                  { className: 'tp-panel tp-p-3 tp-stack' },
+                  h(
+                    'div',
+                    { className: 'tp-flex-between tp-flex-wrap tp-gap-2' },
+                    h('strong', null, `${active.runId} · ${active.target}`),
+                    h(Badge, { status: active.status }),
+                  ),
+                  shotUrl
+                    ? h('img', {
+                        className: 'tp-web-shot-img',
+                        style: { maxHeight: 380 },
+                        src: shotUrl,
+                        alt: `${active.runId} 实时画面`,
+                      })
+                    : h(Empty, { text: '尚无实时截图帧，执行步骤完成后自动更新。' }),
+                  h('div', { className: 'tp-hint' }, `已执行 ${active.stepCount} 步 · ${active.currentStepName || '等待下一步'}`),
+                  active.error ? h(ErrorBanner, { error: active.error }) : null,
+                )
+              })(),
             ),
           )
         : null,

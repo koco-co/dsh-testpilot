@@ -15,10 +15,19 @@
 import { createDecipheriv } from 'node:crypto'
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
-import { writeFileSync, readFileSync, unlinkSync, existsSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { copyFileSync, writeFileSync, readFileSync, unlinkSync, existsSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import vm from 'node:vm'
-import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page } from 'playwright-core'
+import {
+  chromium,
+  firefox,
+  webkit,
+  type Browser,
+  type BrowserContext,
+  type BrowserContextOptions,
+  type Page,
+} from 'playwright-core'
 import { transformSync } from 'esbuild'
 import { createSandboxBase, ensureDir, toMessage } from './shared.js'
 import { sanitizeTraceZipBuffer } from '../shared/zip-redact.js'
@@ -35,6 +44,20 @@ export interface WebRunnerJob {
   traceMode?: 'always' | 'on-failure' | 'on-first-retry'
   attempt?: number
   browser?: 'chromium' | 'firefox' | 'webkit'
+  /** W6/W7：证据档位、录屏开关、登录态文件、设备模拟与实时输出目录。 */
+  evidenceLevel?: 'standard' | 'minimal' | 'none'
+  recordVideo?: boolean
+  storageStatePath?: string
+  deviceMode?: 'pc' | 'h5-webkit'
+  viewportWidth?: number
+  viewportHeight?: number
+  liveDir?: string
+}
+
+export interface WebStepTiming {
+  waitMs: number
+  actionMs: number
+  screenshotMs: number
 }
 
 export interface WebStepResult {
@@ -42,6 +65,14 @@ export interface WebStepResult {
   status: 'passed' | 'failed' | 'error'
   ms: number
   error: string | null
+  actionKind?: string
+  targetElement?: string
+  beforeUrl?: string
+  afterUrl?: string
+  beforeScreenshot?: string | null
+  afterScreenshot?: string | null
+  timing?: WebStepTiming
+  stepLogs?: string[]
 }
 
 export interface WebRunnerResult {
@@ -49,6 +80,8 @@ export interface WebRunnerResult {
   steps: WebStepResult[]
   error: string | null
   artifacts: string[]
+  videoArtifact?: string | null
+  livePreviewArtifact?: string | null
   durationMs: number
   browser: string
   /** 本次执行是否实际发起过 http(s) 请求（含被白名单拦截的请求）。 */
@@ -86,16 +119,103 @@ export function loadSandboxedScript(source: string): (api: unknown) => Promise<v
   return entry as (api: unknown) => Promise<void>
 }
 
-async function capture(page: Page | null, outDir: string, name: string): Promise<string | null> {
+async function capture(page: Page | null, outDir: string, name: string, fullPage = true): Promise<string | null> {
   if (!page) return null
   try {
     ensureDir(join(outDir, 'screenshots'))
     const relative = `screenshots/${name}.png`
-    await page.screenshot({ path: join(outDir, relative), fullPage: true })
+    await page.screenshot({ path: join(outDir, relative), fullPage })
     return relative
   } catch {
     return null
   }
+}
+
+function hhmmss(): string {
+  return new Date().toTimeString().slice(0, 8)
+}
+
+function describeArg(arg: unknown): string {
+  if (typeof arg === 'string') return arg.slice(0, 120)
+  if (arg && typeof arg === 'object') {
+    const rec = arg as Record<string, unknown>
+    if (typeof rec.name === 'string') return rec.name.slice(0, 120)
+    if (typeof rec.url === 'string') return rec.url.slice(0, 120)
+  }
+  return ''
+}
+
+function writeLiveSnapshot(
+  liveDir: string | undefined,
+  outDir: string,
+  shotRel: string | null,
+  state: { stepIndex: number; stepName: string; status: string; url: string },
+): void {
+  if (!liveDir) return
+  try {
+    ensureDir(join(liveDir, 'screenshots'))
+    if (shotRel) {
+      const src = join(outDir, shotRel)
+      if (existsSync(src)) copyFileSync(src, join(liveDir, 'screenshots', 'live.png'))
+    }
+    writeFileSync(
+      join(liveDir, 'live-state.json'),
+      JSON.stringify({ ...state, updatedAt: new Date().toISOString() }),
+      'utf8',
+    )
+  } catch {
+    /* 实时帧写入失败不影响脚本执行 */
+  }
+}
+
+/** 轻量代理 Page 以记录当前步骤的动作类型、目标元素与日志，严格保持 Playwright 方法 this 绑定。 */
+function wrapTrackedPage(
+  rawPage: Page,
+  onAction: (actionKind: string, target: string, logLine: string) => void,
+): Page {
+  const TRACKED = new Set([
+    'goto',
+    'click',
+    'fill',
+    'press',
+    'check',
+    'uncheck',
+    'selectOption',
+    'locator',
+    'getByRole',
+    'getByText',
+    'getByLabel',
+    'getByPlaceholder',
+    'getByTestId',
+  ])
+  return new Proxy<Page>(rawPage, {
+    get(target, prop) {
+      const value = Reflect.get(target, prop, target)
+      if (typeof value !== 'function') return value
+      const name = String(prop)
+      if (!TRACKED.has(name)) {
+        return value.bind(target)
+      }
+      return (...args: unknown[]) => {
+        try {
+          const arg0 = describeArg(args[0])
+          const arg1 = name === 'getByRole' ? describeArg(args[1]) : ''
+          const detail = arg1 ? `${arg0}:${arg1}` : arg0
+          if (name === 'locator' || name.startsWith('getBy')) {
+            onAction('locate', `${name}(${detail})`, `${hhmmss()} · locate · ${name}(${detail})`)
+          } else {
+            onAction(name, detail, `${hhmmss()} · ${name}${detail ? ` · ${detail}` : ''}`)
+          }
+        } catch {
+          /* 日志记录异常不影响执行 */
+        }
+        return value.apply(target, args)
+      }
+    },
+    set(target, prop, val) {
+      return Reflect.set(target, prop, val, target)
+    },
+  })
 }
 
 /** 执行一份 Web 脚本任务；任何失败都写 result.json 并返回结构，不向外抛错。 */
@@ -103,11 +223,17 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
   const startedAt = Date.now()
   const steps: WebStepResult[] = []
   const artifacts: string[] = []
-  let browser: Browser | null = null
-  let context: BrowserContext | null = null
-  let page: Page | null = null
+  const evidenceLevel = job.evidenceLevel ?? 'standard'
+  const wantStepShots = evidenceLevel === 'standard'
+  const wantVideo = job.recordVideo ?? evidenceLevel === 'standard'
+  const holder: { browser: Browser | null; context: BrowserContext | null; page: Page | null } = {
+    browser: null,
+    context: null,
+    page: null,
+  }
   let tracingStarted = false
   let networkAccessed = false
+  let activeStepMeta: { actionKind: string; targetElement: string; logs: string[] } | null = null
 
   ensureDir(job.outDir)
 
@@ -115,12 +241,107 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
 
   const step: StepFn = async (name, fn) => {
     const stepStartedAt = Date.now()
+    const idx = steps.length + 1
+    const pad = String(idx).padStart(2, '0')
+    const currentPage = holder.page
+    const beforeUrl = currentPage ? currentPage.url() || 'about:blank' : 'about:blank'
+    const logs: string[] = [`${hhmmss()} · step-start · ${name}`]
+    const stepMeta = { actionKind: 'action', targetElement: '', logs }
+    activeStepMeta = stepMeta
+    let screenshotMs = 0
+    let actionMs = 0
+    let waitMs = 0
+    let beforeScreenshot: string | null = null
+    let afterScreenshot: string | null = null
+
+    if (wantStepShots && currentPage) {
+      const s0 = Date.now()
+      beforeScreenshot = await capture(currentPage, job.outDir, `step-${pad}-before`, false)
+      screenshotMs += Date.now() - s0
+      if (beforeScreenshot) artifacts.push(beforeScreenshot)
+    }
+
     try {
+      const a0 = Date.now()
       const value = await fn()
-      steps.push({ name, status: 'passed', ms: Date.now() - stepStartedAt, error: null })
+      actionMs = Date.now() - a0
+      if (currentPage) {
+        const w0 = Date.now()
+        await currentPage.waitForLoadState('domcontentloaded', { timeout: 1500 }).catch(() => undefined)
+        waitMs = Date.now() - w0
+      }
+      const afterUrl = currentPage ? currentPage.url() || beforeUrl : beforeUrl
+      if (wantStepShots && currentPage) {
+        const s1 = Date.now()
+        afterScreenshot = await capture(currentPage, job.outDir, `step-${pad}-after`, false)
+        screenshotMs += Date.now() - s1
+        if (afterScreenshot) artifacts.push(afterScreenshot)
+      }
+      if (job.liveDir) {
+        const liveRel =
+          afterScreenshot ?? (currentPage ? await capture(currentPage, job.outDir, 'live', false) : null)
+        writeLiveSnapshot(job.liveDir, job.outDir, liveRel, {
+          stepIndex: idx,
+          stepName: name,
+          status: 'passed',
+          url: afterUrl,
+        })
+      }
+      const totalMs = Date.now() - stepStartedAt
+      logs.push(`${hhmmss()} · step-end · passed (${totalMs}ms)`)
+      steps.push({
+        name,
+        status: 'passed',
+        ms: totalMs,
+        error: null,
+        actionKind: stepMeta.actionKind,
+        targetElement: stepMeta.targetElement,
+        beforeUrl,
+        afterUrl,
+        beforeScreenshot,
+        afterScreenshot,
+        timing: { waitMs, actionMs, screenshotMs },
+        stepLogs: logs.slice(0, 100),
+      })
+      activeStepMeta = null
       return value
     } catch (error) {
-      steps.push({ name, status: 'failed', ms: Date.now() - stepStartedAt, error: toMessage(error, secrets) })
+      actionMs = Date.now() - stepStartedAt - screenshotMs
+      if (actionMs < 0) actionMs = 0
+      const errMsg = toMessage(error, secrets)
+      const afterUrl = currentPage ? currentPage.url() || beforeUrl : beforeUrl
+      if (wantStepShots && currentPage) {
+        const s1 = Date.now()
+        afterScreenshot = await capture(currentPage, job.outDir, `step-${pad}-after`, false)
+        screenshotMs += Date.now() - s1
+        if (afterScreenshot) artifacts.push(afterScreenshot)
+      }
+      if (job.liveDir) {
+        writeLiveSnapshot(job.liveDir, job.outDir, afterScreenshot, {
+          stepIndex: idx,
+          stepName: name,
+          status: 'failed',
+          url: afterUrl,
+        })
+      }
+      const totalMs = Date.now() - stepStartedAt
+      logs.push(`${hhmmss()} · step-error · ${errMsg.slice(0, 240)}`)
+      logs.push(`${hhmmss()} · step-end · failed (${totalMs}ms)`)
+      steps.push({
+        name,
+        status: 'failed',
+        ms: totalMs,
+        error: errMsg,
+        actionKind: stepMeta.actionKind,
+        targetElement: stepMeta.targetElement,
+        beforeUrl,
+        afterUrl,
+        beforeScreenshot,
+        afterScreenshot,
+        timing: { waitMs, actionMs, screenshotMs },
+        stepLogs: logs.slice(0, 100),
+      })
+      activeStepMeta = null
       throw error
     }
   }
@@ -134,7 +355,12 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
 
   const run = async (): Promise<WebRunnerResult> => {
     const entry = loadSandboxedScript(job.script)
-    const browserKind = job.browser === 'firefox' || job.browser === 'webkit' ? job.browser : 'chromium'
+    const browserKind =
+      job.deviceMode === 'h5-webkit'
+        ? 'webkit'
+        : job.browser === 'firefox' || job.browser === 'webkit'
+          ? job.browser
+          : 'chromium'
     let launched: Browser
     try {
       launched =
@@ -153,9 +379,50 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
       }
       throw launchErr
     }
-    browser = launched
-    context = await browser.newContext()
-    page = await context.newPage()
+    holder.browser = launched
+    const ctxOpts: BrowserContextOptions = {}
+    if (job.storageStatePath && existsSync(job.storageStatePath)) {
+      ctxOpts.storageState = job.storageStatePath
+    }
+    if (job.deviceMode === 'h5-webkit') {
+      ctxOpts.viewport = { width: job.viewportWidth ?? 390, height: job.viewportHeight ?? 844 }
+      ctxOpts.isMobile = true
+      ctxOpts.hasTouch = true
+      ctxOpts.deviceScaleFactor = 2
+      ctxOpts.userAgent =
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+    } else if (job.viewportWidth && job.viewportHeight) {
+      ctxOpts.viewport = { width: job.viewportWidth, height: job.viewportHeight }
+    }
+
+    if (wantVideo) {
+      const videoDir = join(job.outDir, 'video')
+      ensureDir(videoDir)
+      const videoSize =
+        job.deviceMode === 'h5-webkit'
+          ? { width: job.viewportWidth ?? 390, height: job.viewportHeight ?? 844 }
+          : { width: 1280, height: 720 }
+      try {
+        holder.context = await launched.newContext({ ...ctxOpts, recordVideo: { dir: videoDir, size: videoSize } })
+        holder.page = await holder.context.newPage()
+      } catch (vidErr) {
+        const msg = toMessage(vidErr)
+        if (holder.context) await holder.context.close().catch(() => undefined)
+        holder.context = null
+        holder.page = null
+        if (/ffmpeg|Executable doesn't exist|recordVideo/i.test(msg)) {
+          holder.context = await launched.newContext(ctxOpts)
+          holder.page = await holder.context.newPage()
+        } else {
+          throw vidErr
+        }
+      }
+    } else {
+      holder.context = await launched.newContext(ctxOpts)
+      holder.page = await holder.context.newPage()
+    }
+    const page = holder.page!
+    const context = holder.context!
     page.setDefaultTimeout(Math.min(timeoutMs, 30_000))
     let navigationBlockedMessage: string | null = null
     const verifyNavUrl = async (rawUrl: string): Promise<string | null> => {
@@ -204,14 +471,24 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
       await route.continue()
     })
     const traceMode = job.traceMode ?? 'always'
-    const shouldStartTrace = traceMode !== 'on-first-retry' || (job.attempt ?? 0) >= 1
+    const shouldStartTrace = evidenceLevel !== 'none' && (traceMode !== 'on-first-retry' || (job.attempt ?? 0) >= 1)
     if (shouldStartTrace) {
       await context.tracing.start({ screenshots: true, snapshots: true, sources: false })
       tracingStarted = true
     }
 
+    const trackedPage = wrapTrackedPage(page, (actionKind, target, logLine) => {
+      if (!activeStepMeta) return
+      if (actionKind !== 'locate' || activeStepMeta.actionKind === 'action') {
+        activeStepMeta.actionKind = actionKind
+      }
+      if (target && !activeStepMeta.targetElement) activeStepMeta.targetElement = target
+      else if (target && actionKind !== 'locate') activeStepMeta.targetElement = target
+      if (activeStepMeta.logs.length < 95) activeStepMeta.logs.push(logLine)
+    })
+
     await entry({
-      page,
+      page: trackedPage,
       context,
       baseUrl: job.baseUrl,
       variables: job.variables ?? {},
@@ -227,8 +504,10 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
       throw new Error(finalUrlErr)
     }
 
-    const finalShot = await capture(page, job.outDir, 'final')
-    if (finalShot) artifacts.push(finalShot)
+    if (evidenceLevel !== 'none') {
+      const finalShot = await capture(page, job.outDir, 'final', true)
+      if (finalShot) artifacts.push(finalShot)
+    }
     return {
       status: 'passed',
       steps,
@@ -247,10 +526,10 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
         timer = setTimeout(() => reject(new Error(`Web 执行超时（${timeoutMs}ms）`)), timeoutMs)
       }),
     ])
-    return await finish(result, context, tracingStarted, job, artifacts)
+    return await finish(result, holder, tracingStarted, wantVideo, job, artifacts)
   } catch (error) {
-    if (page) {
-      const failureShot = await capture(page, job.outDir, 'failure')
+    if (holder.page && evidenceLevel !== 'none') {
+      const failureShot = await capture(holder.page, job.outDir, 'failure', true)
       if (failureShot) artifacts.push(failureShot)
     }
     return await finish(
@@ -260,36 +539,40 @@ export async function runWebJob(job: WebRunnerJob): Promise<WebRunnerResult> {
         error: toMessage(error, secrets),
         artifacts,
         durationMs: Date.now() - startedAt,
-        browser: browser ? (browser as Browser).version() : 'unknown',
+        browser: holder.browser ? holder.browser.version() : 'unknown',
         networkAccessed,
       },
-      context,
+      holder,
       tracingStarted,
+      wantVideo,
       job,
       artifacts,
     )
   } finally {
     if (timer) clearTimeout(timer)
-    if (browser) await (browser as Browser).close().catch(() => undefined)
+    if (holder.context) await holder.context.close().catch(() => undefined)
+    if (holder.browser) await holder.browser.close().catch(() => undefined)
   }
 }
 
 async function finish(
   result: WebRunnerResult,
-  context: BrowserContext | null,
+  holder: { browser: Browser | null; context: BrowserContext | null; page: Page | null },
   tracingStarted: boolean,
+  wantVideo: boolean,
   job: WebRunnerJob,
   artifacts: string[],
 ): Promise<WebRunnerResult> {
-  if (context && tracingStarted) {
+  const ctx = holder.context
+  if (ctx && tracingStarted) {
     try {
       const traceMode = job.traceMode ?? 'always'
       const keepTrace = traceMode === 'always' || result.status !== 'passed'
       if (!keepTrace) {
-        await context.tracing.stop()
+        await ctx.tracing.stop()
       } else {
         const tracePath = join(job.outDir, 'trace.zip')
-        await context.tracing.stop({ path: tracePath })
+        await ctx.tracing.stop({ path: tracePath })
         try {
           const secrets = Object.values(job.variables ?? {}).filter(Boolean)
           const rawZip = readFileSync(tracePath)
@@ -304,6 +587,53 @@ async function finish(
       /* trace 失败不影响主结果 */
     }
   }
+  const video = holder.page ? holder.page.video() : null
+  if (ctx) {
+    holder.context = null
+    holder.page = null
+    await ctx.close().catch(() => undefined)
+  }
+  let videoArtifact: string | null = null
+  if (video) {
+    try {
+      const vPath = await video.path()
+      if (vPath && existsSync(vPath) && statSync(vPath).size > 0) {
+        const target = join(job.outDir, 'video', 'run.webm')
+        ensureDir(join(job.outDir, 'video'))
+        if (vPath !== target) copyFileSync(vPath, target)
+        videoArtifact = 'video/run.webm'
+        artifacts.push(videoArtifact)
+      }
+    } catch {
+      /* 视频拷贝失败不影响主结果 */
+    }
+  }
+  if (!videoArtifact && wantVideo) {
+    const shotFiles = artifacts.filter((a) => /^screenshots\/step-\d{2}-(before|after)\.png$/.test(a)).sort()
+    if (shotFiles.length > 0) {
+      const ffmpegBin = existsSync('/opt/homebrew/bin/ffmpeg') ? '/opt/homebrew/bin/ffmpeg' : 'ffmpeg'
+      try {
+        ensureDir(join(job.outDir, 'video'))
+        const concatFile = join(job.outDir, 'video', 'frames.txt')
+        const lines = shotFiles.flatMap((rel) => [`file '${join(job.outDir, rel)}'`, 'duration 0.9'])
+        lines.push(`file '${join(job.outDir, shotFiles[shotFiles.length - 1]!)}'`)
+        writeFileSync(concatFile, lines.join('\n'), 'utf8')
+        const mp4Path = join(job.outDir, 'video', 'run.mp4')
+        execFileSync(
+          ffmpegBin,
+          ['-y', '-f', 'concat', '-safe', '0', '-i', concatFile, '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', mp4Path],
+          { stdio: 'ignore', timeout: 15_000 },
+        )
+        if (existsSync(mp4Path) && statSync(mp4Path).size > 0) {
+          videoArtifact = 'video/run.mp4'
+          artifacts.push(videoArtifact)
+        }
+      } catch {
+        /* 兜底合成视频失败不影响主结果 */
+      }
+    }
+  }
+  result.videoArtifact = videoArtifact
   result.artifacts = [...new Set(artifacts)]
   try {
     writeFileSync(join(job.outDir, 'result.json'), JSON.stringify(result, null, 2), 'utf8')

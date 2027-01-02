@@ -559,15 +559,23 @@ export const runSchema = z.object({
     .max(30),
   extracted: z.record(z.string(), z.string()),
   /** 节点流执行时逐节点结果；接口调试为空数组。 */
-  steps: z.array(runStepSchema).max(60).default([]),
+  steps: z.array(runStepSchema).max(120).default([]),
   /** 多协议（WebSocket/MQTT）调试运行的事件日志（A6）。 */
   protocolLogs: z.array(z.string().max(1000)).max(200).optional(),
-  /** Web 执行证据相对路径（截图 / trace.zip），由 /tp/api/artifacts 提供。 */
-  artifacts: z.array(z.string().max(500)).max(50).default([]),
+  /** Web 执行证据相对路径（截图 / trace.zip / 录屏），由 /tp/api/artifacts 提供。 */
+  artifacts: z.array(z.string().max(500)).max(300).default([]),
   /** Web 沙箱审计（#152）：脚本来源、权限模式与实际网络访问情况。 */
   webAudit: webRunAuditSchema.nullable().optional(),
   /** Web 执行所使用的浏览器内核（#460）。 */
   browser: WEB_BROWSER.optional(),
+  /** W6/W7：回放模式、证据档位、设备模式、登录态与录屏/实时预览产物路径。 */
+  replayMode: z.enum(['script', 'ai', 'autonomous']).optional(),
+  evidenceLevel: z.enum(['standard', 'minimal', 'none']).optional(),
+  deviceMode: z.enum(['pc', 'h5-webkit']).optional(),
+  loginStateId: z.string().nullable().optional(),
+  videoArtifact: z.string().max(500).nullable().optional(),
+  livePreviewArtifact: z.string().max(500).nullable().optional(),
+  autoRunId: z.string().nullable().optional(),
   /**
    * 本次运行实际使用的产物根目录（绝对路径，#122 返修）。
    * 固化后即使之后改了设置或切了工作区，旧运行的证据仍然找得到；缺失时回退当前解析结果。

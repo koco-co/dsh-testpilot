@@ -116,6 +116,9 @@ export const projectSchema = z.object({
     kfolder: z.number().int().nonnegative().default(0),
     srca: z.number().int().nonnegative().default(0),
     sana: z.number().int().nonnegative().default(0),
+    wstate: z.number().int().nonnegative().default(0),
+    wtask: z.number().int().nonnegative().default(0),
+    wrun: z.number().int().nonnegative().default(0),
   }),
   ...meta,
 })
@@ -571,6 +574,7 @@ export const KNOWN_WORKSPACE_SUBMENU_KEYS = [
   'api:reports',
   'web:overview',
   'web:env',
+  'web:autonomous',
   'web:cases',
   'web:flow',
   'web:suite',
@@ -653,7 +657,10 @@ export function formatId(
     | 'PSPEC'
     | 'KFOLDER'
     | 'SRCA'
-    | 'SANA',
+    | 'SANA'
+    | 'WSTATE'
+    | 'WTASK'
+    | 'WRUN',
   n: number,
 ): string {
   return `${prefix}-${String(n).padStart(ID_WIDTH, '0')}`

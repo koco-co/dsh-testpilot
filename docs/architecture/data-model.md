@@ -5,18 +5,18 @@
 ## 1. 存储域概况
 
 - **存储引擎**：DSH 内置 `storageDomain`（JSON `per-record` 布局，无外部数据库依赖）。
-- **域名与版本**：`testpilot`，当前版本 **`29`**，向后兼容读取 `1..28`（定义见 [src/host/domain.ts](../../src/host/domain.ts)）。
+- **域名与版本**：`testpilot`，当前版本 **`30`**，向后兼容读取 `1..29`（定义见 [src/host/domain.ts](../../src/host/domain.ts)）。
 - **契约校验**：全部实体 schema 由 [src/shared/entities.ts](../../src/shared/entities.ts) 使用 `zod` 统一定义，Host 读写与工具入参共享同一校验规则。
 
 ## 2. 工作区数据隔离
 
-- 除全局表（`projects`、`settings`、`smoke` 共 3 张）外，其余 48 张业务与审计表（含 `auditlogs`）在每次 HTTP 请求中经 `createScopedDomain` 按请求头 `x-tp-workspace` / `x-tp-workspace-name` 自动过滤与注入 `projectId`。
+- 除全局表（`projects`、`settings`、`smoke` 共 3 张）外，其余 51 张业务与审计表（含 `auditlogs`）在每次 HTTP 请求中经 `createScopedDomain` 按请求头 `x-tp-workspace` / `x-tp-workspace-name` 自动过滤与注入 `projectId`。
 - 历史默认数据（`projectId: 'default'`）通过全局 `settings` 键 `legacy-default-workspace-map` 在升级启动时一次性固化为对应的 `workspaceId`（新安装写入 `null`，见 ADR-0071），运行期不再按工作区标题匹配；切换至其它工作区时，仅可见该工作区所属记录，无数据时返回空列表与 `0` 统计。
 - 测试工作区登记清单：右上角下拉框只展示手动登记的 DSH 工作区。清单存于全局 `settings` 表（key `registered-workspaces`，仅存 `workspaceId`，不分工作区隔离），经 `GET|PUT /tp/api/workspace-registry` 读写；首次升级自动迁入 `dsh-testpilot`；移除只移出清单，不删除该工作区的业务数据；DSH 中已删除的工作区在下拉框中标记「已失效」并可手动清理。
 - 运行产物根目录偏好存于全局 `settings` 表（key `runs-config`，仅含 `artifactsDir`），经 `GET|PATCH /tp/api/runs/config` 读写；留空表示跟随当前工作区路径，`TP_ARTIFACTS_DIR` 环境变量始终优先（见 ADR-0067）。产物文件本身不进入存储域，也不随工作区数据导出/恢复。
 - 实体自增编号（如 `DOC-001`、`API-001`、`CASE-001`）统一在全局计数器单调递增，保证跨工作区主键唯一不冲突。
 
-## 3. 存储表清单（共 51 张表）
+## 3. 存储表清单（共 54 张表）
 
 | 域 / 模块 | 表名 | 编号前缀 | 说明 |
 |---|---|---|---|
@@ -56,8 +56,11 @@
 | | `runs` | `RUN-` | 接口 / 节点流 / Web / APP / 压测统一运行记录与证据索引 |
 | | `batchruns` | `BRUN-` | 套件、数据驱动与精准回归的父子批次汇总运行记录 |
 | | `apispecs` | `ASPEC-` | 接口测试规范不可变版本链（草稿/已发布/被取代） |
-| **Web 自动化** | `webscripts` | `WEB-` | Playwright 自动化脚本资产 |
+| **Web 自动化** | `webscripts` | `WEB-` | Playwright 自动化脚本资产（v30 扩展模块归属、来源类型、默认环境/登录态与回收站软删字段） |
 | | `webflows` | `FLOW-` | 可复用 Web 公共步骤片段 |
+| | `webloginstates` | `WSTATE-` | Web 可复用登录状态（密码仅存 DSH `credentials` 引用，`storageState` 文件落工作区产物目录 `0o600`） |
+| | `webautotasks` | `WTASK-` | Web 自主测试任务与 H5/登录态/定时配置 |
+| | `webautoruns` | `WRUN-` | Web 自主测试执行现场、测试点结果与证据索引 |
 | **APP 自动化** | `devices` | `DEV-` | 移动设备登记信息与 adb 探测状态 |
 | | `appscripts` | `APP-` | APP 自动化脚本资产 |
 | | `appflows` | `AFLOW-` | APP 公共流程片段 |
@@ -86,4 +89,5 @@
 
 - **测试环境密钥**：变量类型为 `secret` 时，值存入 DSH `credentials`（键名 `TESTPILOT_<ENV>_<KEY>`），`environments` 表中 `value` 置空，接口返回掩码。
 - **数据库连接密码**：PostgreSQL / MySQL 密码存入 DSH `credentials`（键名 `TESTPILOT_DATABASE_<ID>_PASSWORD`），`dbconnections` 表中持久化 `passwordCredentialKey` 引用键，接口返回时派生 `hasPassword` 布尔标识。
+- **Web 登录状态密码**：`webloginstates` 密码存入 DSH `credentials`（键名 `TESTPILOT_WSTATE_<ID>_SECRET`），记录仅存 `secretCredentialRef` 与展示用 `accountHint`；采集后的 `storageState` JSON 落在 `<artifactsRoot>/web-states/<ID>.json`（`0o600` 权限）。
 - **文件上传临时落盘**：`POST /tp/api/uploads` 写入系统临时目录 `dsh-testpilot-uploads/`（`0o700` 目录 / `0o600` 文件），不进入存储域也不污染工作区 Git 仓库。

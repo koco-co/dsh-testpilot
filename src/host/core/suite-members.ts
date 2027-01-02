@@ -41,7 +41,7 @@ export async function inspectSuiteMembers(
       if (script) {
         title = script.name || id
         exists = true
-        confirmed = (script.status ?? 'confirmed') === 'confirmed'
+        confirmed = !script.deletedAt && (script.status ?? 'confirmed') === 'confirmed'
       }
     } else if (kind === 'app') {
       const script = (await tableOf<AppScript>('appscripts').get(id)) ?? null
