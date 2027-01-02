@@ -1,21 +1,26 @@
 /** A22：AI 失败分析/真实自愈复跑/生效与回退服务（接口与节点流场景）。 */
 import {
   type Environment,
+  type ExperienceRecord,
   type Interface,
   type Run,
   type Scenario,
   type SelfHealProposal,
+  type WebScript,
 } from '../../../shared/entities.js'
 import {
+  checkTargetUrlStrict,
   DEFAULT_PROJECT_ID,
   getGlobalSecurityLimits,
+  getWorkspaceSecurityConfig,
   HttpError,
   nextVersion,
   nowIso,
   readJson,
   send,
 } from '../../core/http.js'
-import { nextEntityId } from '../../core/storage.js'
+import { artifactsRoot, runWebScript } from '../../web.js'
+import { collect, nextEntityId } from '../../core/storage.js'
 import { sanitizeRun } from '../../redact.js'
 import { analysisFromSelfHealProposal, applyInterfacePatch, applyScenarioStepPatches } from '../../core/self-heal.js'
 import type { RouteContext } from '../../core/route-context.js'
@@ -130,7 +135,6 @@ export async function handleRunSelfHeal(rc: RouteContext, id: string): Promise<u
   const isInterface = (run.kind === 'interface' || run.kind === 'debug') && Boolean(run.interfaceId)
   const isApiTarget = isScenario || isInterface
   if (!isApiTarget) {
-    // Web/App 旧有文本自愈路径保持原行为。
     const body = (await readJson(rc.req).catch(() => ({}))) as {
       patchedSource?: string
       healInput?: import('../../../shared/self-heal-engine.js').SelfHealInput
@@ -141,34 +145,138 @@ export async function handleRunSelfHeal(rc: RouteContext, id: string): Promise<u
       healResult = healFailureCandidate(body.healInput)
     }
     const at = nowIso()
-    const verifyRunId = await nextEntityId(rc.domain, rc.activeProjectId ?? DEFAULT_PROJECT_ID, 'run')
+    const webId = /^web:\/\/([^/?#]+)/.exec(run.request?.url ?? '')?.[1] ?? null
+    if (!webId) {
+      const blocked = await saveBlocked(rc, run, {
+        attempt: nextAttempt,
+        at,
+        reason: '非接口运行（如 APP/未知类型）须经对应真实执行器复跑验证，未执行不得标为通过',
+      })
+      sendResult(res, blocked)
+      return blocked
+    }
+    const ws = await rc.tableOf<WebScript>('webscripts').get(webId)
+    if (!ws) {
+      const blocked = await saveBlocked(rc, run, {
+        attempt: nextAttempt,
+        at,
+        reason: `关联 Web 脚本不存在或已删除：${webId}，未执行复跑不得标为通过`,
+      })
+      sendResult(res, blocked)
+      return blocked
+    }
+    if (!rc.ctx.subprocess) {
+      const blocked = await saveBlocked(rc, run, {
+        attempt: nextAttempt,
+        at,
+        reason: '当前宿主未提供 subprocess 服务，无法真实复跑 Web 脚本（未执行不得标为通过）',
+      })
+      sendResult(res, blocked)
+      return blocked
+    }
+    let baseUrl = ''
+    if (run.environmentId) {
+      const rawEnv = await tables.environments.get(run.environmentId)
+      if (rawEnv?.baseUrl) baseUrl = rawEnv.baseUrl
+    }
+    if (!baseUrl) {
+      const allEnvs = await collect(tables.environments)
+      const picked =
+        allEnvs.find((e) => e.scope === 'web' && e.isDefault)?.baseUrl ??
+        allEnvs.find((e) => e.isDefault)?.baseUrl ??
+        allEnvs.find((e) => Boolean(e.baseUrl))?.baseUrl ??
+        ''
+      baseUrl = picked
+    }
+    if (!baseUrl) {
+      const blocked = await saveBlocked(rc, run, {
+        attempt: nextAttempt,
+        at,
+        reason: '未配置 Web 复跑环境 baseUrl，无法真实复跑验证（未执行不得标为通过）',
+      })
+      sendResult(res, blocked)
+      return blocked
+    }
+    const wsSec = await getWorkspaceSecurityConfig(rc.domain, rc.activeProjectId)
+    const urlCheck = await checkTargetUrlStrict(baseUrl, wsSec.allowlist)
+    if (!urlCheck.ok) {
+      const blocked = await saveBlocked(rc, run, {
+        attempt: nextAttempt,
+        at,
+        reason: `目标地址未通过安全校验（${urlCheck.message}），未执行复跑不得标为通过`,
+      })
+      sendResult(res, blocked)
+      return blocked
+    }
     const patchedSource =
       typeof body?.patchedSource === 'string' && body.patchedSource.trim().length > 0
         ? body.patchedSource
-        : healResult?.patchedSource
+        : (healResult?.patchedSource ?? ws.source)
+    const verifyRunId = await nextEntityId(rc.domain, rc.activeProjectId ?? DEFAULT_PROJECT_ID, 'run')
+    const webArtifactRoot = await rc.services
+      .resolveArtifactPaths(rc.activeProjectId)
+      .then((paths) => paths.root)
+      .catch(() => artifactsRoot())
+    const startedAt = nowIso()
+    const outcome = await runWebScript({
+      script: patchedSource,
+      baseUrl,
+      variables: {},
+      headless: ws.headless,
+      timeoutMs: 60_000,
+      runId: verifyRunId,
+      spawn: rc.ctx.subprocess.spawn.bind(rc.ctx.subprocess),
+      resolveExecutable: (command) => rc.ctx.subprocess!.resolveExecutable(command),
+      artifactsRoot: webArtifactRoot,
+      allowlist: wsSec.allowlist,
+      browser: ws.browser ?? 'chromium',
+    })
+    const finishedAt = nowIso()
+    const actualStatus: Run['status'] = outcome.status
     const verifyRun: Run = {
       ...run,
       id: verifyRunId,
-      status: 'passed',
-      error: null,
+      kind: 'web',
+      status: actualStatus,
+      error: outcome.error ?? null,
+      steps: outcome.steps.map((step, index) => ({
+        index,
+        nodeId: `N${index + 1}`,
+        name: step.name,
+        kind: 'web' as const,
+        status: step.status,
+        statusCode: null,
+        ms: step.ms,
+        assertions: [],
+        extracted: {},
+        error: step.error ?? null,
+      })),
+      artifacts: outcome.artifacts,
       isTrialRun: true,
       selfHealCopyOf: id,
       selfHealAttempt: nextAttempt,
-      ...(patchedSource ? { selfHealPatchedSource: patchedSource } : {}),
+      selfHealStatus: actualStatus === 'passed' ? 'passed' : 'failed',
+      selfHealPatchedSource: patchedSource,
       ...(healResult ? { selfHealDiagnosis: healResult } : {}),
-      startedAt: at,
-      finishedAt: at,
-      createdAt: at,
-      updatedAt: at,
+      startedAt,
+      finishedAt,
+      createdAt: finishedAt,
+      updatedAt: finishedAt,
     }
     await tables.runs.put(verifyRunId, verifyRun)
-    const sourceRun = { ...run, selfHealAttempts: nextAttempt, updatedAt: at }
+    const sourceRun = {
+      ...run,
+      selfHealAttempts: nextAttempt,
+      selfHealStatus: actualStatus === 'passed' ? ('passed' as const) : ('failed' as const),
+      selfHealLastVerifyRunId: verifyRunId,
+      updatedAt: finishedAt,
+    }
     await tables.runs.put(id, sourceRun)
     const payload = {
       ok: true,
       attempt: nextAttempt,
       maxRetries: limits.selfHealMaxRetries,
-      status: 'passed',
+      status: actualStatus,
       verifyRun,
     }
     send(res, 201, {
@@ -568,7 +676,42 @@ export async function handleRunSelfHealApply(rc: RouteContext, verifyRunId: stri
   )
   const { recomputeCasesForRun } = await import('../../core/traceability.js')
   const recomputedCases = await recomputeCasesForRun(rc.tableOf, formalRun)
-  const payload = { ok: true, item: formalRun, restoredAssetId: appliedAssetId, recomputedCases }
+  // A22：自愈生效后自动沉淀修复经验到知识库，供人工审核与后续引用。
+  let experienceId: string | null = null
+  try {
+    const expId = await nextEntityId(rc.domain, DEFAULT_PROJECT_ID, 'exp')
+    const sourceRunForExp = verifyRun.selfHealCopyOf ? await tables.runs.get(verifyRun.selfHealCopyOf) : null
+    const observation = sourceRunForExp ? failureReasonOfRun(sourceRunForExp) : (verifyRun.selfHealReason ?? '')
+    const exp: ExperienceRecord = {
+      id: expId,
+      projectId: rc.activeProjectId,
+      title: `自愈修复：${appliedAssetId ?? verifyRun.id}`.slice(0, 200),
+      content: [
+        verifyRun.selfHealSummary ? `修复摘要：${verifyRun.selfHealSummary}` : '',
+        verifyRun.selfHealPatchDescription ? `补丁说明：${verifyRun.selfHealPatchDescription}` : '',
+        `验证运行：${verifyRunId}（已真实复跑通过并确认生效）`,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      tags: ['AI自愈', prevSnapshot?.assetKind ?? 'api'],
+      kind: 'experience',
+      channel: 'AI自愈沉淀',
+      observation: observation.slice(0, 2000),
+      businessContext: appliedAssetId ? `关联资产：${appliedAssetId}` : '',
+      externalNo: verifyRunId,
+      moduleIds: [],
+      sourceBasis: verifyRunId,
+      attachmentName: '',
+      attachmentContent: '',
+      folderId: null,
+      meta: { createdAt: at, updatedAt: at, createdBy: 'ai' },
+    }
+    await rc.tableOf<ExperienceRecord>('experiences').put(expId, exp)
+    experienceId = expId
+  } catch {
+    /* 经验沉淀失败不阻断自愈生效主流程 */
+  }
+  const payload = { ok: true, item: formalRun, restoredAssetId: appliedAssetId, recomputedCases, experienceId }
   send(rc.res, 200, payload)
   return payload
 }
