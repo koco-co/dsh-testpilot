@@ -314,12 +314,24 @@ const dispatchFunctionalCasesRoutes = createRouter([
             caseSpecVersion: data.caseSpecVersion || spec?.version || 0,
             caseSpecCoveredFields: covered,
             title: data.title,
-            kind: data.kind ?? 'manual',
+            kind: data.kind ?? (data.protocol ? 'api' : 'manual'),
+            ...(data.protocol ? { protocol: data.protocol } : {}),
             priority: data.priority ?? 'P2',
+            ...(data.preconditions !== undefined ? { preconditions: data.preconditions } : {}),
+            ...(data.testData !== undefined ? { testData: data.testData } : {}),
+            ...(data.tags !== undefined ? { tags: data.tags } : {}),
+            ...(data.executionDisposition !== undefined ? { executionDisposition: data.executionDisposition } : {}),
+            ...(data.dispositionReason !== undefined ? { dispositionReason: data.dispositionReason } : {}),
             steps: data.steps ?? [],
             ...(data.sharedStepIds ? { sharedStepIds: data.sharedStepIds } : {}),
+            ...(data.structuredSteps !== undefined
+              ? { structuredSteps: data.structuredSteps }
+              : data.steps?.length
+                ? { structuredSteps: structuredStepsFromLegacySteps(data.steps) }
+                : {}),
             status: 'draft',
             review: 'pending',
+            reviewStage: 'draft',
             createdAt: at,
             updatedAt: at,
             createdBy: creator,
