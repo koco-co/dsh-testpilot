@@ -574,6 +574,13 @@ async function writeCounterState(state: CounterState): Promise<void> {
   await rename(tmp, file)
 }
 
+/** 重置全局实体编号计数器文件（仅限 L3 清库接口调用）。 */
+export async function resetCounterState(): Promise<void> {
+  await withCounterFileLock(async () => {
+    await writeCounterState({})
+  })
+}
+
 async function withCounterFileLock<T>(task: () => Promise<T>): Promise<T> {
   const lockPath = `${counterStateFile()}.lock`
   await mkdir(dirname(lockPath), { recursive: true })

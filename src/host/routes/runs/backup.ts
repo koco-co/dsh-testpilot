@@ -11,7 +11,7 @@ import {
   unwrapSettingValue,
 } from '../../core/http.js'
 import { createRouter, defineRoute } from '../../core/router.js'
-import { collect, createScopedDomain, ensureDefaultProject } from '../../core/storage.js'
+import { collect, createScopedDomain, ensureDefaultProject, resetCounterState } from '../../core/storage.js'
 import type { RouteContext } from '../../core/route-context.js'
 import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -600,6 +600,110 @@ const dispatchBackupRoutes = createRouter([
         plansPaused: true,
         missingCredentials,
         ...(newWorkspace ? { newWorkspace } : {}),
+      })
+    },
+  }),
+
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/backup/reset-all',
+    guard: 'human-ui',
+    guardLevel: 'L3',
+    guardLabel: '清空插件全部历史测试数据',
+    handler: async ({ rc }) => {
+      const { req, res, domain, ctx } = rc
+      const body = (await readJson(req)) as { confirm?: unknown; preserveWorkspaceSetup?: unknown }
+      if (body.confirm !== 'RESET_ALL_PLUGIN_DATA') {
+        throw new HttpError(400, '清空插件全部历史测试数据需要传入 confirm="RESET_ALL_PLUGIN_DATA"')
+      }
+      const preserveWorkspaceSetup = body.preserveWorkspaceSetup !== false
+
+      // 1. 仅收集本插件引用且以 TESTPILOT_ 开头的凭据键，经宿主 credentials.unset 清理。
+      const credentialKeys = new Set<string>()
+      const collectKey = (k: unknown) => {
+        if (typeof k === 'string' && k.startsWith('TESTPILOT_')) credentialKeys.add(k)
+      }
+      for await (const [, env] of domain
+        .table<{ id?: string; variables?: Array<{ key?: string; credentialKey?: string; secret?: boolean }> }>(
+          'environments',
+        )
+        .entries()) {
+        for (const v of env?.variables ?? []) {
+          collectKey(v?.credentialKey)
+          if (v?.secret && env?.id && v?.key) collectKey(`TESTPILOT_${env.id}_${v.key}`)
+        }
+      }
+      for await (const [, db] of domain
+        .table<{ id?: string; passwordCredentialKey?: string }>('dbconnections')
+        .entries()) {
+        collectKey(db?.passwordCredentialKey)
+        if (db?.id) collectKey(`TESTPILOT_DB_${db.id}`)
+      }
+      for await (const [, coll] of domain.table<Record<string, unknown>>('perfcollectors').entries()) {
+        if (!coll || typeof coll !== 'object') continue
+        for (const v of Object.values(coll)) collectKey(v)
+      }
+      for await (const [k, raw] of domain.table<Record<string, unknown>>('settings').entries()) {
+        if (!(k.startsWith('app_profile:') || k.startsWith('app_profile-'))) continue
+        const prof = unwrapSettingValue<Record<string, unknown>>(raw)
+        if (!prof || typeof prof !== 'object') continue
+        for (const v of Object.values(prof)) collectKey(v)
+      }
+      let unsetCredentialCount = 0
+      if (ctx.credentials && typeof ctx.credentials.unset === 'function') {
+        for (const ref of credentialKeys) {
+          try {
+            await ctx.credentials.unset(ref)
+            unsetCredentialCount += 1
+          } catch {
+            // 未配置或已被宿主移除时忽略
+          }
+        }
+      }
+
+      // 2. 清空存储域全部表（可选保留工作区登记、旧默认工作区映射及工作区域名白名单）。
+      const clearedTables: Record<string, number> = {}
+      let clearedRecords = 0
+      for (const name of Object.keys(domainSpec.tables)) {
+        const table = domain.table<Record<string, unknown>>(name)
+        const keys: string[] = []
+        for await (const [key] of table.entries()) keys.push(key)
+        let deleted = 0
+        for (const key of keys) {
+          if (name === 'settings' && preserveWorkspaceSetup) {
+            if (key === REGISTERED_WORKSPACES_KEY || key === 'legacy-default-workspace-map') continue
+            if (key.startsWith('security:') || key.startsWith('security-')) {
+              const raw = await table.get(key)
+              const cfg = unwrapSettingValue<Record<string, unknown>>(raw)
+              if (cfg && typeof cfg === 'object') {
+                const kept = {
+                  ...cfg,
+                  customRedactRules: [],
+                }
+                await table.put(key, { key, value: kept })
+              }
+              continue
+            }
+          }
+          await table.delete?.(key)
+          deleted += 1
+        }
+        clearedTables[name] = deleted
+        clearedRecords += deleted
+      }
+
+      // 3. 归零全局编号计数器并重建初始 PROJ-001。
+      await resetCounterState()
+      await ensureDefaultProject(domain)
+
+      send(res, 200, {
+        ok: true,
+        resetAt: nowIso(),
+        preserveWorkspaceSetup,
+        clearedRecords,
+        clearedTables,
+        scannedCredentialKeys: credentialKeys.size,
+        unsetCredentialCount,
       })
     },
   }),
