@@ -309,7 +309,7 @@ const apiEnvironmentRouter = createRouter([
       }
       if (body.isDefault) await clearOtherDefaults(rc, scope, id, at)
       await rc.tables.environments.put(id, item)
-      send(rc.res, 201, { ok: true, item })
+      send(rc.res, 201, { ok: true, item: await rc.services.describeEnvironment(item) })
     },
   }),
   defineRoute({
