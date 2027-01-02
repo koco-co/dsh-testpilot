@@ -9,6 +9,7 @@ export interface WorkspaceOption {
   workspaceId: string
   title: string
   path?: string
+  createdAt?: string
 }
 
 export interface HostWorkspacesState {
@@ -281,7 +282,7 @@ export function createWorkspaceSwitcher(deps: {
         open
           ? h(
               'div',
-              { className: 'tp-select-menu', role: 'listbox' },
+              { className: 'tp-select-menu', role: 'listbox', style: { minWidth: 280 } },
               items.length === 0 ? h('div', { className: 'tp-select-empty' }, '暂无测试工作区') : null,
               items.map((item) => {
                 const isSelected = item.workspaceId === activeId
@@ -297,12 +298,29 @@ export function createWorkspaceSwitcher(deps: {
                       'aria-selected': isSelected,
                       title: item.path ?? item.title,
                       className: `tp-select-option${isSelected ? ' tp-select-option-active' : ''}`,
+                      style: { alignItems: 'center' },
                       onClick: () => {
                         setOpen(false)
                         setActiveId(item.workspaceId)
                       },
                     },
-                    h('span', { className: 'tp-ellipsis' }, item.title),
+                    h(
+                      'div',
+                      { style: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, minWidth: 0, flex: 1 } },
+                      h('span', { className: 'tp-ellipsis', style: { maxWidth: '100%' } }, item.title),
+                      item.path || item.createdAt
+                        ? h(
+                            'span',
+                            { className: 'tp-hint tp-text-sm tp-ellipsis', style: { maxWidth: '100%', fontSize: 12, fontWeight: 400 } },
+                            [
+                              item.path ? item.path.split('/').filter(Boolean).slice(-2).join('/') : '',
+                              item.createdAt ? `创建于 ${String(item.createdAt).slice(0, 10)}` : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' · '),
+                          )
+                        : null,
+                    ),
                     isSelected
                       ? h(
                           'svg',

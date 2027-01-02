@@ -277,6 +277,21 @@ export function createOverviewSection(kit: ClientKit) {
       }>
     }>(() => call('/tp/api/ai-batches').catch(() => ({ items: [] })), [])
     const [recordsOpen, setRecordsOpen] = useState(false)
+    const [versionsOpen, setVersionsOpen] = useState(false)
+    const [versionLabel, setVersionLabel] = useState('')
+    const [versionNote, setVersionNote] = useState('')
+    const [versionBusy, setVersionBusy] = useState(false)
+    const [versionError, setVersionError] = useState<string | null>(null)
+    const workspaceVersions = useLoad<{
+      currentLabel: string
+      items: Array<{
+        id: string
+        label: string
+        note?: string
+        createdAt: string
+        counts?: Record<string, number>
+      }>
+    }>(() => call('/tp/api/workspace-versions').catch(() => ({ currentLabel: '当前工作版', items: [] })), [])
     const [openRunId, setOpenRunId] = useState<string | null>(null)
     const [aiBusy, setAiBusy] = useState(false)
     const [aiError, setAiError] = useState<string | null>(null)
@@ -301,6 +316,24 @@ export function createOverviewSection(kit: ClientKit) {
       overview.reload()
       docs.reload()
       aiBatches.reload()
+      workspaceVersions.reload()
+    }
+    const saveWorkspaceVersion = async (): Promise<void> => {
+      setVersionBusy(true)
+      setVersionError(null)
+      try {
+        await call('/tp/api/workspace-versions', {
+          method: 'POST',
+          body: JSON.stringify({ label: versionLabel.trim(), note: versionNote.trim() }),
+        })
+        setVersionLabel('')
+        setVersionNote('')
+        workspaceVersions.reload()
+      } catch (err) {
+        setVersionError(toErrorMessage(err))
+      } finally {
+        setVersionBusy(false)
+      }
     }
     const organize = async (): Promise<void> => {
       setAiBusy(true)
@@ -356,6 +389,18 @@ export function createOverviewSection(kit: ClientKit) {
         moduleId: 'testsuite',
         subtitle: '聚焦功能测试全流程：从需求文档拆解业务规则、测试点与功能用例，并在下方查看当前设计进度。',
         actions: [
+          h(
+            'button',
+            {
+              key: 'workspace-version',
+              type: 'button',
+              className: 'tp-btn tp-btn-sm',
+              'aria-label': '项目版本',
+              title: '查看已保存的工作版快照或保存当前工作版',
+              onClick: () => setVersionsOpen(true),
+            },
+            `项目版本：${workspaceVersions.data?.currentLabel || '当前工作版'}`,
+          ),
           h(Button, { key: 'refresh', size: 'sm', onClick: refreshAll, title: '重新拉取功能测试资产与文档' }, '刷新'),
           h(
             Button,
@@ -938,6 +983,90 @@ export function createOverviewSection(kit: ClientKit) {
                       ),
                   ),
                 ),
+          )
+        : null,
+      versionsOpen
+        ? h(
+            Modal,
+            {
+              title: '项目版本',
+              description: '查看当前工作区已保存的工作版快照，或保存当前资产计数作为基线版本。',
+              onClose: () => setVersionsOpen(false),
+              footer: [
+                h(
+                  Button,
+                  { key: 'close', onClick: () => setVersionsOpen(false) },
+                  '关闭',
+                ),
+              ],
+            },
+            h(
+              'div',
+              { className: 'tp-flex-col tp-gap-3' },
+              h(
+                'div',
+                { className: 'tp-surface-box tp-flex-col tp-gap-2' },
+                h('div', { className: 'tp-text-sm' }, '保存当前工作版快照'),
+                h('input', {
+                  className: 'tp-input',
+                  'aria-label': '版本名称',
+                  placeholder: '例如：V1 · 商城初始基线（留空自动编号）',
+                  value: versionLabel,
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => setVersionLabel(e.target.value),
+                }),
+                h('textarea', {
+                  className: 'tp-input',
+                  rows: 2,
+                  'aria-label': '版本备注',
+                  placeholder: '备注（可选）：记录本次版本范围或里程碑',
+                  value: versionNote,
+                  onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setVersionNote(e.target.value),
+                }),
+                versionError ? h('div', { className: 'tp-error tp-text-sm', role: 'alert' }, versionError) : null,
+                h(
+                  'div',
+                  { className: 'tp-flex-row' },
+                  h(
+                    Button,
+                    {
+                      size: 'sm',
+                      disabled: versionBusy,
+                      onClick: () => {
+                        void saveWorkspaceVersion()
+                      },
+                    },
+                    versionBusy ? '保存中…' : '保存当前工作版',
+                  ),
+                ),
+              ),
+              (workspaceVersions.data?.items ?? []).length === 0
+                ? h(Empty, { text: '暂无已保存的版本快照', hint: '点击上方「保存当前工作版」留存资产基线。' })
+                : h(
+                    'div',
+                    { className: 'tp-flex-col tp-gap-2' },
+                    (workspaceVersions.data?.items ?? []).map((item) =>
+                      h(
+                        'div',
+                        { key: item.id, className: 'tp-surface-box tp-flex-col', style: { gap: 4 } },
+                        h(
+                          'div',
+                          { className: 'tp-flex-row tp-flex-wrap' },
+                          h('span', { className: 'tp-mono tp-hint' }, item.id),
+                          h('strong', { className: 'tp-text-sm' }, item.label),
+                          h('span', { className: 'tp-hint tp-text-sm' }, nowText(item.createdAt)),
+                        ),
+                        item.note ? h('div', { className: 'tp-hint tp-text-sm' }, item.note) : null,
+                        item.counts
+                          ? h(
+                              'div',
+                              { className: 'tp-hint tp-text-sm' },
+                              `文档 ${item.counts.docs ?? 0} · 模块 ${item.counts.functionModules ?? 0} · 规则 ${item.counts.businessRules ?? 0} · 用例 ${item.counts.cases ?? 0} · 接口 ${item.counts.interfaces ?? 0} · 场景 ${item.counts.scenarios ?? 0} · 套件 ${item.counts.suites ?? 0} · 计划 ${item.counts.plans ?? 0}`,
+                            )
+                          : null,
+                      ),
+                    ),
+                  ),
+            ),
           )
         : null,
     )

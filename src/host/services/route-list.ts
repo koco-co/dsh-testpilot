@@ -19,6 +19,7 @@ export const TP_API_ROUTE_CATALOG: readonly string[] = [
   'GET|POST /tp/api/projects',
   'POST /tp/api/backup/reset-all',
   'GET|PUT /tp/api/workspace-registry',
+  'GET|POST /tp/api/workspace-versions',
   'GET|POST /tp/api/docs',
   'POST /tp/api/docs/import',
   'POST /tp/api/docs/:id/normalize',

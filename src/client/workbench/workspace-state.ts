@@ -24,6 +24,7 @@ export function createWorkspaceState(deps: {
     activeId: '',
     registered: null,
   }
+  const workspaceMetaById = new Map<string, { path?: string; createdAt?: string }>()
   let workspaceRegistryState: 'unloaded' | 'uninitialized' | 'ready' = 'unloaded'
   const workspaceListeners = new Set<() => void>()
   const locallyAddedWorkspaces = new Map<string, WorkspaceOption>()
@@ -74,10 +75,23 @@ export function createWorkspaceState(deps: {
   async function loadWorkspaceRegistry(): Promise<void> {
     try {
       const data = await call('/tp/api/workspace-registry')
+      if (Array.isArray(data?.meta)) {
+        for (const entry of data.meta as Array<{ workspaceId?: string; path?: string; createdAt?: string }>) {
+          if (entry?.workspaceId) {
+            workspaceMetaById.set(entry.workspaceId, { path: entry.path, createdAt: entry.createdAt })
+          }
+        }
+      }
       if (data.initialized) {
         workspaceRegistryState = 'ready'
         workspaceSnapshot = reconcileWorkspaceSnapshot({
           ...workspaceSnapshot,
+          items: workspaceSnapshot.items.map((item) => {
+            const meta = workspaceMetaById.get(item.workspaceId)
+            return meta
+              ? { ...item, path: item.path ?? meta.path, createdAt: item.createdAt ?? meta.createdAt }
+              : item
+          }),
           registered: data.workspaceIds as string[],
         })
         notifyWorkspaceListeners()
@@ -93,7 +107,12 @@ export function createWorkspaceState(deps: {
   function syncWorkspaceItems(items: WorkspaceOption[]): void {
     // 合并本地 overlay：DSH workspaces 列表快照可能晚于恢复响应，未同步前不得丢掉刚导入的新工作区。
     const rawIds = new Set(items.map((item) => item.workspaceId))
-    const withLocal: WorkspaceOption[] = items.slice()
+    const withLocal: WorkspaceOption[] = items.slice().map((item) => {
+      const meta = workspaceMetaById.get(item.workspaceId)
+      return meta
+        ? { ...item, path: item.path ?? meta.path, createdAt: item.createdAt ?? meta.createdAt }
+        : item
+    })
     for (const [id, option] of locallyAddedWorkspaces) {
       if (rawIds.has(id)) {
         locallyAddedWorkspaces.delete(id)

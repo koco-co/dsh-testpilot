@@ -1,5 +1,6 @@
 /** Host 功能测试路由：源码变更、回归编排、经验沉淀、覆盖审计与工作区设置。 */
 
+import { stat } from 'node:fs/promises'
 import {
   KNOWN_WORKSPACE_MODULE_KEY_SET,
   KNOWN_WORKSPACE_SUBMENU_KEY_SET,
@@ -36,6 +37,8 @@ import {
   nowIso,
   paginateItems,
   readJson,
+  readWorkspaceDirectory,
+  safeStorageKeyPart,
   send,
 } from '../../core/http.js'
 import { consumeOneTimeCredential, issueHardCredential } from '../../core/credentials.js'
@@ -510,15 +513,105 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
     pattern: '/tp/api/workspace-registry',
     guard: 'read',
     handler: async ({ rc }) => {
-      const { res, domain } = rc
+      const { res, domain, ctx } = rc
       const row = await domain.table<SettingsRow>('settings').get(REGISTERED_WORKSPACES_KEY)
       const ids = (row?.value as { workspaceIds?: unknown } | undefined)?.workspaceIds
       const initialized = Array.isArray(ids)
+      const workspaceIds = initialized ? (ids as unknown[]).filter((v): v is string => typeof v === 'string') : []
+      const registry = ctx.workspaceRegistry
+      const meta: Array<{ workspaceId: string; path?: string; createdAt?: string }> = []
+      for (const workspaceId of workspaceIds) {
+        let dir: string | undefined
+        if (registry) {
+          try {
+            const ws = typeof registry.get === 'function' ? await registry.get(workspaceId) : undefined
+            dir = readWorkspaceDirectory(registry, ws)
+          } catch {
+            dir = undefined
+          }
+        }
+        let createdAt: string | undefined
+        if (dir) {
+          try {
+            const info = await stat(dir)
+            const dt = info.birthtimeMs > 0 ? info.birthtime : info.mtime
+            if (Number.isFinite(dt.getTime())) createdAt = dt.toISOString()
+          } catch {
+            createdAt = undefined
+          }
+        }
+        meta.push({ workspaceId, ...(dir ? { path: dir } : {}), ...(createdAt ? { createdAt } : {}) })
+      }
       send(res, 200, {
         ok: true,
         initialized,
-        workspaceIds: initialized ? (ids as unknown[]).filter((v): v is string => typeof v === 'string') : [],
+        workspaceIds,
+        meta,
       })
+    },
+  }),
+
+  defineRoute({
+    method: 'GET',
+    pattern: '/tp/api/workspace-versions',
+    guard: 'read',
+    handler: async ({ rc }) => {
+      const { res, domain, activeProjectId } = rc
+      const key = `workspace-versions-${safeStorageKeyPart(activeProjectId)}`
+      const row = await domain.table<SettingsRow>('settings').get(key)
+      const raw = row?.value as { items?: unknown } | undefined
+      const items = Array.isArray(raw?.items) ? raw.items : []
+      send(res, 200, { ok: true, currentLabel: '当前工作版', items })
+    },
+  }),
+
+  defineRoute({
+    method: 'POST',
+    pattern: '/tp/api/workspace-versions',
+    guard: 'write',
+    handler: async ({ rc }) => {
+      const { req, res, domain, activeProjectId, tables } = rc
+      const body = (await readJson(req)) as { label?: unknown; note?: unknown }
+      const rawLabel = typeof body?.label === 'string' ? body.label.trim() : ''
+      const note = typeof body?.note === 'string' ? body.note.trim().slice(0, 400) : ''
+      const key = `workspace-versions-${safeStorageKeyPart(activeProjectId)}`
+      const settingsTbl = domain.table<SettingsRow>('settings')
+      const existingRow = await settingsTbl.get(key)
+      const existing = Array.isArray((existingRow?.value as { items?: unknown } | undefined)?.items)
+        ? ((existingRow!.value as { items: Array<Record<string, unknown>> }).items)
+        : []
+      const [docs, modules, rules, cases, interfaces, scenarios, suites, plans] = await Promise.all([
+        collect(tables.docs),
+        collect(tables.functionModules),
+        collect(tables.businessRules),
+        collect(tables.cases),
+        collect(tables.interfaces),
+        collect(tables.scenarios),
+        collect(tables.suites),
+        collect(tables.plans),
+      ])
+      const nextIndex = existing.length + 1
+      const label = rawLabel.slice(0, 80) || `V${nextIndex} · 工作版快照`
+      const snapshot = {
+        id: `WVER-${String(nextIndex).padStart(3, '0')}`,
+        label,
+        note,
+        createdAt: nowIso(),
+        createdBy: createdByOf(req),
+        counts: {
+          docs: docs.length,
+          functionModules: modules.length,
+          businessRules: rules.length,
+          cases: cases.length,
+          interfaces: interfaces.length,
+          scenarios: scenarios.length,
+          suites: suites.length,
+          plans: plans.length,
+        },
+      }
+      const nextItems = [snapshot, ...existing].slice(0, 50)
+      await settingsTbl.put(key, { key, value: { items: nextItems, updatedAt: snapshot.createdAt } })
+      send(res, 201, { ok: true, item: snapshot, items: nextItems })
     },
   }),
 
