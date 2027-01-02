@@ -67,6 +67,12 @@ const pageErrors = []
 const consoleErrors = []
 const seenCodes = new Set()
 let collector424Count = 0
+let workspaceId = ''
+let tempDefectId = ''
+page.on('request', (request) => {
+  const header = request.headers()['x-tp-workspace']
+  if (header && !workspaceId) workspaceId = header
+})
 // 采集器靶场在巡检时通常已停止：性能概览的迷你曲线请求返回 424 属外部依赖离线，
 // 沿用 e2e-interactive.mjs 的精确豁免，只放行该接口对应的资源日志。
 page.on('response', (res) => {
@@ -211,6 +217,7 @@ try {
   }
 
   // 真实详情抽屉：先正常进入缺陷列表，注入仅命中 Drawer，而不是入口页。
+  // 清库后缺陷列表可能为空，按 keyboard-audit 同款机制按需种入 1 条临时缺陷并在 finally 清理。
   await gotoTestPilot()
   await clickTop('缺陷管理')
   await page
@@ -224,6 +231,34 @@ try {
         .filter({ hasText: '缺陷列表' })
         .waitFor({ state: 'visible', timeout: 8000 })
     })
+  await sleep(600)
+  if ((await page.locator('table.tp-table tbody tr').count()) === 0) {
+    const boot = await page.evaluate(async () => {
+      const response = await fetch('/tp/api/bootstrap', { mode: 'cors', credentials: 'same-origin' })
+      return { status: response.status, data: await response.json() }
+    })
+    assert(boot.status === 200 && boot.data?.token && boot.data?.uiNonce, '无法从已登录页面获取 API 凭据')
+    const created = await fetch(`${BASE}/tp/api/defects`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-tp-token': boot.data.token,
+        'x-tp-ui-nonce': boot.data.uiNonce,
+        ...(workspaceId ? { 'x-tp-workspace': workspaceId } : {}),
+      },
+      body: JSON.stringify({
+        title: `ERR_BOUNDARY_${Date.now().toString(36)}`,
+        severity: 'normal',
+        status: 'open',
+        description: '错误边界回归临时缺陷（脚本结束自动清理）',
+      }),
+    }).then((r) => r.json())
+    tempDefectId = created?.item?.id || ''
+    assert(tempDefectId, '清库状态下创建错误边界临时缺陷失败')
+    await gotoTestPilot()
+    await clickTop('缺陷管理')
+    await page.locator('.tp-subnav-item').filter({ hasText: '缺陷列表' }).first().click().catch(() => {})
+  }
   const firstRow = page.locator('table.tp-table tbody tr').first()
   await firstRow.waitFor({ state: 'visible', timeout: 10000 })
   await page.evaluate(() => {
@@ -265,5 +300,25 @@ try {
     `✓ #178 错误边界自动注入回归通过：7 个模块入口 + 1 个详情抽屉；唯一错误码 ${seenCodes.size} 个，浏览器异常 0`,
   )
 } finally {
+  if (tempDefectId) {
+    await page
+      .evaluate(async () => {
+        const response = await fetch('/tp/api/bootstrap', { mode: 'cors', credentials: 'same-origin' })
+        return await response.json()
+      })
+      .then((boot) =>
+        boot?.token && boot?.uiNonce
+          ? fetch(`${BASE}/tp/api/defects/${encodeURIComponent(tempDefectId)}`, {
+              method: 'DELETE',
+              headers: {
+                'x-tp-token': boot.token,
+                'x-tp-ui-nonce': boot.uiNonce,
+                ...(workspaceId ? { 'x-tp-workspace': workspaceId } : {}),
+              },
+            })
+          : null,
+      )
+      .catch(() => {})
+  }
   await browser.close()
 }

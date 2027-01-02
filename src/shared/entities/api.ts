@@ -344,6 +344,9 @@ export const scenarioSchema = z.object({
   steps: z.array(scenarioStepSchema).max(30).default([]),
   status: z.enum(['draft', 'confirmed', 'deprecated']).default('draft'),
   syncStatus: SCRIPT_SYNC_STATUS.optional(),
+  /** 预执行/高风险处置标记（ADR-0080）：not_sent 时执行器绝不发网络请求。 */
+  executionDisposition: z.enum(['normal', 'not_sent', 'blocked_missing_basis']).optional(),
+  dispositionReason: z.string().max(500).optional(),
   ...meta,
 })
 

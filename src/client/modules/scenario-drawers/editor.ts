@@ -52,7 +52,6 @@ export function createScenarioEditorDrawer(
     useLoad,
 
     requestPageAction,
-    confirmDialog,
     showToast,
     startTestModeAiTask,
 
@@ -394,19 +393,7 @@ export function createScenarioEditorDrawer(
       setRunning(true)
       setError(null)
       try {
-        let trialCred: { trialRun?: boolean; credentialId?: string } = {}
-        if (current.status === 'draft') {
-          const ok = await confirmDialog(
-            `节点流 ${current.id} 当前为草稿，试跑将签发一次性 L2 凭证（不计入覆盖率与用例聚合统计），是否继续？`,
-            { title: '草稿试跑（L2 确认）', confirmLabel: '确认试跑' },
-          )
-          if (!ok) return
-          const cred = (await call('/tp/api/credentials/issue', {
-            method: 'POST',
-            body: JSON.stringify({ kind: 'l2_onetime', action: 'draft_trial_run', targetId: current.id }),
-          })) as { credential?: { id: string } }
-          trialCred = { trialRun: true, credentialId: cred.credential?.id }
-        }
+        const trialCred: { trialRun?: boolean } = current.status === 'draft' ? { trialRun: true } : {}
         const data = await call(`/tp/api/scenarios/${current.id}/execute`, {
           method: 'POST',
           body: JSON.stringify({ environmentId, ...trialCred }),

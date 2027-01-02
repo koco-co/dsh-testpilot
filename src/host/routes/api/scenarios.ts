@@ -36,7 +36,6 @@ import { redactExtracted, redactRunSteps, redactText } from '../../redact.js'
 import { executeScenario } from '../../scenario.js'
 import { artifactsRoot, writeRunLog } from '../../web.js'
 import { emitRunEvent } from '../../core/run-events.js'
-import { consumeOneTimeCredential } from '../../core/credentials.js'
 import { recomputeCasesForRun } from '../../core/traceability.js'
 import { RUN_WORKER_ID, putRunIfNotTerminal, startRunHeartbeat } from '../../core/run-lifecycle.js'
 import { trackActiveSuiteBatch } from '../runs/suites-plans.js'
@@ -93,6 +92,8 @@ const dispatchApiScenarioRoutes = createRouter([
         fixtureId,
         ...(body.module ? { module: body.module } : {}),
         ...(typeof body.timeoutMs === 'number' ? { timeoutMs: body.timeoutMs } : {}),
+        ...(body.executionDisposition !== undefined ? { executionDisposition: body.executionDisposition } : {}),
+        ...(body.dispositionReason !== undefined ? { dispositionReason: body.dispositionReason } : {}),
         steps,
         status: 'draft',
         createdAt: at,
@@ -171,7 +172,10 @@ const dispatchApiScenarioRoutes = createRouter([
         const moduleFilter = typeof rawBody.module === 'string' ? rawBody.module.trim() : ''
         candidates = all
           .filter(
-            (item) => item.status === 'confirmed' && (!moduleFilter || (item.module ?? '').trim() === moduleFilter),
+            (item) =>
+              item.status === 'confirmed' &&
+              item.executionDisposition !== 'not_sent' &&
+              (!moduleFilter || (item.module ?? '').trim() === moduleFilter),
           )
           .sort((a, b) => a.id.localeCompare(b.id))
       }
@@ -417,13 +421,11 @@ const dispatchApiScenarioRoutes = createRouter([
       const input = scenarioExecuteRequest.safeParse(rawBody)
       if (!input.success) throw new HttpError(422, formatZodIssue(input.error.issues))
       const isTrial = scenario.status === 'draft' || rawBody?.trialRun === true
-      if (scenario.status === 'draft') {
-        await consumeOneTimeCredential(
-          domain,
-          typeof rawBody.credentialId === 'string' ? rawBody.credentialId : null,
-          'l2_onetime',
-          'draft_trial_run',
-          scenario.id,
+      if (scenario.executionDisposition === 'not_sent') {
+        throw new HttpError(
+          409,
+          `该场景已被标记为「未发请求」${scenario.dispositionReason ? `（${scenario.dispositionReason}）` : ''}，已阻止发送真实请求`,
+          'NOT_SENT_BY_POLICY',
         )
       }
       const rawEnv = await environments.get(input.data.environmentId)
@@ -801,7 +803,9 @@ const dispatchApiScenarioRoutes = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/scenarios/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除业务流程/节点流',
     handler: async ({ rc, params }) => {
       const { res, tableOf } = rc
       const { cases, scenarios, suites } = rc.tables

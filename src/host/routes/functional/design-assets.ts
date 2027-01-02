@@ -241,7 +241,9 @@ const dispatchFunctionalDesignAssetsRoutes = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/function-modules/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除功能模块',
     handler: async ({ rc, params }) => {
       const { res } = rc
       const { testpoints, cases, functionModules, businessRules, clarifications } = rc.tables
@@ -439,14 +441,18 @@ const dispatchFunctionalDesignAssetsRoutes = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/business-rules/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除业务规则',
     handler: deleteBusinessRuleHandler,
   }),
 
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/rules/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除业务规则',
     handler: deleteBusinessRuleHandler,
   }),
 
@@ -610,7 +616,9 @@ const dispatchFunctionalDesignAssetsRoutes = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/testpoints/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除测试点',
     handler: async ({ rc, params }) => {
       const { res } = rc
       const { testpoints, cases } = rc.tables
@@ -876,7 +884,9 @@ const dispatchFunctionalDesignAssetsRoutes = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/clarifications/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除待澄清事项',
     handler: async ({ rc, params }) => {
       const { res } = rc
       const { clarifications } = rc.tables

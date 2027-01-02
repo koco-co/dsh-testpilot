@@ -679,7 +679,9 @@ const dispatchApiInterfaceRoutes = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/imports/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除接口导入记录',
     handler: async ({ rc, params }) => {
       const { res } = rc
       const { importRecords } = rc.tables
@@ -780,7 +782,9 @@ const dispatchApiInterfaceRoutes = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/interfaces/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除接口',
     handler: async ({ rc, params }) => {
       const { res, tableOf } = rc
       const { cases, interfaces, scenarios } = rc.tables

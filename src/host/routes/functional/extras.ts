@@ -882,7 +882,9 @@ export function createFunctionalExtrasHandler(): (rc: RouteContext) => Promise<b
     defineRoute({
       method: 'DELETE',
       pattern: '/tp/api/function-modules/:id/attachments/:attachmentId',
-      guard: 'write',
+      guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除模块附图',
       handler: async ({ rc, params }) => {
         const existing = await rc.tables.functionModules.get(params.id)
         if (!existing) throw new HttpError(404, `功能模块不存在：${params.id}`)
@@ -968,7 +970,9 @@ export function createFunctionalExtrasHandler(): (rc: RouteContext) => Promise<b
     defineRoute({
       method: 'DELETE',
       pattern: '/tp/api/public-specs/:id',
-      guard: 'write',
+      guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除公共规范',
       handler: async ({ rc, params }) => {
         const existing = await rc.tables.publicSpecs.get(params.id)
         if (!existing) throw new HttpError(404, `公共规范不存在：${params.id}`)
@@ -1095,7 +1099,9 @@ export function createFunctionalExtrasHandler(): (rc: RouteContext) => Promise<b
     defineRoute({
       method: 'DELETE',
       pattern: '/tp/api/knowledge/folders/:id',
-      guard: 'write',
+      guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除知识目录',
       handler: async ({ rc, params }) => {
         const existing = await rc.tables.knowledgeFolders.get(params.id)
         if (!existing) throw new HttpError(404, `目录不存在：${params.id}`)
@@ -1195,7 +1201,9 @@ export function createFunctionalExtrasHandler(): (rc: RouteContext) => Promise<b
     defineRoute({
       method: 'DELETE',
       pattern: '/tp/api/knowledge/articles/:id',
-      guard: 'write',
+      guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除知识文章',
       handler: async ({ rc, params }) => {
         const table = rc.tableOf<ExperienceRecord>('experiences')
         const existing = await table.get(params.id)
@@ -1394,7 +1402,9 @@ export function createFunctionalExtrasHandler(): (rc: RouteContext) => Promise<b
     defineRoute({
       method: 'DELETE',
       pattern: '/tp/api/source/archives/:id',
-      guard: 'write',
+      guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除源码归档',
       handler: async ({ rc, params }) => {
         const archive = await rc.tables.sourceArchives.get(params.id)
         if (!archive) throw new HttpError(404, `源码归档不存在：${params.id}`)
@@ -1583,7 +1593,9 @@ export function createFunctionalExtrasHandler(): (rc: RouteContext) => Promise<b
     defineRoute({
       method: 'DELETE',
       pattern: '/tp/api/source/reports/:id',
-      guard: 'write',
+      guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除源码分析报告',
       handler: async ({ rc, params }) => {
         const existing = await rc.tables.sourceReports.get(params.id)
         if (!existing) throw new HttpError(404, `分析报告不存在：${params.id}`)

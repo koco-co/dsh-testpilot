@@ -339,7 +339,9 @@ const dispatchFunctionalSourceWorkspaceRoutes = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/experiences/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除经验沉淀',
     handler: async ({ rc, params }) => {
       const { res, tableOf } = rc
       const id = params.id

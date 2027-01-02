@@ -760,7 +760,9 @@ const dispatchAppRoutes = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/devices/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除设备',
     handler: async ({ rc, params }) => {
       const table = rc.tableOf<DeviceRecord>('devices')
       const existing = (await table.get(params.id)) ?? null
@@ -857,15 +859,6 @@ const dispatchAppRoutes = createRouter([
       }
 
       const isTrial = existing.status === 'draft' || body.trialRun === true
-      if (existing.status === 'draft') {
-        await consumeOneTimeCredential(
-          store,
-          typeof body.credentialId === 'string' ? body.credentialId : null,
-          'l2_onetime',
-          'draft_trial_run',
-          existing.id,
-        )
-      }
 
       // 接入 AppProfile.envTag 与全局 allowAppProdExecution 开关：生产默认禁执行，预发强确认
       let matchedProfile: AppProfile | null = null
@@ -1111,7 +1104,9 @@ const dispatchAppRoutes = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/appscripts/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除 APP 脚本',
     handler: async ({ rc, params }) => {
       const table = rc.tableOf<AppScript>('appscripts')
       const existing = (await table.get(params.id)) ?? null
@@ -1189,7 +1184,9 @@ const dispatchAppRoutes = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/appflows/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除 APP 公共流程',
     handler: async ({ rc, params }) => {
       const table = rc.tableOf<AppFlow>('appflows')
       const existing = (await table.get(params.id)) ?? null

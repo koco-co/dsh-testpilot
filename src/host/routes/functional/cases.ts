@@ -131,6 +131,8 @@ const dispatchFunctionalCasesRoutes = createRouter([
         ...(body.preconditions !== undefined ? { preconditions: body.preconditions } : {}),
         ...(body.testData !== undefined ? { testData: body.testData } : {}),
         ...(body.tags !== undefined ? { tags: body.tags } : {}),
+        ...(body.executionDisposition !== undefined ? { executionDisposition: body.executionDisposition } : {}),
+        ...(body.dispositionReason !== undefined ? { dispositionReason: body.dispositionReason } : {}),
         steps: body.steps ?? [],
         ...(body.sharedStepIds !== undefined ? { sharedStepIds: body.sharedStepIds } : {}),
         ...(body.structuredSteps !== undefined
@@ -728,7 +730,9 @@ const dispatchFunctionalCasesRoutes = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/cases/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除测试用例',
     handler: async ({ rc, params }) => {
       const { res } = rc
       const { cases } = rc.tables
@@ -804,7 +808,9 @@ const dispatchFunctionalCasesRoutes = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/shared-steps/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除共享步骤',
     handler: async ({ rc, params }) => {
       const id = params.id
       const items = await readSharedSteps(rc)

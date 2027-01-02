@@ -50,7 +50,6 @@ import {
 } from '../web.js'
 import { redactText } from '../redact.js'
 import { emitRunEvent } from '../core/run-events.js'
-import { consumeOneTimeCredential } from '../core/credentials.js'
 import { recomputeCasesForRun } from '../core/traceability.js'
 import { RUN_WORKER_ID, putRunIfNotTerminal, startRunHeartbeat } from '../core/run-lifecycle.js'
 
@@ -207,7 +206,9 @@ const webRouter = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/weflows/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除 Web 公共流程',
     handler: async ({ rc, params }) => {
       const table = rc.tableOf<WebFlow>('webflows')
       const existing = (await table.get(params.id)) ?? null
@@ -451,7 +452,9 @@ const webRouter = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/webscripts/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除 Web 脚本',
     handler: async ({ rc, params }) => {
       const existing = await rc.tables.webscripts.get(params.id)
       if (!existing) throw new HttpError(404, `Web 脚本不存在：${params.id}`)
@@ -473,15 +476,6 @@ const webRouter = createRouter([
       if (!script) throw new HttpError(404, `Web 脚本不存在：${params.id}`)
       const body = (await readJson(rc.req)) as Record<string, unknown>
       const isTrial = script.status === 'draft' || body.trialRun === true
-      if (script.status === 'draft') {
-        await consumeOneTimeCredential(
-          domain,
-          typeof body.credentialId === 'string' ? body.credentialId : null,
-          'l2_onetime',
-          'draft_trial_run',
-          script.id,
-        )
-      }
       let baseUrl = typeof body.baseUrl === 'string' && body.baseUrl.trim() ? body.baseUrl.trim() : ''
       let environmentId: string | null = null
       let envVariables: Environment['variables'] = []

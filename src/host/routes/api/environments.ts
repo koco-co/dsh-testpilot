@@ -399,7 +399,9 @@ const apiEnvironmentRouter = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/environments/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除测试环境',
     handler: async ({ rc, params }) => {
       const existing = await rc.tables.environments.get(params.id)
       if (!existing) throw new HttpError(404, `环境不存在：${params.id}`)

@@ -770,7 +770,9 @@ const dispatchFunctionalDocsSpecsRoutes = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/docs/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除项目文档',
     handler: async ({ rc, params }) => {
       const { res } = rc
       const { docs, testpoints } = rc.tables

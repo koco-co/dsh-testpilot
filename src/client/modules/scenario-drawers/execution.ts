@@ -23,7 +23,6 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
     useLoad,
     navigateWorkbench,
 
-    confirmDialog,
     nowText,
     Badge,
     Select,
@@ -614,19 +613,7 @@ export function createScenarioExecutionDrawers(kit: ClientKit) {
       setError(null)
       try {
         const dataRows = parseDataRows()
-        let trialCred: { trialRun?: boolean; credentialId?: string } = {}
-        if (props.scenario.status === 'draft') {
-          const ok = await confirmDialog(
-            `节点流 ${props.scenario.id} 当前为草稿，试跑将签发一次性 L2 凭证（不计入覆盖率与用例聚合统计），是否继续？`,
-            { title: '草稿试跑（L2 确认）', confirmLabel: '确认试跑' },
-          )
-          if (!ok) return
-          const cred = (await call('/tp/api/credentials/issue', {
-            method: 'POST',
-            body: JSON.stringify({ kind: 'l2_onetime', action: 'draft_trial_run', targetId: props.scenario.id }),
-          })) as { credential?: { id: string } }
-          trialCred = { trialRun: true, credentialId: cred.credential?.id }
-        }
+        const trialCred: { trialRun?: boolean } = props.scenario.status === 'draft' ? { trialRun: true } : {}
         const stopIdx = stopAfterStep === '' ? undefined : Number(stopAfterStep)
         const data = await call(`/tp/api/scenarios/${props.scenario.id}/execute${background ? '?async=1' : ''}`, {
           method: 'POST',

@@ -245,6 +245,9 @@ export const CASE_REVIEW = z.enum(['pending', 'passed', 'rejected'])
 /** 多协议用例类型（A10）：WebSocket / MQTT 用例复用接口用例的执行通道。 */
 export const CASE_PROTOCOL = z.enum(['websocket', 'mqtt'])
 
+export const EXECUTION_DISPOSITION = z.enum(['normal', 'not_sent', 'blocked_missing_basis'])
+export type ExecutionDisposition = z.infer<typeof EXECUTION_DISPOSITION>
+
 export const testCaseSchema = z.object({
   id: z.string().regex(/^CASE-\d{3,}$/),
   projectId: z.string(),
@@ -300,6 +303,9 @@ export const testCaseSchema = z.object({
   linkedAppScripts: z.array(z.string().regex(/^APP-\d{3,}$/)).optional(),
   pendingUpdate: z.boolean().optional(),
   aggregatedStatus: z.enum(['passed', 'failed', 'incomplete', 'unlinked']).optional(),
+  /** 预执行/高风险处置标记（ADR-0080）：未发请求或缺失依据受阻时绝不计入 passed。 */
+  executionDisposition: EXECUTION_DISPOSITION.optional(),
+  dispositionReason: z.string().max(500).optional(),
   title: z.string().min(1).max(200),
   kind: CASE_KIND,
   protocol: CASE_PROTOCOL.nullable().optional(),

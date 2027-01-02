@@ -290,7 +290,9 @@ const dispatchSuitesPlansRoutes = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/fixtures/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除测试夹具',
     handler: async ({ rc, params }) => {
       const { res } = rc
       const { scenarios, fixtures, environments } = rc.tables
@@ -474,7 +476,9 @@ const dispatchSuitesPlansRoutes = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/suites/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除测试套件',
     handler: async ({ rc, params }) => {
       const { res } = rc
       const { suites, plans } = rc.tables
@@ -1101,7 +1105,9 @@ const dispatchSuitesPlansRoutes = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/plans/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除执行计划',
     handler: async ({ rc, params }) => {
       const { res } = rc
       const { plans } = rc.tables

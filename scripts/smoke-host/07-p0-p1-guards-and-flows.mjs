@@ -1035,34 +1035,26 @@ export async function runP0P1GuardsAndFlows(ctx) {
         `用例恢复草稿应还原脚本为 upstream_warning：${JSON.stringify(scnAfterRestore.body)}`,
       )
 
-      // 2) 草稿脚本凭 L2 一次性凭证试跑（isTrialRun: true）且不计入聚合状态
+      // 2) 按 ADR-0080：草稿脚本可直接试跑（isTrialRun: true）且运行后仍保持 draft、不计入聚合状态
       const draftOnlyScn = await api('/tp/api/scenarios', {
         method: 'POST',
         body: JSON.stringify({ name: 'P1-1草稿试跑节点流', steps: [] }),
-      })
-      const trialNeedCred = await api(`/tp/api/scenarios/${draftOnlyScn.body.item.id}/execute`, {
-        method: 'POST',
-        body: JSON.stringify({ environmentId: p0Env.body.item.id, trialRun: true }),
-      })
-      expect(
-        trialNeedCred.status === 403 && trialNeedCred.body.code === 'L2_CREDENTIAL_REQUIRED',
-        `草稿试跑缺凭证应 403：${JSON.stringify(trialNeedCred.body)}`,
-      )
-      const trialCred = await api('/tp/api/credentials/issue', {
-        method: 'POST',
-        body: JSON.stringify({ kind: 'l2_onetime', action: 'draft_trial_run', targetId: draftOnlyScn.body.item.id }),
       })
       const trialRunRes = await api(`/tp/api/scenarios/${draftOnlyScn.body.item.id}/execute`, {
         method: 'POST',
         body: JSON.stringify({
           environmentId: p0Env.body.item.id,
           trialRun: true,
-          credentialId: trialCred.body.credential.id,
         }),
       })
       expect(
         trialRunRes.status === 200 && trialRunRes.body.run?.isTrialRun === true,
-        `草稿试跑应标记 isTrialRun=true：${JSON.stringify(trialRunRes.body)}`,
+        `草稿直跑应返回 200 并标记 isTrialRun=true：${JSON.stringify(trialRunRes.body)}`,
+      )
+      const draftAfterRun = await api(`/tp/api/scenarios/${draftOnlyScn.body.item.id}`)
+      expect(
+        draftAfterRun.body.item?.status === 'draft',
+        `草稿直跑后场景仍应保持 draft：${JSON.stringify(draftAfterRun.body)}`,
       )
       const trialCase = await api('/tp/api/cases', {
         method: 'POST',
@@ -1547,21 +1539,21 @@ export async function runP0P1GuardsAndFlows(ctx) {
         `健康检查缺少 hostConflict 字段：${JSON.stringify(healthCheckP2.body)}`,
       )
 
-      // 验证草稿节点流未传 trialRun 也必须强制 L2 凭证（不可绕过）
+      // ADR-0080：草稿节点流不传 trialRun 也可直接试跑，且标记 isTrialRun=true、不自动转正
       const draftScnGuard = await api('/tp/api/scenarios', {
         method: 'POST',
         body: JSON.stringify({
-          name: '草稿防绕过节点流',
+          name: '草稿直跑节点流',
           steps: [{ kind: 'request', interfaceId: 'API-005', name: '健康检查' }],
         }),
       })
-      const bypassAttempt = await api(`/tp/api/scenarios/${draftScnGuard.body.item.id}/execute`, {
+      const directDraftRun = await api(`/tp/api/scenarios/${draftScnGuard.body.item.id}/execute`, {
         method: 'POST',
         body: JSON.stringify({ environmentId: 'ENV-001' }),
       })
       expect(
-        bypassAttempt.status === 403 && bypassAttempt.body.code === 'L2_CREDENTIAL_REQUIRED',
-        `草稿节点流不传 trialRun 也应被 L2 拦截：${JSON.stringify(bypassAttempt.body)}`,
+        directDraftRun.status === 200 && directDraftRun.body.run?.isTrialRun === true,
+        `草稿节点流不传 trialRun 也应可直接试跑并标记 isTrialRun=true：${JSON.stringify(directDraftRun.body)}`,
       )
 
       const regPlan = await api('/tp/api/source/regression-plan', {

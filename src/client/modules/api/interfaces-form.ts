@@ -455,6 +455,8 @@ export function createInterfacesFormSection(kit: ClientKit) {
     const [shards, setShards] = useState('2')
     /** A9：预执行范围（仅生成草稿 / 仅只读接口 / 全部接口）。 */
     const [preExec, setPreExec] = useState<'draft' | 'readonly' | 'all'>('readonly')
+    /** G2：高风险接口确认卡处置（默认拒绝发请求，标记「未发请求」）。 */
+    const [highRiskPolicy, setHighRiskPolicy] = useState<'reject_not_sent' | 'allow_execute'>('reject_not_sent')
     /** 「AI 自动分析测试范围」开关：默认开启，关闭后跳过范围分析与覆盖核对。 */
     const [analyzeScope, setAnalyzeScope] = useState(true)
     const [aiBusy, setAiBusy] = useState(false)
@@ -494,6 +496,19 @@ export function createInterfacesFormSection(kit: ClientKit) {
         : scope === 'all'
           ? interfaceItems.length
           : selectedInterfaceItems.length
+    const isHighRiskApi = (item: { method?: string; path?: string; name?: string }): boolean => {
+      const text = `${item.path ?? ''} ${item.name ?? ''}`
+      return /\/reset|\/dev\/|重置|改密|password|停用|disable|批量|上限|造数/i.test(text)
+    }
+    const targetApiCandidates =
+      props.target === 'scenario'
+        ? [{ method: '', path: '', name: props.targetName }]
+        : scope === 'current'
+          ? interfaceItems.filter((item) => item.id === props.targetId)
+          : scope === 'all'
+            ? interfaceItems
+            : selectedInterfaceItems
+    const highRiskTargets = targetApiCandidates.filter(isHighRiskApi)
     const shardOptions = Array.from({ length: Math.max(1, Math.min(4, targetCount || 1)) }, (_, index) =>
       String(index + 1),
     )
@@ -554,7 +569,16 @@ export function createInterfacesFormSection(kit: ClientKit) {
                       ? `仅对 HTTP GET/HEAD 接口，在说明目标后使用 \`tp api run <API-###> --env ${selectedEnv.id}\` 真实预执行，并以返回的 runId 与断言明细回报`
                       : `仅当节点流全部步骤为只读 HTTP GET/HEAD 时，在说明目标后使用 \`tp run scenario <SCN-###> --env ${selectedEnv.id}\` 真实预执行，并按返回结果汇总`
                   }；写接口/写步骤、WS/MQTT 或其他非只读项、缺少变量/凭据或环境不可达时列入「未执行项」并说明原因。严禁调用任何写接口或破坏性接口，严禁伪造请求头/凭据或修改环境白名单。`
-                : `7. **预执行验证（全部接口）**：只读接口可直接按技能使用 \`${props.target === 'interface' ? 'tp api run <API-###> --env ' + selectedEnv.id : 'tp run scenario <SCN-###> --env ' + selectedEnv.id}\` 真实预执行；写请求、删除、重置等高风险动作必须先在会话内明确列出接口/节点流、环境与影响范围并向我确认（使用带选项的确认卡），未经确认或被拒绝的项列入「未执行项」并写明原因；严禁自行执行或绕过限制、伪造请求头/凭据或修改环境白名单。`,
+                : `7. **预执行验证（全部接口）**：草稿资产可直接按技能使用 \`${props.target === 'interface' ? 'tp api run <API-###> --env ' + selectedEnv.id : 'tp run scenario <SCN-###> --env ' + selectedEnv.id}\` 真实预执行（草稿本身仍保留 draft 标识供界面确认）。${
+                    highRiskTargets.length > 0 && highRiskPolicy === 'reject_not_sent'
+                      ? `**高风险确认结果：已拒绝向高风险接口发起真实请求**（命中：${highRiskTargets
+                          .map((i) => i.path || i.name)
+                          .slice(0, 8)
+                          .join('、')}），请保留用例草稿并写入 \`executionDisposition: "not_sent"\` 与 \`dispositionReason\`，列入「未执行项（未发请求）」。`
+                      : highRiskTargets.length > 0 && highRiskPolicy === 'allow_execute'
+                        ? '**高风险确认结果：用户已在确认卡显式授权执行高风险接口**；请仅按约定参数范围执行，执行后如实汇报结果。'
+                        : '遇到重置、改密、停用、上限造数等破坏性动作须先在会话内明确列出接口、环境与影响范围并向我确认，被拒绝项保留草稿并标 `executionDisposition: "not_sent"`（未发请求）。'
+                  }`,
         ].join('\n')
         let tasks: AiSessionTask[] = []
         if (props.target === 'scenario') {
@@ -861,6 +885,47 @@ export function createInterfacesFormSection(kit: ClientKit) {
               : '',
           ),
         ),
+        preExec === 'all' && highRiskTargets.length > 0
+          ? h(
+              'div',
+              {
+                className: 'tp-surface-box tp-flex-col tp-gap-2',
+                'data-testid': 'high-risk-confirm-card',
+                style: { borderColor: 'var(--tp-danger-border)', background: 'var(--tp-danger-fill)' },
+              },
+              h('strong', { className: 'tp-text-sm' }, `高风险操作确认卡（命中 ${highRiskTargets.length} 个高风险目标）`),
+              h(
+                'div',
+                { className: 'tp-hint tp-text-sm' },
+                highRiskTargets
+                  .slice(0, 6)
+                  .map((i) => `${i.method ? i.method + ' ' : ''}${i.path || i.name}`)
+                  .join('；'),
+              ),
+              h(
+                'label',
+                { className: 'tp-flex-row tp-gap-2 tp-text-sm' },
+                h('input', {
+                  type: 'radio',
+                  name: 'tp-high-risk-policy',
+                  checked: highRiskPolicy === 'reject_not_sent',
+                  onChange: () => setHighRiskPolicy('reject_not_sent'),
+                }),
+                '拒绝向高风险接口发请求，保留用例并标为「未发请求」（推荐）',
+              ),
+              h(
+                'label',
+                { className: 'tp-flex-row tp-gap-2 tp-text-sm' },
+                h('input', {
+                  type: 'radio',
+                  name: 'tp-high-risk-policy',
+                  checked: highRiskPolicy === 'allow_execute',
+                  onChange: () => setHighRiskPolicy('allow_execute'),
+                }),
+                '我已确认风险，允许向上述高风险目标发送真实请求',
+              ),
+            )
+          : null,
         h(
           'div',
           { className: 'tp-field' },

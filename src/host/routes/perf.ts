@@ -323,7 +323,9 @@ const perfRouter = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/perf/scenarios/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除压测场景',
     handler: async ({ rc, params }) => {
       const table = rc.tableOf<PerfScenario>('perfscenarios')
       if (!(await table.get(params.id))) throw new HttpError(404, `压测场景不存在：${params.id}`)
@@ -508,7 +510,9 @@ const perfRouter = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/perf/datasets/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除压测数据集',
     handler: async ({ rc, params }) => {
       const table = rc.tableOf<PerfDataset>('perfdatasets')
       if (!(await table.get(params.id))) throw new HttpError(404, `压测数据集不存在：${params.id}`)
@@ -692,7 +696,9 @@ const perfRouter = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/perf/plans/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除压测计划',
     handler: async ({ rc, params }) => {
       const table = rc.tableOf<PerfPlan>('perfplans')
       if (!(await table.get(params.id))) throw new HttpError(404, `压测计划不存在：${params.id}`)
@@ -840,7 +846,9 @@ const perfRouter = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/perf/collectors/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除监控采集器',
     handler: async ({ rc, params }) => {
       const table = rc.tableOf<PerfCollector>('perfcollectors')
       if (!(await table.get(params.id))) throw new HttpError(404, `性能采集器不存在：${params.id}`)
@@ -911,7 +919,9 @@ const perfRouter = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/perf/scenarios/:id/baseline',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除压测基线',
     handler: async ({ rc, params }) => {
       const baselinesTable = rc.tableOf<PerfBaseline>('perfbaselines')
       const all = (await collect(baselinesTable)).filter((b) => b.scenarioId === params.id)

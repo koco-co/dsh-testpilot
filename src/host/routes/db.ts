@@ -583,7 +583,9 @@ const dbRouter = createRouter([
   defineRoute({
     method: 'DELETE',
     pattern: '/tp/api/sqlsnippets/:id',
-    guard: 'write',
+    guard: 'human-ui',
+    guardLevel: 'L2',
+    guardLabel: '删除公共 SQL 模板',
     handler: async ({ rc, params }) => {
       const sqlSnippets = rc.tableOf<SqlSnippet>('sqlsnippets')
       const existing = (await sqlSnippets.get(params.id)) ?? null

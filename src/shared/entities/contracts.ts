@@ -203,6 +203,8 @@ export const testCaseCreate = z.object({
   caseSpecVersion: z.number().int().nonnegative().optional(),
   /** 团队规范覆盖字段（可选透传；不传按空数组落库，v1.19 #112）。 */
   caseSpecCoveredFields: z.array(z.enum(CASE_SPEC_FIELD_KEYS)).max(CASE_SPEC_FIELD_KEYS.length).optional(),
+  executionDisposition: z.enum(['normal', 'not_sent', 'blocked_missing_basis']).optional(),
+  dispositionReason: z.string().max(500).optional(),
 })
 
 export const interfaceCreate = z.object({
@@ -519,6 +521,8 @@ export const scenarioCreate = z.object({
     .optional(),
   timeoutMs: z.number().int().min(1000).max(600_000).optional(),
   steps: z.array(scenarioStepInput).max(30).optional(),
+  executionDisposition: z.enum(['normal', 'not_sent', 'blocked_missing_basis']).optional(),
+  dispositionReason: z.string().max(500).optional(),
 })
 
 export const scenarioPatch = z.object({
@@ -533,6 +537,8 @@ export const scenarioPatch = z.object({
   timeoutMs: z.number().int().min(1000).max(600_000).nullable().optional(),
   steps: z.array(scenarioStepInput).max(30).optional(),
   status: z.enum(['draft', 'confirmed']).optional(),
+  executionDisposition: z.enum(['normal', 'not_sent', 'blocked_missing_basis']).optional(),
+  dispositionReason: z.string().max(500).optional(),
 })
 
 /** A15：按自然语言场景匹配已有业务流程并推荐相关接口。 */
@@ -778,6 +784,8 @@ export const testCasePatch = z.object({
   review: CASE_REVIEW.optional(),
   reviewStage: z.enum(['draft', 'pending_review', 'approved', 'rejected', 'deprecated']).optional(),
   rejectReason: z.string().max(1000).optional(),
+  executionDisposition: z.enum(['normal', 'not_sent', 'blocked_missing_basis']).optional(),
+  dispositionReason: z.string().max(500).optional(),
 })
 
 /** A10：从用例库按关联接口/节点流真实运行一条用例。 */

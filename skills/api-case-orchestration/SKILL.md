@@ -89,9 +89,11 @@ entryPoints:
 2. 需要复用前置造数与 `finally` 清理时，先用 `tp draft fixtures --stdin` 建立夹具（可用 `fixture_ref` 复用已确认的子夹具，并用 `outputs` 声明产出变量），再通过 `tp draft scenarios --skill api-case-orchestration --stdin` 绑定 `fixtureId` 并编排 `steps`（支持 `request`、`wait`、`condition`、`loop`、`db_assert` 五种步骤类型；`request` 步骤可引用 WebSocket/MQTT 接口并设置 `protocolAction`、`protocolWaitMessage`、`protocolQos`、`protocolRetain`，详见 [references/api-schemas.md](references/api-schemas.md)）。
 3. **上游用例变更同步**：当节点流处于「待同步 / 上游变更预警」时，对比上游功能用例的 `lastApprovedSnapshot` 与最新版本，仅修订变更的入参、步骤与断言后用 `tp update scenarios --id <SCN-###> --stdin` 写回。
 
-### 场景 D：按需试跑调试
-- 若用户明确要求立即试跑或弹窗已选择预执行范围，先向用户说明目标接口/节点流与选用的测试环境；只读项直接执行 `tp api run <API-###> --env <ENV-###>` 或 `tp run scenario <SCN-###> --env <ENV-###>`，基于真实响应与断言明细反馈结果。
-- **只读优先与高风险确认**：仅只读范围内只允许 HTTP GET/HEAD（节点流须全部步骤只读），不得调用写接口、WS/MQTT 执行或破坏性接口（例如 `/api/dev/reset`）；全部范围下的写请求、删除、重置等高风险动作必须先列明目标、环境与影响范围并在会话内取得用户明确确认（带选项确认卡），未经确认/被拒绝的项列为「未执行项」，禁止伪造请求头/凭据或修改白名单。
+### 场景 D：按需试跑调试与高风险确认（ADR-0080）
+- **测试环境配置**：允许通过 `tp draft environments --stdin` 或 `tp update environments --id <ENV-###> --stdin` 创建/更新测试环境（BaseURL、WS/MQTT 地址、文本/数字/布尔/密钥变量与角色账号）；标记 `secret: true` 的变量明文由宿主自动写入 `credentials` 引用，绝不落盘明文。
+- **草稿直跑预执行**：若用户明确要求立即试跑或弹窗已选择预执行范围，先向用户说明目标接口/节点流与选用的测试环境；草稿用例/节点流可直接执行 `tp api run <API-###> --env <ENV-###>` 或 `tp run scenario <SCN-###> --env <ENV-###>` 真实预执行（草稿本身仍保留 draft 标识供界面确认转正），基于真实响应与断言明细反馈结果。
+- **只读优先与高风险确认**：仅只读范围内只允许 HTTP GET/HEAD（节点流须全部步骤只读），不得调用写接口、WS/MQTT 执行或破坏性接口（例如 `/api/dev/reset`）；全部范围下的写请求、删除、重置、改密、上限造数等高风险动作必须先列明目标、环境与影响范围并在会话内取得用户明确确认（带选项确认卡）。**被拒绝的高风险项必须保留草稿并写入 `executionDisposition: "not_sent"` 与 `dispositionReason`**，列入「未执行项（未发请求）」，禁止伪造请求头/凭据、绕过白名单或标为通过。
+- **人工界面红线**：删除资产、启用定时计划、修改域名白名单仅限人工在界面完成；禁止通过 CLI 绕过或尝试删除资产。
 - **没有环境不预执行**：未选择预执行环境或环境不可达时，不发起任何接口请求，所有预执行项单列为「未执行项」并写明原因，不得标为通过。
 - **数据库只读辅助**：若提供项目数据库，先执行 `tp db connections`，按需用 `tp db schema <DB-###>` 查看表/列，以 `tp db sql <DB-###> --limit <n> --stdin` 执行只读查询补充断言依据；禁止写库、禁止在提示词或结果中写入凭据。
 
