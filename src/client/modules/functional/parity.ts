@@ -61,6 +61,7 @@ export function createParitySection(kit: ClientKit) {
     const [knowView, setKnowView] = useState<'tree' | 'graph'>('tree')
     const [selectedFolder, setSelectedFolder] = useState('')
     const [uploadFile, setUploadFile] = useState<AnyRecord | null>(null)
+    const [zoomScale, setZoomScale] = useState<'fit' | 100 | 150 | 200>('fit')
 
     const overview = useLoad<AnyRecord>(() => call('/tp/api/overview'), [])
     const docsQuery = useLoad<AnyRecord>(() => call('/tp/api/docs'), [])
@@ -2218,6 +2219,16 @@ export function createParitySection(kit: ClientKit) {
                           h(
                             'td',
                             { className: 'tp-row-actions' },
+                            att.url && String(att.url).startsWith('data:image')
+                              ? button(
+                                  '放大预览',
+                                  () => {
+                                    setZoomScale('fit')
+                                    openModal({ type: 'attachmentPreview', moduleId: mod.id, attachment: att })
+                                  },
+                                  'tp-btn-sm',
+                                )
+                              : null,
                             button(
                               '识别信息',
                               () => openModal({ type: 'attachmentEdit', moduleId: mod.id, attachment: att }),
@@ -2277,7 +2288,7 @@ export function createParitySection(kit: ClientKit) {
                     '需求附图已上传，识别状态待更新',
                   )
                 },
-                'tp-btn-primary',
+                'tp-btn',
                 !uploadFile,
               ),
             ),
@@ -2346,8 +2357,87 @@ export function createParitySection(kit: ClientKit) {
               }),
             ),
             att.url && String(att.url).startsWith('data:image')
-              ? h('img', { src: att.url, alt: att.fileName, className: 'tp-parity-attachment-img' })
+              ? h(
+                  'div',
+                  { className: 'tp-stack tp-gap-2' },
+                  h('img', {
+                    src: att.url,
+                    alt: att.fileName,
+                    className: 'tp-parity-attachment-img',
+                    style: { cursor: 'zoom-in' },
+                    title: '点击放大预览',
+                    onClick: () => {
+                      setZoomScale('fit')
+                      setModal({ type: 'attachmentPreview', moduleId: m.moduleId, attachment: att })
+                    },
+                  }),
+                  h('div', { className: 'tp-hint tp-m-0' }, '点击图片可进入高清放大预览（支持 100% / 150% / 200% 缩放）。'),
+                )
               : null,
+          ),
+        })
+      }
+      if (m.type === 'attachmentPreview') {
+        const att = m.attachment as AnyRecord
+        const imgStyle =
+          zoomScale === 'fit'
+            ? { maxWidth: '100%', maxHeight: '68vh', objectFit: 'contain' as const, display: 'block', margin: '0 auto' }
+            : { width: `${zoomScale}%`, maxWidth: 'none', display: 'block', margin: '0 auto' }
+        const zoomBtn = (val: 'fit' | 100 | 150 | 200, label: string) =>
+          h(
+            'button',
+            {
+              key: String(val),
+              type: 'button',
+              className: `tp-btn tp-btn-sm${zoomScale === val ? ' tp-tab-active' : ''}`,
+              'aria-pressed': zoomScale === val,
+              onClick: () => setZoomScale(val),
+            },
+            label,
+          )
+        return h(Modal, {
+          title: `附图预览 · ${String(att.fileName ?? '')}`,
+          wide: true,
+          onClose: () => setModal({ type: 'moduleEdit', moduleId: m.moduleId }),
+          footer: h(
+            'div',
+            { className: 'tp-row tp-flex-end' },
+            button(
+              '返回模块详情',
+              () => setModal({ type: 'moduleEdit', moduleId: m.moduleId }),
+              'tp-btn-primary',
+            ),
+          ),
+          children: h(
+            'div',
+            { className: 'tp-stack tp-gap-3' },
+            h(
+              'div',
+              { className: 'tp-flex-between tp-flex-wrap tp-gap-2' },
+              h(
+                'div',
+                { className: 'tp-hint tp-m-0' },
+                `AST：${String(att.astNo || '—')} · 状态：${String(att.status ?? 'pending')}${att.description ? ` · ${String(att.description)}` : ''}`,
+              ),
+              h(
+                'div',
+                { className: 'tp-row tp-gap-1', 'data-testid': 'attachment-zoom-toolbar' },
+                zoomBtn('fit', '适应窗口'),
+                zoomBtn(100, '100%'),
+                zoomBtn(150, '150%'),
+                zoomBtn(200, '200%'),
+              ),
+            ),
+            h(
+              'div',
+              {
+                className: 'tp-surface-box',
+                style: { maxHeight: '72vh', overflow: 'auto', padding: 12 },
+              },
+              att.url && String(att.url).startsWith('data:image')
+                ? h('img', { src: att.url, alt: String(att.fileName ?? ''), style: imgStyle })
+                : h(Empty, { text: '该附图不含可预览的图片数据' }),
+            ),
           ),
         })
       }
